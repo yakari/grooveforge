@@ -69,11 +69,37 @@ class _HarnessState extends State<_Harness> {
   late final _reorder = RackReorderController(
     areaKey: _areaKey,
     collapseWhileDragging: () => widget.collapse,
-  );
+  )..held.addListener(_onHeld);
+
+  /// The panel lifted by a full-size drag, as the rack screen does it:
+  /// measured when the drag starts, a spacer in the list, the panel itself
+  /// in a layer above following the finger.
+  final _lift = ValueNotifier<RackLift?>(null);
+
+  void _onHeld() {
+    final held = _reorder.held.value;
+    _lift.value = (held == null || _reorder.collapses)
+        ? null
+        : RackLift.measure(_reorder, held, _slotKeys[held]);
+  }
+
+  Widget _panel(String id) => SizedBox(
+        key: _slotKeys.putIfAbsent(id, GlobalKey.new),
+        height: widget.rack.isCollapsed(id) ? 40 : _moduleHeight,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: RackReorderHandle(
+            slotId: id,
+            onTap: () => widget.rack.setCollapsed(id,
+                collapsed: !widget.rack.isCollapsed(id)),
+          ),
+        ),
+      );
 
   @override
   void dispose() {
     _reorder.dispose();
+    _lift.dispose();
     super.dispose();
   }
 
@@ -88,7 +114,7 @@ class _HarnessState extends State<_Harness> {
         controller: _reorder,
         child: Stack(key: _areaKey, children: [
           ListenableBuilder(
-            listenable: Listenable.merge([_reorder.held, rack]),
+            listenable: Listenable.merge([_reorder.held, rack, _lift]),
             builder: (context, _) {
               final plugins = rack.plugins;
               if (_reorder.isActive && _reorder.collapses) {
@@ -104,21 +130,33 @@ class _HarnessState extends State<_Harness> {
                 itemCount: plugins.length,
                 itemBuilder: (context, i) {
                   final id = plugins[i].id;
-                  return SizedBox(
-                    key: _slotKeys.putIfAbsent(id, GlobalKey.new),
-                    height: rack.isCollapsed(id) ? 40 : _moduleHeight,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: RackReorderHandle(
-                        slotId: id,
-                        onTap: () => rack.setCollapsed(id,
-                            collapsed: !rack.isCollapsed(id)),
-                      ),
-                    ),
-                  );
+                  final lift = _lift.value;
+                  if (lift != null && lift.slotId == id) {
+                    return SizedBox(key: ValueKey(id), height: lift.height);
+                  }
+                  return KeyedSubtree(key: ValueKey(id), child: _panel(id));
                 },
               );
             },
+          ),
+          Positioned.fill(
+            child: ValueListenableBuilder<RackLift?>(
+              valueListenable: _lift,
+              builder: (context, lift, _) => lift == null
+                  ? const SizedBox.shrink()
+                  : Stack(children: [
+                      ListenableBuilder(
+                        listenable: _reorder,
+                        builder: (context, child) => Positioned(
+                          left: 0,
+                          right: 0,
+                          top: _reorder.pointerLocal.dy - lift.grab,
+                          child: child!,
+                        ),
+                        child: RackLiftedPanel(child: _panel(lift.slotId)),
+                      ),
+                    ]),
+            ),
           ),
           Positioned.fill(
             child: ValueListenableBuilder<String?>(
@@ -266,6 +304,33 @@ void main() {
   });
 
   group('full size (default)', () {
+    testWidgets('the held panel is lifted whole and follows the finger',
+        (tester) async {
+      final rack = _rackOf(4);
+      final list = ScrollController();
+      addTearDown(list.dispose);
+      await _pumpHarness(tester, rack, list, collapse: false);
+
+      final handle = _handleOf('slot-0');
+      final before = tester.getTopLeft(handle);
+      final gesture = await _pickUp(tester, 'slot-0');
+      await tester.pump();
+      // A spacer of the panel's height keeps its place in the list...
+      expect(tester.getSize(find.byKey(const ValueKey('slot-0'))).height,
+          _moduleHeight);
+      expect(find.byType(RackLiftedPanel), findsOneWidget);
+
+      // ...while the panel itself, handle included, rides with the finger.
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+      expect(tester.getTopLeft(handle).dy - before.dy, closeTo(120, 1));
+
+      await gesture.up();
+      await tester.pump();
+      expect(find.byType(RackLiftedPanel), findsNothing);
+      await _settle(tester, rack);
+    });
+
     testWidgets('above the next module\'s middle, the module stays put',
         (tester) async {
       final rack = _rackOf(4);

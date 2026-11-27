@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
@@ -168,6 +168,11 @@ class _RackScreenState extends State<RackScreen> {
     collapseWhileDragging: () =>
         _engine.collapseRackWhileDragging.value && !_isPatchView.value,
   );
+
+  /// The front panel lifted by a full-size drag, floating under the finger
+  /// above the rack while a spacer keeps its place in the list. Measured
+  /// when the drag starts, before anything is rebuilt.
+  final ValueNotifier<RackLift?> _frontLift = ValueNotifier<RackLift?>(null);
 
   /// The module being dragged in the folded look, kept after release so it
   /// can be scrolled into view once the full rack is back.
@@ -468,6 +473,7 @@ class _RackScreenState extends State<RackScreen> {
     _autoScrollTimer?.cancel();
     _midiScrollDebounce?.cancel();
     _reorder.dispose();
+    _frontLift.dispose();
     _scrollController.dispose();
     // Only if this screen made it: a notifier handed down by the shell
     // outlives the screen.
@@ -1121,6 +1127,33 @@ class _RackScreenState extends State<RackScreen> {
   /// Called when the pointer is released during a cable drag.
   ///
   /// Iterates all registered jack keys — which are keyed by the string
+  /// The lifted front panel, under the finger, or nothing.
+  Widget _buildFrontLift(RackLift? lift, bool isMobileLandscape) {
+    if (lift == null) return const SizedBox.shrink();
+    final plugin =
+        _rackState.plugins.where((p) => p.id == lift.slotId).firstOrNull;
+    if (plugin == null) return const SizedBox.shrink();
+    return Stack(clipBehavior: Clip.none, children: [
+      ListenableBuilder(
+        listenable: _reorder,
+        builder: (context, child) => Positioned(
+          left: 0,
+          right: 0,
+          top: _reorder.pointerLocal.dy - lift.grab,
+          child: child!,
+        ),
+        child: RackLiftedPanel(
+          child: RackSlotWidget(
+            key: _slotKeys.putIfAbsent(plugin.id, () => GlobalKey()),
+            plugin: plugin,
+            // Same height rule as the rack list.
+            pianoHeight: isMobileLandscape ? 90.0 : 140.0,
+          ),
+        ),
+      ),
+    ]);
+  }
+
   // ─── Module reorder ─────────────────────────────────────────────────────────
 
   /// In the folded look, saves the rack's scroll position when a module is
@@ -1129,14 +1162,22 @@ class _RackScreenState extends State<RackScreen> {
   void _onReorderChanged() {
     if (_reorder.isActive) {
       // At full size the rack stays mounted and the module lands under the
-      // finger: nothing to restore.
-      if (!_reorder.collapses) return;
+      // finger: nothing to restore, but the front panel is lifted (the patch
+      // view lifts its own back panel, see PatchPanelList).
+      if (!_reorder.collapses) {
+        if (!_isPatchView.value) {
+          final id = _reorder.draggedId!;
+          _frontLift.value = RackLift.measure(_reorder, id, _slotKeys[id]);
+        }
+        return;
+      }
       _reorderedId = _reorder.draggedId;
       if (_scrollController.hasClients) {
         _offsetBeforeReorder = _scrollController.offset;
       }
       return;
     }
+    _frontLift.value = null;
     final movedId = _reorderedId;
     _reorderedId = null;
     if (movedId == null) return;
@@ -1643,6 +1684,7 @@ class _RackScreenState extends State<RackScreen> {
                                   jackKeys: _jackKeys,
                                   backSlotKeys: _backSlotKeys,
                                   reorder: _reorder,
+                                  frontLift: _frontLift,
                                   isPatchView: isPatch,
                                   onFlipToFront: () =>
                                       _isPatchView.value = false,
@@ -1671,6 +1713,20 @@ class _RackScreenState extends State<RackScreen> {
                                     jackKeys: _jackKeys,
                                   ),
                                 ],
+                                // A front panel lifted by a full-size
+                                // drag, following the finger. It carries
+                                // the module's own GlobalKey, so it is the
+                                // same panel, state and all, moved here
+                                // from the list for the length of the drag.
+                                if (!isPatch)
+                                  Positioned.fill(
+                                    child: ValueListenableBuilder<RackLift?>(
+                                      valueListenable: _frontLift,
+                                      builder: (ctx2, lift, _) =>
+                                          _buildFrontLift(
+                                              lift, isMobileLandscape),
+                                    ),
+                                  ),
                                 // Full-size module drag: the landing zone
                                 // and the held module's name, over the rack
                                 // and its cables, in both views.
@@ -1689,9 +1745,9 @@ class _RackScreenState extends State<RackScreen> {
                                           slotKeys: isPatch
                                               ? _backSlotKeys
                                               : _slotKeys,
-                                          // In the patch view the panel
-                                          // itself follows the finger.
-                                          showFloatingRow: !isPatch,
+                                          // The lifted panel itself
+                                          // follows the finger.
+                                          showFloatingRow: false,
                                           iconFor: rackSlotIconFor,
                                           onReorder: _rackState.reorderPlugins,
                                         );
@@ -1741,6 +1797,10 @@ class _RackList extends StatelessWidget {
   /// Keys of the back panels, for moving modules in the patch view.
   final Map<String, GlobalKey> backSlotKeys;
 
+  /// The front panel lifted by a full-size drag; its list item becomes a
+  /// spacer while it floats.
+  final ValueListenable<RackLift?> frontLift;
+
   /// True when the patch (back-panel) view is active.
   final bool isPatchView;
 
@@ -1753,6 +1813,7 @@ class _RackList extends StatelessWidget {
 
   const _RackList({
     required this.reorder,
+    required this.frontLift,
     required this.backSlotKeys,
     required this.scrollController,
     required this.isMobileLandscape,
@@ -1809,10 +1870,10 @@ class _RackList extends StatelessWidget {
             // folds into one row per module, or the held module fades in
             // place under RackReorderInPlace's overlay (see rack_reorder.dart
             // for why ReorderableListView is not used).
-            return ValueListenableBuilder<String?>(
-              valueListenable: reorder.held,
-              builder: (context, held, _) {
-                if (held != null && reorder.collapses) {
+            return ListenableBuilder(
+              listenable: Listenable.merge([reorder.held, frontLift]),
+              builder: (context, _) {
+                if (reorder.held.value != null && reorder.collapses) {
                   return RackReorderView(
                     controller: reorder,
                     plugins: rack.plugins,
@@ -1820,6 +1881,7 @@ class _RackList extends StatelessWidget {
                     onReorder: rack.reorderPlugins,
                   );
                 }
+                final lift = frontLift.value;
                 return ListView.builder(
                   controller: scrollController,
                   physics: interacting
@@ -1829,22 +1891,22 @@ class _RackList extends StatelessWidget {
                   itemCount: rack.plugins.length,
                   itemBuilder: (context, index) {
                     final plugin = rack.plugins[index];
+                    // The lifted module floats above the rack (the screen's
+                    // lift layer holds its panel); a spacer keeps its place.
+                    if (lift != null && lift.slotId == plugin.id) {
+                      return SizedBox(
+                        key: ValueKey(plugin.id),
+                        height: lift.height,
+                      );
+                    }
                     final slotKey =
                         slotKeys.putIfAbsent(plugin.id, () => GlobalKey());
                     return KeyedSubtree(
                       key: ValueKey(plugin.id),
-                      child: AnimatedOpacity(
-                        // The held module, folded to its header, turns
-                        // see-through: a copy of the header follows the
-                        // finger, this one marks where it came from.
-                        opacity:
-                            held == plugin.id ? 0.35 : 1.0,
-                        duration: const Duration(milliseconds: 120),
-                        child: RackSlotWidget(
-                          key: slotKey,
-                          plugin: plugin,
-                          pianoHeight: pianoHeight,
-                        ),
+                      child: RackSlotWidget(
+                        key: slotKey,
+                        plugin: plugin,
+                        pianoHeight: pianoHeight,
                       ),
                     );
                   },

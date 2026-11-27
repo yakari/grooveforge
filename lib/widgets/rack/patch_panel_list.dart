@@ -6,20 +6,6 @@ import 'slot_back_panel_widget.dart';
 
 // ─── Patch view panels ───────────────────────────────────────────────────────
 
-/// Where a lifted back panel sat when it was picked up, in scroll-content
-/// coordinates, and where the finger held it.
-class _Lift {
-  const _Lift({required this.slotId, required this.height, required this.grab});
-
-  final String slotId;
-
-  /// The panel's height, kept by a spacer in its old place.
-  final double height;
-
-  /// Distance from the panel's top to the finger.
-  final double grab;
-}
-
 /// The back panels of the patch view, in a non-lazy column: every jack stays
 /// mounted, so every cable can always be drawn.
 ///
@@ -64,25 +50,11 @@ class PatchPanelList extends StatefulWidget {
 }
 
 class PatchPanelListState extends State<PatchPanelList> {
-  _Lift? _lift;
+  RackLift? _lift;
 
   double get _scroll => widget.scrollController.hasClients
       ? widget.scrollController.offset
       : 0;
-
-  /// Measures the panel of [slotId] where it sits now, before it is lifted
-  /// (the layout read is the last frame's, still the column's).
-  _Lift? _measure(String slotId) {
-    final box = widget.backSlotKeys[slotId]?.currentContext?.findRenderObject()
-        as RenderBox?;
-    if (box == null || !box.hasSize) return null;
-    final top = widget.reorder.toLocal(box.localToGlobal(Offset.zero)).dy;
-    return _Lift(
-      slotId: slotId,
-      height: box.size.height,
-      grab: widget.reorder.pointerLocal.dy - top,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +69,8 @@ class PatchPanelListState extends State<PatchPanelList> {
           if (held == null) {
             _lift = null;
           } else if (_lift?.slotId != held) {
-            _lift = _measure(held);
+            _lift = RackLift.measure(
+                widget.reorder, held, widget.backSlotKeys[held]);
           }
           final lift = _lift;
           Widget? lifted;
@@ -128,8 +101,8 @@ class PatchPanelListState extends State<PatchPanelList> {
   }
 
   /// The lifted panel, placed under the finger on every move and every
-  /// scroll step, see-through and raised above the others.
-  Widget _buildLifted(_Lift lift, Widget panel) {
+  /// scroll step, above the others.
+  Widget _buildLifted(RackLift lift, Widget panel) {
     return ListenableBuilder(
       listenable:
           Listenable.merge([widget.reorder, widget.scrollController]),
@@ -139,20 +112,7 @@ class PatchPanelListState extends State<PatchPanelList> {
         top: widget.reorder.pointerLocal.dy + _scroll - lift.grab,
         child: child!,
       ),
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: 0.8,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(color: Colors.black54, blurRadius: 16),
-              ],
-            ),
-            child: panel,
-          ),
-        ),
-      ),
+      child: RackLiftedPanel(child: panel),
     );
   }
 }

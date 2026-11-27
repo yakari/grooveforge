@@ -16,7 +16,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Chaque module qu'on peut éteindre a son bouton marche/arrêt dans son en-tête ; effets et effets MIDI n'y consacrent plus une ligne.
 - Sur téléphone, l'en-tête d'un module affiche son nom en entier : le badge de canal n'affiche plus que le numéro, et réglages du clavier, CC et suppression passent dans un menu ⋮.
 - L'icône d'un module s'allume quand des notes jouent, à la place du point vert à côté.
-- Déplacer un module : maintenez sa poignée ; il se replie sur son en-tête et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement.
+- Déplacer un module : maintenez sa poignée ; il suit le doigt, transparent et bordé de violet, et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement.
 
 ### Corrigé
 - Glisser un module faisait défiler le rack aussitôt et le déposait loin du doigt ; la liste ne défile plus qu'au bord, d'autant plus vite qu'on s'en approche.

@@ -246,6 +246,83 @@ class _RackReorderHandleState extends State<RackReorderHandle> {
   }
 }
 
+// ─── Lifting a panel ─────────────────────────────────────────────────────────
+
+/// A module panel picked up by the finger: where it was held, and how tall
+/// it is, so a spacer can keep its place while it floats.
+class RackLift {
+  /// Describes the panel of [slotId], [height] tall, held [grab] below its
+  /// top edge.
+  const RackLift({
+    required this.slotId,
+    required this.height,
+    required this.grab,
+  });
+
+  /// The lifted module.
+  final String slotId;
+
+  /// The panel's height, kept by a spacer in its old place.
+  final double height;
+
+  /// Distance from the panel's top to the finger.
+  final double grab;
+
+  /// Measures the panel under [key] where it sits now, before it is lifted
+  /// (the layout read is the last frame's). Null when it is not laid out.
+  static RackLift? measure(
+    RackReorderController controller,
+    String slotId,
+    GlobalKey? key,
+  ) {
+    final box = key?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final top = controller.toLocal(box.localToGlobal(Offset.zero)).dy;
+    return RackLift(
+      slotId: slotId,
+      height: box.size.height,
+      grab: controller.pointerLocal.dy - top,
+    );
+  }
+}
+
+/// How a lifted panel looks while it follows the finger: see-through so the
+/// landing zone shows through it, raised, and outlined in the accent colour.
+/// Ignores the pointer: the drag is followed by the Listener above the rack.
+class RackLiftedPanel extends StatelessWidget {
+  /// Wraps [child], the lifted panel.
+  const RackLiftedPanel({super.key, required this.child});
+
+  /// The module panel itself, with its own key so it keeps its state.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Opacity(
+        opacity: 0.8,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(color: Colors.black54, blurRadius: 16),
+            ],
+          ),
+          position: DecorationPosition.background,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.deepPurpleAccent, width: 2),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Edge scrolling, shared by both looks ────────────────────────────────────
 
 /// Scrolls a list while the held finger sits in an edge band.

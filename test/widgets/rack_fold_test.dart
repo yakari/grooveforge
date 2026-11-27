@@ -199,17 +199,15 @@ void main() {
     });
   });
 
-  testWidgets('a held module folds while moved, and its saved fold is kept',
+  testWidgets('a held module keeps its whole panel (it is lifted, not folded)',
       (tester) async {
     await withXenSlot(tester, (rack) async {
       final gesture = await tester
           .startGesture(tester.getCenter(find.byType(RackReorderHandle)));
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
-      expect(find.byType(GFpaXenSlotUI), findsNothing,
-          reason: 'only the header travels, so the panel folds');
-      expect(rack.isCollapsed('slot-xen'), isFalse,
-          reason: 'a temporary fold, not saved with the project');
+      expect(find.byType(GFpaXenSlotUI), findsOneWidget);
+      expect(rack.isCollapsed('slot-xen'), isFalse);
 
       await gesture.up();
       await tester.pumpAndSettle();

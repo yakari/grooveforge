@@ -178,28 +178,15 @@ class RackSlotWidget extends StatelessWidget {
     );
   }
 
-  /// The panel below the header, or nothing when the module is folded or
-  /// being moved.
+  /// The panel below the header, or nothing when the module is folded.
   ///
   /// Folding unmounts the panel, exactly as scrolling a module off screen
   /// does in the lazy rack list, so it is safe for every module type: the
   /// sound, the routing and the module's state live outside the widget.
-  ///
-  /// A module that is being moved folds too, whatever its saved fold and the
-  /// "fold the rack while moving" preference: only its header travels under
-  /// the finger, so a full panel left in place would just stand in the way
-  /// of the drop zone. The handle sits in the header, which stays put, so
-  /// the finger keeps its grip while the modules below move up.
   Widget _buildFoldableBody(BuildContext context, int channelIndex) {
     final folded =
         context.select<RackState, bool>((r) => r.isCollapsed(plugin.id));
-    final reorder = RackReorderScope.maybeOf(context);
-    if (reorder == null) return _foldable(context, channelIndex, folded);
-    return ValueListenableBuilder<String?>(
-      valueListenable: reorder.held,
-      builder: (context, held, _) =>
-          _foldable(context, channelIndex, folded || held == plugin.id),
-    );
+    return _foldable(context, channelIndex, folded);
   }
 
   /// The panel, animated away when [collapsed].

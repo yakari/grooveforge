@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every module that can be switched off has its power button in its header; effects and MIDI FX no longer spend a row on it.
 - On phones a module's header shows its whole name: the channel badge shows just the number, and keyboard settings, CC and delete move into a ⋮ menu.
 - A module's icon lights up while notes play, in place of the green dot beside it.
-- Moving a module: hold its handle; it folds to its header and a purple zone shows where it will land. A preference folds the whole rack while you drag.
+- Moving a module: hold its handle; it follows your finger see-through and outlined in purple, and a purple zone shows where it will land. A preference folds the whole rack while you drag.
 
 ### Fixed
 - Dragging a module scrolled the rack at once and dropped it away from your finger; the list now scrolls only near the edges, faster the closer you get.
