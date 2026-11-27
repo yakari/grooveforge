@@ -17,6 +17,8 @@ import '../../models/vst3_plugin_instance.dart'; // Vst3PluginInstance, Vst3Plug
 import '../../services/audio_graph.dart';
 import '../../services/patch_drag_controller.dart';
 import 'gfpa_label.dart';
+import 'rack_reorder.dart';
+import 'rack_slot_icon.dart';
 
 /// The "back panel" view of a rack slot shown when the patch view is active.
 ///
@@ -236,6 +238,8 @@ class SlotBackPanelWidget extends StatelessWidget {
           children: [
             // ── Header: slot name + [FACE] button ──────────────────────────
             _BackPanelHeader(
+              slotId: plugin.id,
+              icon: rackSlotIconFor(plugin),
               displayName: gfpaSlotHeaderName(l10n, plugin),
               onFlipToFront: onFlipToFront,
               l10n: l10n,
@@ -379,11 +383,18 @@ class SlotBackPanelWidget extends StatelessWidget {
 // ── Header ────────────────────────────────────────────────────────────────────
 
 class _BackPanelHeader extends StatelessWidget {
+  /// The module this panel belongs to, moved by the handle.
+  final String slotId;
+
+  /// The module's icon, the same as on its front panel.
+  final IconData icon;
   final String displayName;
   final VoidCallback onFlipToFront;
   final AppLocalizations l10n;
 
   const _BackPanelHeader({
+    required this.slotId,
+    required this.icon,
     required this.displayName,
     required this.onFlipToFront,
     required this.l10n,
@@ -393,6 +404,12 @@ class _BackPanelHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
+        // A hold moves the module, as on the front. There is no tap: a back
+        // panel never folds, its jacks must stay on screen for the cables.
+        RackReorderHandle(slotId: slotId),
+        const SizedBox(width: 2),
+        Icon(icon, size: 16, color: Colors.deepPurpleAccent),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             displayName.toUpperCase(),

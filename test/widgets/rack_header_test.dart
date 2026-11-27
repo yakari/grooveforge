@@ -84,6 +84,8 @@ void main() {
       expect(find.byIcon(Icons.close), findsNothing,
           reason: 'delete moves into the menu');
       expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      expect(find.byIcon(Icons.power_settings_new), findsNothing,
+          reason: 'a keyboard has no on/off switch');
     });
   });
 

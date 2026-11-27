@@ -86,7 +86,6 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
       );
     }
 
-    final bypassed = widget.instance.state['__bypass'] == true;
     final l10n = AppLocalizations.of(context)!;
     final isAutotune = widget.instance.pluginId == kAutotunePluginId;
     final scalePatched = isAutotune && rack.hasPatchedScale(widget.instance.id);
@@ -94,12 +93,8 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Bypass toggle (CC assign is in the slot header bar) ──────────
-        _BypassHeader(
-          bypassed: bypassed,
-          l10n: l10n,
-          onToggleBypass: () => rack.toggleEffectBypass(widget.instance.id),
-        ),
+        // The on/off button lives in the slot header (RackSlotWidget), like
+        // every module's.
         if (rack.isSilentEffect(widget.instance.id))
           _SilentEffectNotice(message: l10n.gfpdSilentEffect),
         if (isAutotune) _buildAutotuneDisplay(context, scalePatched),
@@ -252,17 +247,10 @@ class _GFpaMidiFxDescriptorSlotUIState
       );
     }
 
-    final bypassed = widget.instance.state['__bypass'] == true;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Bypass toggle (CC assign is in the slot header bar) ──────────
-        _BypassHeader(
-          bypassed: bypassed,
-          l10n: l10n,
-          onToggleBypass: () => rack.toggleMidiFxBypass(widget.instance.id),
-        ),
+        // The on/off button lives in the slot header (RackSlotWidget).
         // ── Parameter controls ────────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -276,60 +264,6 @@ class _GFpaMidiFxDescriptorSlotUIState
           ),
         ),
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Bypass header widget
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// A compact row rendered at the top of every MIDI FX slot that provides:
-/// - An on/off power toggle (bypasses the plugin when off).
-/// - A CC-assign button that opens a dialog to capture a hardware CC number.
-///
-/// Both controls write to [GFpaPluginInstance.state] via [RackState] so the
-/// bypass state and CC assignment survive project saves.
-/// Compact bypass toggle row shown inside effect and MIDI FX slot bodies.
-///
-/// The CC assign button has been moved to the slot header bar in
-/// [RackSlotWidget] for a consistent UI across all module types.
-class _BypassHeader extends StatelessWidget {
-  const _BypassHeader({
-    required this.bypassed,
-    required this.l10n,
-    required this.onToggleBypass,
-  });
-
-  /// Whether the effect is currently bypassed (off).
-  final bool bypassed;
-  final AppLocalizations l10n;
-  final VoidCallback onToggleBypass;
-
-  @override
-  Widget build(BuildContext context) {
-    final activeColor = Theme.of(context).colorScheme.primary;
-    const inactiveColor = Colors.grey;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 4, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Tooltip(
-            message: l10n.midiFxBypass,
-            child: IconButton(
-              iconSize: 18,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.power_settings_new,
-                color: bypassed ? inactiveColor : activeColor,
-              ),
-              onPressed: onToggleBypass,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

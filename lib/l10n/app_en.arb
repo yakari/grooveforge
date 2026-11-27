@@ -418,6 +418,8 @@
   "rackRenameTitle": "Rename module",
   "rackRenameReset": "Default name",
   "@rackRenameReset": { "description": "Button in the rename dialog that brings back the module type's own name." },
+  "rackModuleOnOff": "On / Off",
+  "@rackModuleOnOff": { "description": "Tooltip of the power button in a rack module header." },
   "rackHandleSemantics": "Module handle: tap to fold or unfold, hold to move",
   "@rackHandleSemantics": { "description": "Screen-reader label of the handle at the top left of each rack module." },
   "rackRemovePluginConfirm": "Remove this plugin slot? All unsaved settings will be lost.",

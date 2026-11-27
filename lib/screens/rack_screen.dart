@@ -39,6 +39,8 @@ import '../widgets/rack/looper_slot_ui.dart';
 import '../widgets/rack/slot_back_panel_widget.dart';
 import '../widgets/rack_slot_widget.dart';
 import '../widgets/rack/rack_reorder.dart';
+import '../widgets/rack/rack_slot_icon.dart';
+import '../widgets/rack/patch_panel_list.dart';
 import '../widgets/audio_settings_bar.dart';
 import '../widgets/transport_bar.dart';
 import '../widgets/user_guide_modal.dart';
@@ -161,7 +163,10 @@ class _RackScreenState extends State<RackScreen> {
   /// The module drag in progress, if any; see [RackReorderView].
   late final RackReorderController _reorder = RackReorderController(
     areaKey: _patchAreaKey,
-    collapseWhileDragging: () => _engine.collapseRackWhileDragging.value,
+    // The patch view never folds: its jacks must stay mounted for the
+    // cables, so a drag there always happens at full size.
+    collapseWhileDragging: () =>
+        _engine.collapseRackWhileDragging.value && !_isPatchView.value,
   );
 
   /// The module being dragged in the folded look, kept after release so it
@@ -183,6 +188,10 @@ class _RackScreenState extends State<RackScreen> {
 
   // GlobalKeys per slot id, used by ensureVisible in auto-scroll.
   final Map<String, GlobalKey> _slotKeys = {};
+
+  // GlobalKeys per slot id for the back panels of the patch view, used to
+  // find where each one sits while a module is being moved there.
+  final Map<String, GlobalKey> _backSlotKeys = {};
 
   /// GlobalKeys per jack, keyed by "$slotId:${portId.name}".
   /// Shared between [SlotBackPanelWidget] and [PatchCableOverlay] so the
@@ -1632,33 +1641,12 @@ class _RackScreenState extends State<RackScreen> {
                                   isMobileLandscape: isMobileLandscape,
                                   slotKeys: _slotKeys,
                                   jackKeys: _jackKeys,
+                                  backSlotKeys: _backSlotKeys,
                                   reorder: _reorder,
                                   isPatchView: isPatch,
                                   onFlipToFront: () =>
                                       _isPatchView.value = false,
                                 ),
-                                // Full-size module drag: the landing zone
-                                // and the held module's name, over the rack.
-                                if (!isPatch)
-                                  Positioned.fill(
-                                    child: ValueListenableBuilder<String?>(
-                                      valueListenable: _reorder.held,
-                                      builder: (ctx2, held, _) {
-                                        if (held == null ||
-                                            _reorder.collapses) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return RackReorderInPlace(
-                                          controller: _reorder,
-                                          scrollController: _scrollController,
-                                          plugins: _rackState.plugins,
-                                          slotKeys: _slotKeys,
-                                          iconFor: rackSlotIconFor,
-                                          onReorder: _rackState.reorderPlugins,
-                                        );
-                                      },
-                                    ),
-                                  ),
                                 // Cable overlays — only active in patch view
                                 // so they never intercept front-panel touches
                                 // (virtual piano keys, scroll, etc.).
@@ -1670,6 +1658,7 @@ class _RackScreenState extends State<RackScreen> {
                                       rack: rack,
                                       jackKeys: _jackKeys,
                                       scrollController: _scrollController,
+                                      moduleDrag: _reorder,
                                     ),
                                   ),
                                   // Always in tree (not conditional on isDragging)
@@ -1682,6 +1671,33 @@ class _RackScreenState extends State<RackScreen> {
                                     jackKeys: _jackKeys,
                                   ),
                                 ],
+                                // Full-size module drag: the landing zone
+                                // and the held module's name, over the rack
+                                // and its cables, in both views.
+                                  Positioned.fill(
+                                    child: ValueListenableBuilder<String?>(
+                                      valueListenable: _reorder.held,
+                                      builder: (ctx2, held, _) {
+                                        if (held == null ||
+                                            _reorder.collapses) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return RackReorderInPlace(
+                                          controller: _reorder,
+                                          scrollController: _scrollController,
+                                          plugins: _rackState.plugins,
+                                          slotKeys: isPatch
+                                              ? _backSlotKeys
+                                              : _slotKeys,
+                                          // In the patch view the panel
+                                          // itself follows the finger.
+                                          showFloatingRow: !isPatch,
+                                          iconFor: rackSlotIconFor,
+                                          onReorder: _rackState.reorderPlugins,
+                                        );
+                                      },
+                                    ),
+                                  ),
                               ],
                             ),
                             ),
@@ -1722,6 +1738,9 @@ class _RackList extends StatelessWidget {
   /// Jack GlobalKeys shared with [PatchCableOverlay] for cable position lookup.
   final Map<String, GlobalKey> jackKeys;
 
+  /// Keys of the back panels, for moving modules in the patch view.
+  final Map<String, GlobalKey> backSlotKeys;
+
   /// True when the patch (back-panel) view is active.
   final bool isPatchView;
 
@@ -1734,6 +1753,7 @@ class _RackList extends StatelessWidget {
 
   const _RackList({
     required this.reorder,
+    required this.backSlotKeys,
     required this.scrollController,
     required this.isMobileLandscape,
     required this.slotKeys,
@@ -1775,19 +1795,13 @@ class _RackList extends StatelessWidget {
             // mounted at all times, so all jack keys stay valid regardless of
             // scroll position.
             if (isPatchView) {
-              return SingleChildScrollView(
-                controller: scrollController,
-                padding: const EdgeInsets.only(bottom: 88),
-                child: Column(
-                  children: rack.plugins
-                      .map((plugin) => SlotBackPanelWidget(
-                            key: ValueKey('back:${plugin.id}'),
-                            plugin: plugin,
-                            jackKeys: jackKeys,
-                            onFlipToFront: onFlipToFront,
-                          ))
-                      .toList(),
-                ),
+              return PatchPanelList(
+                plugins: rack.plugins,
+                scrollController: scrollController,
+                reorder: reorder,
+                backSlotKeys: backSlotKeys,
+                jackKeys: jackKeys,
+                onFlipToFront: onFlipToFront,
               );
             }
 

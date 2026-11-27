@@ -34,12 +34,17 @@ class PatchCableOverlay extends StatefulWidget {
   /// a drag is active).
   final ScrollController? scrollController;
 
+  /// Also redraws the cables when this notifies: the rack's module drag,
+  /// during which a back panel and its jacks move with the finger.
+  final Listenable? moduleDrag;
+
   const PatchCableOverlay({
     super.key,
     required this.graph,
     required this.rack,
     required this.jackKeys,
     this.scrollController,
+    this.moduleDrag,
   });
 
   @override
@@ -74,7 +79,8 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
               jackKeys: widget.jackKeys,
               overlayBoxGetter: _getOverlayBox,
               onMidpointsComputed: _onMidpointsComputed,
-              repaint: widget.scrollController,
+              repaint: Listenable.merge(
+                  [widget.scrollController, widget.moduleDrag]),
             ),
             child: const SizedBox.expand(),
           ),

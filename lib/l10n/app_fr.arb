@@ -342,6 +342,7 @@
   "rackRenameModule": "Renommer",
   "rackRenameTitle": "Renommer le module",
   "rackRenameReset": "Nom par défaut",
+  "rackModuleOnOff": "Marche / arrêt",
   "rackHandleSemantics": "Poignée du module : touchez pour replier ou déplier, maintenez pour déplacer",
   "rackRemovePluginConfirm": "Supprimer ce slot ? Les réglages non sauvegardés seront perdus.",
   "rackRemove": "Supprimer",

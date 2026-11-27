@@ -1472,6 +1472,12 @@ abstract class AppLocalizations {
   /// **'Default name'**
   String get rackRenameReset;
 
+  /// Tooltip of the power button in a rack module header.
+  ///
+  /// In en, this message translates to:
+  /// **'On / Off'**
+  String get rackModuleOnOff;
+
   /// Screen-reader label of the handle at the top left of each rack module.
   ///
   /// In en, this message translates to:

@@ -603,7 +603,12 @@ class RackReorderInPlace extends StatefulWidget {
     required this.slotKeys,
     required this.iconFor,
     required this.onReorder,
+    this.showFloatingRow = true,
   });
+
+  /// Whether a copy of the held module's header follows the finger. Off
+  /// when the held panel itself follows it (the patch view).
+  final bool showFloatingRow;
 
   /// The drag in progress.
   final RackReorderController controller;
@@ -698,12 +703,15 @@ class _RackReorderInPlaceState extends State<RackReorderInPlace>
   }
 
   /// Finds the boundary nearest the finger: above the first built panel
-  /// whose middle lies below the finger, or below the last one.
+  /// whose middle lies below the finger, or below the last one. The held
+  /// module's own panel is skipped: it is folded or follows the finger, and
+  /// either way its two edges both mean "stay put".
   void _updateTarget() {
     final y = widget.controller.pointerLocal.dy;
     int? insertion;
     double? boundary;
     for (var i = 0; i < widget.plugins.length; i++) {
+      if (i == _fromIndex) continue;
       final rect = _slotRect(i);
       if (rect == null) continue;
       if (y < rect.center.dy) {
@@ -746,7 +754,8 @@ class _RackReorderInPlaceState extends State<RackReorderInPlace>
             height: RackReorderInPlace.zoneHeight,
             child: const _GapRow(),
           ),
-        Positioned(
+        if (widget.showFloatingRow)
+          Positioned(
           left: 8,
           right: 8,
           top: finger.dy - RackReorderView.rowHeight / 2,

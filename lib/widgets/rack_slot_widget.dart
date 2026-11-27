@@ -32,6 +32,7 @@ import 'rack/gfpa_descriptor_slot_ui.dart';
 import 'rack/gfpa_jam_mode_slot_ui.dart';
 import 'rack/gfpa_label.dart';
 import 'rack/rack_reorder.dart';
+import 'rack/rack_slot_icon.dart';
 import 'rack/gfpa_xen_slot_ui.dart';
 import 'rack/gfpa_stylophone_slot_ui.dart';
 import 'rack/gfpa_theremin_slot_ui.dart';
@@ -397,6 +398,8 @@ class _SlotHeader extends StatelessWidget {
         context.select<RackState, bool>((r) => r.isCollapsed(plugin.id));
     // Rebuild on a rename even where nothing above rebuilds this header.
     context.select<RackState, String?>((_) => plugin.customName);
+    // On, off, or null for a module without an on/off switch.
+    final on = context.select<RackState, bool?>((r) => r.isModuleOn(plugin.id));
     void toggleFold() =>
         rack.setCollapsed(plugin.id, collapsed: !collapsed);
 
@@ -427,16 +430,32 @@ class _SlotHeader extends StatelessWidget {
                   cursor: SystemMouseCursors.text,
                   child: Text(
                     gfpaSlotHeaderName(l10n, plugin),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
-                      color: Colors.white70,
+                      // A switched-off module's name dims with its button.
+                      color: on == false ? Colors.white30 : Colors.white70,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
             ),
+
+            // ── On/off, for the modules that have one. Kept out of the ⋮
+            // menu on phones: it is played live, like a footswitch.
+            if (on != null)
+              IconButton(
+                icon: Icon(
+                  Icons.power_settings_new,
+                  size: 18,
+                  color: on ? Colors.greenAccent : Colors.white30,
+                ),
+                tooltip: l10n.rackModuleOnOff,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints: const BoxConstraints(),
+                onPressed: () => rack.toggleModuleOn(plugin.id),
+              ),
 
             // ── MIDI channel badge — hidden for MIDI FX / effect GFPA slots
             if (plugin.midiChannel > 0) ...[
@@ -1298,53 +1317,6 @@ class _PianoBody extends StatelessWidget {
   }
 }
 
-/// The icon a module shows in its header, also used by its row in the
-/// collapsed rack while modules are being reordered.
-IconData rackSlotIconFor(PluginInstance p) {
-  if (p is DrumGeneratorPluginInstance) return Icons.album;
-  if (p is GrooveForgeKeyboardPlugin) {
-    return p.soundfontPath == kMidiControllerOnlySoundfont
-        ? Icons.piano_outlined
-        : Icons.piano;
-  }
-  if (p is LooperPluginInstance) return Icons.loop;
-  if (p is LiveInputSourcePluginInstance) return Icons.mic;
-  if (p is Vst3PluginInstance) {
-    // Effect and analyzer plugins use a wand icon to distinguish them from
-    // instrument slots (generic extension icon).
-    switch (p.pluginType) {
-      case Vst3PluginType.effect:
-      case Vst3PluginType.analyzer:
-        return Icons.auto_fix_high;
-      case Vst3PluginType.instrument:
-        return Icons.extension;
-    }
-  }
-  if (p is GFpaPluginInstance) {
-    switch (p.pluginId) {
-      case 'com.grooveforge.keyboard': return Icons.piano;
-      case 'com.grooveforge.vocoder': return Icons.mic;
-      case 'com.grooveforge.jammode': return Icons.link;
-      case 'com.grooveforge.xen': return Icons.travel_explore;
-      case 'com.grooveforge.stylophone': return Icons.linear_scale;
-      case 'com.grooveforge.theremin': return Icons.sensors;
-      case 'com.grooveforge.reverb': return Icons.blur_on;
-      case 'com.grooveforge.delay': return Icons.repeat;
-      case 'com.grooveforge.wah': return Icons.graphic_eq;
-      case 'com.grooveforge.eq': return Icons.equalizer;
-      case 'com.grooveforge.compressor': return Icons.compress;
-      case 'com.grooveforge.chorus': return Icons.waves;
-      case 'com.grooveforge.autotune': return Icons.record_voice_over;
-      case 'com.grooveforge.amp': return Icons.speaker;
-      case kRiffPluginId: return Icons.electric_bolt;
-    }
-    // Generic icon for any other descriptor-backed plugin.
-    if (GFPluginRegistry.instance.findById(p.pluginId) is GFDescriptorPlugin) {
-      return Icons.tune;
-    }
-  }
-  return Icons.extension;
-}
 
 /// Asks for a new name for [plugin]. Clearing the field, or "Default name",
 /// brings back the module type's own name.

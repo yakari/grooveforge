@@ -187,6 +187,18 @@ void main() {
     });
   });
 
+  testWidgets('the header power button switches Xen on and off',
+      (tester) async {
+    await withXenSlot(tester, (rack) async {
+      final power = find.byIcon(Icons.power_settings_new);
+      expect(power, findsOneWidget);
+      final before = rack.isModuleOn('slot-xen');
+      await tester.tap(power);
+      await tester.pumpAndSettle();
+      expect(rack.isModuleOn('slot-xen'), isNot(before));
+    });
+  });
+
   testWidgets('a held module folds while moved, and its saved fold is kept',
       (tester) async {
     await withXenSlot(tester, (rack) async {

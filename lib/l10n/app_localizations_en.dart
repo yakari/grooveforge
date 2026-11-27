@@ -790,6 +790,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rackRenameReset => 'Default name';
 
   @override
+  String get rackModuleOnOff => 'On / Off';
+
+  @override
   String get rackHandleSemantics =>
       'Module handle: tap to fold or unfold, hold to move';
 

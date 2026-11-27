@@ -1639,6 +1639,57 @@ class RackState extends ChangeNotifier {
     markDirty();
   }
 
+  // ─── Module on/off ────────────────────────────────────────────────────────
+
+  /// Whether the module [slotId] is on, or null when it has no on/off switch.
+  ///
+  /// The one place that knows how each kind of module stores it: Jam Mode
+  /// and Xen have their own `enabled` flag, descriptor effects and MIDI FX
+  /// (Riff included, where "off" means muted) use `__bypass`. The header's
+  /// power button and a CC mapped to "bypass" both go through here, so they
+  /// always agree with the module's own panel.
+  bool? isModuleOn(String slotId) {
+    final slot = _findGfpaById(slotId);
+    if (slot == null) return null;
+    switch (slot.pluginId) {
+      case 'com.grooveforge.jammode':
+        return slot.state['enabled'] != false;
+      case 'com.grooveforge.xen':
+        return isXenActive(slotId);
+    }
+    final registered = GFPluginRegistry.instance.findById(slot.pluginId);
+    if (registered is! GFAbstractDescriptorPlugin) return null;
+    return slot.state['__bypass'] != true;
+  }
+
+  /// Switches the module [slotId] on or off, with a toast saying which.
+  /// Does nothing for a module without an on/off switch.
+  void toggleModuleOn(String slotId) {
+    final on = isModuleOn(slotId);
+    final slot = _findGfpaById(slotId);
+    if (on == null || slot == null) return;
+    switch (slot.pluginId) {
+      case 'com.grooveforge.jammode':
+        setJamModeEnabled(slotId, enabled: !on);
+      case 'com.grooveforge.xen':
+        // Also clears a `__bypass` left by an older CC, and re-syncs the
+        // scale locks so the keyboard stops (or starts) snapping at once.
+        setXenEnabled(slotId, enabled: !on);
+      default:
+        final registered = GFPluginRegistry.instance.findById(slot.pluginId);
+        if (registered is GFMidiDescriptorPlugin) {
+          toggleMidiFxBypass(slotId);
+        } else {
+          toggleEffectBypass(slotId);
+        }
+        notifyListeners();
+        return;
+    }
+    _engine.toastNotifier.value =
+        SlotBypassToast(slotName: slot.shownName, bypassed: on);
+    notifyListeners();
+  }
+
   /// Sets the bypass state of the audio effect slot identified by [slotId].
   ///
   /// Unlike [toggleEffectBypass], this sets a specific value rather than toggling.
@@ -1949,16 +2000,10 @@ class RackState extends ChangeNotifier {
 
   /// Toggles bypass on the given slot — works for both audio effects and MIDI FX.
   void _handleBypassCcToggle(String slotId) {
-    final slot = _findGfpaById(slotId);
-    if (slot == null) return;
-    // Use the appropriate method based on whether this is an audio effect
-    // (has a native DSP handle) or a MIDI FX.
-    final isMidiFx = _midiFxInstances.containsKey(slotId);
-    if (isMidiFx) {
-      toggleMidiFxBypass(slotId);
-    } else {
-      toggleEffectBypass(slotId);
-    }
+    // Through the same switch as the header's power button. Jam Mode and
+    // Xen used to land in the audio-effect path here, which wrote a flag Jam
+    // never reads and skipped Xen's scale-lock sync.
+    toggleModuleOn(slotId);
   }
 
   /// Handles CC for GF Keyboard slot-addressed params.

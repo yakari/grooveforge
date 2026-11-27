@@ -792,6 +792,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackRenameReset => 'Nom par défaut';
 
   @override
+  String get rackModuleOnOff => 'Marche / arrêt';
+
+  @override
   String get rackHandleSemantics =>
       'Poignée du module : touchez pour replier ou déplier, maintenez pour déplacer';
 
