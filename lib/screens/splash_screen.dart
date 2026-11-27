@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
     // ── Eager slot initialisation ───────────────────────────────────────
     //
-    // The rack is a lazy ReorderableListView.builder — off-screen slot
+    // The rack is a lazy ListView.builder — off-screen slot
     // widgets never mount, so any audio-critical work that used to live in
     // `initState()` (session registration, native resource allocation, DSP
     // wiring) would be silently skipped until the user scrolled to the slot.

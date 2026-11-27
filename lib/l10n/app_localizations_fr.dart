@@ -740,6 +740,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Défiler automatiquement la liste lors de la réception MIDI';
 
   @override
+  String get prefsCollapseRackOnDragTitle =>
+      'Replier le rack pendant un déplacement';
+
+  @override
+  String get prefsCollapseRackOnDragSubtitle =>
+      'Une ligne par module tant que vous en tenez un, pour voir tout le rack d\'un coup';
+
+  @override
   String get rackTitle => 'Rack';
 
   @override
@@ -773,6 +781,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get rackRemovePlugin => 'Supprimer le plugin';
+
+  @override
+  String get rackHandleSemantics =>
+      'Poignée du module : touchez pour replier ou déplier, maintenez pour déplacer';
 
   @override
   String get rackRemovePluginConfirm =>
@@ -4381,7 +4393,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Tout ce que le bouton + en bas du rack peut ajouter. Glissez la poignée à gauche d\'un module pour le déplacer.';
+      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer).';
 
   @override
   String get guideVocoderNote =>

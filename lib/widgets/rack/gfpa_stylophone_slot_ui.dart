@@ -59,7 +59,7 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI> {
   //
   // Native-oscillator start/stop is owned by [NativeInstrumentController] and
   // keyed to the slot's presence in the rack — NOT to this widget's mount
-  // status. The rack is a lazy [ReorderableListView.builder], so if we did
+  // status. The rack is a lazy [ListView.builder], so if we did
   // `styloStart()` in `initState` / `styloStop()` in `dispose`, scrolling the
   // slot off-screen would silence the instrument entirely. See
   // [RackState.addPlugin] / [RackState.removePlugin] for the real wiring.

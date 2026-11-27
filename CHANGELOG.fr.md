@@ -5,6 +5,17 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Ajouté
+- Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet.
+
+### Modifié
+- Déplacer un module : maintenez sa poignée ; il se replie sur son en-tête et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement.
+
+### Corrigé
+- Glisser un module faisait défiler le rack aussitôt et le déposait loin du doigt ; la liste ne défile plus qu'au bord, d'autant plus vite qu'on s'en approche.
+
 ## [3.6.1] - 2026-11-26
 
 ### Corrigé

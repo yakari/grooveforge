@@ -164,7 +164,7 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
     // Native oscillator bring-up + Android AAudio bus registration are owned
     // by [NativeInstrumentController], keyed to the slot's presence in the
     // rack — not this widget's mount status. The rack is a lazy
-    // [ReorderableListView.builder], so tying the native synth to the widget
+    // [ListView.builder], so tying the native synth to the widget
     // would silence the theremin whenever the slot scrolled off-screen. See
     // [RackState.addPlugin] / [RackState.removePlugin] for the real wiring.
     //
@@ -696,7 +696,7 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
                       // engine.updateGestureState(true), which flips the
                       // rack list to NeverScrollableScrollPhysics — the same
                       // mechanism used by VirtualPiano.  This reliably
-                      // prevents the parent ReorderableListView from
+                      // prevents the parent rack list from
                       // scrolling on Android while the pad is active.
                       return Listener(
                         onPointerDown: (e) {

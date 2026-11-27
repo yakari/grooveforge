@@ -14,7 +14,7 @@ import 'live_input_feedback_guard.dart';
 ///
 /// ## Why this exists
 ///
-/// The rack is a lazy [ReorderableListView.builder] — off-screen slot widgets
+/// The rack is a lazy [ListView.builder] — off-screen slot widgets
 /// never mount. Previously, each widget's `initState` called
 /// [AudioInputFFI.styloStart] / [AudioInputFFI.thereminStart], and its
 /// `dispose` called the matching `*Stop`. This tied native-synth lifetime to

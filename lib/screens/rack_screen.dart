@@ -38,6 +38,7 @@ import '../widgets/rack/gfpa_jam_mode_slot_ui.dart';
 import '../widgets/rack/looper_slot_ui.dart';
 import '../widgets/rack/slot_back_panel_widget.dart';
 import '../widgets/rack_slot_widget.dart';
+import '../widgets/rack/rack_reorder.dart';
 import '../widgets/audio_settings_bar.dart';
 import '../widgets/transport_bar.dart';
 import '../widgets/user_guide_modal.dart';
@@ -157,6 +158,20 @@ class _RackScreenState extends State<RackScreen> {
   /// into the patch-area's local coordinate space for edge detection.
   final GlobalKey _patchAreaKey = GlobalKey();
 
+  /// The module drag in progress, if any; see [RackReorderView].
+  late final RackReorderController _reorder = RackReorderController(
+    areaKey: _patchAreaKey,
+    collapseWhileDragging: () => _engine.collapseRackWhileDragging.value,
+  );
+
+  /// The module being dragged in the folded look, kept after release so it
+  /// can be scrolled into view once the full rack is back.
+  String? _reorderedId;
+
+  /// The full rack's scroll offset when a folded drag began, restored on
+  /// release so the rack does not jump back to its top.
+  double _offsetBeforeReorder = 0;
+
   /// Controls whether the rack shows front panels (default) or back panels
   /// (patch view) for cable routing.
   late final ValueNotifier<bool> _isPatchView =
@@ -177,6 +192,8 @@ class _RackScreenState extends State<RackScreen> {
   @override
   void initState() {
     super.initState();
+    // Only the start and end of a module drag matter here, not every move.
+    _reorder.held.addListener(_onReorderChanged);
     debugPrint('RackScreen: initState START');
 
     // ── Cache service references once ────────────────────────────────────────
@@ -441,6 +458,7 @@ class _RackScreenState extends State<RackScreen> {
     _swapDebounce?.cancel();
     _autoScrollTimer?.cancel();
     _midiScrollDebounce?.cancel();
+    _reorder.dispose();
     _scrollController.dispose();
     // Only if this screen made it: a notifier handed down by the shell
     // outlives the screen.
@@ -1094,6 +1112,74 @@ class _RackScreenState extends State<RackScreen> {
   /// Called when the pointer is released during a cable drag.
   ///
   /// Iterates all registered jack keys — which are keyed by the string
+  // ─── Module reorder ─────────────────────────────────────────────────────────
+
+  /// In the folded look, saves the rack's scroll position when a module is
+  /// grabbed, and brings the moved module into view once the full rack is
+  /// back.
+  void _onReorderChanged() {
+    if (_reorder.isActive) {
+      // At full size the rack stays mounted and the module lands under the
+      // finger: nothing to restore.
+      if (!_reorder.collapses) return;
+      _reorderedId = _reorder.draggedId;
+      if (_scrollController.hasClients) {
+        _offsetBeforeReorder = _scrollController.offset;
+      }
+      return;
+    }
+    final movedId = _reorderedId;
+    _reorderedId = null;
+    if (movedId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      _scrollController.jumpTo(_offsetBeforeReorder
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
+      _revealSlot(movedId, attemptsLeft: 12);
+    });
+  }
+
+  /// Scrolls until the module [slotId] is on screen.
+  ///
+  /// The rack builds only the modules near the viewport and their heights
+  /// vary, so the moved module's offset cannot be computed. Instead this
+  /// jumps most of a screen towards it, one frame at a time, until it is
+  /// built, then eases it into view.
+  void _revealSlot(String slotId, {required int attemptsLeft}) {
+    if (!mounted || !_scrollController.hasClients) return;
+    final slotContext = _slotKeys[slotId]?.currentContext;
+    if (slotContext != null) {
+      Scrollable.ensureVisible(
+        slotContext,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+        alignment: 0.1,
+      );
+      return;
+    }
+    if (attemptsLeft == 0) return;
+    final target = _rackState.plugins.indexWhere((p) => p.id == slotId);
+    if (target < 0) return;
+    final down = target > _lastBuiltSlotIndex();
+    final position = _scrollController.position;
+    final step = position.viewportDimension * 0.8;
+    _scrollController.jumpTo((position.pixels + (down ? step : -step))
+        .clamp(position.minScrollExtent, position.maxScrollExtent));
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _revealSlot(slotId, attemptsLeft: attemptsLeft - 1));
+  }
+
+  /// Index of the last module the lazy rack currently has built, or -1.
+  int _lastBuiltSlotIndex() {
+    final plugins = _rackState.plugins;
+    for (var i = plugins.length - 1; i >= 0; i--) {
+      if (_slotKeys[plugins[i].id]?.currentContext != null) return i;
+    }
+    return -1;
+  }
+
   // ─── Auto-scroll during cable drag ─────────────────────────────────────────
 
   /// Detects whether the pointer is inside the edge-scroll threshold and starts
@@ -1521,6 +1607,9 @@ class _RackScreenState extends State<RackScreen> {
                           builder: (ctx, isPatch, _) => Listener(
                             // Track pointer during cable drags.
                             onPointerMove: (e) {
+                              // A module drag outlives the handle that
+                              // started it, so the pointer is followed here.
+                              _reorder.move(e);
                               if (isPatch) {
                                 ctx
                                     .read<PatchDragController>()
@@ -1529,8 +1618,12 @@ class _RackScreenState extends State<RackScreen> {
                               }
                             },
                             onPointerUp: (e) {
+                              _reorder.release(e);
                               if (isPatch) _handleDragEnd(e.position);
                             },
+                            onPointerCancel: _reorder.cancel,
+                            child: RackReorderScope(
+                            controller: _reorder,
                             child: Stack(
                               key: _patchAreaKey,
                               children: [
@@ -1539,10 +1632,33 @@ class _RackScreenState extends State<RackScreen> {
                                   isMobileLandscape: isMobileLandscape,
                                   slotKeys: _slotKeys,
                                   jackKeys: _jackKeys,
+                                  reorder: _reorder,
                                   isPatchView: isPatch,
                                   onFlipToFront: () =>
                                       _isPatchView.value = false,
                                 ),
+                                // Full-size module drag: the landing zone
+                                // and the held module's name, over the rack.
+                                if (!isPatch)
+                                  Positioned.fill(
+                                    child: ValueListenableBuilder<String?>(
+                                      valueListenable: _reorder.held,
+                                      builder: (ctx2, held, _) {
+                                        if (held == null ||
+                                            _reorder.collapses) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return RackReorderInPlace(
+                                          controller: _reorder,
+                                          scrollController: _scrollController,
+                                          plugins: _rackState.plugins,
+                                          slotKeys: _slotKeys,
+                                          iconFor: rackSlotIconFor,
+                                          onReorder: _rackState.reorderPlugins,
+                                        );
+                                      },
+                                    ),
+                                  ),
                                 // Cable overlays — only active in patch view
                                 // so they never intercept front-panel touches
                                 // (virtual piano keys, scroll, etc.).
@@ -1567,6 +1683,7 @@ class _RackScreenState extends State<RackScreen> {
                                   ),
                                 ],
                               ],
+                            ),
                             ),
                           ),
                         ),
@@ -1611,7 +1728,12 @@ class _RackList extends StatelessWidget {
   /// Called when the user taps [FRONT] on a back panel to flip back.
   final VoidCallback onFlipToFront;
 
+  /// The module drag in progress; while one is, the front view collapses
+  /// into [RackReorderView].
+  final RackReorderController reorder;
+
   const _RackList({
+    required this.reorder,
     required this.scrollController,
     required this.isMobileLandscape,
     required this.slotKeys,
@@ -1669,35 +1791,49 @@ class _RackList extends StatelessWidget {
               );
             }
 
-            // Front-panel view: reorderable list with custom drag handles
-            // (defined inside RackSlotWidget — buildDefaultDragHandles: false).
-            return ReorderableListView.builder(
-              scrollController: scrollController,
-              buildDefaultDragHandles: false,
-              physics: interacting
-                  ? const NeverScrollableScrollPhysics()
-                  : const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 88),
-              itemCount: rack.plugins.length,
-              // ignore: deprecated_member_use
-              onReorder: rack.reorderPlugins,
-              proxyDecorator: (child, index, animation) => Material(
-                elevation: 8,
-                borderRadius: BorderRadius.circular(16),
-                color: Colors.transparent,
-                child: child,
-              ),
-              itemBuilder: (context, index) {
-                final plugin = rack.plugins[index];
-                final slotKey =
-                    slotKeys.putIfAbsent(plugin.id, () => GlobalKey());
-                return KeyedSubtree(
-                  key: ValueKey(plugin.id),
-                  child: RackSlotWidget(
-                    key: slotKey,
-                    plugin: plugin,
-                    pianoHeight: pianoHeight,
-                  ),
+            // Front-panel view. While a module is held, either the rack
+            // folds into one row per module, or the held module fades in
+            // place under RackReorderInPlace's overlay (see rack_reorder.dart
+            // for why ReorderableListView is not used).
+            return ValueListenableBuilder<String?>(
+              valueListenable: reorder.held,
+              builder: (context, held, _) {
+                if (held != null && reorder.collapses) {
+                  return RackReorderView(
+                    controller: reorder,
+                    plugins: rack.plugins,
+                    iconFor: rackSlotIconFor,
+                    onReorder: rack.reorderPlugins,
+                  );
+                }
+                return ListView.builder(
+                  controller: scrollController,
+                  physics: interacting
+                      ? const NeverScrollableScrollPhysics()
+                      : const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 88),
+                  itemCount: rack.plugins.length,
+                  itemBuilder: (context, index) {
+                    final plugin = rack.plugins[index];
+                    final slotKey =
+                        slotKeys.putIfAbsent(plugin.id, () => GlobalKey());
+                    return KeyedSubtree(
+                      key: ValueKey(plugin.id),
+                      child: AnimatedOpacity(
+                        // The held module, folded to its header, turns
+                        // see-through: a copy of the header follows the
+                        // finger, this one marks where it came from.
+                        opacity:
+                            held == plugin.id ? 0.35 : 1.0,
+                        duration: const Duration(milliseconds: 120),
+                        child: RackSlotWidget(
+                          key: slotKey,
+                          plugin: plugin,
+                          pianoHeight: pianoHeight,
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             );

@@ -738,6 +738,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Automatically scroll the list when MIDI is received';
 
   @override
+  String get prefsCollapseRackOnDragTitle =>
+      'Fold the rack while moving a module';
+
+  @override
+  String get prefsCollapseRackOnDragSubtitle =>
+      'One row per module while you hold one, so the whole rack fits on screen';
+
+  @override
   String get rackTitle => 'Rack';
 
   @override
@@ -771,6 +779,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rackRemovePlugin => 'Remove Plugin';
+
+  @override
+  String get rackHandleSemantics =>
+      'Module handle: tap to fold or unfold, hold to move';
 
   @override
   String get rackRemovePluginConfirm =>
@@ -4357,7 +4369,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Everything the + button at the bottom of the rack can add. Drag the handle on the left of a module to move it.';
+      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing).';
 
   @override
   String get guideVocoderNote =>

@@ -52,6 +52,15 @@ class RackState extends ChangeNotifier {
 
   final List<PluginInstance> _plugins = [];
 
+  /// Ids of the modules folded down to their header. Purely visual: a folded
+  /// module keeps playing and processing. Saved with the project as a
+  /// `collapsed` key in each module's JSON, which every module's own
+  /// `fromJson` ignores, so older projects load unchanged.
+  final Set<String> _collapsed = {};
+
+  /// JSON key that marks a folded module in a saved project.
+  static const String collapsedJsonKey = 'collapsed';
+
   /// Initialized [GFMidiDescriptorPlugin] instances keyed by rack slot ID.
   ///
   /// Populated by [GFpaDescriptorSlotUI] via [registerMidiFxPlugin] when a
@@ -64,7 +73,7 @@ class RackState extends ChangeNotifier {
   /// effects** (reverb, delay, EQ, compressor, chorus, wah, …), keyed by rack
   /// slot ID.
   ///
-  /// The rack is a lazy [ReorderableListView.builder] — off-screen slot
+  /// The rack is a lazy [ListView.builder] — off-screen slot
   /// widgets never mount, so any audio-critical work done in their
   /// `initState` (creating the Dart plugin, initialising the native DSP,
   /// syncing saved parameters) would silently skip. We therefore own the
@@ -376,9 +385,13 @@ class RackState extends ChangeNotifier {
     }
 
     _plugins.clear();
+    _collapsed.clear();
     for (final entry in pluginsJson) {
       try {
-        _plugins.add(PluginInstance.fromJson(entry as Map<String, dynamic>));
+        final json = entry as Map<String, dynamic>;
+        final plugin = PluginInstance.fromJson(json);
+        _plugins.add(plugin);
+        if (json[collapsedJsonKey] == true) _collapsed.add(plugin.id);
       } catch (e) {
         debugPrint('RackState: skipping unknown plugin entry — $e');
       }
@@ -500,6 +513,7 @@ class RackState extends ChangeNotifier {
   /// are untouched: this only runs for a new one.
   void initDefaults() {
     _plugins.clear();
+    _collapsed.clear();
 
     // Use the first loaded soundfont as the default for new keyboards.
     // Reading from _engine.channels[] is unreliable — the channel state may
@@ -614,6 +628,7 @@ class RackState extends ChangeNotifier {
   }
 
   void removePlugin(String id) {
+    _collapsed.remove(id);
     // Dispose and remove any eagerly-initialised MIDI FX plugin for this slot.
     _midiFxInstances.remove(id)?.dispose();
     // Same for eagerly-initialised audio-effect plugins (also unregisters
@@ -670,8 +685,8 @@ class RackState extends ChangeNotifier {
     _notifyChanged();
   }
 
-  /// Called by [ReorderableListView] — adjusts the index per Flutter's
-  /// convention where the new index accounts for the removal of the old item.
+  /// Called by the rack reorder view, in [ReorderableListView]'s
+  /// convention: the new index still counts the item in its old place.
   void reorderPlugins(int oldIndex, int newIndex) {
     if (oldIndex < newIndex) newIndex--;
     final item = _plugins.removeAt(oldIndex);
@@ -1358,8 +1373,30 @@ class RackState extends ChangeNotifier {
 
   // ─── Serialisation ────────────────────────────────────────────────────────
 
-  List<Map<String, dynamic>> toJson() =>
-      _plugins.map((p) => p.toJson()).toList();
+  List<Map<String, dynamic>> toJson() => _plugins.map(_pluginJson).toList();
+
+  /// A module's JSON, with the rack's own [collapsedJsonKey] added when the
+  /// module is folded.
+  Map<String, dynamic> _pluginJson(PluginInstance plugin) {
+    final json = plugin.toJson();
+    if (_collapsed.contains(plugin.id)) json[collapsedJsonKey] = true;
+    return json;
+  }
+
+  // ─── Folding ──────────────────────────────────────────────────────────────
+
+  /// Whether the module [slotId] is folded down to its header.
+  bool isCollapsed(String slotId) => _collapsed.contains(slotId);
+
+  /// Folds the module [slotId] down to its header, or unfolds it. Only the
+  /// panel changes; the module's sound and routing are untouched.
+  void setCollapsed(String slotId, {required bool collapsed}) {
+    final changed =
+        collapsed ? _collapsed.add(slotId) : _collapsed.remove(slotId);
+    if (!changed) return;
+    notifyListeners();
+    _notifyChanged();
+  }
 
   // ─── Engine sync ──────────────────────────────────────────────────────────
 

@@ -373,6 +373,11 @@ class AudioEngine extends ChangeNotifier {
   final ValueNotifier<int> aftertouchDestCc = ValueNotifier<int>(1);
   final ValueNotifier<bool> autoScrollEnabled = ValueNotifier<bool>(false);
 
+  /// Whether the rack folds into one row per module while a module is being
+  /// moved. Off by default: the held module turns see-through and a purple
+  /// zone shows where it will land, with every panel at full size.
+  final ValueNotifier<bool> collapseRackWhileDragging = ValueNotifier<bool>(false);
+
   final ValueNotifier<int> pianoKeysToShow = ValueNotifier<int>(22); // 22 white keys = 37 total keys (3 octaves)
 
   /// Velocity of the notes played on the on-screen keys, or 0 to read it
@@ -954,6 +959,7 @@ class AudioEngine extends ChangeNotifier {
     horizontalGestureAction.addListener(_saveState);
     aftertouchDestCc.addListener(_saveState);
     autoScrollEnabled.addListener(_saveState);
+    collapseRackWhileDragging.addListener(_saveState);
     notationFormat.addListener(_saveState);
 
     // Vocoder Listeners
@@ -1143,6 +1149,8 @@ class AudioEngine extends ChangeNotifier {
     await _prefs!.setBool('jam_show_borders', showJamModeBorders.value);
     await _prefs!.setBool('jam_highlight_wrong', highlightWrongNotes.value);
     await _prefs!.setBool('auto_scroll_enabled', autoScrollEnabled.value);
+    await _prefs!.setBool(
+        'collapse_rack_while_dragging', collapseRackWhileDragging.value);
     await _prefs!.setString('last_seen_version', lastSeenVersion.value ?? "");
 
     // FluidSynth output level (all platforms). Saved under a new key: the
@@ -1333,6 +1341,8 @@ class AudioEngine extends ChangeNotifier {
     }
 
     autoScrollEnabled.value = _prefs!.getBool('auto_scroll_enabled') ?? false;
+    collapseRackWhileDragging.value =
+        _prefs!.getBool('collapse_rack_while_dragging') ?? false;
 
     lastSeenVersion.value = _prefs!.getString('last_seen_version');
 

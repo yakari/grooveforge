@@ -925,6 +925,31 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             Card(
               child: Consumer<AudioEngine>(
                 builder: (context, engine, _) {
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: engine.collapseRackWhileDragging,
+                    builder: (context, collapse, _) {
+                      return _ResponsivePreferenceRow(
+                        icon: const Icon(
+                          Icons.unfold_less,
+                          color: Colors.greenAccent,
+                        ),
+                        title: loc.prefsCollapseRackOnDragTitle,
+                        subtitle: loc.prefsCollapseRackOnDragSubtitle,
+                        trailing: Switch(
+                          value: collapse,
+                          onChanged: (val) =>
+                              engine.collapseRackWhileDragging.value = val,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Consumer<AudioEngine>(
+                builder: (context, engine, _) {
                   return ValueListenableBuilder<int>(
                     valueListenable: engine.aftertouchDestCc,
                     builder: (context, destCc, _) {

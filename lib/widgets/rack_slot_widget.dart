@@ -31,6 +31,7 @@ import 'rack/drum_generator_slot_ui.dart';
 import 'rack/gfpa_descriptor_slot_ui.dart';
 import 'rack/gfpa_jam_mode_slot_ui.dart';
 import 'rack/gfpa_label.dart';
+import 'rack/rack_reorder.dart';
 import 'rack/gfpa_xen_slot_ui.dart';
 import 'rack/gfpa_stylophone_slot_ui.dart';
 import 'rack/gfpa_theremin_slot_ui.dart';
@@ -170,19 +171,61 @@ class RackSlotWidget extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _SlotHeader(plugin: plugin, isFlashing: isFlashing),
-          _buildBody(context),
-          // Piano is shown for built-in GK slots and GFPA instrument slots
-          // (keyboard and vocoder). MIDI FX / VST3 / effect slots get none.
-          if (_showPiano)
-            SizedBox(
-              height: _effectivePianoHeight,
-              child: _RackSlotPiano(
-                channelIndex: channelIndex,
-                plugin: plugin,
-              ),
-            ),
+          _buildFoldableBody(context, channelIndex),
         ],
       ),
+    );
+  }
+
+  /// The panel below the header, or nothing when the module is folded or
+  /// being moved.
+  ///
+  /// Folding unmounts the panel, exactly as scrolling a module off screen
+  /// does in the lazy rack list, so it is safe for every module type: the
+  /// sound, the routing and the module's state live outside the widget.
+  ///
+  /// A module that is being moved folds too, whatever its saved fold and the
+  /// "fold the rack while moving" preference: only its header travels under
+  /// the finger, so a full panel left in place would just stand in the way
+  /// of the drop zone. The handle sits in the header, which stays put, so
+  /// the finger keeps its grip while the modules below move up.
+  Widget _buildFoldableBody(BuildContext context, int channelIndex) {
+    final folded =
+        context.select<RackState, bool>((r) => r.isCollapsed(plugin.id));
+    final reorder = RackReorderScope.maybeOf(context);
+    if (reorder == null) return _foldable(context, channelIndex, folded);
+    return ValueListenableBuilder<String?>(
+      valueListenable: reorder.held,
+      builder: (context, held, _) =>
+          _foldable(context, channelIndex, folded || held == plugin.id),
+    );
+  }
+
+  /// The panel, animated away when [collapsed].
+  Widget _foldable(BuildContext context, int channelIndex, bool collapsed) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeInOut,
+      alignment: Alignment.topCenter,
+      child: collapsed
+          ? const SizedBox(width: double.infinity, height: 4)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildBody(context),
+                // Piano is shown for built-in GK slots and GFPA instrument
+                // slots (keyboard and vocoder). MIDI FX / VST3 / effect slots
+                // get none.
+                if (_showPiano)
+                  SizedBox(
+                    height: _effectivePianoHeight,
+                    child: _RackSlotPiano(
+                      channelIndex: channelIndex,
+                      plugin: plugin,
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
@@ -332,18 +375,21 @@ class _SlotHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final rack = context.read<RackState>();
+    final collapsed =
+        context.select<RackState, bool>((r) => r.isCollapsed(plugin.id));
+    void toggleFold() =>
+        rack.setCollapsed(plugin.id, collapsed: !collapsed);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
         children: [
           // ── Drag handle
-          ReorderableDragStartListener(
-            index: rack.plugins.indexOf(plugin),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Icon(Icons.drag_handle, color: Colors.white38, size: 20),
-            ),
+          // ── Handle: a tap folds or unfolds the module, a hold moves it
+          RackReorderHandle(
+            slotId: plugin.id,
+            onTap: toggleFold,
+            folded: collapsed,
           ),
 
           // ── Active-note indicator
@@ -358,7 +404,7 @@ class _SlotHeader extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                Icon(_iconFor(plugin), color: Colors.deepPurpleAccent, size: 16),
+                Icon(rackSlotIconFor(plugin), color: Colors.deepPurpleAccent, size: 16),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -465,52 +511,6 @@ class _SlotHeader extends StatelessWidget {
     if (p is DrumGeneratorPluginInstance) return '_drum_generator';
     if (p is GFpaPluginInstance) return p.pluginId;
     return null; // VST3 — no CC params yet.
-  }
-
-  IconData _iconFor(PluginInstance p) {
-    if (p is DrumGeneratorPluginInstance) return Icons.album;
-    if (p is GrooveForgeKeyboardPlugin) {
-      return p.soundfontPath == kMidiControllerOnlySoundfont
-          ? Icons.piano_outlined
-          : Icons.piano;
-    }
-    if (p is LooperPluginInstance) return Icons.loop;
-    if (p is LiveInputSourcePluginInstance) return Icons.mic;
-    if (p is Vst3PluginInstance) {
-      // Effect and analyzer plugins use a wand icon to distinguish them from
-      // instrument slots (generic extension icon).
-      switch (p.pluginType) {
-        case Vst3PluginType.effect:
-        case Vst3PluginType.analyzer:
-          return Icons.auto_fix_high;
-        case Vst3PluginType.instrument:
-          return Icons.extension;
-      }
-    }
-    if (p is GFpaPluginInstance) {
-      switch (p.pluginId) {
-        case 'com.grooveforge.keyboard': return Icons.piano;
-        case 'com.grooveforge.vocoder': return Icons.mic;
-        case 'com.grooveforge.jammode': return Icons.link;
-        case 'com.grooveforge.xen': return Icons.travel_explore;
-        case 'com.grooveforge.stylophone': return Icons.linear_scale;
-        case 'com.grooveforge.theremin': return Icons.sensors;
-        case 'com.grooveforge.reverb': return Icons.blur_on;
-        case 'com.grooveforge.delay': return Icons.repeat;
-        case 'com.grooveforge.wah': return Icons.graphic_eq;
-        case 'com.grooveforge.eq': return Icons.equalizer;
-        case 'com.grooveforge.compressor': return Icons.compress;
-        case 'com.grooveforge.chorus': return Icons.waves;
-        case 'com.grooveforge.autotune': return Icons.record_voice_over;
-        case 'com.grooveforge.amp': return Icons.speaker;
-        case kRiffPluginId: return Icons.electric_bolt;
-      }
-      // Generic icon for any other descriptor-backed plugin.
-      if (GFPluginRegistry.instance.findById(p.pluginId) is GFDescriptorPlugin) {
-        return Icons.tune;
-      }
-    }
-    return Icons.extension;
   }
 
   void _confirmRemove(
@@ -1156,4 +1156,52 @@ class _PianoBody extends StatelessWidget {
       }
     }
   }
+}
+
+/// The icon a module shows in its header, also used by its row in the
+/// collapsed rack while modules are being reordered.
+IconData rackSlotIconFor(PluginInstance p) {
+  if (p is DrumGeneratorPluginInstance) return Icons.album;
+  if (p is GrooveForgeKeyboardPlugin) {
+    return p.soundfontPath == kMidiControllerOnlySoundfont
+        ? Icons.piano_outlined
+        : Icons.piano;
+  }
+  if (p is LooperPluginInstance) return Icons.loop;
+  if (p is LiveInputSourcePluginInstance) return Icons.mic;
+  if (p is Vst3PluginInstance) {
+    // Effect and analyzer plugins use a wand icon to distinguish them from
+    // instrument slots (generic extension icon).
+    switch (p.pluginType) {
+      case Vst3PluginType.effect:
+      case Vst3PluginType.analyzer:
+        return Icons.auto_fix_high;
+      case Vst3PluginType.instrument:
+        return Icons.extension;
+    }
+  }
+  if (p is GFpaPluginInstance) {
+    switch (p.pluginId) {
+      case 'com.grooveforge.keyboard': return Icons.piano;
+      case 'com.grooveforge.vocoder': return Icons.mic;
+      case 'com.grooveforge.jammode': return Icons.link;
+      case 'com.grooveforge.xen': return Icons.travel_explore;
+      case 'com.grooveforge.stylophone': return Icons.linear_scale;
+      case 'com.grooveforge.theremin': return Icons.sensors;
+      case 'com.grooveforge.reverb': return Icons.blur_on;
+      case 'com.grooveforge.delay': return Icons.repeat;
+      case 'com.grooveforge.wah': return Icons.graphic_eq;
+      case 'com.grooveforge.eq': return Icons.equalizer;
+      case 'com.grooveforge.compressor': return Icons.compress;
+      case 'com.grooveforge.chorus': return Icons.waves;
+      case 'com.grooveforge.autotune': return Icons.record_voice_over;
+      case 'com.grooveforge.amp': return Icons.speaker;
+      case kRiffPluginId: return Icons.electric_bolt;
+    }
+    // Generic icon for any other descriptor-backed plugin.
+    if (GFPluginRegistry.instance.findById(p.pluginId) is GFDescriptorPlugin) {
+      return Icons.tune;
+    }
+  }
+  return Icons.extension;
 }

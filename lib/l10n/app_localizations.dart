@@ -1376,6 +1376,18 @@ abstract class AppLocalizations {
   /// **'Automatically scroll the list when MIDI is received'**
   String get synthAutoScrollSubtitle;
 
+  /// No description provided for @prefsCollapseRackOnDragTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold the rack while moving a module'**
+  String get prefsCollapseRackOnDragTitle;
+
+  /// No description provided for @prefsCollapseRackOnDragSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One row per module while you hold one, so the whole rack fits on screen'**
+  String get prefsCollapseRackOnDragSubtitle;
+
   /// No description provided for @rackTitle.
   ///
   /// In en, this message translates to:
@@ -1441,6 +1453,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove Plugin'**
   String get rackRemovePlugin;
+
+  /// Screen-reader label of the handle at the top left of each rack module.
+  ///
+  /// In en, this message translates to:
+  /// **'Module handle: tap to fold or unfold, hold to move'**
+  String get rackHandleSemantics;
 
   /// No description provided for @rackRemovePluginConfirm.
   ///
@@ -7733,7 +7751,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideModulesIntro.
   ///
   /// In en, this message translates to:
-  /// **'Everything the + button at the bottom of the rack can add. Drag the handle on the left of a module to move it.'**
+  /// **'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing).'**
   String get guideModulesIntro;
 
   /// No description provided for @guideVocoderNote.
