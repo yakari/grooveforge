@@ -8,11 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
+- Patch view: tap a module's name to highlight its cables, and hold an input socket to pull its cable out and replug it elsewhere.
 - Patch view: back panels show the module's icon and a handle; hold it to move the module, its cables following.
 - Rename a module by tapping its name; the new name shows in the patch view, CC mappings and module pickers, and is saved with the project.
 - Tap a module's handle to fold it down to its header (the handle turns to show it); it keeps playing, and the fold is saved with the project.
 
 ### Changed
+- Patch view: a tap anywhere on a cable selects it to unplug it. A preference routes the cables in lanes beside the modules instead of letting them hang.
+- Patch view: inputs sit on the left of each module and outputs on the right, so cables hang as diagonals that no longer drop onto the sockets below.
 - Every module that can be switched off has its power button in its header; effects and MIDI FX no longer spend a row on it.
 - On phones a module's header shows its whole name: the channel badge shows just the number, and keyboard settings, CC and delete move into a ⋮ menu.
 - A module's icon lights up while notes play, in place of the green dot beside it.

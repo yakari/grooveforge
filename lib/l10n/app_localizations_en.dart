@@ -434,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Modules cannot be moved in this view.';
+      'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.';
 
   @override
   String get guidePatchDrawTitle => 'Drawing a cable';
@@ -448,7 +448,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchDisconnectBody =>
-      'Tap the small ✕ in the middle of a cable, then Disconnect. Removing a module removes its cables too.';
+      'Tap a cable anywhere, then the unplug button above your finger. Or hold the input socket it goes into: the cable comes out on your finger; drop it on another socket to move it, anywhere else to remove it. Removing a module removes its cables too.';
 
   @override
   String get guidePatchDataTitle => 'Scale and tuning cables';
@@ -744,6 +744,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get prefsCollapseRackOnDragSubtitle =>
       'One row per module while you hold one, so the whole rack fits on screen';
+
+  @override
+  String get prefsPatchCablesInLanesTitle => 'Route patch cables in lanes';
+
+  @override
+  String get prefsPatchCablesInLanesSubtitle =>
+      'Cables run beside the modules in parallel lanes, like a wiring diagram, instead of hanging between the jacks';
 
   @override
   String get rackTitle => 'Rack';

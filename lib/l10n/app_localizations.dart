@@ -869,7 +869,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Modules cannot be moved in this view.'**
+  /// **'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.'**
   String get guidePatchIntro;
 
   /// No description provided for @guidePatchDrawTitle.
@@ -893,7 +893,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchDisconnectBody.
   ///
   /// In en, this message translates to:
-  /// **'Tap the small ✕ in the middle of a cable, then Disconnect. Removing a module removes its cables too.'**
+  /// **'Tap a cable anywhere, then the unplug button above your finger. Or hold the input socket it goes into: the cable comes out on your finger; drop it on another socket to move it, anywhere else to remove it. Removing a module removes its cables too.'**
   String get guidePatchDisconnectBody;
 
   /// No description provided for @guidePatchDataTitle.
@@ -1387,6 +1387,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One row per module while you hold one, so the whole rack fits on screen'**
   String get prefsCollapseRackOnDragSubtitle;
+
+  /// No description provided for @prefsPatchCablesInLanesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Route patch cables in lanes'**
+  String get prefsPatchCablesInLanesTitle;
+
+  /// No description provided for @prefsPatchCablesInLanesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cables run beside the modules in parallel lanes, like a wiring diagram, instead of hanging between the jacks'**
+  String get prefsPatchCablesInLanesSubtitle;
 
   /// No description provided for @rackTitle.
   ///

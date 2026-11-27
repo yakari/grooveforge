@@ -8,11 +8,14 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
+- Vue de câblage : touchez le nom d'un module pour mettre ses câbles en évidence, et maintenez une prise d'entrée pour en sortir le câble et le rebrancher ailleurs.
 - Vue de câblage : les panneaux arrière affichent l'icône du module et une poignée ; maintenez-la pour déplacer le module, ses câbles suivent.
 - Renommez un module en touchant son nom ; le nouveau nom apparaît dans la vue de câblage, les assignations CC et les choix de modules, et il est enregistré avec le projet.
 - Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet.
 
 ### Modifié
+- Vue de câblage : un appui n'importe où sur un câble le sélectionne pour le débrancher. Une préférence range les câbles dans des couloirs à côté des modules au lieu de les laisser pendre.
+- Vue de câblage : les entrées sont à gauche de chaque module et les sorties à droite, pour que les câbles pendent en diagonale sans retomber sur les prises du dessous.
 - Chaque module qu'on peut éteindre a son bouton marche/arrêt dans son en-tête ; effets et effets MIDI n'y consacrent plus une ligne.
 - Sur téléphone, l'en-tête d'un module affiche son nom en entier : le badge de canal n'affiche plus que le numéro, et réglages du clavier, CC et suppression passent dans un menu ⋮.
 - L'icône d'un module s'allume quand des notes jouent, à la place du point vert à côté.

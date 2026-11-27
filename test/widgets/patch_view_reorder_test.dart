@@ -43,6 +43,8 @@ class _PatchHarness extends StatefulWidget {
 class _PatchHarnessState extends State<_PatchHarness> {
   final _areaKey = GlobalKey();
   final _panelKeys = <String, GlobalKey>{};
+  final _lanes = ValueNotifier<int>(0);
+  final _focus = ValueNotifier<String?>(null);
   late final _reorder = RackReorderController(
     areaKey: _areaKey,
     collapseWhileDragging: () => false,
@@ -51,6 +53,8 @@ class _PatchHarnessState extends State<_PatchHarness> {
   @override
   void dispose() {
     _reorder.dispose();
+    _lanes.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -67,6 +71,8 @@ class _PatchHarnessState extends State<_PatchHarness> {
           ListenableBuilder(
             listenable: rack,
             builder: (context, _) => PatchPanelList(
+              cableLanes: _lanes,
+              cableFocus: _focus,
               plugins: rack.plugins,
               scrollController: widget.scroll,
               reorder: _reorder,

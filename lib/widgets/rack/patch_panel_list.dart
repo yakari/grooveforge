@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../patch_cable_routing.dart';
 
 import '../../models/plugin_instance.dart';
 import 'rack_reorder.dart';
@@ -19,6 +22,8 @@ class PatchPanelList extends StatefulWidget {
   /// Creates the patch view's panel list for [plugins], in rack order.
   const PatchPanelList({
     super.key,
+    required this.cableLanes,
+    required this.cableFocus,
     required this.plugins,
     required this.scrollController,
     required this.reorder,
@@ -29,6 +34,14 @@ class PatchPanelList extends StatefulWidget {
 
   /// The rack's modules, in order.
   final List<PluginInstance> plugins;
+
+  /// Lanes the cables need: the panels leave that gutter free on their
+  /// right, for the cables to run in (see patch_cable_routing.dart).
+  final ValueListenable<int> cableLanes;
+
+  /// The module whose cables are in focus; a tap on a panel's name sets or
+  /// clears it.
+  final ValueNotifier<String?> cableFocus;
 
   /// The rack's scroll controller, shared with the cable overlay.
   final ScrollController scrollController;
@@ -61,11 +74,16 @@ class PatchPanelListState extends State<PatchPanelList> {
     return SingleChildScrollView(
       controller: widget.scrollController,
       padding: const EdgeInsets.only(bottom: 88),
-      // Rebuilt only when a module drag starts or ends; the lifted panel's
-      // position is updated by its own builder on every move.
-      child: ValueListenableBuilder<String?>(
-        valueListenable: widget.reorder.held,
-        builder: (context, held, _) {
+      // Rebuilt only when a module drag starts or ends, the cables need more
+      // or fewer lanes, or the focus moves; the lifted panel's position is
+      // updated by its own builder on every move.
+      child: ListenableBuilder(
+        listenable: Listenable.merge(
+            [widget.reorder.held, widget.cableLanes, widget.cableFocus]),
+        builder: (context, _) {
+          final held = widget.reorder.held.value;
+          final gutter = cableGutterWidth(widget.cableLanes.value);
+          final focus = widget.cableFocus.value;
           if (held == null) {
             _lift = null;
           } else if (_lift?.slotId != held) {
@@ -81,18 +99,24 @@ class PatchPanelListState extends State<PatchPanelList> {
               plugin: plugin,
               jackKeys: widget.jackKeys,
               onFlipToFront: widget.onFlipToFront,
+              focused: focus == plugin.id,
+              onNameTap: () => widget.cableFocus.value =
+                  focus == plugin.id ? null : plugin.id,
             );
             if (lift != null && plugin.id == lift.slotId) {
               column.add(SizedBox(
                   key: ValueKey('back:${plugin.id}'), height: lift.height));
-              lifted = _buildLifted(lift, panel);
+              lifted = _buildLifted(lift, panel, gutter);
             } else {
               column.add(KeyedSubtree(
                   key: ValueKey('back:${plugin.id}'), child: panel));
             }
           }
           return Stack(clipBehavior: Clip.none, children: [
-            Column(children: column),
+            Padding(
+              padding: EdgeInsets.only(right: gutter),
+              child: Column(children: column),
+            ),
             if (lifted != null) lifted,
           ]);
         },
@@ -102,13 +126,13 @@ class PatchPanelListState extends State<PatchPanelList> {
 
   /// The lifted panel, placed under the finger on every move and every
   /// scroll step, above the others.
-  Widget _buildLifted(RackLift lift, Widget panel) {
+  Widget _buildLifted(RackLift lift, Widget panel, double gutter) {
     return ListenableBuilder(
       listenable:
           Listenable.merge([widget.reorder, widget.scrollController]),
       builder: (context, child) => Positioned(
         left: 0,
-        right: 0,
+        right: gutter,
         top: widget.reorder.pointerLocal.dy + _scroll - lift.grab,
         child: child!,
       ),

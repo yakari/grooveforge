@@ -378,6 +378,11 @@ class AudioEngine extends ChangeNotifier {
   /// zone shows where it will land, with every panel at full size.
   final ValueNotifier<bool> collapseRackWhileDragging = ValueNotifier<bool>(false);
 
+  /// Whether the patch view routes its cables in lanes beside the panels
+  /// (a wiring diagram) instead of letting them hang between the jacks.
+  /// Off by default: hanging cables read more naturally on a small rack.
+  final ValueNotifier<bool> patchCablesInLanes = ValueNotifier<bool>(false);
+
   final ValueNotifier<int> pianoKeysToShow = ValueNotifier<int>(22); // 22 white keys = 37 total keys (3 octaves)
 
   /// Velocity of the notes played on the on-screen keys, or 0 to read it
@@ -960,6 +965,7 @@ class AudioEngine extends ChangeNotifier {
     aftertouchDestCc.addListener(_saveState);
     autoScrollEnabled.addListener(_saveState);
     collapseRackWhileDragging.addListener(_saveState);
+    patchCablesInLanes.addListener(_saveState);
     notationFormat.addListener(_saveState);
 
     // Vocoder Listeners
@@ -1151,6 +1157,7 @@ class AudioEngine extends ChangeNotifier {
     await _prefs!.setBool('auto_scroll_enabled', autoScrollEnabled.value);
     await _prefs!.setBool(
         'collapse_rack_while_dragging', collapseRackWhileDragging.value);
+    await _prefs!.setBool('patch_cables_in_lanes', patchCablesInLanes.value);
     await _prefs!.setString('last_seen_version', lastSeenVersion.value ?? "");
 
     // FluidSynth output level (all platforms). Saved under a new key: the
@@ -1343,6 +1350,8 @@ class AudioEngine extends ChangeNotifier {
     autoScrollEnabled.value = _prefs!.getBool('auto_scroll_enabled') ?? false;
     collapseRackWhileDragging.value =
         _prefs!.getBool('collapse_rack_while_dragging') ?? false;
+    patchCablesInLanes.value =
+        _prefs!.getBool('patch_cables_in_lanes') ?? false;
 
     lastSeenVersion.value = _prefs!.getString('last_seen_version');
 

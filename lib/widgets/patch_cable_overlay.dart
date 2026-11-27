@@ -1,28 +1,124 @@
-import 'package:flutter/foundation.dart' show listEquals;
-import '../models/harmonizer_voicing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../models/harmonizer_voicing.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/audio_graph_connection.dart';
 import '../models/audio_port_id.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import '../services/audio_graph.dart';
 import '../services/patch_drag_controller.dart';
 import '../services/rack_state.dart';
+import 'patch_cable_routing.dart';
+import 'rack/gfpa_label.dart';
 
 // ── Public overlay widgets ────────────────────────────────────────────────────
 
-/// Overlay that renders all current MIDI, Audio, and Data connections as
-/// bezier curves with plug-tip endpoints.
+/// One cable of the patch, MIDI, audio or data, as the overlay draws it.
+class PatchCable {
+  /// Describes the cable [id] from [fromSlotId]'s [fromPort] to
+  /// [toSlotId]'s [toPort], drawn in [color].
+  const PatchCable({
+    required this.id,
+    required this.fromSlotId,
+    required this.fromPort,
+    required this.toSlotId,
+    required this.toPort,
+    required this.color,
+  });
+
+  final String id;
+  final String fromSlotId;
+  final AudioPortId fromPort;
+  final String toSlotId;
+  final AudioPortId toPort;
+  final Color color;
+
+  /// Whether the cable plugs into the module [slotId], at either end.
+  bool touches(String slotId) => fromSlotId == slotId || toSlotId == slotId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PatchCable && other.id == id && other.color == color;
+
+  @override
+  int get hashCode => Object.hash(id, color);
+}
+
+/// Every cable of the patch: the [AudioGraph]'s MIDI and audio connections
+/// and the data cables derived from the modules ([deriveDataCables]).
+List<PatchCable> allPatchCables(
+  AudioGraph graph,
+  List<PluginInstance> plugins,
+) {
+  return [
+    for (final c in graph.connections)
+      PatchCable(
+        id: c.id,
+        fromSlotId: c.fromSlotId,
+        fromPort: c.fromPort,
+        toSlotId: c.toSlotId,
+        toPort: c.toPort,
+        color: c.cableColorOverride ?? c.fromPort.color,
+      ),
+    for (final d in deriveDataCables(plugins))
+      PatchCable(
+        id: d.id,
+        fromSlotId: d.fromSlotId,
+        fromPort: d.fromPort,
+        toSlotId: d.toSlotId,
+        toPort: d.toPort,
+        color: d.color,
+      ),
+  ];
+}
+
+/// Removes the cable [cableId], wherever it is stored: an [AudioGraph]
+/// connection for MIDI and audio, the modules' routing fields for data.
+void disconnectPatchCable(AudioGraph graph, RackState rack, String cableId) {
+  if (graph.connections.any((c) => c.id == cableId)) {
+    graph.disconnect(cableId);
+    return;
+  }
+
+  // Data cable — parse "$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}"
+  final parts = cableId.split('>');
+  if (parts.length != 2) return;
+  final fromParts = parts[0].split(':');
+  final toParts = parts[1].split(':');
+  if (fromParts.length < 2 || toParts.length < 2) return;
+
+  final fromSlotId = fromParts.first;
+  final fromPortName = fromParts.last;
+  final toSlotId = toParts.first;
+
+  // Jam Mode and Xen share the chord and scale jacks, and each mutation is a
+  // no-op on the other module's slots — so calling both is simpler and
+  // safer than re-deriving which module owns this slot.
+  if (fromPortName == AudioPortId.chordOut.name) {
+    rack.setJamModeMaster(toSlotId, null);
+    rack.setXenMaster(toSlotId, null);
+    rack.setChordSource(toSlotId, null);
+  } else if (fromPortName == AudioPortId.scaleOut.name) {
+    rack.removeJamModeTarget(fromSlotId, toSlotId);
+    rack.removeXenTarget(fromSlotId, toSlotId);
+  } else if (fromPortName == AudioPortId.tuningOut.name) {
+    // Also returns the target channel to equal temperament — unpatching
+    // must undo the retune, not leave the synth detuned.
+    rack.removeXenTuningTarget(fromSlotId, toSlotId);
+  }
+}
+
+/// Overlay that draws every MIDI, audio and data connection of the patch
+/// view, routed along lanes in a gutter on the right of the panels (see
+/// patch_cable_routing.dart).
 ///
-/// Positioned in a [Stack] above the rack list. Uses [GlobalKey]s passed by
-/// [RackScreen] to locate each jack's screen position for cable routing.
-///
-/// **Interaction model**: only tiny circular tap-zones placed at each cable's
-/// visual midpoint are interactive (32 dp hit area). The rest of the overlay
-/// is wrapped in [IgnorePointer], so scroll events and jack interactions pass
-/// through freely.
+/// The overlay ignores the pointer: scrolling and the jacks work through it.
+/// Taps are handed to [PatchCableOverlayState.handleTap] by the rack screen,
+/// which follows the pointer above the whole rack: a tap on a cable selects
+/// it (it lights up, the others fade) and offers to disconnect it.
 class PatchCableOverlay extends StatefulWidget {
   final AudioGraph graph;
   final RackState rack;
@@ -38,6 +134,18 @@ class PatchCableOverlay extends StatefulWidget {
   /// during which a back panel and its jacks move with the finger.
   final Listenable? moduleDrag;
 
+  /// The module whose cables are in focus, if any: its cables stay bright,
+  /// the others fade.
+  final ValueListenable<String?>? focusSlot;
+
+  /// Told how many lanes the cables need, so the panels can leave that
+  /// gutter free on their right. Called after a paint, only on a change.
+  final ValueChanged<int>? onLaneCount;
+
+  /// Routes the cables in lanes beside the panels (a wiring diagram)
+  /// instead of letting them hang from jack to jack. A user preference.
+  final bool routeInLanes;
+
   const PatchCableOverlay({
     super.key,
     required this.graph,
@@ -45,6 +153,9 @@ class PatchCableOverlay extends StatefulWidget {
     required this.jackKeys,
     this.scrollController,
     this.moduleDrag,
+    this.focusSlot,
+    this.onLaneCount,
+    this.routeInLanes = false,
   });
 
   @override
@@ -56,142 +167,206 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
   /// and map jack global positions to local canvas coordinates.
   final GlobalKey _painterKey = GlobalKey();
 
-  /// Cable midpoints in overlay-local coordinates, updated after each paint.
-  /// Used to position the per-cable disconnect tap zones.
-  Map<String, Offset> _cableMidpoints = {};
+  /// Key on the disconnect pill, so a tap on it is not read as a tap on the
+  /// rack behind it.
+  final GlobalKey _pillKey = GlobalKey();
+
+  /// The selected cable, drawn bright and thick while the others fade.
+  final ValueNotifier<String?> _selected = ValueNotifier<String?>(null);
+
+  /// Where the disconnect pill points, in overlay coordinates.
+  Offset? _pillAnchor;
+
+  /// Points along each cable as last drawn, for hit-testing taps. Written by
+  /// the painter; never triggers a rebuild.
+  Map<String, List<Offset>> _samples = {};
+
+  int _laneCount = 0;
+
+  /// How close to a cable a tap must land to select it.
+  static const double tapTolerance = 18;
+
+  /// Taps closer than this to a jack belong to the jack, not to its cables.
+  static const double _jackRadius = 16;
 
   RenderBox? _getOverlayBox() =>
       _painterKey.currentContext?.findRenderObject() as RenderBox?;
 
   @override
+  void dispose() {
+    _selected.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const hitSize = 48.0;
+    final cables = allPatchCables(widget.graph, widget.rack.plugins);
+    final selected = _selected.value;
+    final selectedCable = cables.where((c) => c.id == selected).firstOrNull;
     return Stack(
       children: [
-        // Cable drawing — fully transparent to pointer events so scroll and
-        // jack long-presses are never blocked.
         IgnorePointer(
           child: CustomPaint(
             key: _painterKey,
             painter: _CablePainter(
-              connections: widget.graph.connections,
-              dataCables: _deriveDataCables(),
+              cables: cables,
               jackKeys: widget.jackKeys,
               overlayBoxGetter: _getOverlayBox,
-              onMidpointsComputed: _onMidpointsComputed,
-              repaint: Listenable.merge(
-                  [widget.scrollController, widget.moduleDrag]),
+              selected: _selected,
+              focusSlot: widget.focusSlot,
+              routeInLanes: widget.routeInLanes,
+              onLaidOut: _onLaidOut,
+              repaint: Listenable.merge([
+                widget.scrollController,
+                widget.moduleDrag,
+                widget.focusSlot,
+                _selected,
+              ]),
             ),
             child: const SizedBox.expand(),
           ),
         ),
-        // One small tap-zone per cable placed at its visual midpoint.
-        // Only these tiny areas are interactive — everything else is transparent.
-        ..._cableMidpoints.entries.map((entry) => Positioned(
-              left: entry.value.dx - hitSize / 2,
-              top: entry.value.dy - hitSize / 2,
-              width: hitSize,
-              height: hitSize,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _showDisconnectMenu(
-                  context,
-                  details.globalPosition,
-                  entry.key,
-                ),
-                child: const SizedBox(width: hitSize, height: hitSize),
-              ),
-            )),
+        if (selectedCable != null && _pillAnchor != null)
+          _buildPill(context, selectedCable, _pillAnchor!),
       ],
     );
   }
 
-  // ── Cable midpoints ─────────────────────────────────────────────────────────
-
-  /// Called by [_CablePainter] after each paint via [addPostFrameCallback].
-  ///
-  /// Updates [_cableMidpoints] and rebuilds so [Positioned] tap zones move to
-  /// the new midpoint positions. Guarded against rebuilds that would trigger
-  /// an infinite paint/callback loop: [_CablePainter.shouldRepaint] only
-  /// returns true when connections change, not when midpoints change.
-  void _onMidpointsComputed(Map<String, Offset> midpoints) {
-    if (!mounted) return;
-    setState(() => _cableMidpoints = Map.from(midpoints));
-  }
-
-  // ── Data cable derivation ───────────────────────────────────────────────────
-
-  /// Data cables for the current rack — see [deriveDataCables].
-  List<PatchDataCable> _deriveDataCables() =>
-      deriveDataCables(widget.rack.plugins);
-
-  // ── Disconnect UI ───────────────────────────────────────────────────────────
-
-  void _showDisconnectMenu(
-    BuildContext context,
-    Offset globalPos,
-    String connectionId,
-  ) {
-    final label =
-        AppLocalizations.of(context)?.disconnectCable ?? 'Disconnect';
-    showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-          globalPos.dx, globalPos.dy, globalPos.dx + 1, globalPos.dy + 1),
-      items: [
-        PopupMenuItem<String>(
-          value: 'disconnect',
-          child: Row(children: [
-            const Icon(Icons.link_off, size: 18),
-            const SizedBox(width: 8),
-            Text(label),
-          ]),
-        ),
-      ],
-    ).then((value) {
-      if (value == 'disconnect') _disconnectCable(connectionId);
+  /// Keeps the hit-test samples, and reports a change of lane count.
+  void _onLaidOut(Map<String, List<Offset>> samples, int laneCount) {
+    _samples = samples;
+    if (laneCount == _laneCount) return;
+    _laneCount = laneCount;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onLaneCount?.call(laneCount);
     });
   }
 
-  /// Routes a disconnect request to [AudioGraph] (MIDI/Audio) or [RackState]
-  /// (Data / Jam Mode) based on the encoded connection ID.
-  void _disconnectCable(String connectionId) {
-    // MIDI or Audio cable.
-    final audioConn = widget.graph.connections
-        .where((c) => c.id == connectionId)
-        .firstOrNull;
-    if (audioConn != null) {
-      widget.graph.disconnect(connectionId);
+  // ── Selection ───────────────────────────────────────────────────────────────
+
+  /// Handles a tap at [globalPosition] anywhere over the rack.
+  ///
+  /// A tap on or near a cable selects it; tapping again where several
+  /// cables meet steps to the next one. A tap on a jack is left to the jack,
+  /// one on the disconnect pill to the pill, and anywhere else clears the
+  /// selection.
+  void handleTap(Offset globalPosition) {
+    if (_hitsPill(globalPosition)) return;
+    final box = _getOverlayBox();
+    if (box == null) return;
+    final local = box.globalToLocal(globalPosition);
+    if (_nearJack(local)) return;
+    final hit = cableIdsAt(local);
+    if (hit.isEmpty) {
+      _select(null, null);
       return;
     }
+    // Tapping the same spot again cycles through the cables under it.
+    final current = hit.indexOf(_selected.value ?? '');
+    final next = current == -1 ? hit.first : hit[(current + 1) % hit.length];
+    HapticFeedback.selectionClick();
+    _select(next, local);
+  }
 
-    // Data cable — parse "$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}"
-    final parts = connectionId.split('>');
-    if (parts.length != 2) return;
-    final fromParts = parts[0].split(':');
-    final toParts = parts[1].split(':');
-    if (fromParts.length < 2 || toParts.length < 2) return;
+  /// Ids of the cables within [tapTolerance] of [local], nearest first.
+  @visibleForTesting
+  List<String> cableIdsAt(Offset local) {
+    final hits = <(String, double)>[];
+    _samples.forEach((id, points) {
+      final d = distanceToSamples(local, points);
+      if (d <= tapTolerance) hits.add((id, d));
+    });
+    hits.sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final h in hits) h.$1];
+  }
 
-    final fromPortName = fromParts.last;
-    final toSlotId = toParts.first;
+  /// The selected cable's id, for tests.
+  @visibleForTesting
+  String? get selectedCableId => _selected.value;
 
-    final fromSlotId = fromParts.first;
+  void _select(String? id, Offset? anchor) {
+    if (id == _selected.value && anchor == _pillAnchor) return;
+    setState(() {
+      _selected.value = id;
+      _pillAnchor = anchor;
+    });
+  }
 
-    // Jam Mode and Xen share the chord and scale jacks, and each mutation is a
-    // no-op on the other module's slots — so calling both is simpler and
-    // safer than re-deriving which module owns this slot.
-    if (fromPortName == AudioPortId.chordOut.name) {
-      widget.rack.setJamModeMaster(toSlotId, null);
-      widget.rack.setXenMaster(toSlotId, null);
-      widget.rack.setChordSource(toSlotId, null);
-    } else if (fromPortName == AudioPortId.scaleOut.name) {
-      widget.rack.removeJamModeTarget(fromSlotId, toSlotId);
-      widget.rack.removeXenTarget(fromSlotId, toSlotId);
-    } else if (fromPortName == AudioPortId.tuningOut.name) {
-      // Also returns the target channel to equal temperament — unpatching
-      // must undo the retune, not leave the synth detuned.
-      widget.rack.removeXenTuningTarget(fromSlotId, toSlotId);
+  bool _hitsPill(Offset globalPosition) {
+    final box = _pillKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).contains(globalPosition);
+  }
+
+  bool _nearJack(Offset local) {
+    final box = _getOverlayBox();
+    for (final key in widget.jackKeys.values) {
+      final centre = _jackCenter(key, box);
+      if (centre != null && (centre - local).distance < _jackRadius) {
+        return true;
+      }
     }
+    return false;
+  }
+
+  /// The pill above the tap: which cable this is, and a disconnect button.
+  Widget _buildPill(BuildContext context, PatchCable cable, Offset anchor) {
+    final l10n = AppLocalizations.of(context)!;
+    final box = _getOverlayBox();
+    final width = box?.size.width ?? 400;
+    const pillWidth = 280.0;
+    final left = (anchor.dx - pillWidth / 2).clamp(8.0, width - pillWidth - 8);
+    final top = (anchor.dy - 64).clamp(8.0, double.infinity);
+    return Positioned(
+      left: left,
+      top: top,
+      width: pillWidth,
+      child: Material(
+        key: _pillKey,
+        color: const Color(0xEE1A1A2E),
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: cable.color, width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _cableLabel(l10n, cable),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.link_off, color: Colors.white),
+                tooltip: l10n.disconnectCable,
+                onPressed: () {
+                  disconnectPatchCable(widget.graph, widget.rack, cable.id);
+                  _select(null, null);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Keyboard · MIDI OUT → Riff · MIDI IN".
+  String _cableLabel(AppLocalizations l10n, PatchCable cable) {
+    String end(String slotId, AudioPortId port) {
+      final plugin =
+          widget.rack.plugins.where((p) => p.id == slotId).firstOrNull;
+      final name = plugin == null ? slotId : gfpaSlotHeaderName(l10n, plugin);
+      return '$name · ${port.localizedLabel(l10n)}';
+    }
+
+    return '${end(cable.fromSlotId, cable.fromPort)} → '
+        '${end(cable.toSlotId, cable.toPort)}';
   }
 }
 
@@ -231,17 +406,18 @@ class _DragCableOverlayState extends State<DragCableOverlay> {
     // (position updates and start/end of drag) without rebuilding the full Stack.
     return ListenableBuilder(
       listenable: widget.controller,
-      builder: (context, _) => IgnorePointer(
-        child: CustomPaint(
-          key: _painterKey,
-          painter: _DragCablePainter(
-            controller: widget.controller,
-            jackKeys: widget.jackKeys,
-            overlayBoxGetter: _getOverlayBox,
+      builder:
+          (context, _) => IgnorePointer(
+            child: CustomPaint(
+              key: _painterKey,
+              painter: _DragCablePainter(
+                controller: widget.controller,
+                jackKeys: widget.jackKeys,
+                overlayBoxGetter: _getOverlayBox,
+              ),
+              child: const SizedBox.expand(),
+            ),
           ),
-          child: const SizedBox.expand(),
-        ),
-      ),
     );
   }
 }
@@ -275,8 +451,7 @@ class PatchDataCable {
   /// reposition the disconnect badges, the patch view repainted in a loop for
   /// as long as it stayed open.
   @override
-  bool operator ==(Object other) =>
-      other is PatchDataCable && other.id == id;
+  bool operator ==(Object other) => other is PatchDataCable && other.id == id;
 
   @override
   int get hashCode => id.hashCode;
@@ -309,34 +484,40 @@ List<PatchDataCable> deriveDataCables(List<PluginInstance> plugins) {
 
     final masterId = plugin.masterSlotId;
     if (masterId != null) {
-      cables.add(PatchDataCable(
-        id: '$masterId:chordOut>${plugin.id}:chordIn',
-        fromSlotId: masterId,
-        fromPort: AudioPortId.chordOut,
-        toSlotId: plugin.id,
-        toPort: AudioPortId.chordIn,
-      ));
+      cables.add(
+        PatchDataCable(
+          id: '$masterId:chordOut>${plugin.id}:chordIn',
+          fromSlotId: masterId,
+          fromPort: AudioPortId.chordOut,
+          toSlotId: plugin.id,
+          toPort: AudioPortId.chordIn,
+        ),
+      );
     }
     for (final targetId in plugin.targetSlotIds) {
-      cables.add(PatchDataCable(
-        id: '${plugin.id}:scaleOut>$targetId:scaleIn',
-        fromSlotId: plugin.id,
-        fromPort: AudioPortId.scaleOut,
-        toSlotId: targetId,
-        toPort: AudioPortId.scaleIn,
-      ));
+      cables.add(
+        PatchDataCable(
+          id: '${plugin.id}:scaleOut>$targetId:scaleIn',
+          fromSlotId: plugin.id,
+          fromPort: AudioPortId.scaleOut,
+          toSlotId: targetId,
+          toPort: AudioPortId.scaleIn,
+        ),
+      );
     }
     // Xen's second cable: the tuning table. Drawn separately from the scale
     // cable because the two are patched independently — seeing which of the
     // two is connected is the whole reason they are separate jacks.
     for (final targetId in plugin.tuningTargetSlotIds) {
-      cables.add(PatchDataCable(
-        id: '${plugin.id}:tuningOut>$targetId:tuningIn',
-        fromSlotId: plugin.id,
-        fromPort: AudioPortId.tuningOut,
-        toSlotId: targetId,
-        toPort: AudioPortId.tuningIn,
-      ));
+      cables.add(
+        PatchDataCable(
+          id: '${plugin.id}:tuningOut>$targetId:tuningIn',
+          fromSlotId: plugin.id,
+          fromPort: AudioPortId.tuningOut,
+          toSlotId: targetId,
+          toPort: AudioPortId.tuningIn,
+        ),
+      );
     }
   }
   return cables;
@@ -344,26 +525,18 @@ List<PatchDataCable> deriveDataCables(List<PluginInstance> plugins) {
 
 // ── Bezier geometry helpers ───────────────────────────────────────────────────
 
-/// Computes cubic bezier control points with a natural downward sag.
+/// Computes cubic bezier control points for a cable hanging from [p0] to
+/// [p3]: a straight diagonal bowed down by its weight.
 ///
-/// Sag = `clamp(|dy| × 0.4 + 40, 40, 120)` dp, simulating cable gravity.
+/// The control points sit a third and two thirds of the way along the
+/// straight line, both lowered by [cableSag]; the curve then dips about
+/// three quarters of that below the line at its middle. A light dip keeps
+/// the cable a diagonal, rather than a loop dropping onto the jacks below
+/// its far end.
 ({Offset p1, Offset p2}) _controlPoints(Offset p0, Offset p3) {
-  final dy = (p3.dy - p0.dy).abs();
-  final sag = (dy * 0.4 + 40.0).clamp(40.0, 120.0);
-  final midX = (p0.dx + p3.dx) / 2;
-  return (
-    p1: Offset(midX, p0.dy + sag),
-    p2: Offset(midX, p3.dy + sag),
-  );
-}
-
-/// Point at parameter [t] on a cubic bezier — used for midpoint hit-zones.
-Offset _bezierPoint(Offset p0, Offset p1, Offset p2, Offset p3, double t) {
-  final mt = 1 - t;
-  return p0 * (mt * mt * mt) +
-      p1 * (3 * mt * mt * t) +
-      p2 * (3 * mt * t * t) +
-      p3 * (t * t * t);
+  final sag = Offset(0, cableSag(p0, p3));
+  final step = (p3 - p0) / 3;
+  return (p1: p0 + step + sag, p2: p0 + step * 2 + sag);
 }
 
 /// Returns the centre of [jackKey]'s widget in [overlayBox]-local coordinates.
@@ -384,81 +557,124 @@ Offset? _jackCenter(GlobalKey jackKey, RenderBox? overlayBox) {
 
 // ── CustomPainters ────────────────────────────────────────────────────────────
 
-/// Draws all MIDI/Audio and Data cables as bezier curves with plug endpoints.
+/// Draws every cable, hanging from jack to jack or along its lane, with plug
+/// endpoints, and hands the overlay what it needs for taps and for the
+/// gutter.
 class _CablePainter extends CustomPainter {
-  final List<AudioGraphConnection> connections;
-  final List<PatchDataCable> dataCables;
+  final List<PatchCable> cables;
   final Map<String, GlobalKey> jackKeys;
   final RenderBox? Function() overlayBoxGetter;
-  final void Function(Map<String, Offset>) onMidpointsComputed;
+  final ValueListenable<String?> selected;
+  final ValueListenable<String?>? focusSlot;
+  final bool routeInLanes;
+  final void Function(Map<String, List<Offset>> samples, int laneCount)
+  onLaidOut;
 
   _CablePainter({
-    required this.connections,
-    required this.dataCables,
+    required this.cables,
     required this.jackKeys,
     required this.overlayBoxGetter,
-    required this.onMidpointsComputed,
+    required this.selected,
+    required this.focusSlot,
+    required this.routeInLanes,
+    required this.onLaidOut,
     super.repaint,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final overlayBox = overlayBoxGetter();
-    final midpoints = <String, Offset>{};
-
-    for (final conn in connections) {
-      _drawCable(
-        canvas: canvas,
-        overlayBox: overlayBox,
-        fromKey: jackKeys['${conn.fromSlotId}:${conn.fromPort.name}'],
-        toKey: jackKeys['${conn.toSlotId}:${conn.toPort.name}'],
-        color: conn.cableColorOverride ?? conn.fromPort.color,
-        id: conn.id,
-        midpoints: midpoints,
-      );
-    }
-    for (final cable in dataCables) {
-      _drawCable(
-        canvas: canvas,
-        overlayBox: overlayBox,
-        fromKey: jackKeys['${cable.fromSlotId}:${cable.fromPort.name}'],
-        toKey: jackKeys['${cable.toSlotId}:${cable.toPort.name}'],
-        color: cable.color,
-        id: cable.id,
-        midpoints: midpoints,
-      );
+    final placed = <(PatchCable, CableEnds)>[];
+    for (final cable in cables) {
+      final fromKey = jackKeys['${cable.fromSlotId}:${cable.fromPort.name}'];
+      final toKey = jackKeys['${cable.toSlotId}:${cable.toPort.name}'];
+      if (fromKey == null || toKey == null) continue;
+      final from = _jackCenter(fromKey, overlayBox);
+      final to = _jackCenter(toKey, overlayBox);
+      if (from == null || to == null) continue;
+      placed.add((cable, CableEnds(id: cable.id, from: from, to: to)));
     }
 
-    // Defer midpoint update to after the current frame so setState (called
-    // in _onMidpointsComputed) doesn't fire mid-paint.
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => onMidpointsComputed(midpoints));
+    // Hanging cables need no lanes, so the panels keep their full width.
+    final lanes =
+        routeInLanes
+            ? assignCableLanes([for (final p in placed) p.$2])
+            : const CableLanes({}, 0);
+    final selectedId = selected.value;
+    final focus = focusSlot?.value;
+    final samples = <String, List<Offset>>{};
+
+    // The selected cable is drawn last, on top of the others.
+    placed.sort(
+      (a, b) =>
+          (a.$1.id == selectedId ? 1 : 0) - (b.$1.id == selectedId ? 1 : 0),
+    );
+    for (final (cable, ends) in placed) {
+      final path =
+          routeInLanes
+              ? routeCable(
+                ends,
+                lanes.laneOf[cable.id]!,
+                lanes.count,
+                size.width,
+              )
+              : _hangingCable(ends);
+      samples[cable.id] = samplePath(path);
+      final isSelected = cable.id == selectedId;
+      _drawCable(
+        canvas,
+        path,
+        ends,
+        cable.color,
+        alpha: _alphaFor(cable, selectedId, focus),
+        selected: isSelected,
+      );
+    }
+    onLaidOut(samples, lanes.count);
   }
 
-  void _drawCable({
-    required Canvas canvas,
-    required RenderBox? overlayBox,
-    required GlobalKey? fromKey,
-    required GlobalKey? toKey,
-    required Color color,
-    required String id,
-    required Map<String, Offset> midpoints,
-  }) {
-    if (fromKey == null || toKey == null) return;
-    final p0 = _jackCenter(fromKey, overlayBox);
-    final p3 = _jackCenter(toKey, overlayBox);
-    if (p0 == null || p3 == null) return;
+  /// A cable hanging from jack to jack, sagging under its own weight.
+  Path _hangingCable(CableEnds ends) {
+    final cp = _controlPoints(ends.from, ends.to);
+    return Path()
+      ..moveTo(ends.from.dx, ends.from.dy)
+      ..cubicTo(cp.p1.dx, cp.p1.dy, cp.p2.dx, cp.p2.dy, ends.to.dx, ends.to.dy);
+  }
 
-    final (:p1, :p2) = _controlPoints(p0, p3);
-    final path = Path()
-      ..moveTo(p0.dx, p0.dy)
-      ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
+  /// How strongly [cable] is drawn: a selection fades every other cable, a
+  /// focused module fades the cables it does not plug into.
+  double _alphaFor(PatchCable cable, String? selectedId, String? focus) {
+    if (selectedId != null) return cable.id == selectedId ? 1 : 0.3;
+    if (focus != null) return cable.touches(focus) ? 1 : 0.15;
+    return 1;
+  }
+
+  void _drawCable(
+    Canvas canvas,
+    Path path,
+    CableEnds ends,
+    Color color, {
+    required double alpha,
+    required bool selected,
+  }) {
+    if (selected) {
+      // A halo in the cable's colour, so the selection reads at a glance.
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.45)
+          ..strokeWidth = 12
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+    }
 
     // Shadow pass for visual depth.
     canvas.drawPath(
       path,
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.35)
+        ..color = Colors.black.withValues(alpha: 0.35 * alpha)
         ..strokeWidth = 6
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
@@ -469,27 +685,23 @@ class _CablePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = color
-        ..strokeWidth = 4
+        ..color = color.withValues(alpha: alpha)
+        ..strokeWidth = selected ? 5 : 3.5
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
 
     // Plug endpoints.
-    _drawPlug(canvas, p0, color);
-    _drawPlug(canvas, p3, color);
-
-    // Disconnect badge — drawn last so it sits on top of the cable.
-    final mid = _bezierPoint(p0, p1, p2, p3, 0.5);
-    _drawDisconnectBadge(canvas, mid, color);
-    midpoints[id] = mid;
+    _drawPlug(canvas, ends.from, color.withValues(alpha: alpha));
+    _drawPlug(canvas, ends.to, color.withValues(alpha: alpha));
   }
 
   @override
   bool shouldRepaint(_CablePainter old) =>
-      !listEquals(old.connections, connections) ||
-      !listEquals(old.dataCables, dataCables) ||
-      old.jackKeys != jackKeys;
+      !listEquals(old.cables, cables) ||
+      old.jackKeys != jackKeys ||
+      old.routeInLanes != routeInLanes;
 }
 
 /// Draws the live drag cable from the source jack to the pointer position.
@@ -518,14 +730,16 @@ class _DragCablePainter extends CustomPainter {
     if (p0 == null) return;
 
     // Convert pointer position (global) to overlay-local canvas space.
-    final p3 = overlayBox != null
-        ? overlayBox.globalToLocal(controller.pointerPosition!)
-        : controller.pointerPosition!;
+    final p3 =
+        overlayBox != null
+            ? overlayBox.globalToLocal(controller.pointerPosition!)
+            : controller.pointerPosition!;
 
     final (:p1, :p2) = _controlPoints(p0, p3);
-    final path = Path()
-      ..moveTo(p0.dx, p0.dy)
-      ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
+    final path =
+        Path()
+          ..moveTo(p0.dx, p0.dy)
+          ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, p3.dx, p3.dy);
 
     // Semi-transparent stroke shows the cable is not yet connected.
     canvas.drawPath(
@@ -548,49 +762,6 @@ class _DragCablePainter extends CustomPainter {
 }
 
 // ── Shared drawing helpers ────────────────────────────────────────────────────
-
-/// Draws a small circular disconnect badge at [center].
-///
-/// The badge is a dark filled circle with a coloured ring and a white × symbol,
-/// giving users a clear tap target to disconnect the cable. Rendered on top of
-/// the cable body so it is always visible against any background colour.
-void _drawDisconnectBadge(Canvas canvas, Offset center, Color cableColor) {
-  const r = 9.0; // badge radius in logical pixels
-
-  // Dark background so the badge is legible over any cable colour.
-  canvas.drawCircle(
-    center, r,
-    Paint()
-      ..color = const Color(0xDD1A1A2E)
-      ..style = PaintingStyle.fill,
-  );
-
-  // Coloured ring that matches the cable family.
-  canvas.drawCircle(
-    center, r,
-    Paint()
-      ..color = cableColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5,
-  );
-
-  // White × drawn as two crossing lines.
-  final xPaint = Paint()
-    ..color = Colors.white
-    ..strokeWidth = 1.5
-    ..strokeCap = StrokeCap.round;
-  const d = r * 0.45;
-  canvas.drawLine(
-    Offset(center.dx - d, center.dy - d),
-    Offset(center.dx + d, center.dy + d),
-    xPaint,
-  );
-  canvas.drawLine(
-    Offset(center.dx + d, center.dy - d),
-    Offset(center.dx - d, center.dy + d),
-    xPaint,
-  );
-}
 
 /// Draws a filled plug-tip circle at [center].
 ///

@@ -435,7 +435,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière de chaque module. La flèche de retour vous ramène à l\'avant. On ne peut pas déplacer les modules dans cette vue.';
+      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière de chaque module. La flèche de retour vous ramène à l\'avant. Les entrées sont à gauche de chaque module, les sorties à droite. Pour ranger les câbles à côté des modules plutôt que de les laisser pendre, activez l\'option dans les Préférences. Touchez le nom d\'un module pour mettre ses câbles en évidence. Maintenez la poignée d\'un module pour le déplacer, câbles compris.';
 
   @override
   String get guidePatchDrawTitle => 'Tirer un câble';
@@ -449,7 +449,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchDisconnectBody =>
-      'Touchez le petit ✕ au milieu d\'un câble, puis Déconnecter. Supprimer un module retire aussi ses câbles.';
+      'Touchez un câble n\'importe où, puis le bouton de débranchement au-dessus de votre doigt. Ou maintenez la prise d\'entrée où il arrive : le câble vient au bout du doigt ; lâchez-le sur une autre prise pour le déplacer, ailleurs pour le retirer. Supprimer un module retire aussi ses câbles.';
 
   @override
   String get guidePatchDataTitle => 'Câbles de gamme et d\'accordage';
@@ -746,6 +746,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get prefsCollapseRackOnDragSubtitle =>
       'Une ligne par module tant que vous en tenez un, pour voir tout le rack d\'un coup';
+
+  @override
+  String get prefsPatchCablesInLanesTitle => 'Câbles rangés en couloirs';
+
+  @override
+  String get prefsPatchCablesInLanesSubtitle =>
+      'Les câbles longent les modules dans des couloirs parallèles, comme un schéma de câblage, au lieu de pendre entre les prises';
 
   @override
   String get rackTitle => 'Rack';

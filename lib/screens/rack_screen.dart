@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
@@ -165,9 +166,26 @@ class _RackScreenState extends State<RackScreen> {
     areaKey: _patchAreaKey,
     // The patch view never folds: its jacks must stay mounted for the
     // cables, so a drag there always happens at full size.
-    collapseWhileDragging: () =>
-        _engine.collapseRackWhileDragging.value && !_isPatchView.value,
+    collapseWhileDragging:
+        () => _engine.collapseRackWhileDragging.value && !_isPatchView.value,
   );
+
+  /// The patch view's cable overlay, which a tap over the rack is handed to
+  /// (to select a cable).
+  final GlobalKey<PatchCableOverlayState> _cableOverlayKey =
+      GlobalKey<PatchCableOverlayState>();
+
+  /// The module whose cables are in focus in the patch view: its cables stay
+  /// bright, the others fade. Set by a tap on a back panel's name.
+  final ValueNotifier<String?> _cableFocus = ValueNotifier<String?>(null);
+
+  /// Lanes the cables need, hence the gutter the back panels leave free.
+  final ValueNotifier<int> _cableLanes = ValueNotifier<int>(0);
+
+  /// Where and when the current pointer went down, to tell a tap from a
+  /// scroll or a drag in the patch view.
+  Offset? _tapDownPosition;
+  Duration? _tapDownTime;
 
   /// The front panel lifted by a full-size drag, floating under the finger
   /// above the rack while a spacer keeps its place in the list. Measured
@@ -242,8 +260,10 @@ class _RackScreenState extends State<RackScreen> {
       final slotId = _looperEngine.sessions.keys.firstOrNull;
       if (slotId == null) return; // no looper slot in rack
       switch (actionCode) {
-        case 1009: _looperEngine.looperButtonPress(slotId);
-        case 1012: _looperEngine.stop(slotId);
+        case 1009:
+          _looperEngine.looperButtonPress(slotId);
+        case 1012:
+          _looperEngine.stop(slotId);
       }
     };
 
@@ -253,8 +273,10 @@ class _RackScreenState extends State<RackScreen> {
       final slotId = audioLooperEngine.clips.keys.firstOrNull;
       if (slotId == null) return;
       switch (actionCode) {
-        case 1015: audioLooperEngine.looperButtonPress(slotId);
-        case 1016: audioLooperEngine.stop(slotId);
+        case 1015:
+          audioLooperEngine.looperButtonPress(slotId);
+        case 1016:
+          audioLooperEngine.stop(slotId);
       }
     };
 
@@ -267,9 +289,11 @@ class _RackScreenState extends State<RackScreen> {
       final l10n = AppLocalizations.of(context);
       final usedMb = (usedBytes / (1024 * 1024)).toStringAsFixed(1);
       final capMb = (capBytes / (1024 * 1024)).round();
-      _engine.toastNotifier.value = LocalizedTextToast(l10n != null
-          ? l10n.audioLooperMemoryCapWarning(usedMb, capMb)
-          : 'Audio looper memory: $usedMb MB / $capMb MB cap');
+      _engine.toastNotifier.value = LocalizedTextToast(
+        l10n != null
+            ? l10n.audioLooperMemoryCapWarning(usedMb, capMb)
+            : 'Audio looper memory: $usedMb MB / $capMb MB cap',
+      );
     };
 
     // Slot-addressed CC parameter control — routes to RackState.
@@ -316,9 +340,9 @@ class _RackScreenState extends State<RackScreen> {
           _engine.setSystemVolume(ccValue / 127.0);
           final pct = (ccValue / 127.0 * 100).round();
           final l10n = AppLocalizations.of(context);
-          _engine.toastNotifier.value = LocalizedTextToast(l10n != null
-              ? l10n.toastSystemVolume(pct)
-              : 'System volume: $pct%');
+          _engine.toastNotifier.value = LocalizedTextToast(
+            l10n != null ? l10n.toastSystemVolume(pct) : 'System volume: $pct%',
+          );
       }
     };
 
@@ -334,20 +358,24 @@ class _RackScreenState extends State<RackScreen> {
       _rackState.swapSlots(slotIdA, slotIdB, swapCables: swapCables);
 
       // Toast — show human-readable slot names.
-      final nameA = _rackState.plugins
+      final nameA =
+          _rackState.plugins
               .where((p) => p.id == slotIdA)
               .firstOrNull
               ?.shownName ??
           slotIdA;
-      final nameB = _rackState.plugins
+      final nameB =
+          _rackState.plugins
               .where((p) => p.id == slotIdB)
               .firstOrNull
               ?.shownName ??
           slotIdB;
       final l10n = AppLocalizations.of(context);
-      _engine.toastNotifier.value = LocalizedTextToast(l10n != null
-          ? l10n.toastSwapped(nameA, nameB)
-          : 'Swapped: $nameA ↔ $nameB');
+      _engine.toastNotifier.value = LocalizedTextToast(
+        l10n != null
+            ? l10n.toastSwapped(nameA, nameB)
+            : 'Swapped: $nameA ↔ $nameB',
+      );
     };
 
     // When the transport starts playing, arm any waiting looper sessions.
@@ -397,10 +425,9 @@ class _RackScreenState extends State<RackScreen> {
       // frames and delays MIDI bytes sitting in the isolate message queue.
       final channel = event.channel;
       _midiScrollDebounce?.cancel();
-      _midiScrollDebounce = Timer(
-        const Duration(milliseconds: 60),
-        () { if (mounted) _handleAutoScroll(channel); },
-      );
+      _midiScrollDebounce = Timer(const Duration(milliseconds: 60), () {
+        if (mounted) _handleAutoScroll(channel);
+      });
     });
 
     _toastListener = () {
@@ -417,7 +444,7 @@ class _RackScreenState extends State<RackScreen> {
         );
       }
     };
-        _engine.toastNotifier.addListener(_toastListener!);
+    _engine.toastNotifier.addListener(_toastListener!);
     _engine.inputDeviceDisconnected.addListener(_onInputDeviceDisconnected);
 
     _newDeviceSubscription = midiService.onNewDeviceDetected.listen((device) {
@@ -474,6 +501,8 @@ class _RackScreenState extends State<RackScreen> {
     _midiScrollDebounce?.cancel();
     _reorder.dispose();
     _frontLift.dispose();
+    _cableFocus.dispose();
+    _cableLanes.dispose();
     _scrollController.dispose();
     // Only if this screen made it: a notifier handed down by the shell
     // outlives the screen.
@@ -514,8 +543,10 @@ class _RackScreenState extends State<RackScreen> {
 
     // ── Per-channel slot classification ──────────────────────────────────────
     for (final plugin in plugins) {
-      final routing =
-          _routingCache.putIfAbsent(plugin.midiChannel, _ChannelRouting.new);
+      final routing = _routingCache.putIfAbsent(
+        plugin.midiChannel,
+        _ChannelRouting.new,
+      );
       if (plugin is Vst3PluginInstance) {
         routing.vst3Slots.add(plugin);
       } else if (plugin is GrooveForgeKeyboardPlugin) {
@@ -567,7 +598,8 @@ class _RackScreenState extends State<RackScreen> {
   void _logRackStateOnViewSwitch({required bool toBackView}) {
     final rack = context.read<RackState>();
     final graph = context.read<AudioGraph>();
-    final direction = toBackView ? 'front → back (patch)' : 'back (patch) → front';
+    final direction =
+        toBackView ? 'front → back (patch)' : 'back (patch) → front';
 
     final buf = StringBuffer();
     buf.writeln('─── RackScreen view switch: $direction ───');
@@ -580,15 +612,20 @@ class _RackScreenState extends State<RackScreen> {
     }
 
     // ── Audio connections ─────────────────────────────────────────────────────
-    final audioConns = graph.connections
-        .where((c) => !c.fromPort.isDataPort && !c.toPort.isDataPort)
-        .where((c) =>
-            c.fromPort != AudioPortId.midiOut && c.toPort != AudioPortId.midiIn)
-        .toList();
+    final audioConns =
+        graph.connections
+            .where((c) => !c.fromPort.isDataPort && !c.toPort.isDataPort)
+            .where(
+              (c) =>
+                  c.fromPort != AudioPortId.midiOut &&
+                  c.toPort != AudioPortId.midiIn,
+            )
+            .toList();
     buf.writeln('Audio connections (${audioConns.length}):');
     for (final c in audioConns) {
       buf.writeln(
-          '  [${c.fromSlotId}]:${c.fromPort.name} → [${c.toSlotId}]:${c.toPort.name}');
+        '  [${c.fromSlotId}]:${c.fromPort.name} → [${c.toSlotId}]:${c.toPort.name}',
+      );
     }
 
     debugPrint(buf.toString());
@@ -622,7 +659,9 @@ class _RackScreenState extends State<RackScreen> {
     final midiChannel = (status & 0x0F) + 1;
 
     // Use cached rack state and transport context — no context.read<>() calls.
-    return _rackState.applyMidiFxForChannel(midiChannel, [event], _cachedTransport);
+    return _rackState.applyMidiFxForChannel(midiChannel, [
+      event,
+    ], _cachedTransport);
   }
 
   /// Wrap a [TimestampedMidiEvent] back into a [MidiPacket], reusing the
@@ -660,7 +699,9 @@ class _RackScreenState extends State<RackScreen> {
     final gfkMidiOnlySlots = routing.midiOnlySlots;
     final gfkSynthSlots = routing.synthSlots;
 
-    if (vst3Slots.isEmpty && gfkMidiOnlySlots.isEmpty && gfkSynthSlots.isEmpty) {
+    if (vst3Slots.isEmpty &&
+        gfkMidiOnlySlots.isEmpty &&
+        gfkSynthSlots.isEmpty) {
       return false;
     }
 
@@ -948,7 +989,6 @@ class _RackScreenState extends State<RackScreen> {
     }
   }
 
-
   void _handleAutoScroll(int channel) {
     if (!_engine.autoScrollEnabled.value) return;
     if (!_scrollController.hasClients) return;
@@ -982,12 +1022,18 @@ class _RackScreenState extends State<RackScreen> {
     final service = context.read<ProjectService>();
 
     final path = await service.openProject(
-        context, rack, engine, transport, audioGraph, looper);
+      context,
+      rack,
+      engine,
+      transport,
+      audioGraph,
+      looper,
+    );
     if (path != null && mounted) {
       setState(() => _currentProjectPath = path);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.rackProjectOpened)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.rackProjectOpened)));
     }
   }
 
@@ -1001,13 +1047,19 @@ class _RackScreenState extends State<RackScreen> {
     final service = context.read<ProjectService>();
 
     final path = await service.saveProjectAs(
-        context, rack, engine, transport, audioGraph, looper);
+      context,
+      rack,
+      engine,
+      transport,
+      audioGraph,
+      looper,
+    );
     if (path != null && mounted) {
       // path is empty string on web (download triggered, no file path).
       setState(() => _currentProjectPath = path.isEmpty ? null : path);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.rackProjectSaved)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.rackProjectSaved)));
     }
   }
 
@@ -1015,23 +1067,28 @@ class _RackScreenState extends State<RackScreen> {
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey[900],
-        title: Text(l10n.rackNewProject,
-            style: const TextStyle(color: Colors.white)),
-        content: Text(l10n.rackNewProjectConfirm,
-            style: const TextStyle(color: Colors.white70)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancelButton),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Colors.grey[900],
+            title: Text(
+              l10n.rackNewProject,
+              style: const TextStyle(color: Colors.white),
+            ),
+            content: Text(
+              l10n.rackNewProjectConfirm,
+              style: const TextStyle(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancelButton),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.rackNewProjectButton),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.rackNewProjectButton),
-          ),
-        ],
-      ),
     );
     if (confirmed == true && mounted) {
       // Reset ALL state so nothing leaks from the previous project.
@@ -1098,23 +1155,24 @@ class _RackScreenState extends State<RackScreen> {
     final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.midiNewDeviceDetected),
-        content: Text(l10n.midiConnectNewDevicePrompt(device.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.actionIgnore),
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(l10n.midiNewDeviceDetected),
+            content: Text(l10n.midiConnectNewDevicePrompt(device.name)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.actionIgnore),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  context.read<MidiService>().connect(device);
+                  Navigator.pop(ctx);
+                },
+                child: Text(l10n.actionConnect),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              context.read<MidiService>().connect(device);
-              Navigator.pop(ctx);
-            },
-            child: Text(l10n.actionConnect),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1127,31 +1185,49 @@ class _RackScreenState extends State<RackScreen> {
   /// Called when the pointer is released during a cable drag.
   ///
   /// Iterates all registered jack keys — which are keyed by the string
+  /// Whether the pointer that just went up made a tap: little movement, a
+  /// short press, and no module or cable being dragged.
+  bool _isTap(PointerUpEvent e) {
+    final down = _tapDownPosition;
+    final downTime = _tapDownTime;
+    _tapDownPosition = null;
+    _tapDownTime = null;
+    if (down == null || downTime == null) return false;
+    if (_reorder.isActive) return false;
+    if (context.read<PatchDragController>().isDragging) return false;
+    if ((e.position - down).distance > kTouchSlop) return false;
+    return e.timeStamp - downTime < kLongPressTimeout;
+  }
+
   /// The lifted front panel, under the finger, or nothing.
   Widget _buildFrontLift(RackLift? lift, bool isMobileLandscape) {
     if (lift == null) return const SizedBox.shrink();
     final plugin =
         _rackState.plugins.where((p) => p.id == lift.slotId).firstOrNull;
     if (plugin == null) return const SizedBox.shrink();
-    return Stack(clipBehavior: Clip.none, children: [
-      ListenableBuilder(
-        listenable: _reorder,
-        builder: (context, child) => Positioned(
-          left: 0,
-          right: 0,
-          top: _reorder.pointerLocal.dy - lift.grab,
-          child: child!,
-        ),
-        child: RackLiftedPanel(
-          child: RackSlotWidget(
-            key: _slotKeys.putIfAbsent(plugin.id, () => GlobalKey()),
-            plugin: plugin,
-            // Same height rule as the rack list.
-            pianoHeight: isMobileLandscape ? 90.0 : 140.0,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ListenableBuilder(
+          listenable: _reorder,
+          builder:
+              (context, child) => Positioned(
+                left: 0,
+                right: 0,
+                top: _reorder.pointerLocal.dy - lift.grab,
+                child: child!,
+              ),
+          child: RackLiftedPanel(
+            child: RackSlotWidget(
+              key: _slotKeys.putIfAbsent(plugin.id, () => GlobalKey()),
+              plugin: plugin,
+              // Same height rule as the rack list.
+              pianoHeight: isMobileLandscape ? 90.0 : 140.0,
+            ),
           ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   // ─── Module reorder ─────────────────────────────────────────────────────────
@@ -1184,8 +1260,12 @@ class _RackScreenState extends State<RackScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       final position = _scrollController.position;
-      _scrollController.jumpTo(_offsetBeforeReorder
-          .clamp(position.minScrollExtent, position.maxScrollExtent));
+      _scrollController.jumpTo(
+        _offsetBeforeReorder.clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
       _revealSlot(movedId, attemptsLeft: 12);
     });
   }
@@ -1215,10 +1295,15 @@ class _RackScreenState extends State<RackScreen> {
     final down = target > _lastBuiltSlotIndex();
     final position = _scrollController.position;
     final step = position.viewportDimension * 0.8;
-    _scrollController.jumpTo((position.pixels + (down ? step : -step))
-        .clamp(position.minScrollExtent, position.maxScrollExtent));
+    _scrollController.jumpTo(
+      (position.pixels + (down ? step : -step)).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _revealSlot(slotId, attemptsLeft: attemptsLeft - 1));
+      (_) => _revealSlot(slotId, attemptsLeft: attemptsLeft - 1),
+    );
   }
 
   /// Index of the last module the lazy rack currently has built, or -1.
@@ -1275,21 +1360,20 @@ class _RackScreenState extends State<RackScreen> {
   /// directly for its static cables — see [patch_cable_overlay.dart].
   void _startAutoScroll({required bool scrollDown}) {
     _autoScrollTimer?.cancel();
-    _autoScrollTimer =
-        Timer.periodic(const Duration(milliseconds: 16), (_) {
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (!_scrollController.hasClients) return;
       final pos = _scrollController.position;
-      final newOffset = (pos.pixels + (scrollDown ? 5.0 : -5.0))
-          .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      final newOffset = (pos.pixels + (scrollDown ? 5.0 : -5.0)).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
       _scrollController.jumpTo(newOffset);
 
       // Poke the drag controller so DragCableOverlay repaints.
       // The scroll controller change already triggers PatchCableOverlay
       // through the repaint listenable wired in PatchCableOverlay.
       if (_lastDragPointer != null) {
-        context
-            .read<PatchDragController>()
-            .updatePosition(_lastDragPointer!);
+        context.read<PatchDragController>().updatePosition(_lastDragPointer!);
       }
     });
   }
@@ -1351,7 +1435,14 @@ class _RackScreenState extends State<RackScreen> {
         _connectDataCable(fromSlotId, fromPort, toSlotId, toPort, rack);
       } else {
         _connectAudioMidiCable(
-            fromSlotId, fromPort, toSlotId, toPort, graph, rack, l10n);
+          fromSlotId,
+          fromPort,
+          toSlotId,
+          toPort,
+          graph,
+          rack,
+          l10n,
+        );
       }
       break;
     }
@@ -1381,7 +1472,9 @@ class _RackScreenState extends State<RackScreen> {
     // validator reuses the plan builder's dedup pass, so if it
     // returns a non-null effect slot ID the cable would have been
     // dropped at sync time anyway.
-    if (!fromPort.isDataPort && !_isMidiPort(fromPort) && !_isMidiPort(toPort)) {
+    if (!fromPort.isDataPort &&
+        !_isMidiPort(fromPort) &&
+        !_isMidiPort(toPort)) {
       final conflictingEffectId = wouldCauseSharedStatefulEffect(
         plugins: rack.plugins,
         graph: graph,
@@ -1391,13 +1484,11 @@ class _RackScreenState extends State<RackScreen> {
         toPort: toPort,
       );
       if (conflictingEffectId != null) {
-        final effectName = _displayNameFor(rack, conflictingEffectId) ??
-            conflictingEffectId;
+        final effectName =
+            _displayNameFor(rack, conflictingEffectId) ?? conflictingEffectId;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              l10n.connectionSharedEffectError(effectName),
-            ),
+            content: Text(l10n.connectionSharedEffectError(effectName)),
             duration: const Duration(seconds: 5),
           ),
         );
@@ -1412,9 +1503,7 @@ class _RackScreenState extends State<RackScreen> {
       final msg = e.message as String;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            msg.contains('ycle') ? l10n.connectionCycleError : msg,
-          ),
+          content: Text(msg.contains('ycle') ? l10n.connectionCycleError : msg),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -1501,19 +1590,21 @@ class _RackScreenState extends State<RackScreen> {
           children: [
             ValueListenableBuilder<bool>(
               valueListenable: _isPatchView,
-              builder: (ctx, isPatch, _) => isPatch
-                  // Leaving the back panel required finding the same small
-                  // icon again, over on the right. This puts the way out
-                  // where every other screen keeps it.
-                  ? IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      tooltip: l10n.patchViewBackTooltip,
-                      onPressed: () {
-                        _logRackStateOnViewSwitch(toBackView: false);
-                        _isPatchView.value = false;
-                      },
-                    )
-                  : const SizedBox(width: 16),
+              builder:
+                  (ctx, isPatch, _) =>
+                      isPatch
+                          // Leaving the back panel required finding the same small
+                          // icon again, over on the right. This puts the way out
+                          // where every other screen keeps it.
+                          ? IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            tooltip: l10n.patchViewBackTooltip,
+                            onPressed: () {
+                              _logRackStateOnViewSwitch(toBackView: false);
+                              _isPatchView.value = false;
+                            },
+                          )
+                          : const SizedBox(width: 16),
             ),
             Expanded(
               child: Text(
@@ -1534,16 +1625,17 @@ class _RackScreenState extends State<RackScreen> {
           // Patch view toggle — shown always, activates back-panel cable UI.
           ValueListenableBuilder<bool>(
             valueListenable: _isPatchView,
-            builder: (ctx, isPatch, _) => IconButton(
-              icon: Icon(
-                isPatch ? Icons.view_agenda_outlined : Icons.cable_outlined,
-              ),
-              tooltip: l10n.patchViewToggleTooltip,
-              onPressed: () {
-                _logRackStateOnViewSwitch(toBackView: !isPatch);
-                _isPatchView.value = !isPatch;
-              },
-            ),
+            builder:
+                (ctx, isPatch, _) => IconButton(
+                  icon: Icon(
+                    isPatch ? Icons.view_agenda_outlined : Icons.cable_outlined,
+                  ),
+                  tooltip: l10n.patchViewToggleTooltip,
+                  onPressed: () {
+                    _logRackStateOnViewSwitch(toBackView: !isPatch);
+                    _isPatchView.value = !isPatch;
+                  },
+                ),
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.folder_open),
@@ -1558,43 +1650,47 @@ class _RackScreenState extends State<RackScreen> {
                   await _newProject();
               }
             },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'open',
-                child: ListTile(
-                  leading: const Icon(Icons.folder_open),
-                  title: Text(l10n.rackOpenProject),
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                ),
-              ),
-              PopupMenuItem(
-                value: 'save',
-                child: ListTile(
-                  leading: const Icon(Icons.save_alt),
-                  title: Text(l10n.rackSaveProjectAs),
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                ),
-              ),
-              PopupMenuItem(
-                value: 'new',
-                child: ListTile(
-                  leading: const Icon(Icons.add_box_outlined),
-                  title: Text(l10n.rackNewProject),
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                ),
-              ),
-            ],
+            itemBuilder:
+                (_) => [
+                  PopupMenuItem(
+                    value: 'open',
+                    child: ListTile(
+                      leading: const Icon(Icons.folder_open),
+                      title: Text(l10n.rackOpenProject),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'save',
+                    child: ListTile(
+                      leading: const Icon(Icons.save_alt),
+                      title: Text(l10n.rackSaveProjectAs),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'new',
+                    child: ListTile(
+                      leading: const Icon(Icons.add_box_outlined),
+                      title: Text(l10n.rackNewProject),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
+                ],
           ),
           IconButton(
             icon: const Icon(Icons.settings_remote),
             tooltip: l10n.ccMappingPreferences,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CcPreferencesScreen()),
-            ),
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CcPreferencesScreen(),
+                  ),
+                ),
           ),
           IconButton(
             icon: const Icon(Icons.help_outline),
@@ -1604,10 +1700,11 @@ class _RackScreenState extends State<RackScreen> {
           IconButton(
             icon: const Icon(Icons.settings),
             tooltip: l10n.synthTooltipSettings,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PreferencesScreen()),
-            ),
+            onPressed:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PreferencesScreen()),
+                ),
           ),
         ],
       ),
@@ -1620,7 +1717,8 @@ class _RackScreenState extends State<RackScreen> {
           builder: (context, orientation) {
             return LayoutBuilder(
               builder: (context, constraints) {
-                final isMobileLandscape = orientation == Orientation.landscape &&
+                final isMobileLandscape =
+                    orientation == Orientation.landscape &&
                     constraints.maxHeight < 480;
                 return Padding(
                   padding: const EdgeInsets.all(2.0),
@@ -1634,13 +1732,15 @@ class _RackScreenState extends State<RackScreen> {
                       // slide-in/out transition so the rack list doesn't jump.
                       ValueListenableBuilder<bool>(
                         valueListenable: _supplementaryBarsVisible,
-                        builder: (ctx, visible, _) => AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeInOut,
-                          child: visible
-                              ? const AudioSettingsBar()
-                              : const SizedBox.shrink(),
-                        ),
+                        builder:
+                            (ctx, visible, _) => AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeInOut,
+                              child:
+                                  visible
+                                      ? const AudioSettingsBar()
+                                      : const SizedBox.shrink(),
+                            ),
                       ),
                       // Compact Jam Mode strip — shown only when at least one
                       // Jam Mode slot has been pinned below the transport bar.
@@ -1654,110 +1754,152 @@ class _RackScreenState extends State<RackScreen> {
                         // rebuilding the whole Scaffold.
                         child: ValueListenableBuilder<bool>(
                           valueListenable: _isPatchView,
-                          builder: (ctx, isPatch, _) => Listener(
-                            // Track pointer during cable drags.
-                            onPointerMove: (e) {
-                              // A module drag outlives the handle that
-                              // started it, so the pointer is followed here.
-                              _reorder.move(e);
-                              if (isPatch) {
-                                ctx
-                                    .read<PatchDragController>()
-                                    .updatePosition(e.position);
-                                _handleDragAutoScroll(e.position);
-                              }
-                            },
-                            onPointerUp: (e) {
-                              _reorder.release(e);
-                              if (isPatch) _handleDragEnd(e.position);
-                            },
-                            onPointerCancel: _reorder.cancel,
-                            child: RackReorderScope(
-                            controller: _reorder,
-                            child: Stack(
-                              key: _patchAreaKey,
-                              children: [
-                                _RackList(
-                                  scrollController: _scrollController,
-                                  isMobileLandscape: isMobileLandscape,
-                                  slotKeys: _slotKeys,
-                                  jackKeys: _jackKeys,
-                                  backSlotKeys: _backSlotKeys,
-                                  reorder: _reorder,
-                                  frontLift: _frontLift,
-                                  isPatchView: isPatch,
-                                  onFlipToFront: () =>
-                                      _isPatchView.value = false,
+                          builder:
+                              (ctx, isPatch, _) => Listener(
+                                // Track pointer during cable drags.
+                                onPointerMove: (e) {
+                                  // A module drag outlives the handle that
+                                  // started it, so the pointer is followed here.
+                                  _reorder.move(e);
+                                  if (isPatch) {
+                                    ctx
+                                        .read<PatchDragController>()
+                                        .updatePosition(e.position);
+                                    _handleDragAutoScroll(e.position);
+                                  }
+                                },
+                                onPointerDown: (e) {
+                                  _tapDownPosition = e.position;
+                                  _tapDownTime = e.timeStamp;
+                                },
+                                onPointerUp: (e) {
+                                  final wasTap = _isTap(e);
+                                  _reorder.release(e);
+                                  if (isPatch) _handleDragEnd(e.position);
+                                  if (isPatch && wasTap) {
+                                    _cableOverlayKey.currentState?.handleTap(
+                                      e.position,
+                                    );
+                                  }
+                                },
+                                onPointerCancel: _reorder.cancel,
+                                child: RackReorderScope(
+                                  controller: _reorder,
+                                  child: Stack(
+                                    key: _patchAreaKey,
+                                    children: [
+                                      _RackList(
+                                        scrollController: _scrollController,
+                                        isMobileLandscape: isMobileLandscape,
+                                        slotKeys: _slotKeys,
+                                        jackKeys: _jackKeys,
+                                        backSlotKeys: _backSlotKeys,
+                                        cableLanes: _cableLanes,
+                                        cableFocus: _cableFocus,
+                                        reorder: _reorder,
+                                        frontLift: _frontLift,
+                                        isPatchView: isPatch,
+                                        onFlipToFront:
+                                            () => _isPatchView.value = false,
+                                      ),
+                                      // Cable overlays — only active in patch view
+                                      // so they never intercept front-panel touches
+                                      // (virtual piano keys, scroll, etc.).
+                                      if (isPatch) ...[
+                                        Consumer2<AudioGraph, RackState>(
+                                          builder:
+                                              (
+                                                ctx2,
+                                                graph,
+                                                rack,
+                                                child,
+                                              ) => ValueListenableBuilder<bool>(
+                                                valueListenable:
+                                                    _engine.patchCablesInLanes,
+                                                builder:
+                                                    (
+                                                      ctx3,
+                                                      inLanes,
+                                                      _,
+                                                    ) => PatchCableOverlay(
+                                                      routeInLanes: inLanes,
+                                                      key: _cableOverlayKey,
+                                                      graph: graph,
+                                                      rack: rack,
+                                                      jackKeys: _jackKeys,
+                                                      scrollController:
+                                                          _scrollController,
+                                                      moduleDrag: _reorder,
+                                                      focusSlot: _cableFocus,
+                                                      onLaneCount:
+                                                          (n) =>
+                                                              _cableLanes
+                                                                  .value = n,
+                                                    ),
+                                              ),
+                                        ),
+                                        // Always in tree (not conditional on isDragging)
+                                        // so its RenderBox is ready the moment a drag
+                                        // begins. ListenableBuilder inside the widget
+                                        // drives repaints without an outer Consumer.
+                                        DragCableOverlay(
+                                          controller:
+                                              ctx.read<PatchDragController>(),
+                                          jackKeys: _jackKeys,
+                                        ),
+                                      ],
+                                      // A front panel lifted by a full-size
+                                      // drag, following the finger. It carries
+                                      // the module's own GlobalKey, so it is the
+                                      // same panel, state and all, moved here
+                                      // from the list for the length of the drag.
+                                      if (!isPatch)
+                                        Positioned.fill(
+                                          child:
+                                              ValueListenableBuilder<RackLift?>(
+                                                valueListenable: _frontLift,
+                                                builder:
+                                                    (ctx2, lift, _) =>
+                                                        _buildFrontLift(
+                                                          lift,
+                                                          isMobileLandscape,
+                                                        ),
+                                              ),
+                                        ),
+                                      // Full-size module drag: the landing zone
+                                      // and the held module's name, over the rack
+                                      // and its cables, in both views.
+                                      Positioned.fill(
+                                        child: ValueListenableBuilder<String?>(
+                                          valueListenable: _reorder.held,
+                                          builder: (ctx2, held, _) {
+                                            if (held == null ||
+                                                _reorder.collapses) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return RackReorderInPlace(
+                                              controller: _reorder,
+                                              scrollController:
+                                                  _scrollController,
+                                              plugins: _rackState.plugins,
+                                              slotKeys:
+                                                  isPatch
+                                                      ? _backSlotKeys
+                                                      : _slotKeys,
+                                              // The lifted panel itself
+                                              // follows the finger.
+                                              showFloatingRow: false,
+                                              iconFor: rackSlotIconFor,
+                                              onReorder:
+                                                  _rackState.reorderPlugins,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                // Cable overlays — only active in patch view
-                                // so they never intercept front-panel touches
-                                // (virtual piano keys, scroll, etc.).
-                                if (isPatch) ...[
-                                  Consumer2<AudioGraph, RackState>(
-                                    builder: (ctx2, graph, rack, child) =>
-                                        PatchCableOverlay(
-                                      graph: graph,
-                                      rack: rack,
-                                      jackKeys: _jackKeys,
-                                      scrollController: _scrollController,
-                                      moduleDrag: _reorder,
-                                    ),
-                                  ),
-                                  // Always in tree (not conditional on isDragging)
-                                  // so its RenderBox is ready the moment a drag
-                                  // begins. ListenableBuilder inside the widget
-                                  // drives repaints without an outer Consumer.
-                                  DragCableOverlay(
-                                    controller:
-                                        ctx.read<PatchDragController>(),
-                                    jackKeys: _jackKeys,
-                                  ),
-                                ],
-                                // A front panel lifted by a full-size
-                                // drag, following the finger. It carries
-                                // the module's own GlobalKey, so it is the
-                                // same panel, state and all, moved here
-                                // from the list for the length of the drag.
-                                if (!isPatch)
-                                  Positioned.fill(
-                                    child: ValueListenableBuilder<RackLift?>(
-                                      valueListenable: _frontLift,
-                                      builder: (ctx2, lift, _) =>
-                                          _buildFrontLift(
-                                              lift, isMobileLandscape),
-                                    ),
-                                  ),
-                                // Full-size module drag: the landing zone
-                                // and the held module's name, over the rack
-                                // and its cables, in both views.
-                                  Positioned.fill(
-                                    child: ValueListenableBuilder<String?>(
-                                      valueListenable: _reorder.held,
-                                      builder: (ctx2, held, _) {
-                                        if (held == null ||
-                                            _reorder.collapses) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return RackReorderInPlace(
-                                          controller: _reorder,
-                                          scrollController: _scrollController,
-                                          plugins: _rackState.plugins,
-                                          slotKeys: isPatch
-                                              ? _backSlotKeys
-                                              : _slotKeys,
-                                          // The lifted panel itself
-                                          // follows the finger.
-                                          showFloatingRow: false,
-                                          iconFor: rackSlotIconFor,
-                                          onReorder: _rackState.reorderPlugins,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            ),
-                          ),
+                              ),
                         ),
                       ),
                     ],
@@ -1797,6 +1939,12 @@ class _RackList extends StatelessWidget {
   /// Keys of the back panels, for moving modules in the patch view.
   final Map<String, GlobalKey> backSlotKeys;
 
+  /// Lanes the patch cables need: the back panels leave that gutter free.
+  final ValueListenable<int> cableLanes;
+
+  /// The module whose cables are in focus in the patch view.
+  final ValueNotifier<String?> cableFocus;
+
   /// The front panel lifted by a full-size drag; its list item becomes a
   /// spacer while it floats.
   final ValueListenable<RackLift?> frontLift;
@@ -1812,6 +1960,8 @@ class _RackList extends StatelessWidget {
   final RackReorderController reorder;
 
   const _RackList({
+    required this.cableLanes,
+    required this.cableFocus,
     required this.reorder,
     required this.frontLift,
     required this.backSlotKeys,
@@ -1857,6 +2007,8 @@ class _RackList extends StatelessWidget {
             // scroll position.
             if (isPatchView) {
               return PatchPanelList(
+                cableLanes: cableLanes,
+                cableFocus: cableFocus,
                 plugins: rack.plugins,
                 scrollController: scrollController,
                 reorder: reorder,
@@ -1884,9 +2036,10 @@ class _RackList extends StatelessWidget {
                 final lift = frontLift.value;
                 return ListView.builder(
                   controller: scrollController,
-                  physics: interacting
-                      ? const NeverScrollableScrollPhysics()
-                      : const AlwaysScrollableScrollPhysics(),
+                  physics:
+                      interacting
+                          ? const NeverScrollableScrollPhysics()
+                          : const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 88),
                   itemCount: rack.plugins.length,
                   itemBuilder: (context, index) {
@@ -1899,8 +2052,10 @@ class _RackList extends StatelessWidget {
                         height: lift.height,
                       );
                     }
-                    final slotKey =
-                        slotKeys.putIfAbsent(plugin.id, () => GlobalKey());
+                    final slotKey = slotKeys.putIfAbsent(
+                      plugin.id,
+                      () => GlobalKey(),
+                    );
                     return KeyedSubtree(
                       key: ValueKey(plugin.id),
                       child: RackSlotWidget(

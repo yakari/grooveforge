@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/autotune_pitch.dart';
 import '../../models/harmonizer_voicing.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
@@ -15,7 +16,9 @@ import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart'; // Vst3PluginInstance, Vst3PluginType
 import '../../services/audio_graph.dart';
+import '../../services/rack_state.dart';
 import '../../services/patch_drag_controller.dart';
+import '../patch_cable_overlay.dart';
 import 'gfpa_label.dart';
 import 'rack_reorder.dart';
 import 'rack_slot_icon.dart';
@@ -44,7 +47,15 @@ class SlotBackPanelWidget extends StatelessWidget {
     required this.plugin,
     required this.jackKeys,
     required this.onFlipToFront,
+    this.focused = false,
+    this.onNameTap,
   });
+
+  /// Whether this module's cables are in focus (the others fade).
+  final bool focused;
+
+  /// Called on a tap on the module's name: focuses its cables.
+  final VoidCallback? onNameTap;
 
   // ── Port layout per plugin type ──────────────────────────────────────────
 
@@ -220,10 +231,6 @@ class SlotBackPanelWidget extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final ports = _portsFor(plugin);
 
-    final midiPorts = ports.where(_isMidiPort).toList();
-    final audioPorts = ports.where(_isAudioPort).toList();
-    final dataPorts = ports.where((p) => p.isDataPort).toList();
-
     return Container(
       margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
@@ -238,6 +245,8 @@ class SlotBackPanelWidget extends StatelessWidget {
           children: [
             // ── Header: slot name + [FACE] button ──────────────────────────
             _BackPanelHeader(
+              focused: focused,
+              onNameTap: onNameTap,
               slotId: plugin.id,
               icon: rackSlotIconFor(plugin),
               displayName: gfpaSlotHeaderName(l10n, plugin),
@@ -248,122 +257,83 @@ class SlotBackPanelWidget extends StatelessWidget {
             const Divider(height: 1, color: Color(0xFF2A2A44)),
             const SizedBox(height: 10),
 
-            // ── Jack sections laid out horizontally like a hardware rack ───
-            // On narrow phones (< 480 dp) sections stack vertically to avoid
-            // overflow; on wider screens the classic side-by-side row is used.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final narrow = constraints.maxWidth < 480;
-                return narrow
-                    ? _buildNarrowSections(
-                        midiPorts, audioPorts, dataPorts, plugin, l10n)
-                    : _buildWideSections(
-                        midiPorts, audioPorts, dataPorts, plugin, l10n);
-              },
-            ),
+            // ── Jacks: inputs on the left, outputs on the right ────────────
+            _buildSides(ports, plugin, l10n),
           ],
         ),
       ),
     );
   }
 
-  /// Wide layout (≥ 480 dp): MIDI | AUDIO (expanded) | DATA in a single row,
-  /// mirroring the aesthetic of a real hardware rack.
-  Widget _buildWideSections(
-    List<AudioPortId> midiPorts,
-    List<AudioPortId> audioPorts,
-    List<AudioPortId> dataPorts,
+  /// Lays the jacks out in two halves: every input on the left, every
+  /// output on the right, each half in the same family order (MIDI, AUDIO,
+  /// DATA).
+  ///
+  /// The rack mostly runs downwards (a keyboard above the effects it
+  /// feeds), so a cable leaves the right half of one panel and lands in
+  /// the left half of a panel below: it hangs as a long diagonal instead of
+  /// a vertical line, and with the same order on both sides the cables
+  /// between two modules run side by side without crossing. Each half
+  /// wraps its families onto more lines when the panel is narrow, so the
+  /// rule holds on a phone as on a desktop.
+  Widget _buildSides(
+    List<AudioPortId> ports,
     PluginInstance plugin,
     AppLocalizations l10n,
   ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (midiPorts.isNotEmpty) ...[
-          _JackSection(
-            label: 'MIDI',
-            ports: midiPorts,
-            plugin: plugin,
-            jackKeys: jackKeys,
-            l10n: l10n,
-          ),
-          if (audioPorts.isNotEmpty || dataPorts.isNotEmpty)
-            _sectionDivider(),
-        ],
-        if (audioPorts.isNotEmpty) ...[
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Expanded(
-            child: _JackSection(
-              label: 'AUDIO',
-              ports: audioPorts,
-              plugin: plugin,
-              jackKeys: jackKeys,
-              l10n: l10n,
-              spreadEvenly: true,
-            ),
+            child: _buildSide(
+                ports.where((p) => p.isInput).toList(), plugin, l10n),
           ),
-          if (dataPorts.isNotEmpty) _sectionDivider(),
+          _sectionDivider(),
+          Expanded(
+            child: _buildSide(
+                ports.where((p) => p.isOutput).toList(), plugin, l10n),
+          ),
         ],
-        if (dataPorts.isNotEmpty)
-          _JackSection(
-            label: 'DATA',
-            ports: dataPorts,
-            plugin: plugin,
-            jackKeys: jackKeys,
-            l10n: l10n,
-          ),
-      ],
+      ),
     );
   }
 
-  /// Narrow layout (< 480 dp): sections stacked vertically so that no section
-  /// is clipped or overflows on small phone screens.
-  Widget _buildNarrowSections(
-    List<AudioPortId> midiPorts,
-    List<AudioPortId> audioPorts,
-    List<AudioPortId> dataPorts,
+  /// One half of the panel: [ports] grouped by family, families side by
+  /// side, wrapping onto a new line when they do not fit.
+  Widget _buildSide(
+    List<AudioPortId> ports,
     PluginInstance plugin,
     AppLocalizations l10n,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (midiPorts.isNotEmpty) ...[
-          _JackSection(
-            label: 'MIDI',
-            ports: midiPorts,
-            plugin: plugin,
-            jackKeys: jackKeys,
-            l10n: l10n,
-          ),
-          if (audioPorts.isNotEmpty || dataPorts.isNotEmpty)
-            const SizedBox(height: 10),
+    final families = [
+      ('MIDI', ports.where(_isMidiPort).toList()),
+      ('AUDIO', ports.where(_isAudioPort).toList()),
+      ('DATA', ports.where((p) => p.isDataPort).toList()),
+    ];
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        children: [
+          for (final (label, familyPorts) in families)
+            if (familyPorts.isNotEmpty)
+              _JackSection(
+                label: label,
+                ports: familyPorts,
+                plugin: plugin,
+                jackKeys: jackKeys,
+                l10n: l10n,
+              ),
         ],
-        if (audioPorts.isNotEmpty) ...[
-          _JackSection(
-            label: 'AUDIO',
-            ports: audioPorts,
-            plugin: plugin,
-            jackKeys: jackKeys,
-            l10n: l10n,
-          ),
-          if (dataPorts.isNotEmpty) const SizedBox(height: 10),
-        ],
-        if (dataPorts.isNotEmpty)
-          _JackSection(
-            label: 'DATA',
-            ports: dataPorts,
-            plugin: plugin,
-            jackKeys: jackKeys,
-            l10n: l10n,
-          ),
-      ],
+      ),
     );
   }
 
-  /// A thin vertical separator between jack family sections (wide layout only).
+  /// A thin vertical separator between the inputs and the outputs.
   Widget _sectionDivider() => Container(
         width: 1,
-        height: 64,
         margin: const EdgeInsets.symmetric(horizontal: 12),
         color: const Color(0xFF2A2A44),
       );
@@ -386,6 +356,12 @@ class _BackPanelHeader extends StatelessWidget {
   /// The module this panel belongs to, moved by the handle.
   final String slotId;
 
+  /// Whether the module's cables are in focus: the name lights up.
+  final bool focused;
+
+  /// Focuses (or releases) the module's cables.
+  final VoidCallback? onNameTap;
+
   /// The module's icon, the same as on its front panel.
   final IconData icon;
   final String displayName;
@@ -393,6 +369,8 @@ class _BackPanelHeader extends StatelessWidget {
   final AppLocalizations l10n;
 
   const _BackPanelHeader({
+    this.focused = false,
+    this.onNameTap,
     required this.slotId,
     required this.icon,
     required this.displayName,
@@ -410,16 +388,32 @@ class _BackPanelHeader extends StatelessWidget {
         const SizedBox(width: 2),
         Icon(icon, size: 16, color: Colors.deepPurpleAccent),
         const SizedBox(width: 8),
+        // A tap on the name puts this module's cables in focus.
         Expanded(
-          child: Text(
-            displayName.toUpperCase(),
-            style: const TextStyle(
-              color: Color(0xFFAABBDD),
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 2.0,
-            ),
-            overflow: TextOverflow.ellipsis,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onNameTap,
+            child: Row(children: [
+              Flexible(
+                child: Text(
+                  displayName.toUpperCase(),
+                  style: TextStyle(
+                    color: focused
+                        ? Colors.deepPurpleAccent.shade100
+                        : const Color(0xFFAABBDD),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2.0,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (focused) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.visibility,
+                    size: 14, color: Colors.deepPurpleAccent.shade100),
+              ],
+            ]),
           ),
         ),
         TextButton(
@@ -456,7 +450,6 @@ class _JackSection extends StatelessWidget {
   final PluginInstance plugin;
   final Map<String, GlobalKey> jackKeys;
   final AppLocalizations l10n;
-  final bool spreadEvenly;
 
   const _JackSection({
     required this.label,
@@ -464,7 +457,6 @@ class _JackSection extends StatelessWidget {
     required this.plugin,
     required this.jackKeys,
     required this.l10n,
-    this.spreadEvenly = false,
   });
 
   @override
@@ -484,11 +476,11 @@ class _JackSection extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         // Jack row — spread or compact.
-        Row(
-          mainAxisAlignment: spreadEvenly
-              ? MainAxisAlignment.spaceAround
-              : MainAxisAlignment.start,
-          mainAxisSize: spreadEvenly ? MainAxisSize.max : MainAxisSize.min,
+        // A Wrap rather than a Row: when the half panel is too narrow for
+        // every jack, the last ones go to a second line instead of
+        // overflowing.
+        Wrap(
+          runSpacing: 8,
           children: ports
               .map((port) => _JackWidget(
                     key: ValueKey('jack_${plugin.id}_${port.name}'),
@@ -592,9 +584,11 @@ class _JackWidgetState extends State<_JackWidget>
     final isDimmed = isDragActive && !isCompatible && !widget.port.isOutput;
 
     return GestureDetector(
+      // A hold on an output starts a new cable; on an input it unplugs the
+      // cable already there and hands its free end to the finger.
       onLongPressStart: widget.port.isOutput
           ? (details) => _startDrag(context, details.globalPosition)
-          : null,
+          : (details) => _unplug(context, details.globalPosition),
       child: Opacity(
         opacity: isDimmed ? 0.3 : 1.0,
         child: Padding(
@@ -649,6 +643,27 @@ class _JackWidgetState extends State<_JackWidget>
   void _startDrag(BuildContext context, Offset globalPosition) {
     context.read<PatchDragController>()
         .startDrag(widget.slotId, widget.port, globalPosition);
+  }
+
+  /// Pulls the cable out of this input, as on a hardware rack: the cable is
+  /// removed and its free end follows the finger from its source jack.
+  /// Dropped on a compatible jack it plugs in there (the same one puts it
+  /// back); dropped anywhere else it is gone.
+  ///
+  /// With several cables in one input, the last one patched comes out
+  /// first.
+  void _unplug(BuildContext context, Offset globalPosition) {
+    final graph = context.read<AudioGraph>();
+    final rack = context.read<RackState>();
+    final cable = allPatchCables(graph, rack.plugins)
+        .where((c) => c.toSlotId == widget.slotId && c.toPort == widget.port)
+        .lastOrNull;
+    if (cable == null) return;
+    HapticFeedback.mediumImpact();
+    disconnectPatchCable(graph, rack, cable.id);
+    context
+        .read<PatchDragController>()
+        .startDrag(cable.fromSlotId, cable.fromPort, globalPosition);
   }
 }
 
