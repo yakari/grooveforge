@@ -178,13 +178,12 @@ void main() {
     });
   });
 
-  testWidgets('a tap on the name does nothing (it is kept for renaming)',
-      (tester) async {
+  testWidgets('a tap on the name renames rather than folds', (tester) async {
     await withXenSlot(tester, (rack) async {
       await tester.tap(find.text('Xen'));
       await tester.pumpAndSettle();
       expect(rack.isCollapsed('slot-xen'), isFalse);
-      expect(find.byType(GFpaXenSlotUI), findsOneWidget);
+      expect(find.text('Rename module'), findsOneWidget);
     });
   });
 

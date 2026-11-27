@@ -365,11 +365,29 @@ class RackSlotWidget extends StatelessWidget {
 
 // ─── Slot Header ─────────────────────────────────────────────────────────────
 
+/// The secondary actions of a module, gathered in the header's overflow
+/// menu on narrow screens.
+enum _HeaderAction { rename, keyboardConfig, ccAssign, remove }
+
+/// The first row of a module: handle, icon and name, MIDI channel, actions.
+///
+/// Below [compactBreakpoint] (phones), the actions that are not used while
+/// playing move into a "⋮" menu and the channel badge shrinks to its number,
+/// so the module's name gets most of the row instead of an ellipsis.
 class _SlotHeader extends StatelessWidget {
   final PluginInstance plugin;
   final bool isFlashing;
 
   const _SlotHeader({required this.plugin, required this.isFlashing});
+
+  /// Width below which the header uses its compact layout: the project's
+  /// phone breakpoint.
+  static const double compactBreakpoint = 600;
+
+  bool get _hasKeyboardConfig =>
+      plugin is GrooveForgeKeyboardPlugin ||
+      (plugin is GFpaPluginInstance &&
+          (plugin as GFpaPluginInstance).pluginId == 'com.grooveforge.vocoder');
 
   @override
   Widget build(BuildContext context) {
@@ -377,36 +395,36 @@ class _SlotHeader extends StatelessWidget {
     final rack = context.read<RackState>();
     final collapsed =
         context.select<RackState, bool>((r) => r.isCollapsed(plugin.id));
+    // Rebuild on a rename even where nothing above rebuilds this header.
+    context.select<RackState, String?>((_) => plugin.customName);
     void toggleFold() =>
         rack.setCollapsed(plugin.id, collapsed: !collapsed);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
-      child: Row(
-        children: [
-          // ── Drag handle
-          // ── Handle: a tap folds or unfolds the module, a hold moves it
-          RackReorderHandle(
-            slotId: plugin.id,
-            onTap: toggleFold,
-            folded: collapsed,
-          ),
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < compactBreakpoint;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+        child: Row(
+          children: [
+            // ── Handle: a tap folds or unfolds the module, a hold moves it
+            RackReorderHandle(
+              slotId: plugin.id,
+              onTap: toggleFold,
+              folded: collapsed,
+            ),
+            const SizedBox(width: 2),
 
-          // ── Active-note indicator
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 100),
-            opacity: isFlashing ? 1.0 : 0.0,
-            child: const Icon(Icons.circle, color: Colors.greenAccent, size: 10),
-          ),
-          const SizedBox(width: 6),
+            // ── Module icon, lit while notes are playing
+            _ActivityIcon(icon: rackSlotIconFor(plugin), lit: isFlashing),
+            const SizedBox(width: 8),
 
-          // ── Plugin name
-          Expanded(
-            child: Row(
-              children: [
-                Icon(rackSlotIconFor(plugin), color: Colors.deepPurpleAccent, size: 16),
-                const SizedBox(width: 6),
-                Flexible(
+            // ── Module name: a tap renames the module
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => showRenameModuleDialog(context, plugin),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.text,
                   child: Text(
                     gfpaSlotHeaderName(l10n, plugin),
                     style: const TextStyle(
@@ -417,57 +435,132 @@ class _SlotHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ],
-            ),
-          ),
-
-          // ── Keyboard config button — piano-type slots and vocoder
-          if (plugin is GrooveForgeKeyboardPlugin ||
-              (plugin is GFpaPluginInstance &&
-                  (plugin as GFpaPluginInstance).pluginId ==
-                      'com.grooveforge.vocoder')) ...[
-            IconButton(
-              icon: const Icon(Icons.tune, size: 16, color: Colors.white38),
-              tooltip: l10n.kbConfigTitle,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: () => showKeyboardConfigDialog(context, plugin),
-            ),
-            const SizedBox(width: 4),
-          ],
-
-          // ── MIDI channel badge — hidden for MIDI FX / effect GFPA slots
-          if (plugin.midiChannel > 0) ...[
-            _MidiChannelBadge(plugin: plugin),
-            const SizedBox(width: 4),
-          ],
-
-          // ── CC assign button — opens per-slot CC mapping dialog
-          if (_hasCcParams(plugin))
-            IconButton(
-              icon: Icon(
-                Icons.settings_remote_outlined,
-                size: 16,
-                color: _hasCcMappings(context, plugin)
-                    ? Colors.blueAccent
-                    : Colors.white38,
               ),
-              tooltip: l10n.looperCcAssign,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              onPressed: () => _showSlotCcAssign(context, plugin),
             ),
 
-          // ── Delete button
-          IconButton(
-            icon: const Icon(Icons.close, size: 18, color: Colors.white38),
-            tooltip: l10n.rackRemovePlugin,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => _confirmRemove(context, l10n, rack),
+            // ── MIDI channel badge — hidden for MIDI FX / effect GFPA slots
+            if (plugin.midiChannel > 0) ...[
+              const SizedBox(width: 4),
+              _MidiChannelBadge(plugin: plugin, compact: compact),
+            ],
+
+            if (compact)
+              _buildMenu(context, l10n, rack)
+            else
+              ..._buildButtons(context, l10n, rack),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// Wide screens: each action is its own button, as before.
+  List<Widget> _buildButtons(
+    BuildContext context,
+    AppLocalizations l10n,
+    RackState rack,
+  ) {
+    return [
+      if (_hasKeyboardConfig) ...[
+        const SizedBox(width: 4),
+        IconButton(
+          icon: const Icon(Icons.tune, size: 16, color: Colors.white38),
+          tooltip: l10n.kbConfigTitle,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => showKeyboardConfigDialog(context, plugin),
+        ),
+      ],
+      if (_hasCcParams(plugin)) ...[
+        const SizedBox(width: 4),
+        IconButton(
+          icon: Icon(
+            Icons.settings_remote_outlined,
+            size: 16,
+            color: _hasCcMappings(context, plugin)
+                ? Colors.blueAccent
+                : Colors.white38,
           ),
-        ],
+          tooltip: l10n.looperCcAssign,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => _showSlotCcAssign(context, plugin),
+        ),
+      ],
+      const SizedBox(width: 4),
+      IconButton(
+        icon: const Icon(Icons.close, size: 18, color: Colors.white38),
+        tooltip: l10n.rackRemovePlugin,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        onPressed: () => _confirmRemove(context, l10n, rack),
       ),
+    ];
+  }
+
+  /// Narrow screens: the actions in a "⋮" menu. A blue dot on the menu
+  /// keeps the one thing the CC button used to show at a glance: this
+  /// module has CC mappings.
+  Widget _buildMenu(
+    BuildContext context,
+    AppLocalizations l10n,
+    RackState rack,
+  ) {
+    final hasCc = _hasCcParams(plugin);
+    final mapped = hasCc && _hasCcMappings(context, plugin);
+    return PopupMenuButton<_HeaderAction>(
+      padding: EdgeInsets.zero,
+      icon: Stack(clipBehavior: Clip.none, children: [
+        const Icon(Icons.more_vert, size: 20, color: Colors.white38),
+        if (mapped)
+          const Positioned(
+            right: 0,
+            top: 0,
+            child: Icon(Icons.circle, size: 7, color: Colors.blueAccent),
+          ),
+      ]),
+      onSelected: (action) {
+        switch (action) {
+          case _HeaderAction.rename:
+            showRenameModuleDialog(context, plugin);
+          case _HeaderAction.keyboardConfig:
+            showKeyboardConfigDialog(context, plugin);
+          case _HeaderAction.ccAssign:
+            _showSlotCcAssign(context, plugin);
+          case _HeaderAction.remove:
+            _confirmRemove(context, l10n, rack);
+        }
+      },
+      itemBuilder: (_) => [
+        _menuItem(_HeaderAction.rename, Icons.edit_outlined,
+            l10n.rackRenameModule),
+        if (_hasKeyboardConfig)
+          _menuItem(_HeaderAction.keyboardConfig, Icons.tune,
+              l10n.kbConfigTitle),
+        if (hasCc)
+          _menuItem(_HeaderAction.ccAssign, Icons.settings_remote_outlined,
+              l10n.looperCcAssign,
+              color: mapped ? Colors.blueAccent : null),
+        const PopupMenuDivider(),
+        _menuItem(_HeaderAction.remove, Icons.close, l10n.rackRemovePlugin,
+            color: Colors.redAccent),
+      ],
+    );
+  }
+
+  PopupMenuItem<_HeaderAction> _menuItem(
+    _HeaderAction action,
+    IconData icon,
+    String label, {
+    Color? color,
+  }) {
+    return PopupMenuItem<_HeaderAction>(
+      value: action,
+      child: Row(children: [
+        Icon(icon, size: 18, color: color ?? Colors.white70),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: color)),
+      ]),
     );
   }
 
@@ -498,7 +591,7 @@ class _SlotHeader extends StatelessWidget {
       builder: (_) => SlotCcAssignDialog(
         slotId: p.id,
         pluginId: pluginId,
-        slotDisplayName: p.displayName,
+        slotDisplayName: p.shownName,
       ),
     );
   }
@@ -551,18 +644,55 @@ class _SlotHeader extends StatelessWidget {
 
 // ─── MIDI channel badge ───────────────────────────────────────────────────────
 
+/// The module's icon, which also shows note activity: it lights up green
+/// while notes are playing, where a separate dot used to sit beside it.
+class _ActivityIcon extends StatelessWidget {
+  const _ActivityIcon({required this.icon, required this.lit});
+
+  final IconData icon;
+
+  /// True while notes are playing on the module.
+  final bool lit;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: lit
+            ? Colors.greenAccent.withValues(alpha: 0.25)
+            : Colors.transparent,
+      ),
+      child: Icon(
+        icon,
+        size: 16,
+        color: lit ? Colors.greenAccent : Colors.deepPurpleAccent,
+      ),
+    );
+  }
+}
+
+/// The MIDI channel of a module; a tap opens the channel picker. In the
+/// compact header it shows the number alone, the full label going to the
+/// tooltip and the screen reader.
 class _MidiChannelBadge extends StatelessWidget {
   final PluginInstance plugin;
-  const _MidiChannelBadge({required this.plugin});
+  final bool compact;
+  const _MidiChannelBadge({required this.plugin, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final rack = context.read<RackState>();
     final l10n = AppLocalizations.of(context)!;
 
-    return GestureDetector(
+    final label = '${l10n.rackMidiChannel} ${plugin.midiChannel}';
+    final badge = GestureDetector(
       onTap: () => _showChannelPicker(context, rack, l10n),
       child: Container(
+        constraints: compact ? const BoxConstraints(minWidth: 26) : null,
+        alignment: compact ? Alignment.center : null,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.blueAccent.withValues(alpha: 0.2),
@@ -570,13 +700,23 @@ class _MidiChannelBadge extends StatelessWidget {
           border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.5)),
         ),
         child: Text(
-          '${l10n.rackMidiChannel} ${plugin.midiChannel}',
+          compact ? '${plugin.midiChannel}' : label,
           style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Colors.blueAccent,
           ),
         ),
+      ),
+    );
+    if (!compact) return badge;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        button: true,
+        excludeSemantics: true,
+        child: badge,
       ),
     );
   }
@@ -1204,4 +1344,89 @@ IconData rackSlotIconFor(PluginInstance p) {
     }
   }
   return Icons.extension;
+}
+
+/// Asks for a new name for [plugin]. Clearing the field, or "Default name",
+/// brings back the module type's own name.
+Future<void> showRenameModuleDialog(BuildContext context, PluginInstance plugin) {
+  final rack = context.read<RackState>();
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _RenameModuleDialog(plugin: plugin, rack: rack),
+  );
+}
+
+class _RenameModuleDialog extends StatefulWidget {
+  const _RenameModuleDialog({required this.plugin, required this.rack});
+
+  final PluginInstance plugin;
+  final RackState rack;
+
+  @override
+  State<_RenameModuleDialog> createState() => _RenameModuleDialogState();
+}
+
+class _RenameModuleDialogState extends State<_RenameModuleDialog> {
+  late final TextEditingController _text;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start from the current name, selected, so typing replaces it.
+    final current = widget.plugin.customName ?? '';
+    _text = TextEditingController(text: current)
+      ..selection = TextSelection(baseOffset: 0, extentOffset: current.length);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save(String name) {
+    widget.rack.renamePlugin(widget.plugin.id, name);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final hasCustom = widget.plugin.customName != null;
+    return AlertDialog(
+      backgroundColor: Colors.grey[900],
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(l10n.rackRenameTitle,
+          style: const TextStyle(color: Colors.white)),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        maxLength: RackState.maxCustomNameLength,
+        textCapitalization: TextCapitalization.sentences,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          // The type's own name shows through an empty field: that is what
+          // the module will be called if the field is left empty.
+          hintText: gfpaDefaultSlotName(l10n, widget.plugin),
+          hintStyle: const TextStyle(color: Colors.white38),
+        ),
+        onSubmitted: _save,
+      ),
+      actions: [
+        if (hasCustom)
+          TextButton(
+            onPressed: () => _save(''),
+            child: Text(l10n.rackRenameReset),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancelButton),
+        ),
+        ElevatedButton(
+          onPressed: () => _save(_text.text),
+          child: Text(l10n.rackRenameModule),
+        ),
+      ],
+    );
+  }
 }

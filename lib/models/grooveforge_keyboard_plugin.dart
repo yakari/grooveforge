@@ -26,6 +26,9 @@ class GrooveForgeKeyboardPlugin
   final String id;
 
   @override
+  String? customName;
+
+  @override
   int midiChannel; // 1-16
 
   /// Absolute path to the loaded .sf2 file, or null (default soundfont).

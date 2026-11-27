@@ -721,11 +721,11 @@ class _SourceSelector extends StatelessWidget {
     // If multiple slots share the same displayName, append an index so the
     // dropdown can distinguish "GrooveForge Keyboard" #1 from #2.
     final siblings = allPlugins
-        .where((p) => p.displayName == source.displayName)
+        .where((p) => p.shownName == source.shownName)
         .toList();
-    if (siblings.length <= 1) return source.displayName;
+    if (siblings.length <= 1) return source.shownName;
     final idx = siblings.indexOf(source) + 1;
-    return '${source.displayName} $idx';
+    return '${source.shownName} $idx';
   }
 
   /// Applies a selection from the dropdown: disconnect every existing

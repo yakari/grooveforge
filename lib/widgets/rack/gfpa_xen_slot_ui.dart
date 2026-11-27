@@ -1393,8 +1393,11 @@ class _TargetList extends StatelessWidget {
     );
   }
 
-  /// First word of a slot's name, so chips stay one line on a phone.
+  /// First word of a slot's name, so chips stay one line on a phone; a
+  /// name the user chose is kept whole.
   static String _shortName(PluginInstance slot) {
+    final custom = slot.customName;
+    if (custom != null && custom.isNotEmpty) return custom;
     final name = slot.displayName;
     final space = name.indexOf(' ');
     return space > 0 ? name.substring(0, space) : name;

@@ -191,6 +191,9 @@ class DrumGeneratorPluginInstance
   @override
   final String id;
 
+  @override
+  String? customName;
+
   /// MIDI channel (1–16). Default 10 = GM drum channel.
   @override
   int midiChannel;

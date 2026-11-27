@@ -783,6 +783,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackRemovePlugin => 'Supprimer le plugin';
 
   @override
+  String get rackRenameModule => 'Renommer';
+
+  @override
+  String get rackRenameTitle => 'Renommer le module';
+
+  @override
+  String get rackRenameReset => 'Nom par défaut';
+
+  @override
   String get rackHandleSemantics =>
       'Poignée du module : touchez pour replier ou déplier, maintenez pour déplacer';
 
@@ -4345,7 +4354,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeControllerResult =>
-      'Il joue le module dont le badge CANAL MIDI correspond au canal qu\'il envoie, en général le 1.';
+      'Il joue le module dont le badge CANAL MIDI (le numéro seul sur un téléphone) correspond au canal qu\'il envoie, en général le 1.';
 
   @override
   String get guideRecipeLearnTitle => 'Associer un bouton';
@@ -4393,7 +4402,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer).';
+      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer.';
 
   @override
   String get guideVocoderNote =>
@@ -4426,7 +4435,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideMidiHardwareStep3 =>
-      'Il joue le module dont le badge CANAL MIDI correspond au canal qu\'il envoie, en général le 1. Touchez le badge d\'un module pour changer son canal.';
+      'Il joue le module dont le badge CANAL MIDI (le numéro seul sur un téléphone) correspond au canal qu\'il envoie, en général le 1. Touchez le badge d\'un module pour changer son canal.';
 
   @override
   String get gfpaAmpAmp => 'Ampli';

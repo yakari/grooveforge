@@ -8,9 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
+- Rename a module by tapping its name; the new name shows in the patch view, CC mappings and module pickers, and is saved with the project.
 - Tap a module's handle to fold it down to its header (the handle turns to show it); it keeps playing, and the fold is saved with the project.
 
 ### Changed
+- On phones a module's header shows its whole name: the channel badge shows just the number, and keyboard settings, CC and delete move into a ⋮ menu.
+- A module's icon lights up while notes play, in place of the green dot beside it.
 - Moving a module: hold its handle; it folds to its header and a purple zone shows where it will land. A preference folds the whole rack while you drag.
 
 ### Fixed

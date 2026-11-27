@@ -28,6 +28,9 @@ class LiveInputSourcePluginInstance extends PluginInstance
   @override
   final String id;
 
+  @override
+  String? customName;
+
   /// Source slots do not use MIDI channels.
   @override
   int midiChannel = 0;

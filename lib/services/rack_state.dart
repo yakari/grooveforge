@@ -61,6 +61,14 @@ class RackState extends ChangeNotifier {
   /// JSON key that marks a folded module in a saved project.
   static const String collapsedJsonKey = 'collapsed';
 
+  /// JSON key of a module's user-given name in a saved project. Like
+  /// [collapsedJsonKey], added by the rack and ignored by every module's own
+  /// `fromJson`, so older projects load unchanged.
+  static const String customNameJsonKey = 'customName';
+
+  /// Longest name a module can be given.
+  static const int maxCustomNameLength = 40;
+
   /// Initialized [GFMidiDescriptorPlugin] instances keyed by rack slot ID.
   ///
   /// Populated by [GFpaDescriptorSlotUI] via [registerMidiFxPlugin] when a
@@ -392,6 +400,10 @@ class RackState extends ChangeNotifier {
         final plugin = PluginInstance.fromJson(json);
         _plugins.add(plugin);
         if (json[collapsedJsonKey] == true) _collapsed.add(plugin.id);
+        final name = json[customNameJsonKey];
+        if (name is String && name.trim().isNotEmpty) {
+          plugin.customName = name.trim();
+        }
       } catch (e) {
         debugPrint('RackState: skipping unknown plugin entry — $e');
       }
@@ -1380,7 +1392,27 @@ class RackState extends ChangeNotifier {
   Map<String, dynamic> _pluginJson(PluginInstance plugin) {
     final json = plugin.toJson();
     if (_collapsed.contains(plugin.id)) json[collapsedJsonKey] = true;
+    final name = plugin.customName;
+    if (name != null && name.isNotEmpty) json[customNameJsonKey] = name;
     return json;
+  }
+
+  // ─── Naming ───────────────────────────────────────────────────────────────
+
+  /// Gives the module [slotId] the name [name], trimmed and cut to
+  /// [maxCustomNameLength]; an empty name brings back the type's own name.
+  void renamePlugin(String slotId, String name) {
+    final plugin = _findById(slotId);
+    if (plugin == null) return;
+    var trimmed = name.trim();
+    if (trimmed.length > maxCustomNameLength) {
+      trimmed = trimmed.substring(0, maxCustomNameLength).trimRight();
+    }
+    final next = trimmed.isEmpty ? null : trimmed;
+    if (next == plugin.customName) return;
+    plugin.customName = next;
+    notifyListeners();
+    _notifyChanged();
   }
 
   // ─── Folding ──────────────────────────────────────────────────────────────
@@ -1602,7 +1634,7 @@ class RackState extends ChangeNotifier {
     slot.state['__bypass'] = bypassed;
     VstHostService.instance.setGfpaDspBypass(slotId, bypassed);
     _engine.toastNotifier.value =
-        SlotBypassToast(slotName: slot.displayName, bypassed: bypassed);
+        SlotBypassToast(slotName: slot.shownName, bypassed: bypassed);
     notifyListeners();
     markDirty();
   }
@@ -1633,7 +1665,7 @@ class RackState extends ChangeNotifier {
       _syncXenLocksToEngine();
     }
     _engine.toastNotifier.value =
-        SlotBypassToast(slotName: slot.displayName, bypassed: bypassed);
+        SlotBypassToast(slotName: slot.shownName, bypassed: bypassed);
     markDirty();
   }
 

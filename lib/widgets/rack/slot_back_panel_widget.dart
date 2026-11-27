@@ -16,6 +16,7 @@ import '../../models/plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart'; // Vst3PluginInstance, Vst3PluginType
 import '../../services/audio_graph.dart';
 import '../../services/patch_drag_controller.dart';
+import 'gfpa_label.dart';
 
 /// The "back panel" view of a rack slot shown when the patch view is active.
 ///
@@ -235,7 +236,7 @@ class SlotBackPanelWidget extends StatelessWidget {
           children: [
             // ── Header: slot name + [FACE] button ──────────────────────────
             _BackPanelHeader(
-              displayName: plugin.displayName,
+              displayName: gfpaSlotHeaderName(l10n, plugin),
               onFlipToFront: onFlipToFront,
               l10n: l10n,
             ),

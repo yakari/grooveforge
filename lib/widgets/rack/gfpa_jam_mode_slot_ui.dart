@@ -1326,7 +1326,7 @@ class _PinnedJamModeRow extends StatelessWidget {
         children: [
           // Slot name.
           Text(
-            plugin.displayName,
+            plugin.shownName,
             style: const TextStyle(
               color: _kLcdAmber,
               fontSize: 10,
@@ -1581,6 +1581,9 @@ String _slotLabel(BuildContext context, PluginInstance s,
 /// keyboard (truncated to 12 characters), otherwise the plugin's own name.
 String _shortName(BuildContext context, PluginInstance s) {
   final l10n = AppLocalizations.of(context)!;
+  // A name the user chose beats anything derived from the module.
+  final custom = s.customName;
+  if (custom != null && custom.isNotEmpty) return custom;
   if (s is GrooveForgeKeyboardPlugin) {
     final sf = s.soundfontPath;
     if (sf == null) return s.displayName;

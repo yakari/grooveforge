@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/loop_track.dart';
 import '../../models/looper_plugin_instance.dart';
+import '../../models/plugin_instance.dart';
 import '../../services/cc_labels.dart';
 import '../cc_target_labels.dart';
 import '../../services/cc_mapping_service.dart';
@@ -1355,7 +1356,7 @@ class _PinnedLooperRow extends StatelessWidget {
         children: [
           // Slot name label — identifies which looper this row controls.
           Text(
-            plugin.displayName,
+            plugin.shownName,
             style: const TextStyle(
               color: _kLcdText,
               fontSize: 10,

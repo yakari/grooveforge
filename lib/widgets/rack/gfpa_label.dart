@@ -49,10 +49,18 @@ String gfpaLabel(
 GFLabelResolver gfpaLabelResolver(AppLocalizations l10n, String pluginId) =>
     (kind, key, fallback) => gfpaLabel(l10n, pluginId, kind, key, fallback);
 
-/// The name shown in a rack slot header: the translated name for a
-/// descriptor plugin, the slot's own [PluginInstance.displayName] for
-/// everything else.
+/// The name a module goes by on screen: the name the user gave it, if any,
+/// else its type's name ([gfpaDefaultSlotName]).
 String gfpaSlotHeaderName(AppLocalizations l10n, PluginInstance plugin) {
+  final custom = plugin.customName;
+  if (custom != null && custom.isNotEmpty) return custom;
+  return gfpaDefaultSlotName(l10n, plugin);
+}
+
+/// A module type's own name: translated for a descriptor plugin, the slot's
+/// [PluginInstance.displayName] for everything else. Shown as the hint when
+/// the user renames a module, and brought back when they clear the name.
+String gfpaDefaultSlotName(AppLocalizations l10n, PluginInstance plugin) {
   if (plugin is! GFpaPluginInstance) return plugin.displayName;
   final registered = GFPluginRegistry.instance.findById(plugin.pluginId);
   if (registered is! GFAbstractDescriptorPlugin) return plugin.displayName;

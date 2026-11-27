@@ -8,9 +8,12 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
+- Renommez un module en touchant son nom ; le nouveau nom apparaît dans la vue de câblage, les assignations CC et les choix de modules, et il est enregistré avec le projet.
 - Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet.
 
 ### Modifié
+- Sur téléphone, l'en-tête d'un module affiche son nom en entier : le badge de canal n'affiche plus que le numéro, et réglages du clavier, CC et suppression passent dans un menu ⋮.
+- L'icône d'un module s'allume quand des notes jouent, à la place du point vert à côté.
 - Déplacer un module : maintenez sa poignée ; il se replie sur son en-tête et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement.
 
 ### Corrigé

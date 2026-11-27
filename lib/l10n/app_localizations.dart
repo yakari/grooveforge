@@ -1454,6 +1454,24 @@ abstract class AppLocalizations {
   /// **'Remove Plugin'**
   String get rackRemovePlugin;
 
+  /// Menu entry and confirm button for giving a rack module its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rackRenameModule;
+
+  /// No description provided for @rackRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename module'**
+  String get rackRenameTitle;
+
+  /// Button in the rename dialog that brings back the module type's own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Default name'**
+  String get rackRenameReset;
+
   /// Screen-reader label of the handle at the top left of each rack module.
   ///
   /// In en, this message translates to:
@@ -7673,7 +7691,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeControllerResult.
   ///
   /// In en, this message translates to:
-  /// **'It plays the module whose MIDI CH badge matches the channel it sends on, usually 1.'**
+  /// **'It plays the module whose MIDI CH badge (just the number on a phone) matches the channel it sends on, usually 1.'**
   String get guideRecipeControllerResult;
 
   /// No description provided for @guideRecipeLearnTitle.
@@ -7751,7 +7769,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideModulesIntro.
   ///
   /// In en, this message translates to:
-  /// **'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing).'**
+  /// **'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it.'**
   String get guideModulesIntro;
 
   /// No description provided for @guideVocoderNote.
@@ -7811,7 +7829,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideMidiHardwareStep3.
   ///
   /// In en, this message translates to:
-  /// **'It plays the module whose MIDI CH badge matches the channel it sends on, usually 1. Tap the badge on a module to change its channel.'**
+  /// **'It plays the module whose MIDI CH badge (just the number on a phone) matches the channel it sends on, usually 1. Tap the badge on a module to change its channel.'**
   String get guideMidiHardwareStep3;
 
   /// No description provided for @gfpaAmpAmp.

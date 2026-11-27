@@ -25,6 +25,9 @@ class LooperPluginInstance extends PluginInstance {
   @override
   final String id;
 
+  @override
+  String? customName;
+
   /// MIDI channel filter for recording (1–16).
   /// 0 = record all channels (omni mode).
   @override

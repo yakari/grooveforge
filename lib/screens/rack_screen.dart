@@ -323,12 +323,12 @@ class _RackScreenState extends State<RackScreen> {
       final nameA = _rackState.plugins
               .where((p) => p.id == slotIdA)
               .firstOrNull
-              ?.displayName ??
+              ?.shownName ??
           slotIdA;
       final nameB = _rackState.plugins
               .where((p) => p.id == slotIdB)
               .firstOrNull
-              ?.displayName ??
+              ?.shownName ??
           slotIdB;
       final l10n = AppLocalizations.of(context);
       _engine.toastNotifier.value = LocalizedTextToast(l10n != null
@@ -1382,7 +1382,7 @@ class _RackScreenState extends State<RackScreen> {
   /// the internal slot-id hash.
   String? _displayNameFor(RackState rack, String slotId) {
     for (final p in rack.plugins) {
-      if (p.id == slotId) return p.displayName;
+      if (p.id == slotId) return p.shownName;
     }
     return null;
   }

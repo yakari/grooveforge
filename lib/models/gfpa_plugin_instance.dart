@@ -37,6 +37,9 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
   @override
   final String id;
 
+  @override
+  String? customName;
+
   /// MIDI channel (1–16) for instrument slots.
   /// 0 = no MIDI channel (MIDI FX and pure effect slots).
   @override

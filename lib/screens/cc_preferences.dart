@@ -9,6 +9,7 @@ import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/cc_param_registry.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/widgets/cc_target_labels.dart';
+import 'package:grooveforge/widgets/rack/gfpa_label.dart';
 import 'package:grooveforge/widgets/rack/slot_cc_assign_dialog.dart'
     show ccParamModeLabel;
 
@@ -785,7 +786,7 @@ class _AddMappingDialogState extends State<_AddMappingDialog> {
     final ch =
         p.midiChannel > 0 ? l10n.ccSlotChannelShort(p.midiChannel) : null;
     final suffix = ch != null ? ' ($ch, #$position)' : ' (#$position)';
-    return '${p.displayName}$suffix';
+    return '${gfpaSlotHeaderName(l10n, p)}$suffix';
   }
 
   /// Returns instrument slots (GF Keyboard + Vocoder) with their CC params.

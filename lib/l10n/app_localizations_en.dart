@@ -781,6 +781,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rackRemovePlugin => 'Remove Plugin';
 
   @override
+  String get rackRenameModule => 'Rename';
+
+  @override
+  String get rackRenameTitle => 'Rename module';
+
+  @override
+  String get rackRenameReset => 'Default name';
+
+  @override
   String get rackHandleSemantics =>
       'Module handle: tap to fold or unfold, hold to move';
 
@@ -4321,7 +4330,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeControllerResult =>
-      'It plays the module whose MIDI CH badge matches the channel it sends on, usually 1.';
+      'It plays the module whose MIDI CH badge (just the number on a phone) matches the channel it sends on, usually 1.';
 
   @override
   String get guideRecipeLearnTitle => 'Map a knob';
@@ -4369,7 +4378,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing).';
+      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it.';
 
   @override
   String get guideVocoderNote =>
@@ -4401,7 +4410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideMidiHardwareStep3 =>
-      'It plays the module whose MIDI CH badge matches the channel it sends on, usually 1. Tap the badge on a module to change its channel.';
+      'It plays the module whose MIDI CH badge (just the number on a phone) matches the channel it sends on, usually 1. Tap the badge on a module to change its channel.';
 
   @override
   String get gfpaAmpAmp => 'Amp';

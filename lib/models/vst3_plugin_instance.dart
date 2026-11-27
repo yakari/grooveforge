@@ -38,6 +38,9 @@ class Vst3PluginInstance with AudioSourcePlugin implements PluginInstance {
   final String id;
 
   @override
+  String? customName;
+
+  @override
   int midiChannel;
 
   /// Absolute path to the .vst3 bundle/file on disk.

@@ -23,8 +23,16 @@ abstract class PluginInstance {
   int get midiChannel;
   set midiChannel(int v);
 
-  /// Human-readable name shown in the rack slot header.
+  /// The module type's own name ("GrooveForge Keyboard", "Riff"...).
+  /// What the user sees is [PluginInstanceName.shownName], which prefers
+  /// [customName].
   String get displayName;
+
+  /// The name the user gave this module, or null to show [displayName].
+  /// Saved with the project by the rack (see `RackState.toJson`), not by
+  /// each module's own `toJson`.
+  String? get customName;
+  set customName(String? name);
 
   /// Serialise this instance to a JSON-compatible map (for .gf project files).
   Map<String, dynamic> toJson();
@@ -69,4 +77,15 @@ GrooveForgeKeyboardPlugin _keyboardPluginMigratedFromVirtualPiano(
     keyboardConfig:
         cfgJson != null ? KeyboardDisplayConfig.fromJson(cfgJson) : null,
   );
+}
+
+/// The name a module goes by on screen.
+extension PluginInstanceName on PluginInstance {
+  /// The user's name for the module when they gave one, its type's name
+  /// otherwise. Screens that can translate the type's name use
+  /// `gfpaSlotHeaderName` instead, which gives the same precedence.
+  String get shownName {
+    final custom = customName;
+    return (custom != null && custom.isNotEmpty) ? custom : displayName;
+  }
 }
