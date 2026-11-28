@@ -11,7 +11,8 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Vue de câblage : touchez le nom d'un module pour mettre ses câbles en évidence, et maintenez une prise d'entrée pour en sortir le câble et le rebrancher ailleurs.
 - Vue de câblage : les panneaux arrière affichent l'icône du module et une poignée ; maintenez-la pour déplacer le module, ses câbles suivent.
 - Renommez un module en touchant son nom ; le nouveau nom apparaît dans la vue de câblage, les assignations CC et les choix de modules, et il est enregistré avec le projet.
-- Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet.
+- Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet. En vue de câblage, un module replié garde toutes ses prises, en plus petit, sur une ou deux lignes.
+- Menu Projet : Enregistrer réécrit le projet ouvert dans son fichier, après un avertissement.
 
 ### Modifié
 - Vue de câblage : un appui n'importe où sur un câble le sélectionne pour le débrancher. Une préférence range les câbles dans des couloirs à côté des modules au lieu de les laisser pendre.
@@ -19,12 +20,13 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Chaque module qu'on peut éteindre a son bouton marche/arrêt dans son en-tête ; effets et effets MIDI n'y consacrent plus une ligne.
 - Sur téléphone, l'en-tête d'un module affiche son nom en entier : le badge de canal n'affiche plus que le numéro, et réglages du clavier, CC et suppression passent dans un menu ⋮.
 - L'icône d'un module s'allume quand des notes jouent, à la place du point vert à côté.
-- Déplacer un module : maintenez sa poignée ; il suit le doigt, transparent et bordé de violet, et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement.
+- Déplacer un module : maintenez sa poignée ; il suit le doigt, transparent et bordé de violet, et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement, en vue de câblage aussi, où les modules repliés gardent leurs prises.
 
 ### Corrigé
 - Glisser un module faisait défiler le rack aussitôt et le déposait loin du doigt ; la liste ne défile plus qu'au bord, d'autant plus vite qu'on s'en approche.
 - Un CC assigné au bypass de Jam Mode affichait la notification mais laissait Jam actif.
 - Un CC assigné au bypass de Xen laissait le clavier corriger les notes vers la gamme.
+- Android : enregistrer un projet sous un nom existant créait « project.gf (1) », que Ouvrir ne proposait pas. Désormais « project (1).gf », et Ouvrir accepte les anciens.
 
 ## [3.6.1] - 2026-11-26
 

@@ -302,6 +302,8 @@ class FilePickerService {
       if (directory) args.add('--directory');
       if (save) {
         args.add('--save');
+        // Asks before replacing an existing file, as the portal does.
+        args.add('--confirm-overwrite');
         if (fileName != null) args.add('--filename=$fileName');
       }
       if (allowedExtensions != null && allowedExtensions.isNotEmpty) {
@@ -390,6 +392,37 @@ class FilePickerService {
     );
 
     if (result == null || result.trim().isEmpty) return null;
-    return result.trim();
+    final path = result.trim();
+    // A typed path gets no warning from a system dialog: ask here before a
+    // save replaces an existing file.
+    if (save && await File(path).exists()) {
+      if (!context.mounted) return null;
+      final replace = await confirmReplace(context, path.split('/').last);
+      if (!replace) return null;
+    }
+    return path;
+  }
+
+  /// Asks whether to replace the existing file [name]. True to replace.
+  static Future<bool> confirmReplace(BuildContext context, String name) async {
+    final loc = AppLocalizations.of(context)!;
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(loc.fileReplaceTitle(name)),
+        content: Text(loc.fileReplaceBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(loc.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(loc.fileReplaceButton),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
   }
 }

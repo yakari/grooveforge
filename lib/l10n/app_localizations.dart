@@ -869,7 +869,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.'**
+  /// **'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.'**
   String get guidePatchIntro;
 
   /// No description provided for @guidePatchDrawTitle.
@@ -1385,7 +1385,7 @@ abstract class AppLocalizations {
   /// No description provided for @prefsCollapseRackOnDragSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'One row per module while you hold one, so the whole rack fits on screen'**
+  /// **'Every module folds while you hold one, so the whole rack fits on screen; in the patch view they keep their sockets'**
   String get prefsCollapseRackOnDragSubtitle;
 
   /// No description provided for @prefsPatchCablesInLanesTitle.
@@ -1559,7 +1559,7 @@ abstract class AppLocalizations {
   /// No description provided for @rackSaveProject.
   ///
   /// In en, this message translates to:
-  /// **'Save Project'**
+  /// **'Save'**
   String get rackSaveProject;
 
   /// No description provided for @rackSaveProjectAs.
@@ -1591,6 +1591,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Project saved.'**
   String get rackProjectSaved;
+
+  /// No description provided for @rackProjectSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The project could not be saved.'**
+  String get rackProjectSaveFailed;
+
+  /// Title of the warning shown before a save overwrites an existing file.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace “{name}”?'**
+  String fileReplaceTitle(String name);
+
+  /// No description provided for @fileReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A file with this name already exists. Replacing it overwrites what it contains.'**
+  String get fileReplaceBody;
+
+  /// No description provided for @fileReplaceButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get fileReplaceButton;
+
+  /// No description provided for @rackSaveProjectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved project is overwritten with the rack as it is now.'**
+  String get rackSaveProjectBody;
+
+  /// No description provided for @rackProjectNotAProject.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a GrooveForge project.'**
+  String get rackProjectNotAProject;
 
   /// No description provided for @rackProjectOpened.
   ///
@@ -1891,6 +1927,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TUNE IN'**
   String get portTuningIn;
+
+  /// No description provided for @portShortMidi.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI'**
+  String get portShortMidi;
+
+  /// No description provided for @portShortLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'L'**
+  String get portShortLeft;
+
+  /// No description provided for @portShortRight.
+  ///
+  /// In en, this message translates to:
+  /// **'R'**
+  String get portShortRight;
+
+  /// No description provided for @portShortReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'RET'**
+  String get portShortReturn;
+
+  /// No description provided for @portShortChord.
+  ///
+  /// In en, this message translates to:
+  /// **'CHORD'**
+  String get portShortChord;
+
+  /// No description provided for @portShortScale.
+  ///
+  /// In en, this message translates to:
+  /// **'SCALE'**
+  String get portShortScale;
+
+  /// No description provided for @portShortTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'TUNE'**
+  String get portShortTuning;
 
   /// No description provided for @looperSlotName.
   ///
@@ -7775,7 +7853,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeProjectsSteps.
   ///
   /// In en, this message translates to:
-  /// **'Tap the folder icon at the top.\nSave As… writes your modules, cables and settings to a .gf file.\nNew Project starts over with a keyboard and Xen. Anything not saved is lost.\nOpen Project loads a saved file.'**
+  /// **'Tap the folder icon at the top.\nSave As… writes your modules, cables and settings to a .gf file. Save writes them back to the open project\'s file, after a warning.\nNew Project starts over with a keyboard and Xen. Anything not saved is lost.\nOpen Project loads a saved file.'**
   String get guideRecipeProjectsSteps;
 
   /// No description provided for @guideRecipeProjectsResult.

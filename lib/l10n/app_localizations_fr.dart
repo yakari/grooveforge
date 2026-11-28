@@ -435,7 +435,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière de chaque module. La flèche de retour vous ramène à l\'avant. Les entrées sont à gauche de chaque module, les sorties à droite. Pour ranger les câbles à côté des modules plutôt que de les laisser pendre, activez l\'option dans les Préférences. Touchez le nom d\'un module pour mettre ses câbles en évidence. Maintenez la poignée d\'un module pour le déplacer, câbles compris.';
+      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière de chaque module. La flèche de retour vous ramène à l\'avant. Les entrées sont à gauche de chaque module, les sorties à droite. Touchez la poignée d\'un module pour le replier : ses prises rapetissent sur une ou deux lignes, câbles toujours branchés. Pour ranger les câbles à côté des modules plutôt que de les laisser pendre, activez l\'option dans les Préférences. Touchez le nom d\'un module pour mettre ses câbles en évidence. Maintenez la poignée d\'un module pour le déplacer, câbles compris.';
 
   @override
   String get guidePatchDrawTitle => 'Tirer un câble';
@@ -745,7 +745,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsCollapseRackOnDragSubtitle =>
-      'Une ligne par module tant que vous en tenez un, pour voir tout le rack d\'un coup';
+      'Tous les modules se replient tant que vous en tenez un, pour voir tout le rack d\'un coup ; en vue de câblage, ils gardent leurs prises';
 
   @override
   String get prefsPatchCablesInLanesTitle => 'Câbles rangés en couloirs';
@@ -861,6 +861,29 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get rackProjectSaved => 'Projet enregistré.';
+
+  @override
+  String get rackProjectSaveFailed => 'Le projet n\'a pas pu être enregistré.';
+
+  @override
+  String fileReplaceTitle(String name) {
+    return 'Remplacer « $name » ?';
+  }
+
+  @override
+  String get fileReplaceBody =>
+      'Un fichier porte déjà ce nom. Le remplacer écrase son contenu.';
+
+  @override
+  String get fileReplaceButton => 'Remplacer';
+
+  @override
+  String get rackSaveProjectBody =>
+      'Le projet enregistré est remplacé par le rack tel qu\'il est maintenant.';
+
+  @override
+  String get rackProjectNotAProject =>
+      'Ce fichier n\'est pas un projet GrooveForge.';
 
   @override
   String get rackProjectOpened => 'Projet ouvert.';
@@ -1028,6 +1051,27 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get portTuningIn => 'TUNE IN';
+
+  @override
+  String get portShortMidi => 'MIDI';
+
+  @override
+  String get portShortLeft => 'L';
+
+  @override
+  String get portShortRight => 'R';
+
+  @override
+  String get portShortReturn => 'RET';
+
+  @override
+  String get portShortChord => 'ACCORD';
+
+  @override
+  String get portShortScale => 'GAMME';
+
+  @override
+  String get portShortTuning => 'TUNE';
 
   @override
   String get looperSlotName => 'Looper MIDI';
@@ -4404,7 +4448,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeProjectsSteps =>
-      'Touchez l\'icône de dossier en haut.\nEnregistrer sous… écrit vos modules, câbles et réglages dans un fichier .gf.\nNouveau projet repart d\'un clavier et de Xen. Ce qui n\'est pas enregistré est perdu.\nOuvrir un projet charge un fichier enregistré.';
+      'Touchez l\'icône de dossier en haut.\nEnregistrer sous… écrit vos modules, câbles et réglages dans un fichier .gf. Enregistrer les réécrit dans le fichier du projet ouvert, après un avertissement.\nNouveau projet repart d\'un clavier et de Xen. Ce qui n\'est pas enregistré est perdu.\nOuvrir un projet charge un fichier enregistré.';
 
   @override
   String get guideRecipeProjectsResult =>

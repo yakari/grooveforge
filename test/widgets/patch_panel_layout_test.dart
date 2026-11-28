@@ -95,4 +95,83 @@ void main() {
       await tester.pump();
     }
   });
+
+  testWidgets('a folded effect fits a phone, its jacks on one line below its name',
+      (tester) async {
+    final graph = AudioGraph();
+    final rack = RackState(AudioEngine(), TransportEngine(), graph);
+    rack.addPlugin(GFpaPluginInstance(
+      id: 'rev',
+      pluginId: 'com.grooveforge.reverb',
+      midiChannel: 0,
+      state: {},
+    ));
+    rack.setCollapsed('rev', collapsed: true);
+    final scroll = ScrollController();
+    final areaKey = GlobalKey();
+    final reorder = RackReorderController(
+      areaKey: areaKey,
+      collapseWhileDragging: () => false,
+    );
+    // A phone in portrait, with a full gutter of lanes on the right.
+    final lanes = ValueNotifier<int>(8);
+    final focus = ValueNotifier<String?>(null);
+    await tester.binding.setSurfaceSize(const Size(330, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AudioGraph>.value(value: graph),
+        ChangeNotifierProvider<RackState>.value(value: rack),
+        ChangeNotifierProvider<PatchDragController>(
+            create: (_) => PatchDragController()),
+      ],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Material(
+          child: RackReorderScope(
+            controller: reorder,
+            child: Stack(key: areaKey, children: [
+              PatchPanelList(
+                cableLanes: lanes,
+                cableFocus: focus,
+                plugins: rack.plugins,
+                scrollController: scroll,
+                reorder: reorder,
+                backSlotKeys: {},
+                jackKeys: {},
+                onFlipToFront: () {},
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    try {
+      // An overflow is reported as an exception by the test framework.
+      expect(tester.takeException(), isNull);
+      // Short labels, and every jack in a single row under the header.
+      expect(find.text('AUDIO OUT R'), findsNothing);
+      expect(find.text('R'), findsNWidgets(2));
+      final rows = tester
+          .widgetList<SizedBox>(find.byWidgetPredicate(
+              (w) => w is SizedBox && w.key is GlobalKey && w.width == 18))
+          .map((w) => tester.getCenter(find.byWidget(w)).dy)
+          .toSet();
+      expect(rows, hasLength(1));
+    } finally {
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      rack.dispose();
+      reorder.dispose();
+      scroll.dispose();
+      lanes.dispose();
+      focus.dispose();
+      await tester.pump();
+    }
+  });
 }

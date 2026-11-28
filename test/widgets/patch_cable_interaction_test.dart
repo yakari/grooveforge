@@ -158,8 +158,8 @@ Offset _onCableInto(WidgetTester tester, PatchHarness patch, String slotId) {
 Finder _jack(String slotId, AudioPortId port) => find.byWidgetPredicate((w) =>
     w is SizedBox &&
     w.key is GlobalKey &&
-    w.width == 24 &&
-    w.height == 24 &&
+    w.width == w.height &&
+    (w.width == 24 || w.width == 18) &&
     _jackKeyMatches(w.key! as GlobalKey, slotId, port));
 
 final _jackKeyIndex = <GlobalKey, String>{};
@@ -272,6 +272,40 @@ void main() {
       await tester.tap(names.at(1));
       await tester.pump();
       expect(patch.focus.value, isNull, reason: 'a second tap releases it');
+    });
+  });
+
+  testWidgets('a tap on the handle folds the back panel, cables and all',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      Finder panel(String id) => find.byWidgetPredicate(
+          (w) => w is SlotBackPanelWidget && w.plugin.id == id);
+      Finder handle(String id) => find.byWidgetPredicate(
+          (w) => w is RackReorderHandle && w.slotId == id);
+      final fullHeight = tester.getSize(panel('slot-1')).height;
+
+      await tester.tap(handle('slot-1'));
+      await tester.pumpAndSettle();
+
+      // One fold for both views: the front panel reads the same flag.
+      expect(patch.rack.isCollapsed('slot-1'), isTrue);
+      expect(tester.getSize(panel('slot-1')).height, lessThan(fullHeight / 2));
+      expect(tester.widget<RackReorderHandle>(handle('slot-1')).folded,
+          isTrue);
+
+      // Its jack is still there, smaller, and its cable still plugged in
+      // and still selectable by a tap.
+      expect(tester.getSize(_jack('slot-1', AudioPortId.midiIn)),
+          const Size(18, 18));
+      patch.overlayState.handleTap(_onCableInto(tester, patch, 'slot-1'));
+      await tester.pump();
+      expect(patch.overlayState.selectedCableId, isNotNull);
+
+      await tester.tap(handle('slot-1'));
+      await tester.pumpAndSettle();
+      expect(patch.rack.isCollapsed('slot-1'), isFalse);
+      expect(tester.getSize(panel('slot-1')).height, fullHeight);
     });
   });
 

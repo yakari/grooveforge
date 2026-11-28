@@ -26,6 +26,21 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     private var audioManager: AudioManager? = null
 
+    /** Answers the document picker for project files; see [onActivityResult]. */
+    private var projectDocuments: ProjectDocumentPlugin? = null
+
+    /**
+     * Hands the project picker's answer to [ProjectDocumentPlugin]; any other
+     * request goes on to Flutter's plugins (file_picker and the like).
+     */
+    @Deprecated("Activity result API kept for the plugins that still use it")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (projectDocuments?.onActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     // ── Audio focus ──────────────────────────────────────────────────────────
     //
     // Android has no way for an app to lock other apps out of the audio
@@ -265,6 +280,16 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             MediaDecoderPlugin.METHOD_CHANNEL
         ).setMethodCallHandler(MediaDecoderPlugin())
+
+        // ── Project files through the document picker ─────────────────────
+        // Saves keep the ".gf" extension and the app keeps access to the
+        // file, so a project can be saved again in place.
+        val projectDocumentPlugin = ProjectDocumentPlugin(this)
+        projectDocuments = projectDocumentPlugin
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ProjectDocumentPlugin.METHOD_CHANNEL
+        ).setMethodCallHandler(projectDocumentPlugin)
 
         channel.setMethodCallHandler { call, result ->
             val am = audioManager!!

@@ -434,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.';
+      'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.';
 
   @override
   String get guidePatchDrawTitle => 'Drawing a cable';
@@ -743,7 +743,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsCollapseRackOnDragSubtitle =>
-      'One row per module while you hold one, so the whole rack fits on screen';
+      'Every module folds while you hold one, so the whole rack fits on screen; in the patch view they keep their sockets';
 
   @override
   String get prefsPatchCablesInLanesTitle => 'Route patch cables in lanes';
@@ -842,7 +842,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rackOpenProject => 'Open Project';
 
   @override
-  String get rackSaveProject => 'Save Project';
+  String get rackSaveProject => 'Save';
 
   @override
   String get rackSaveProjectAs => 'Save As…';
@@ -859,6 +859,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rackProjectSaved => 'Project saved.';
+
+  @override
+  String get rackProjectSaveFailed => 'The project could not be saved.';
+
+  @override
+  String fileReplaceTitle(String name) {
+    return 'Replace “$name”?';
+  }
+
+  @override
+  String get fileReplaceBody =>
+      'A file with this name already exists. Replacing it overwrites what it contains.';
+
+  @override
+  String get fileReplaceButton => 'Replace';
+
+  @override
+  String get rackSaveProjectBody =>
+      'The saved project is overwritten with the rack as it is now.';
+
+  @override
+  String get rackProjectNotAProject =>
+      'This file is not a GrooveForge project.';
 
   @override
   String get rackProjectOpened => 'Project opened.';
@@ -1025,6 +1048,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portTuningIn => 'TUNE IN';
+
+  @override
+  String get portShortMidi => 'MIDI';
+
+  @override
+  String get portShortLeft => 'L';
+
+  @override
+  String get portShortRight => 'R';
+
+  @override
+  String get portShortReturn => 'RET';
+
+  @override
+  String get portShortChord => 'CHORD';
+
+  @override
+  String get portShortScale => 'SCALE';
+
+  @override
+  String get portShortTuning => 'TUNE';
 
   @override
   String get looperSlotName => 'MIDI Looper';
@@ -4380,7 +4424,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeProjectsSteps =>
-      'Tap the folder icon at the top.\nSave As… writes your modules, cables and settings to a .gf file.\nNew Project starts over with a keyboard and Xen. Anything not saved is lost.\nOpen Project loads a saved file.';
+      'Tap the folder icon at the top.\nSave As… writes your modules, cables and settings to a .gf file. Save writes them back to the open project\'s file, after a warning.\nNew Project starts over with a keyboard and Xen. Anything not saved is lost.\nOpen Project loads a saved file.';
 
   @override
   String get guideRecipeProjectsResult =>

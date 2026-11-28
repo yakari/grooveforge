@@ -89,7 +89,9 @@ class _RackScreenState extends State<RackScreen> {
   void Function()? _toastListener;
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<MidiDevice>? _newDeviceSubscription;
-  String? _currentProjectPath;
+  /// The open project's file name, shown as the title; null until the
+  /// project is opened from or saved to a file.
+  String? _projectName;
 
   // ── Cached service references ─────────────────────────────────────────────
   // Populated once in initState. Eliminates context.read<T>() traversals
@@ -164,8 +166,9 @@ class _RackScreenState extends State<RackScreen> {
   /// The module drag in progress, if any; see [RackReorderView].
   late final RackReorderController _reorder = RackReorderController(
     areaKey: _patchAreaKey,
-    // The patch view never folds: its jacks must stay mounted for the
-    // cables, so a drag there always happens at full size.
+    // The patch view never collapses to rows: its jacks must stay mounted
+    // for the cables. With the preference on it folds its panels instead,
+    // jacks and all (see PatchPanelList).
     collapseWhileDragging:
         () => _engine.collapseRackWhileDragging.value && !_isPatchView.value,
   );
@@ -1021,20 +1024,63 @@ class _RackScreenState extends State<RackScreen> {
     final looper = context.read<LooperEngine>();
     final service = context.read<ProjectService>();
 
-    final path = await service.openProject(
-      context,
-      rack,
-      engine,
-      transport,
-      audioGraph,
-      looper,
-    );
-    if (path != null && mounted) {
-      setState(() => _currentProjectPath = path);
-      ScaffoldMessenger.of(
+    final messenger = ScaffoldMessenger.of(context);
+    final String? name;
+    try {
+      name = await service.openProject(
         context,
-      ).showSnackBar(SnackBar(content: Text(l10n.rackProjectOpened)));
+        rack,
+        engine,
+        transport,
+        audioGraph,
+        looper,
+      );
+    } on NotAProjectException {
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.rackProjectNotAProject)));
+      return;
     }
+    if (name != null && mounted) {
+      setState(() => _projectName = name);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.rackProjectOpened)));
+    }
+  }
+
+  /// Saves the project over the file it came from, after a warning.
+  Future<void> _saveProject() async {
+    final l10n = AppLocalizations.of(context)!;
+    final service = context.read<ProjectService>();
+    final name = service.currentProjectName;
+    if (name == null) return _saveProjectAs();
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.fileReplaceTitle(name)),
+        content: Text(l10n.rackSaveProjectBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.fileReplaceButton),
+          ),
+        ],
+      ),
+    );
+    if (replace != true || !mounted) return;
+    final ok = await service.saveProjectInPlace(
+      context.read<RackState>(),
+      context.read<AudioEngine>(),
+      context.read<TransportEngine>(),
+      context.read<AudioGraph>(),
+      context.read<LooperEngine>(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text(ok ? l10n.rackProjectSaved : l10n.rackProjectSaveFailed)));
   }
 
   Future<void> _saveProjectAs() async {
@@ -1056,7 +1102,7 @@ class _RackScreenState extends State<RackScreen> {
     );
     if (path != null && mounted) {
       // path is empty string on web (download triggered, no file path).
-      setState(() => _currentProjectPath = path.isEmpty ? null : path);
+      setState(() => _projectName = path.isEmpty ? null : path);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.rackProjectSaved)));
@@ -1145,7 +1191,8 @@ class _RackScreenState extends State<RackScreen> {
         keyboardSfIds: _rackState.buildKeyboardSfIds(),
       );
 
-      setState(() => _currentProjectPath = null);
+      context.read<ProjectService>().forgetLocation();
+      setState(() => _projectName = null);
     }
   }
 
@@ -1608,9 +1655,7 @@ class _RackScreenState extends State<RackScreen> {
             ),
             Expanded(
               child: Text(
-                _currentProjectPath != null
-                    ? _currentProjectPath!.split('/').last
-                    : l10n.rackTitle,
+                _projectName ?? l10n.rackTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1645,6 +1690,8 @@ class _RackScreenState extends State<RackScreen> {
                 case 'open':
                   await _openProject();
                 case 'save':
+                  await _saveProject();
+                case 'saveAs':
                   await _saveProjectAs();
                 case 'new':
                   await _newProject();
@@ -1661,8 +1708,19 @@ class _RackScreenState extends State<RackScreen> {
                       dense: true,
                     ),
                   ),
+                  // Only once the project has a file to go back to.
+                  if (_projectName != null)
+                    PopupMenuItem(
+                      value: 'save',
+                      child: ListTile(
+                        leading: const Icon(Icons.save),
+                        title: Text(l10n.rackSaveProject),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
                   PopupMenuItem(
-                    value: 'save',
+                    value: 'saveAs',
                     child: ListTile(
                       leading: const Icon(Icons.save_alt),
                       title: Text(l10n.rackSaveProjectAs),
@@ -2015,6 +2073,10 @@ class _RackList extends StatelessWidget {
                 backSlotKeys: backSlotKeys,
                 jackKeys: jackKeys,
                 onFlipToFront: onFlipToFront,
+                foldAllWhileDragging: () => context
+                    .read<AudioEngine>()
+                    .collapseRackWhileDragging
+                    .value,
               );
             }
 

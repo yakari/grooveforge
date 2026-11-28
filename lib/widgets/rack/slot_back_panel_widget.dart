@@ -25,11 +25,12 @@ import 'rack_slot_icon.dart';
 
 /// The "back panel" view of a rack slot shown when the patch view is active.
 ///
-/// Lays jacks out horizontally across the full panel width, grouped by signal
-/// family (MIDI / Audio / Data) in side-by-side sections. This mirrors the
-/// aesthetic of a real hardware rack (e.g. Reason/Rack Extension style).
+/// Inputs on the left half, outputs on the right, each grouped by signal
+/// family (MIDI / Audio / Data), like the back of a hardware rack. Folded
+/// (one fold per module, shared with the front panel) it keeps every jack,
+/// smaller and with short labels, on one line or two.
 ///
-/// Each jack's [GlobalKey] points to the 24×24 circle widget so that
+/// Each jack's [GlobalKey] points to the circle widget (24×24, 18×18 folded) so that
 /// [PatchCableOverlay] can compute exact jack-centre positions for bezier
 /// cable routing, and [_handleDragEnd] uses the same region as the drop zone.
 class SlotBackPanelWidget extends StatelessWidget {
@@ -49,7 +50,12 @@ class SlotBackPanelWidget extends StatelessWidget {
     required this.onFlipToFront,
     this.focused = false,
     this.onNameTap,
+    this.forceFolded = false,
   });
+
+  /// Shows the panel folded whatever its own fold: the whole rack folds
+  /// while a module is moved, when the preference asks for it.
+  final bool forceFolded;
 
   /// Whether this module's cables are in focus (the others fade).
   final bool focused;
@@ -63,39 +69,34 @@ class SlotBackPanelWidget extends StatelessWidget {
     if (plugin is AudioLooperPluginInstance) {
       // The audio looper accepts stereo audio IN (from cabled instruments).
       // No audio OUT — playback goes directly to the master mix in C++.
-      return [
-        AudioPortId.audioInL,
-        AudioPortId.audioInR,
-      ];
+      return [AudioPortId.audioInL, AudioPortId.audioInR];
     }
 
     if (plugin is LiveInputSourcePluginInstance) {
       // Pure source node: stereo audio OUT only, cable into any effect.
-      return [
-        AudioPortId.audioOutL,
-        AudioPortId.audioOutR,
-      ];
+      return [AudioPortId.audioOutL, AudioPortId.audioOutR];
     }
 
     if (plugin is LooperPluginInstance) {
       // The looper accepts MIDI IN (to record) and emits MIDI OUT (to replay
       // recorded events to connected instrument / Jam Mode slots).
       return [
-        AudioPortId.midiIn,   // records MIDI from connected source
-        AudioPortId.midiOut,  // replays recorded MIDI to connected targets
+        AudioPortId.midiIn, // records MIDI from connected source
+        AudioPortId.midiOut, // replays recorded MIDI to connected targets
       ];
     }
 
     if (plugin is GrooveForgeKeyboardPlugin) {
       return [
         AudioPortId.midiIn,
-        AudioPortId.midiOut,   // MIDI notes flow out to Jam Mode for scale locking
+        AudioPortId
+            .midiOut, // MIDI notes flow out to Jam Mode for scale locking
         AudioPortId.audioOutL,
         AudioPortId.audioOutR,
         AudioPortId.sendOut,
-        AudioPortId.chordOut,  // chord data → Jam Mode chordIn
-        AudioPortId.scaleIn,   // scale data ← Jam Mode / Xen scaleOut
-        AudioPortId.tuningIn,  // tuning table ← Xen tuningOut
+        AudioPortId.chordOut, // chord data → Jam Mode chordIn
+        AudioPortId.scaleIn, // scale data ← Jam Mode / Xen scaleOut
+        AudioPortId.tuningIn, // tuning table ← Xen tuningOut
       ];
     }
 
@@ -103,13 +104,13 @@ class SlotBackPanelWidget extends StatelessWidget {
       if (plugin.pluginId == 'com.grooveforge.vocoder') {
         return [
           AudioPortId.midiIn,
-          AudioPortId.midiOut,   // MIDI notes flow out to MIDI FX plugins
+          AudioPortId.midiOut, // MIDI notes flow out to MIDI FX plugins
           AudioPortId.audioInL,
           AudioPortId.audioInR,
           AudioPortId.audioOutL,
           AudioPortId.audioOutR,
-          AudioPortId.scaleIn,   // scale data ← Jam Mode / Xen scaleOut
-          AudioPortId.tuningIn,  // tuning table ← Xen tuningOut
+          AudioPortId.scaleIn, // scale data ← Jam Mode / Xen scaleOut
+          AudioPortId.tuningIn, // tuning table ← Xen tuningOut
         ];
       }
       if (plugin.pluginId == 'com.grooveforge.jammode') {
@@ -226,10 +227,37 @@ class SlotBackPanelWidget extends StatelessWidget {
     return [AudioPortId.midiIn, AudioPortId.audioOutL, AudioPortId.audioOutR];
   }
 
+  /// Below this width a folded panel takes two lines (its header, then its
+  /// jacks); from it up, one.
+  static const double foldedOneLineWidth = 600;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final ports = _portsFor(plugin);
+    // One fold per module, shared with its front panel.
+    final ownFold = context.select<RackState, bool>(
+      (r) => r.isCollapsed(plugin.id),
+    );
+    final folded = forceFolded || ownFold;
+    // Rebuild on a rename.
+    context.select<RackState, String?>((_) => plugin.customName);
+
+    final header = _BackPanelHeader(
+      focused: focused,
+      onNameTap: onNameTap,
+      slotId: plugin.id,
+      folded: folded,
+      onFold:
+          () => context.read<RackState>().setCollapsed(
+            plugin.id,
+            collapsed: !ownFold,
+          ),
+      icon: rackSlotIconFor(plugin),
+      displayName: gfpaSlotHeaderName(l10n, plugin),
+      onFlipToFront: onFlipToFront,
+      l10n: l10n,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 2),
@@ -239,31 +267,109 @@ class SlotBackPanelWidget extends StatelessWidget {
         border: Border.all(color: const Color(0xFF333355), width: 1),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Header: slot name + [FACE] button ──────────────────────────
-            _BackPanelHeader(
-              focused: focused,
-              onNameTap: onNameTap,
-              slotId: plugin.id,
-              icon: rackSlotIconFor(plugin),
-              displayName: gfpaSlotHeaderName(l10n, plugin),
-              onFlipToFront: onFlipToFront,
-              l10n: l10n,
-            ),
-            const SizedBox(height: 2),
-            const Divider(height: 1, color: Color(0xFF2A2A44)),
-            const SizedBox(height: 10),
-
-            // ── Jacks: inputs on the left, outputs on the right ────────────
-            _buildSides(ports, plugin, l10n),
-          ],
-        ),
+        padding:
+            folded
+                ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
+                : const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        child:
+            folded
+                ? _buildFolded(header, ports, l10n)
+                : _buildFull(header, ports, l10n),
       ),
     );
   }
+
+  /// The unfolded panel: the header, then the jacks with their full labels,
+  /// grouped by family.
+  Widget _buildFull(
+    Widget header,
+    List<AudioPortId> ports,
+    AppLocalizations l10n,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const SizedBox(height: 2),
+        const Divider(height: 1, color: Color(0xFF2A2A44)),
+        const SizedBox(height: 10),
+        // ── Jacks: inputs on the left, outputs on the right ──────────────
+        _buildSides(ports, plugin, l10n),
+      ],
+    );
+  }
+
+  /// The folded panel: every jack still there, so every cable still works,
+  /// but small, with short labels and no family titles (the colours tell
+  /// the families apart). One line on a wide screen, the header then the
+  /// jacks on a phone.
+  Widget _buildFolded(
+    Widget header,
+    List<AudioPortId> ports,
+    AppLocalizations l10n,
+  ) {
+    final jacks = _buildFoldedSides(ports, l10n);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < foldedOneLineWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [header, const SizedBox(height: 2), jacks],
+          );
+        }
+        // One line: the header's name keeps at most a third of the width.
+        return Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 3),
+              child: header,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: jacks),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The folded panel's jacks: inputs on the left, outputs on the right, as
+  /// unfolded, in the same order, so the cables keep their diagonals.
+  Widget _buildFoldedSides(List<AudioPortId> ports, AppLocalizations l10n) {
+    Widget side(bool inputs) => Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        children: [
+          for (final port in _familyOrder(ports))
+            if (port.isInput == inputs)
+              _JackWidget(
+                key: ValueKey('jack_${plugin.id}_${port.name}'),
+                slotId: plugin.id,
+                port: port,
+                jackKey: _JackSection._circleKey(plugin.id, port, jackKeys),
+                l10n: l10n,
+                compact: true,
+              ),
+        ],
+      ),
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: side(true)),
+          _sectionDivider(),
+          Expanded(child: side(false)),
+        ],
+      ),
+    );
+  }
+
+  /// [ports] in family order: MIDI, then AUDIO, then DATA.
+  static List<AudioPortId> _familyOrder(List<AudioPortId> ports) => [
+    ...ports.where(_isMidiPort),
+    ...ports.where(_isAudioPort),
+    ...ports.where((p) => p.isDataPort),
+  ];
 
   /// Lays the jacks out in two halves: every input on the left, every
   /// output on the right, each half in the same family order (MIDI, AUDIO,
@@ -287,12 +393,18 @@ class SlotBackPanelWidget extends StatelessWidget {
         children: [
           Expanded(
             child: _buildSide(
-                ports.where((p) => p.isInput).toList(), plugin, l10n),
+              ports.where((p) => p.isInput).toList(),
+              plugin,
+              l10n,
+            ),
           ),
           _sectionDivider(),
           Expanded(
             child: _buildSide(
-                ports.where((p) => p.isOutput).toList(), plugin, l10n),
+              ports.where((p) => p.isOutput).toList(),
+              plugin,
+              l10n,
+            ),
           ),
         ],
       ),
@@ -333,10 +445,10 @@ class SlotBackPanelWidget extends StatelessWidget {
 
   /// A thin vertical separator between the inputs and the outputs.
   Widget _sectionDivider() => Container(
-        width: 1,
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        color: const Color(0xFF2A2A44),
-      );
+    width: 1,
+    margin: const EdgeInsets.symmetric(horizontal: 12),
+    color: const Color(0xFF2A2A44),
+  );
 
   static bool _isMidiPort(AudioPortId p) =>
       p == AudioPortId.midiIn || p == AudioPortId.midiOut;
@@ -362,6 +474,12 @@ class _BackPanelHeader extends StatelessWidget {
   /// Focuses (or releases) the module's cables.
   final VoidCallback? onNameTap;
 
+  /// Whether the module is folded, here and on its front panel.
+  final bool folded;
+
+  /// Folds or unfolds the module.
+  final VoidCallback? onFold;
+
   /// The module's icon, the same as on its front panel.
   final IconData icon;
   final String displayName;
@@ -371,6 +489,8 @@ class _BackPanelHeader extends StatelessWidget {
   const _BackPanelHeader({
     this.focused = false,
     this.onNameTap,
+    this.folded = false,
+    this.onFold,
     required this.slotId,
     required this.icon,
     required this.displayName,
@@ -382,9 +502,9 @@ class _BackPanelHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        // A hold moves the module, as on the front. There is no tap: a back
-        // panel never folds, its jacks must stay on screen for the cables.
-        RackReorderHandle(slotId: slotId),
+        // As on the front: a tap folds the module, a hold moves it. A folded
+        // back panel keeps every jack, smaller, so its cables stay plugged.
+        RackReorderHandle(slotId: slotId, onTap: onFold, folded: folded),
         const SizedBox(width: 2),
         Icon(icon, size: 16, color: Colors.deepPurpleAccent),
         const SizedBox(width: 8),
@@ -393,27 +513,33 @@ class _BackPanelHeader extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onNameTap,
-            child: Row(children: [
-              Flexible(
-                child: Text(
-                  displayName.toUpperCase(),
-                  style: TextStyle(
-                    color: focused
-                        ? Colors.deepPurpleAccent.shade100
-                        : const Color(0xFFAABBDD),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2.0,
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    displayName.toUpperCase(),
+                    style: TextStyle(
+                      color:
+                          focused
+                              ? Colors.deepPurpleAccent.shade100
+                              : const Color(0xFFAABBDD),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2.0,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              if (focused) ...[
-                const SizedBox(width: 6),
-                Icon(Icons.visibility,
-                    size: 14, color: Colors.deepPurpleAccent.shade100),
+                if (focused) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.visibility,
+                    size: 14,
+                    color: Colors.deepPurpleAccent.shade100,
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
         ),
         TextButton(
@@ -481,15 +607,18 @@ class _JackSection extends StatelessWidget {
         // overflowing.
         Wrap(
           runSpacing: 8,
-          children: ports
-              .map((port) => _JackWidget(
-                    key: ValueKey('jack_${plugin.id}_${port.name}'),
-                    slotId: plugin.id,
-                    port: port,
-                    jackKey: _circleKey(plugin.id, port, jackKeys),
-                    l10n: l10n,
-                  ))
-              .toList(),
+          children:
+              ports
+                  .map(
+                    (port) => _JackWidget(
+                      key: ValueKey('jack_${plugin.id}_${port.name}'),
+                      slotId: plugin.id,
+                      port: port,
+                      jackKey: _circleKey(plugin.id, port, jackKeys),
+                      l10n: l10n,
+                    ),
+                  )
+                  .toList(),
         ),
       ],
     );
@@ -526,12 +655,17 @@ class _JackWidget extends StatefulWidget {
 
   final AppLocalizations l10n;
 
+  /// The folded panel's jack: a smaller circle and a short label, with a
+  /// touch area still a finger wide.
+  final bool compact;
+
   const _JackWidget({
     super.key,
     required this.slotId,
     required this.port,
     required this.jackKey,
     required this.l10n,
+    this.compact = false,
   });
 
   @override
@@ -550,9 +684,10 @@ class _JackWidgetState extends State<_JackWidget>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _pulseAnim = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-    );
+    _pulseAnim = Tween<double>(
+      begin: 0.6,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -569,7 +704,8 @@ class _JackWidgetState extends State<_JackWidget>
     final isConnected = _isConnected(graph);
     final isDragActive = dragCtrl.isDragging;
 
-    final isCompatible = isDragActive &&
+    final isCompatible =
+        isDragActive &&
         widget.port.isInput &&
         dragCtrl.fromPort!.compatibleWith(widget.port);
 
@@ -583,47 +719,63 @@ class _JackWidgetState extends State<_JackWidget>
 
     final isDimmed = isDragActive && !isCompatible && !widget.port.isOutput;
 
+    final compact = widget.compact;
+    final circle = compact ? 18.0 : 24.0;
     return GestureDetector(
+      // The whole padded area answers, not just the circle: a folded jack
+      // is small to look at but not to touch.
+      behavior: HitTestBehavior.opaque,
       // A hold on an output starts a new cable; on an input it unplugs the
       // cable already there and hands its free end to the finger.
-      onLongPressStart: widget.port.isOutput
-          ? (details) => _startDrag(context, details.globalPosition)
-          : (details) => _unplug(context, details.globalPosition),
+      onLongPressStart:
+          widget.port.isOutput
+              ? (details) => _startDrag(context, details.globalPosition)
+              : (details) => _unplug(context, details.globalPosition),
       child: Opacity(
         opacity: isDimmed ? 0.3 : 1.0,
         child: Padding(
           // Horizontal padding so adjacent jacks don't touch.
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Jack circle (24×24) — keyed so the cable overlay and drag
-              // detection target the exact hole position.
-              SizedBox(
-                key: widget.jackKey,
-                width: 24,
-                height: 24,
-                child: AnimatedBuilder(
-                  animation: _pulseAnim,
-                  builder: (context, child) => _JackCircle(
-                    color: widget.port.color,
-                    isConnected: isConnected,
-                    pulseScale: isCompatible ? _pulseAnim.value : 1.0,
+          padding:
+              compact
+                  ? const EdgeInsets.symmetric(horizontal: 5, vertical: 3)
+                  : const EdgeInsets.symmetric(horizontal: 6),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: compact ? 26 : 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // ── Jack circle (24×24) — keyed so the cable overlay and drag
+                // detection target the exact hole position.
+                SizedBox(
+                  key: widget.jackKey,
+                  width: circle,
+                  height: circle,
+                  child: AnimatedBuilder(
+                    animation: _pulseAnim,
+                    builder:
+                        (context, child) => _JackCircle(
+                          color: widget.port.color,
+                          isConnected: isConnected,
+                          pulseScale: isCompatible ? _pulseAnim.value : 1.0,
+                        ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              // ── Port label beneath the circle.
-              Text(
-                widget.port.localizedLabel(widget.l10n),
-                style: TextStyle(
-                  color: widget.port.color.withValues(alpha: 0.90),
-                  fontSize: 10,
-                  letterSpacing: 0.4,
+                SizedBox(height: compact ? 2 : 4),
+                // ── Port label beneath the circle. Folded, the side of the
+                // panel already says in or out, so the label drops it.
+                Text(
+                  compact
+                      ? widget.port.localizedShortLabel(widget.l10n)
+                      : widget.port.localizedLabel(widget.l10n),
+                  style: TextStyle(
+                    color: widget.port.color.withValues(alpha: 0.90),
+                    fontSize: compact ? 8 : 10,
+                    letterSpacing: 0.4,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -633,16 +785,21 @@ class _JackWidgetState extends State<_JackWidget>
   /// Returns true if this jack already has a cable in the audio graph.
   bool _isConnected(AudioGraph graph) {
     if (widget.port.isOutput) {
-      return graph.connectionsFrom(widget.slotId)
+      return graph
+          .connectionsFrom(widget.slotId)
           .any((c) => c.fromPort == widget.port);
     }
-    return graph.connectionsTo(widget.slotId)
+    return graph
+        .connectionsTo(widget.slotId)
         .any((c) => c.toPort == widget.port);
   }
 
   void _startDrag(BuildContext context, Offset globalPosition) {
-    context.read<PatchDragController>()
-        .startDrag(widget.slotId, widget.port, globalPosition);
+    context.read<PatchDragController>().startDrag(
+      widget.slotId,
+      widget.port,
+      globalPosition,
+    );
   }
 
   /// Pulls the cable out of this input, as on a hardware rack: the cable is
@@ -655,15 +812,20 @@ class _JackWidgetState extends State<_JackWidget>
   void _unplug(BuildContext context, Offset globalPosition) {
     final graph = context.read<AudioGraph>();
     final rack = context.read<RackState>();
-    final cable = allPatchCables(graph, rack.plugins)
-        .where((c) => c.toSlotId == widget.slotId && c.toPort == widget.port)
-        .lastOrNull;
+    final cable =
+        allPatchCables(graph, rack.plugins)
+            .where(
+              (c) => c.toSlotId == widget.slotId && c.toPort == widget.port,
+            )
+            .lastOrNull;
     if (cable == null) return;
     HapticFeedback.mediumImpact();
     disconnectPatchCable(graph, rack, cable.id);
-    context
-        .read<PatchDragController>()
-        .startDrag(cable.fromSlotId, cable.fromPort, globalPosition);
+    context.read<PatchDragController>().startDrag(
+      cable.fromSlotId,
+      cable.fromPort,
+      globalPosition,
+    );
   }
 }
 
@@ -686,23 +848,24 @@ class _JackCircle extends StatelessWidget {
     return Transform.scale(
       scale: pulseScale,
       child: Container(
-        decoration: isConnected
-            ? BoxDecoration(
-                shape: BoxShape.circle,
-                color: color,
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.6),
-                    blurRadius: 8,
-                    spreadRadius: 2,
-                  ),
-                ],
-              )
-            : BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: color, width: 2),
-                color: color.withValues(alpha: 0.08),
-              ),
+        decoration:
+            isConnected
+                ? BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color,
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.6),
+                      blurRadius: 8,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                )
+                : BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color, width: 2),
+                  color: color.withValues(alpha: 0.08),
+                ),
       ),
     );
   }

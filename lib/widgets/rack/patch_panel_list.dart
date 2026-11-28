@@ -18,6 +18,11 @@ import 'slot_back_panel_widget.dart';
 /// in the tree, and the cable overlay, which reads the jacks' positions on
 /// screen at every paint, draws its cables following it. A spacer of the
 /// same height holds its old place in the column.
+///
+/// With the "fold the rack while moving a module" preference on, every panel
+/// takes its folded form for the length of the drag. The front view folds
+/// into rows with no jacks; here the folded panels keep theirs, smaller, so
+/// the cables still have somewhere to plug in and follow the move.
 class PatchPanelList extends StatefulWidget {
   /// Creates the patch view's panel list for [plugins], in rack order.
   const PatchPanelList({
@@ -30,7 +35,12 @@ class PatchPanelList extends StatefulWidget {
     required this.backSlotKeys,
     required this.jackKeys,
     required this.onFlipToFront,
+    this.foldAllWhileDragging,
   });
+
+  /// Whether every panel folds while a module is moved: the preference,
+  /// read when a drag starts.
+  final bool Function()? foldAllWhileDragging;
 
   /// The rack's modules, in order.
   final List<PluginInstance> plugins;
@@ -65,6 +75,9 @@ class PatchPanelList extends StatefulWidget {
 class PatchPanelListState extends State<PatchPanelList> {
   RackLift? _lift;
 
+  /// The module held while every panel is folded, or null.
+  String? _foldedFor;
+
   double get _scroll => widget.scrollController.hasClients
       ? widget.scrollController.offset
       : 0;
@@ -86,10 +99,19 @@ class PatchPanelListState extends State<PatchPanelList> {
           final focus = widget.cableFocus.value;
           if (held == null) {
             _lift = null;
-          } else if (_lift?.slotId != held) {
+            _endFoldAll();
+          } else if (_foldedFor == null &&
+              _lift?.slotId != held &&
+              (widget.foldAllWhileDragging?.call() ?? false)) {
+            // Fold first, lift once the folded rack is laid out.
+            _foldedFor = held;
+            WidgetsBinding.instance
+                .addPostFrameCallback((_) => _liftFolded(held));
+          } else if (_foldedFor == null && _lift?.slotId != held) {
             _lift = RackLift.measure(
                 widget.reorder, held, widget.backSlotKeys[held]);
           }
+          final foldAll = _foldedFor != null;
           final lift = _lift;
           Widget? lifted;
           final column = <Widget>[];
@@ -102,6 +124,7 @@ class PatchPanelListState extends State<PatchPanelList> {
               focused: focus == plugin.id,
               onNameTap: () => widget.cableFocus.value =
                   focus == plugin.id ? null : plugin.id,
+              forceFolded: foldAll,
             );
             if (lift != null && plugin.id == lift.slotId) {
               column.add(SizedBox(
@@ -122,6 +145,48 @@ class PatchPanelListState extends State<PatchPanelList> {
         },
       ),
     );
+  }
+
+  /// Once every panel is folded, scrolls the held one under the finger,
+  /// then lifts it, held by its middle. Folding shrinks the rack above the
+  /// finger, so without the scroll the finger would end up over another
+  /// module.
+  void _liftFolded(String held) {
+    if (!mounted || _foldedFor != held) return;
+    final box = widget.backSlotKeys[held]?.currentContext?.findRenderObject()
+        as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final reorder = widget.reorder;
+    final top = reorder.toLocal(box.localToGlobal(Offset.zero)).dy;
+    final height = box.size.height;
+    final scroll = widget.scrollController;
+    if (scroll.hasClients) {
+      final position = scroll.position;
+      final drift = top + height / 2 - reorder.pointerLocal.dy;
+      scroll.jumpTo((position.pixels + drift)
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
+    setState(() =>
+        _lift = RackLift(slotId: held, height: height, grab: height / 2));
+  }
+
+  /// After a drag with every panel folded: unfolds them, and brings the
+  /// moved module back into view, since the full rack is much taller.
+  void _endFoldAll() {
+    final moved = _foldedFor;
+    if (moved == null) return;
+    _foldedFor = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = widget.backSlotKeys[moved]?.currentContext;
+      if (!mounted || context == null) return;
+      Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+        alignment: 0.1,
+      );
+    });
   }
 
   /// The lifted panel, placed under the finger on every move and every

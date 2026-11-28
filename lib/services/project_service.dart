@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'file_picker_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'vst_host_service.dart';
@@ -16,8 +17,70 @@ import 'project_migration_service.dart';
 import 'rack_state.dart';
 import 'transport_engine.dart';
 
+/// Where the open project lives, so Save can write it again in place: a
+/// file path on desktop, a document uri on Android.
+class ProjectLocation {
+  /// A location on disk.
+  const ProjectLocation.file(String this.path)
+      : uri = null,
+        name = '';
+
+  /// A document handed over by Android's picker, shown as [name].
+  const ProjectLocation.document(String this.uri, this.name) : path = null;
+
+  /// File path, on desktop.
+  final String? path;
+
+  /// Document uri, on Android.
+  final String? uri;
+
+  final String name;
+
+  /// The file name as the user sees it, e.g. "project.gf".
+  String get displayName => path?.split(RegExp(r'[/\\]')).last ?? name;
+}
+
+/// Thrown when the file chosen to open is not a GrooveForge project.
+class NotAProjectException implements Exception {
+  const NotAProjectException();
+}
+
 /// Manages loading and saving current project state to a .gf file.
 class ProjectService extends ChangeNotifier {
+  /// Android's document picker, through `ProjectDocumentPlugin`: keeps the
+  /// ".gf" extension on a save and access to the file afterwards.
+  static const MethodChannel _documents =
+      MethodChannel('com.grooveforge/project_document');
+
+  /// Whether projects go through [_documents] rather than file_picker.
+  static bool get _usesDocumentPicker => !kIsWeb && Platform.isAndroid;
+
+  /// Whether this platform writes the file itself after a save dialog
+  /// (desktop) rather than handing the bytes to the dialog (web, iOS).
+  static bool get _writesAfterDialog =>
+      !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);
+
+  ProjectLocation? _location;
+
+  /// Where the open project was opened from or last saved to, if anywhere.
+  ProjectLocation? get location => _location;
+
+  /// The open project's file name, or null when it has never been saved.
+  String? get currentProjectName => _location?.displayName;
+
+  /// Whether [saveProjectInPlace] has somewhere to write.
+  bool get canSaveInPlace => _location != null;
+
+  /// Sets where the open project lives, as opening or saving it would.
+  @visibleForTesting
+  set locationForTest(ProjectLocation? location) => _location = location;
+
+  /// Forgets the open project's location, for a new project.
+  void forgetLocation() {
+    _location = null;
+    notifyListeners();
+  }
+
   static const String _formatVersion = '2.0.0';
 
   /// Direct reference to the CC mapping service, set once at startup.
@@ -140,7 +203,11 @@ class ProjectService extends ChangeNotifier {
     }
   }
 
-  /// Opens a project using a file picker.
+  /// Opens a project chosen in a file picker. Returns its file name, or
+  /// null if the user cancelled.
+  ///
+  /// Throws [NotAProjectException] when the file is not a project; the rack
+  /// is left as it was.
   Future<String?> openProject(
     BuildContext context,
     RackState rackState,
@@ -149,27 +216,53 @@ class ProjectService extends ChangeNotifier {
     AudioGraph audioGraph,
     LooperEngine looperEngine,
   ) async {
-    final path = await FilePickerService.pickFile(
-      context: context,
-      allowedExtensions: ['gf'],
-    );
-
-    if (path != null) {
-      await loadProject(
-          path, rackState, engine, transport, audioGraph, looperEngine);
-      return path;
+    final String path;
+    final ProjectLocation location;
+    if (_usesDocumentPicker) {
+      final picked =
+          await _documents.invokeMapMethod<String, dynamic>('open');
+      if (picked == null) return null;
+      path = picked['path'] as String;
+      location = ProjectLocation.document(
+          picked['uri'] as String, picked['name'] as String);
+    } else {
+      final chosen = await FilePickerService.pickFile(
+        context: context,
+        allowedExtensions: ['gf'],
+      );
+      if (chosen == null) return null;
+      path = chosen;
+      location = ProjectLocation.file(chosen);
     }
-    return null;
+
+    await checkIsProject(path);
+    await loadProject(
+        path, rackState, engine, transport, audioGraph, looperEngine);
+    _location = location;
+    notifyListeners();
+    return location.displayName;
   }
 
-  /// Saves the current project state to a new file using a file picker.
+  /// Throws [NotAProjectException] unless [path] holds a project: a JSON
+  /// object with a rack in it. Checked before anything is loaded, so a wrong
+  /// file (Android's picker offers every file) leaves the rack untouched.
+  @visibleForTesting
+  static Future<void> checkIsProject(String path) async {
+    try {
+      final data = jsonDecode(await File(path).readAsString());
+      if (data is Map<String, dynamic> && data.containsKey('plugins')) return;
+    } catch (_) {
+      // Not text, or not JSON: not a project.
+    }
+    throw const NotAProjectException();
+  }
+
+  /// Saves the project to a file chosen in a save dialog, which becomes the
+  /// open project's location. Returns its file name ('' on web, where the
+  /// browser downloads it), or null if the user cancelled.
   ///
-  /// On **web**, the plugin triggers a browser download (no path returned);
-  /// we return the empty string so the UI can show success. On **Android**
-  /// and **iOS**, the plugin requires [bytes]; we pass the project JSON so
-  /// the plugin writes the file and returns the path. On **desktop**, passing
-  /// [bytes] lets the plugin write the chosen path; we then set
-  /// [_currentProjectPath] and return it.
+  /// Choosing an existing file replaces it, after a warning: the platform's
+  /// own on desktop and Android, ours in the typed-path fallback on Linux.
   Future<String?> saveProjectAs(
     BuildContext context,
     RackState rackState,
@@ -181,45 +274,73 @@ class ProjectService extends ChangeNotifier {
     final jsonStr = _projectDataToJsonString(
         rackState, engine, transport, audioGraph, looperEngine);
     final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+    final suggested = currentProjectName ?? 'project.gf';
+
+    if (_usesDocumentPicker) {
+      final saved = await _documents.invokeMapMethod<String, dynamic>(
+          'create', {'fileName': suggested, 'bytes': bytes});
+      if (saved == null) return null;
+      // Audio looper WAV sidecars need a directory, which a document uri
+      // does not give: only the clip metadata travels with the project.
+      _location = ProjectLocation.document(
+          saved['uri'] as String, saved['name'] as String);
+      notifyListeners();
+      return _location!.displayName;
+    }
 
     final result = await FilePickerService.saveFile(
       context: context,
       dialogTitle: 'Save Project As',
-      fileName: 'project.gf',
+      fileName: suggested,
       allowedExtensions: ['gf'],
-      bytes: bytes,
+      // Desktop writes the file itself below, with its WAV sidecars.
+      bytes: _writesAfterDialog ? null : bytes,
     );
 
-    if (result != null) {
-      final path = result.endsWith('.gf') ? result : '$result.gf';
-      _currentProjectPath = path;
-      // The file_picker plugin has already written the JSON bytes to [path].
-      // We still need to write the audio looper WAV sidecars next to it,
-      // otherwise reloading the project picks up the JSON metadata but finds
-      // no PCM data on disk. This is a pure export pass — the JSON is
-      // already on disk and we do NOT rewrite it to avoid racing with the
-      // plugin's own write. Only valid when the returned path is a real
-      // filesystem path (desktop always, Android only when SAF returns a
-      // POSIX-style path — some vendors do, others return content:// URIs
-      // which we can't use for sidecar I/O).
-      if (!kIsWeb && path.startsWith('/')) {
-        try {
-          await _exportAudioLooperWavs(path);
-        } catch (e) {
-          debugPrint('ProjectService: saveProjectAs sidecar export failed: $e');
-        }
-      } else if (!kIsWeb) {
-        debugPrint('ProjectService: saveProjectAs returned non-filesystem '
-            'path ($path) — audio looper WAV sidecars NOT written. '
-            'Reopening this project will restore clip metadata only.');
-      }
-      notifyListeners();
-      return path;
+    if (result == null) {
+      // Web: saveFile triggers a download and returns null; treat as success.
+      return kIsWeb ? '' : null;
     }
+    final path = result.endsWith('.gf') ? result : '$result.gf';
+    if (_writesAfterDialog) {
+      await _writeGfFile(
+          path, rackState, engine, transport, audioGraph, looperEngine);
+    }
+    _currentProjectPath = path;
+    _location = ProjectLocation.file(path);
+    notifyListeners();
+    return _location!.displayName;
+  }
 
-    // Web: saveFile triggers a download and returns null; treat as success.
-    if (kIsWeb) return '';
-    return null;
+  /// Saves the project over the file it was opened from or last saved to.
+  /// Returns false when there is no such file or it could not be written.
+  /// The caller warns the user first: this replaces the saved version.
+  Future<bool> saveProjectInPlace(
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
+    final location = _location;
+    if (location == null) return false;
+    try {
+      if (location.uri != null) {
+        final jsonStr = _projectDataToJsonString(
+            rackState, engine, transport, audioGraph, looperEngine);
+        return await _documents.invokeMethod<bool>('write', {
+              'uri': location.uri,
+              'bytes': Uint8List.fromList(utf8.encode(jsonStr)),
+            }) ??
+            false;
+      }
+      await _writeGfFile(location.path!, rackState, engine, transport,
+          audioGraph, looperEngine);
+      return true;
+    } catch (e) {
+      debugPrint('ProjectService: save in place failed: $e');
+      return false;
+    }
   }
 
   /// Saves the project to the given path.

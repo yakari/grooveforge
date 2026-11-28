@@ -214,4 +214,34 @@ extension AudioPortIdX on AudioPortId {
         return l10n.portTuningIn;
     }
   }
+
+  /// A short label for a folded back panel, where the side of the panel
+  /// already says whether a jack is an input or an output: "L" rather than
+  /// "AUDIO OUT L".
+  String localizedShortLabel(AppLocalizations l10n) {
+    switch (this) {
+      case AudioPortId.midiIn:
+      case AudioPortId.midiOut:
+        return l10n.portShortMidi;
+      case AudioPortId.audioInL:
+      case AudioPortId.audioOutL:
+        return l10n.portShortLeft;
+      case AudioPortId.audioInR:
+      case AudioPortId.audioOutR:
+        return l10n.portShortRight;
+      case AudioPortId.sendOut:
+        return l10n.portSendOut;
+      case AudioPortId.returnIn:
+        return l10n.portShortReturn;
+      case AudioPortId.chordOut:
+      case AudioPortId.chordIn:
+        return l10n.portShortChord;
+      case AudioPortId.scaleOut:
+      case AudioPortId.scaleIn:
+        return l10n.portShortScale;
+      case AudioPortId.tuningOut:
+      case AudioPortId.tuningIn:
+        return l10n.portShortTuning;
+    }
+  }
 }

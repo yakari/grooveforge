@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patch view: tap a module's name to highlight its cables, and hold an input socket to pull its cable out and replug it elsewhere.
 - Patch view: back panels show the module's icon and a handle; hold it to move the module, its cables following.
 - Rename a module by tapping its name; the new name shows in the patch view, CC mappings and module pickers, and is saved with the project.
-- Tap a module's handle to fold it down to its header (the handle turns to show it); it keeps playing, and the fold is saved with the project.
+- Tap a module's handle to fold it down to its header (the handle turns to show it); it keeps playing, and the fold is saved with the project. In the patch view a folded module keeps all its sockets, smaller, on one or two lines.
+- Project menu: Save writes the open project back to its file, after a warning.
 
 ### Changed
 - Patch view: a tap anywhere on a cable selects it to unplug it. A preference routes the cables in lanes beside the modules instead of letting them hang.
@@ -19,12 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every module that can be switched off has its power button in its header; effects and MIDI FX no longer spend a row on it.
 - On phones a module's header shows its whole name: the channel badge shows just the number, and keyboard settings, CC and delete move into a ⋮ menu.
 - A module's icon lights up while notes play, in place of the green dot beside it.
-- Moving a module: hold its handle; it follows your finger see-through and outlined in purple, and a purple zone shows where it will land. A preference folds the whole rack while you drag.
+- Moving a module: hold its handle; it follows your finger see-through and outlined in purple, and a purple zone shows where it will land. A preference folds the whole rack while you drag, in the patch view too, where folded modules keep their sockets.
 
 ### Fixed
 - Dragging a module scrolled the rack at once and dropped it away from your finger; the list now scrolls only near the edges, faster the closer you get.
 - A CC mapped to bypass on Jam Mode showed the toast but left Jam running.
 - A CC mapped to bypass on Xen left the keyboard snapping to the scale.
+- Android: saving a project under an existing name made "project.gf (1)", which Open did not offer. Now "project (1).gf", and Open accepts the old ones.
 
 ## [3.6.1] - 2026-11-26
 
