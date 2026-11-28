@@ -38,6 +38,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get midiBluetoothScanning => 'Searching for Bluetooth MIDI devices...';
+
+  @override
+  String get midiBluetoothOff =>
+      'Bluetooth is off. Turn it on to find wireless MIDI devices.';
+
+  @override
+  String get midiBluetoothPermissionDenied =>
+      'GrooveForge needs the Nearby devices permission to find Bluetooth MIDI devices.';
+
+  @override
+  String get midiBluetoothOpenSettings => 'Open settings';
+
+  @override
+  String get midiBluetoothRetry => 'Retry';
+
+  @override
+  String get midiNoDevicesFound =>
+      'No MIDI device found. Plug in a USB controller or switch on a Bluetooth MIDI one.';
+
+  @override
+  String get midiDeviceConnected => 'Connected';
+
+  @override
+  String midiConnectFailed(String deviceName) {
+    return 'Could not connect to $deviceName.';
+  }
+
+  @override
   String get actionConnect => 'Connect';
 
   @override

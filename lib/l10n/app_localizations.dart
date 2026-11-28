@@ -152,6 +152,54 @@ abstract class AppLocalizations {
   /// **'Connect to {deviceName}?'**
   String midiConnectNewDevicePrompt(String deviceName);
 
+  /// No description provided for @midiBluetoothScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for Bluetooth MIDI devices...'**
+  String get midiBluetoothScanning;
+
+  /// No description provided for @midiBluetoothOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is off. Turn it on to find wireless MIDI devices.'**
+  String get midiBluetoothOff;
+
+  /// No description provided for @midiBluetoothPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'GrooveForge needs the Nearby devices permission to find Bluetooth MIDI devices.'**
+  String get midiBluetoothPermissionDenied;
+
+  /// No description provided for @midiBluetoothOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get midiBluetoothOpenSettings;
+
+  /// No description provided for @midiBluetoothRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get midiBluetoothRetry;
+
+  /// No description provided for @midiNoDevicesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No MIDI device found. Plug in a USB controller or switch on a Bluetooth MIDI one.'**
+  String get midiNoDevicesFound;
+
+  /// No description provided for @midiDeviceConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get midiDeviceConnected;
+
+  /// No description provided for @midiConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to {deviceName}.'**
+  String midiConnectFailed(String deviceName);
+
   /// No description provided for @actionConnect.
   ///
   /// In en, this message translates to:

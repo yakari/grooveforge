@@ -38,6 +38,36 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get midiBluetoothScanning =>
+      'Recherche d\'appareils MIDI Bluetooth...';
+
+  @override
+  String get midiBluetoothOff =>
+      'Le Bluetooth est désactivé. Activez-le pour trouver les appareils MIDI sans fil.';
+
+  @override
+  String get midiBluetoothPermissionDenied =>
+      'GrooveForge a besoin de l\'autorisation Appareils à proximité pour trouver les appareils MIDI Bluetooth.';
+
+  @override
+  String get midiBluetoothOpenSettings => 'Ouvrir les réglages';
+
+  @override
+  String get midiBluetoothRetry => 'Réessayer';
+
+  @override
+  String get midiNoDevicesFound =>
+      'Aucun appareil MIDI trouvé. Branchez un contrôleur USB ou allumez un contrôleur MIDI Bluetooth.';
+
+  @override
+  String get midiDeviceConnected => 'Connecté';
+
+  @override
+  String midiConnectFailed(String deviceName) {
+    return 'Impossible de se connecter à $deviceName.';
+  }
+
+  @override
   String get actionConnect => 'Connecter';
 
   @override

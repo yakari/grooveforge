@@ -20,6 +20,7 @@ import '../services/audio_input_ffi.dart';
 import 'latency_probe_screen.dart';
 import 'usb_audio_debug_screen.dart';
 import '../widgets/usb_direct_output_help.dart';
+import '../widgets/midi_device_picker_dialog.dart';
 import '../services/vst_host_service.dart';
 import 'dart:async';
 
@@ -78,46 +79,16 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     });
   }
 
-  void _showMidiDevicesDialog() async {
-    final midiService = context.read<MidiService>();
-    final devices = await midiService.devices;
-
-    if (!mounted) return;
-
-    showDialog(
+  /// Opens the MIDI device picker, which also searches for Bluetooth
+  /// controllers while it is open, and remembers the device picked.
+  Future<void> _showMidiDevicesDialog() async {
+    final device = await showDialog<MidiDevice>(
       context: context,
-      builder: (context) {
-        final loc = AppLocalizations.of(context)!;
-        return AlertDialog(
-          title: Text(loc.selectMidiDeviceDialogTitle),
-          content: SizedBox(
-            width: 300,
-            height: 400,
-            child: ListView.builder(
-              itemCount: devices.length,
-              itemBuilder: (context, index) {
-                final device = devices[index];
-                return ListTile(
-                  title: Text(device.name),
-                  subtitle: Text(device.id),
-                  onTap: () async {
-                    if (_connectedDevice != null) {
-                      midiService.disconnect(_connectedDevice!);
-                    }
-                    await midiService.connect(device);
-                    if (!context.mounted) return;
-                    setState(() {
-                      _connectedDevice = device;
-                    });
-                    Navigator.pop(context);
-                  },
-                );
-              },
-            ),
-          ),
-        );
-      },
+      builder: (_) =>
+          MidiDevicePickerDialog(connectedDevice: _connectedDevice),
     );
+    if (device == null || !mounted) return;
+    setState(() => _connectedDevice = device);
   }
 
   Future<void> _loadSoundfont() async {

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rename a module by tapping its name; the new name shows in the patch view, CC mappings and module pickers, and is saved with the project.
 - Tap a module's handle to fold it down to its header (the handle turns to show it); it keeps playing, and the fold is saved with the project. In the patch view a folded module keeps all its sockets, smaller, on one or two lines.
 - Project menu: Save writes the open project back to its file, after a warning.
+- Bluetooth MIDI: the MIDI device picker finds BLE MIDI controllers and dongles (Android, iOS, macOS), and the last one reconnects by itself.
 
 ### Changed
 - Patch view: a tap anywhere on a cable selects it to unplug it. A preference routes the cables in lanes beside the modules instead of letting them hang.

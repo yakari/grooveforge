@@ -13,6 +13,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Renommez un module en touchant son nom ; le nouveau nom apparaît dans la vue de câblage, les assignations CC et les choix de modules, et il est enregistré avec le projet.
 - Touchez la poignée d'un module pour le replier sur son en-tête (la poignée pivote pour le signaler) ; il continue de jouer, et le pliage est enregistré avec le projet. En vue de câblage, un module replié garde toutes ses prises, en plus petit, sur une ou deux lignes.
 - Menu Projet : Enregistrer réécrit le projet ouvert dans son fichier, après un avertissement.
+- MIDI Bluetooth : le choix d'appareil MIDI trouve les contrôleurs et dongles MIDI BLE (Android, iOS, macOS), et le dernier utilisé se reconnecte tout seul.
 
 ### Modifié
 - Vue de câblage : un appui n'importe où sur un câble le sélectionne pour le débrancher. Une préférence range les câbles dans des couloirs à côté des modules au lieu de les laisser pendre.

@@ -16,6 +16,21 @@
       }
     }
   },
+  "midiBluetoothScanning": "Recherche d'appareils MIDI Bluetooth...",
+  "midiBluetoothOff": "Le Bluetooth est désactivé. Activez-le pour trouver les appareils MIDI sans fil.",
+  "midiBluetoothPermissionDenied": "GrooveForge a besoin de l'autorisation Appareils à proximité pour trouver les appareils MIDI Bluetooth.",
+  "midiBluetoothOpenSettings": "Ouvrir les réglages",
+  "midiBluetoothRetry": "Réessayer",
+  "midiNoDevicesFound": "Aucun appareil MIDI trouvé. Branchez un contrôleur USB ou allumez un contrôleur MIDI Bluetooth.",
+  "midiDeviceConnected": "Connecté",
+  "midiConnectFailed": "Impossible de se connecter à {deviceName}.",
+  "@midiConnectFailed": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
   "actionConnect": "Connecter",
   "actionIgnore": "Ignorer",
   "soundfontsSection": "Soundfonts",

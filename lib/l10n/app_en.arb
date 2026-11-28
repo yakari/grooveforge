@@ -16,6 +16,21 @@
       }
     }
   },
+  "midiBluetoothScanning": "Searching for Bluetooth MIDI devices...",
+  "midiBluetoothOff": "Bluetooth is off. Turn it on to find wireless MIDI devices.",
+  "midiBluetoothPermissionDenied": "GrooveForge needs the Nearby devices permission to find Bluetooth MIDI devices.",
+  "midiBluetoothOpenSettings": "Open settings",
+  "midiBluetoothRetry": "Retry",
+  "midiNoDevicesFound": "No MIDI device found. Plug in a USB controller or switch on a Bluetooth MIDI one.",
+  "midiDeviceConnected": "Connected",
+  "midiConnectFailed": "Could not connect to {deviceName}.",
+  "@midiConnectFailed": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
   "actionConnect": "Connect",
   "actionIgnore": "Ignore",
   "soundfontsSection": "Soundfonts",
