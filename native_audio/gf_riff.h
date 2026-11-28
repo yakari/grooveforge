@@ -214,6 +214,11 @@ double gf_riff_string_period(const gf_riff* r, int s);
 /// make the guitar sound played. On by default.
 void gf_riff_debug_set_humanize(gf_riff* r, int enabled);
 
+/// The ridge rate the slide control's squeak has now, Hz: how fast the
+/// fingertip knocks on the winding. 0 while the control is too slow to
+/// squeak.
+float gf_riff_debug_slide_hz(const gf_riff* r);
+
 #ifdef __cplusplus
 }
 #endif

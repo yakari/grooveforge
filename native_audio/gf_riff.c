@@ -225,7 +225,7 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 //
 //   - The squeak of fingers sliding along the wound strings as the hand
 //     moves to a new position: the skin runs over the winding's ridges,
-//     which whistle at a pitch set by how fast it moves. The hand moves
+//     which knock under the fingertip at a rate set by how fast it moves. The hand moves
 //     between notes, not on them, so the squeak comes once the keyboard is
 //     let go entirely (Slide auto), now and then, rising or falling; or it
 //     follows a slide control (a ribbon, a slider), its speed, as the player
@@ -244,43 +244,66 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 #define SLIDE_REST_SEC 0.5
 
 /// An automatic squeak starts this long after the keys are let go (the
-/// fingers leave the frets first), lasts this long, and whistles up to this
-/// pitch at its fastest, each drawn at random between the two values.
+/// fingers leave the frets first), lasts this long, and buzzes up to this
+/// rate at its fastest, each drawn at random between the two values.
 #define SLIDE_DELAY_MIN_SEC 0.005f
 #define SLIDE_DELAY_MAX_SEC 0.040f
-#define SLIDE_LEN_MIN_SEC 0.060f
-#define SLIDE_LEN_MAX_SEC 0.180f
-#define SLIDE_HZ_MIN 1500.0f
-#define SLIDE_HZ_MAX 3800.0f
+#define SLIDE_LEN_MIN_SEC 0.080f
+#define SLIDE_LEN_MAX_SEC 0.220f
+#define SLIDE_HZ_MIN 800.0f
+#define SLIDE_HZ_MAX 2400.0f
 
 /// Squeak at full Finger noise and full speed, in output amplitude units.
 #define SQUEAK_LEVEL 0.3f
 
-/// Slide control: the whistle's pitch for each control length travelled a
-/// second. A full sweep in half a second whistles at 1.6 kHz, as a hand
-/// covering a dozen frets would.
-#define SLIDE_HZ_PER_SPEED 800.0f
-#define SLIDE_CTL_HZ_MIN 250.0f
-#define SLIDE_CTL_HZ_MAX 5000.0f
+/// The squeak's sound: the fingertip knocks on each turn of the winding
+/// wire, a click per ridge, at a rate set by the hand's speed; the string
+/// and the winding ring around SLIDE_BODY_HZ; the skin adds a hiss of
+/// SLIDE_SKIN of the clicks' level. A train of knocks, not a whistle.
+#define SLIDE_BODY_HZ 2200.0
+#define SLIDE_BODY_Q 1.1
+#define SLIDE_SKIN 0.35f
+/// Click level spread, so no two ridges knock alike.
+#define SLIDE_CLICK_JITTER 0.4f
+
+/// Slide control: the ridge rate for each control length travelled a
+/// second. Measured on an Alesis Vortex ribbon (short, about a hand's
+/// width): a normal gesture covers it in 250-370 ms (3-4 lengths a second,
+/// ridges at about 1.6 kHz), a flick in 120 ms (8, capped at 3.2 kHz).
+/// Tuned by ear: 800 Hz sounded like radio interference, 250 too dull.
+#define SLIDE_HZ_PER_SPEED 450.0f
+#define SLIDE_CTL_HZ_MIN 200.0f
+#define SLIDE_CTL_HZ_MAX 3200.0f
 
 /// Slide control speeds, control lengths a second: silent below the first,
 /// full level from the second.
-#define SLIDE_SPEED_MIN 0.1f
-#define SLIDE_SPEED_FULL 2.0f
+#define SLIDE_SPEED_MIN 0.3f
+#define SLIDE_SPEED_FULL 3.0f
 
-/// A slide control step after this much stillness, or larger than
-/// SLIDE_JUMP, is a finger landing somewhere on a ribbon, or a preset
-/// loading: the position moves without a squeak.
-#define SLIDE_IDLE_SEC 0.060
-#define SLIDE_JUMP 0.12f
+/// The slide control's speed is measured over this window, then smoothed:
+/// a wireless ribbon (the Vortex) sends its moves in bursts every ~32 ms,
+/// several values at once, and a burst can straddle two audio blocks. Step
+/// by step, the speed would spike at every burst.
+#define SLIDE_WINDOW_SEC 0.064
+#define SLIDE_RING 512
+#define SLIDE_SMOOTH_SEC 0.020f
 
-/// The slide control's speed falls to zero when it has not moved for this
-/// long, and follows its steps through a smoother this slow.
-#define SLIDE_STILL_SEC 0.040
-#define SLIDE_SMOOTH_SEC 0.015f
+/// Slide control moves that are not a hand sliding, so move the position
+/// without a squeak:
+///   - the first after SLIDE_IDLE_SEC of stillness: a finger set down on a
+///     ribbon (longer than the bursts' spacing);
+///   - a step larger than SLIDE_JUMP: a finger set down elsewhere, or a
+///     preset loading. The Vortex's fastest flick moves 21% of the ribbon
+///     per burst;
+///   - a step of more than SLIDE_LIFT landing exactly on 0: the ribbon
+///     falling back as the finger lifts (the Vortex drops 4 to 96 values
+///     at once).
+#define SLIDE_IDLE_SEC 0.100
+#define SLIDE_JUMP 0.3f
+#define SLIDE_LIFT (2.0f / 127.0f)
 
 /// Lift tick at full Finger noise.
-#define LIFT_LEVEL 0.25f
+#define LIFT_LEVEL 0.12f
 
 // ── Pick noise ───────────────────────────────────────────────────────────────
 // What tells a picked note from a slurred one, even through a distorted amp
@@ -425,15 +448,19 @@ struct gf_riff {
     int    sl_wait;        ///< Samples until the drawn squeak starts; -1 none.
     int    sl_left, sl_len; ///< Samples of automatic squeak to go, and in all.
     float  sl_amp;         ///< Its peak level.
-    float  sl_hz;          ///< Its whistle at the fastest point, Hz.
+    float  sl_hz;          ///< Its ridge rate at the fastest point, Hz.
     float  sl_peak;        ///< Where in it the hand is fastest, 0-1: early
                            ///< falls in pitch, late rises.
-    double sl_phase;       ///< Whistle phase, radians.
+    double sl_phase;       ///< Progress to the next ridge, 0-1.
+    float  sl_b0, sl_a1, sl_a2;             ///< The winding's band-pass.
+    float  sl_x1, sl_x2, sl_y1, sl_y2;
     // The slide control (a ribbon): its position and how fast it moves.
     int    sl_init;        ///< Position seen at least once.
     float  sl_pos;         ///< Last position seen, 0-1.
     double sl_moved;       ///< When it last changed, samples.
-    float  sl_target;      ///< Speed its last step gave, lengths a second.
+    float  sl_ring[SLIDE_RING]; ///< Its position each chunk, latest at sl_ring_w - 1.
+    int    sl_ring_w;
+    float  sl_target;      ///< Speed over SLIDE_WINDOW_SEC, lengths a second.
     float  sl_speed;       ///< The same, smoothed.
 
     float bend;            ///< Pitch bend, -1..1, as received.
@@ -734,32 +761,55 @@ static void maybe_slide(gf_riff* r) {
     r->sl_left = 0;
 }
 
-/// Reads the slide control once a chunk: how fast it moved since its last
-/// step, in control lengths a second. A step after stillness, or a big
-/// one, moves it silently (see SLIDE_IDLE_SEC).
+/// Sets every remembered position of the slide control to [pos]: it is
+/// there now and has not moved.
+static void fill_slide_ring(gf_riff* r, float pos) {
+    for (int i = 0; i < SLIDE_RING; ++i) r->sl_ring[i] = pos;
+}
+
+/// Reads the slide control once a chunk: how far it moved over the last
+/// SLIDE_WINDOW_SEC, in control lengths a second. A move after stillness,
+/// or a big step, lands silently (see SLIDE_IDLE_SEC).
 static void track_slide_control(gf_riff* r) {
     const float pos = clampf(r->p.finger_slide, 0.0f, 1.0f);
     if (!r->sl_init) {
         r->sl_init = 1;
         r->sl_pos = pos;
         r->sl_moved = -1e12;
-        return;
+        fill_slide_ring(r, pos);
     }
-    const double since = r->time - r->sl_moved;
-    if (pos == r->sl_pos) {
-        if (since > SLIDE_STILL_SEC * r->rate) r->sl_target = 0.0f;
-        return;
+    if (pos != r->sl_pos) {
+        const float step = fabsf(pos - r->sl_pos);
+        const int landing = r->time - r->sl_moved > SLIDE_IDLE_SEC * r->rate
+                         || step > SLIDE_JUMP
+                         || (pos == 0.0f && step > SLIDE_LIFT);
+        if (landing) fill_slide_ring(r, pos);
+        r->sl_pos = pos;
+        r->sl_moved = r->time;
     }
-    const float step = fabsf(pos - r->sl_pos);
-    const int landing = since > SLIDE_IDLE_SEC * r->rate || step > SLIDE_JUMP;
-    r->sl_target = landing ? 0.0f : step * r->rate / (float)fmax(since, 0.002 * r->rate);
-    r->sl_pos = pos;
-    r->sl_moved = r->time;
+    // The window, in chunks: SLIDE_WINDOW_SEC at any rate the ring can hold.
+    int win = (int)(SLIDE_WINDOW_SEC * r->rate / CHUNK + 0.5);
+    if (win < 1) win = 1;
+    if (win > SLIDE_RING - 1) win = SLIDE_RING - 1;
+    r->sl_ring[r->sl_ring_w] = pos;
+    const float then = r->sl_ring[(r->sl_ring_w - win + SLIDE_RING) % SLIDE_RING];
+    r->sl_ring_w = (r->sl_ring_w + 1) % SLIDE_RING;
+    r->sl_target = fabsf(pos - then) * r->rate / (float)(win * CHUNK);
+}
+
+/// Tunes the winding's band-pass (see SLIDE_BODY_HZ).
+static void tune_slide_body(gf_riff* r) {
+    const double f = fmin(SLIDE_BODY_HZ, 0.4 * r->rate);
+    const double w0 = 2.0 * M_PI * f / r->rate;
+    const double al = sin(w0) / (2.0 * SLIDE_BODY_Q), a0 = 1.0 + al;
+    r->sl_b0 = (float)(al / a0);
+    r->sl_a1 = (float)(-2.0 * cos(w0) / a0);
+    r->sl_a2 = (float)((1.0 - al) / a0);
 }
 
 /// The automatic squeak's level and pitch for this sample, advancing it:
 /// the hand's speed rises to its fastest at sl_peak and falls back, and
-/// the whistle follows it.
+/// the ridge rate follows it.
 static void auto_slide_sample(gf_riff* r, float* amp, float* hz) {
     *amp = 0.0f;
     *hz = 0.0f;
@@ -783,28 +833,46 @@ static void control_slide_sample(gf_riff* r, float k, float amount, float* amp, 
     *hz = clampf(r->sl_speed * SLIDE_HZ_PER_SPEED, SLIDE_CTL_HZ_MIN, SLIDE_CTL_HZ_MAX);
 }
 
+/// One sample of the squeak's raw sound at ridge rate [hz]: a click on
+/// each ridge the finger crosses, of varying strength, over skin hiss.
+static float slide_source(gf_riff* r, float hz) {
+    float x = SLIDE_SKIN * slide_rand(r);
+    r->sl_phase += hz / r->rate;
+    if (r->sl_phase >= 1.0) {
+        r->sl_phase -= 1.0;
+        x += 1.0f + SLIDE_CLICK_JITTER * slide_rand(r);
+    }
+    return x;
+}
+
 /// Adds the hand's squeak to a chunk: the automatic one and the slide
-/// control's, the louder of the two setting the pitch. A whistle with the
-/// second harmonic the winding's ridges give it, and a grain of skin noise.
+/// control's, the louder of the two setting the ridge rate, rung through
+/// the winding's band-pass. Scaled so a click train keeps about the level
+/// the gain sets, whatever the band-pass's narrowness.
 static void slide_chunk(gf_riff* r, float* out, int n) {
     track_slide_control(r);
     const int quiet = r->sl_wait < 0 && r->sl_left <= 0
                    && r->sl_target == 0.0f && r->sl_speed < 1e-4f;
-    if (quiet) { r->sl_speed = 0.0f; return; }
+    if (quiet) {
+        r->sl_speed = 0.0f;
+        r->sl_x1 = r->sl_x2 = r->sl_y1 = r->sl_y2 = 0.0f;
+        return;
+    }
     const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
     const float k = 1.0f - expf(-1.0f / (SLIDE_SMOOTH_SEC * r->rate));
     const float nyq = 0.4f * r->rate;
+    const float norm = 0.5f / r->sl_b0;
     for (int i = 0; i < n; ++i) {
         float a_auto, hz_auto, a_ctl, hz_ctl;
         auto_slide_sample(r, &a_auto, &hz_auto);
         control_slide_sample(r, k, amount, &a_ctl, &hz_ctl);
         const float amp = fmaxf(a_auto, a_ctl);
-        if (amp <= 0.0f) continue;
         const float hz = fminf(a_auto >= a_ctl ? hz_auto : hz_ctl, nyq);
-        r->sl_phase += 2.0 * M_PI * hz / r->rate;
-        if (r->sl_phase > 2.0 * M_PI) r->sl_phase -= 2.0 * M_PI;
-        const float tone = (float)(sin(r->sl_phase) + 0.4 * sin(2.0 * r->sl_phase));
-        out[i] += amp * tone * (0.75f + 0.25f * slide_rand(r));
+        const float x = amp > 0.0f ? amp * slide_source(r, hz) : 0.0f;
+        const float y = r->sl_b0 * (x - r->sl_x2) - r->sl_a1 * r->sl_y1 - r->sl_a2 * r->sl_y2;
+        r->sl_x2 = r->sl_x1; r->sl_x1 = x;
+        r->sl_y2 = r->sl_y1; r->sl_y1 = y;
+        out[i] += y * norm;
     }
 }
 
@@ -1705,6 +1773,7 @@ static void update_rate(gf_riff* r) {
         tune_ping(r, s);
     }
     r->dc_g = 1.0f - (float)(2.0 * M_PI * 20.0 / r->rate);
+    tune_slide_body(r);
     r->res_tone = -1.0f;   // recompute the resonance
 }
 
@@ -1756,6 +1825,9 @@ void gf_riff_reset(gf_riff* r) {
     r->sl_wait = -1;
     r->sl_left = r->sl_len = 0;
     r->sl_phase = 0.0;
+    r->sl_x1 = r->sl_x2 = r->sl_y1 = r->sl_y2 = 0.0f;
+    r->sl_init = 0;
+    r->sl_ring_w = 0;
     r->sl_target = r->sl_speed = 0.0f;
     r->res_x1 = r->res_x2 = r->res_y1 = r->res_y2 = 0.0f;
     r->dc_x1 = r->dc_y1 = 0.0f;
@@ -1824,6 +1896,11 @@ double gf_riff_string_period(const gf_riff* r, int s) {
     const rstring* st = &r->s[s];
     const double f = r->rate / st->d[0];
     return st->d[0] + filter_delay(r, st, 0, f);
+}
+
+float gf_riff_debug_slide_hz(const gf_riff* r) {
+    if (!r || r->sl_speed < SLIDE_SPEED_MIN) return 0.0f;
+    return clampf(r->sl_speed * SLIDE_HZ_PER_SPEED, SLIDE_CTL_HZ_MIN, SLIDE_CTL_HZ_MAX);
 }
 
 void gf_riff_debug_set_humanize(gf_riff* r, int enabled) {

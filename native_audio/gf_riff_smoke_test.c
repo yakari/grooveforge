@@ -1493,37 +1493,84 @@ static int slide_gaps(int note, double hold, double gap, double* added) {
     return squeaks;
 }
 
-/// Moves the slide control from [from] to [to] over [sec] s, in 256-sample
-/// blocks as a host would, with no note playing, at Finger noise
-/// [amount]. Stores the level, dB (-300 for silence), and the zero
-/// crossings a second of the squeak.
-static void slide_sweep(float from, float to, double sec, float amount,
-                        double* db, double* crossings) {
+/// A slide control move: at [ms], the control reads [value] (0-127).
+typedef struct { int ms; int value; } slide_step;
+
+/// A real gesture on an Alesis Vortex ribbon, captured with aseqdump: one
+/// sweep down its length in 370 ms. The ribbon sends bursts of values every
+/// ~32 ms, and falls back to 0 when the finger lifts.
+static const slide_step k_vortex_sweep[] = {
+    {0, 126}, {34, 124}, {34, 123}, {65, 120}, {65, 119}, {65, 118}, {101, 115},
+    {102, 113}, {102, 112}, {102, 111}, {102, 109}, {130, 107}, {130, 105},
+    {130, 104}, {130, 103}, {130, 101}, {130, 100}, {162, 97}, {162, 96},
+    {162, 95}, {162, 93}, {162, 92}, {162, 91}, {162, 89}, {194, 86}, {194, 85},
+    {194, 84}, {194, 82}, {194, 81}, {194, 80}, {194, 78}, {226, 76}, {226, 75},
+    {226, 74}, {226, 73}, {226, 72}, {226, 71}, {226, 70}, {226, 69}, {226, 68},
+    {272, 66}, {272, 65}, {272, 64}, {272, 63}, {272, 61}, {272, 60}, {272, 59},
+    {272, 58}, {272, 56}, {304, 54}, {304, 52}, {304, 51}, {304, 50}, {304, 49},
+    {304, 47}, {304, 46}, {304, 45}, {304, 44}, {336, 41}, {336, 40}, {336, 38},
+    {336, 37}, {336, 36}, {336, 35}, {336, 33}, {336, 32}, {336, 31}, {368, 28},
+    {368, 27}, {368, 26}, {368, 24}, {368, 23}, {369, 22}, {369, 20}, {369, 19},
+    {369, 18}, {369, 0},
+};
+
+/// Plays [n] slide control moves with no note, at Finger noise [amount], in
+/// 128-sample blocks as a host would (each block sees the last value that
+/// arrived before it), after 0.2 s at the first value. Returns the output
+/// from the first move on, [len] samples, which the caller frees. When
+/// [hz] is not NULL, stores there the mean ridge rate over [probe_a,
+/// probe_b) samples.
+static float* slide_replay_probe(const slide_step* steps, int n, float amount, int len,
+                                 double* hz, int probe_a, int probe_b) {
     gf_riff* r = gf_riff_create(SR);
     gf_riff_params p;
     gf_riff_default_params(&p);
     p.finger_noise = amount;
-    p.finger_slide = from;
+    p.finger_slide = steps[0].value / 127.0f;
     gf_riff_set_params(r, &p);
-    free(render(r, SR / 5));   // still, long enough to count as a landing
-    const int blocks = (int)(sec * SR / 256) + 1, n = blocks * 256 + SR / 10;
-    float* x = (float*)calloc((size_t)n, sizeof(float));
-    for (int b = 0; b < blocks; ++b) {
-        p.finger_slide = from + (to - from) * (float)(b + 1) / (float)blocks;
+    free(render(r, SR / 5));
+    float* x = (float*)calloc((size_t)len + 128, sizeof(float));
+    double sum = 0.0;
+    int count = 0;
+    int k = 0;
+    for (int pos = 0; pos < len; pos += 128) {
+        while (k < n && steps[k].ms * (SR / 1000) <= pos) {
+            p.finger_slide = steps[k++].value / 127.0f;
+        }
         gf_riff_set_params(r, &p);
-        gf_riff_process(r, x + b * 256, 256);
+        gf_riff_process(r, x + pos, 128);
+        if (hz && pos >= probe_a && pos < probe_b) {
+            sum += gf_riff_debug_slide_hz(r);
+            count++;
+        }
     }
-    gf_riff_process(r, x + blocks * 256, n - blocks * 256);
-    double e = 0.0;
-    int zc = 0;
-    for (int i = 0; i < n; ++i) {
-        e += (double)x[i] * x[i];
-        if (i > 0 && (x[i - 1] < 0.0f) != (x[i] < 0.0f)) zc++;
-    }
-    *db = e > 0.0 ? 10.0 * log10(e / n) : -300.0;
-    *crossings = zc / sec;
-    free(x);
+    if (hz) *hz = count ? sum / count : 0.0;
     gf_riff_destroy(r);
+    return x;
+}
+
+/// The same, without measuring the ridge rate.
+static float* slide_replay(const slide_step* steps, int n, float amount, int len) {
+    return slide_replay_probe(steps, n, amount, len, NULL, 0, 0);
+}
+
+/// Level of [x] over [a, b), dB; -300 for silence.
+static double span_db(const float* x, int a, int b) {
+    double e = 0.0;
+    for (int i = a; i < b; ++i) e += (double)x[i] * x[i];
+    return e > 0.0 ? 10.0 * log10(e / (b - a)) : -300.0;
+}
+
+/// A steady sweep from [from] to [to] (0-127) over [ms], sent like the
+/// Vortex: a burst every 32 ms. Fills [steps] and returns their count.
+static int steady_sweep(slide_step* steps, int from, int to, int ms) {
+    int n = 0;
+    for (int t = 0; t <= ms; t += 32) {
+        steps[n].ms = t;
+        steps[n].value = from + (to - from) * t / ms;
+        n++;
+    }
+    return n;
 }
 
 static void test_finger_noise(void) {
@@ -1588,25 +1635,69 @@ static void test_finger_noise(void) {
         report("no squeak while a key is still down", e == 0.0, d);
     }
 
-    // The slide control: a sweep squeaks, faster is higher; standing still,
-    // a jump, or Finger noise at 0 are silent.
-    double slow_db, slow_zc, fast_db, fast_zc, jump_db, jump_zc, off_db, off_zc;
-    slide_sweep(0.1f, 0.9f, 0.6, 1.0f, &slow_db, &slow_zc);
-    slide_sweep(0.1f, 0.9f, 0.25, 1.0f, &fast_db, &fast_zc);
-    slide_sweep(0.1f, 0.9f, 0.0, 1.0f, &jump_db, &jump_zc);
-    slide_sweep(0.1f, 0.9f, 0.25, 0.0f, &off_db, &off_zc);
-    snprintf(d, sizeof d, "sweep 0.6 s: %.1f dB, %.0f crossings/s; 0.25 s: %.1f dB, %.0f/s; "
-             "jump %.0f dB; Finger noise 0: %.0f dB",
-             slow_db, slow_zc, fast_db, fast_zc, jump_db, off_db);
-    report("the slide control squeaks with its speed, never on a jump",
-           slow_db > -50.0 && fast_zc > 1.5 * slow_zc && jump_db < -200.0 && off_db < -200.0, d);
+    // The slide control, fed a real Vortex gesture: it squeaks all along,
+    // with no gap at its bursts, and stops when the ribbon falls to 0.
+    {
+        const int n = (int)(sizeof k_vortex_sweep / sizeof k_vortex_sweep[0]);
+        const int len = SR;   // the 370 ms gesture, then silence
+        // The first burst after stillness lands silently (a finger set
+        // down), and the speed window fills over the next 64 ms.
+        const int frame = SR / 50, a = SR * 130 / 1000, b = SR * 360 / 1000;
+        double hz;
+        float* x = slide_replay_probe(k_vortex_sweep, n, 1.0f, len, &hz, a, b);
+        double lo = 0.0, hi = -300.0;
+        for (int i = a; i + frame <= b; i += frame) {
+            const double f = span_db(x, i, i + frame);
+            lo = fmin(lo, f);
+            hi = fmax(hi, f);
+        }
+        const double after = span_db(x, SR * 700 / 1000, len);
+        snprintf(d, sizeof d, "Vortex sweep in 370 ms: 20 ms frames %.1f to %.1f dB, ridges "
+                 "at %.0f Hz; from 330 ms after the finger lifts: %.0f dB", lo, hi, hz, after);
+        report("a real ribbon sweep squeaks steadily and stops on release",
+               hi > -45.0 && hi - lo < 8.0 && hz > 1000.0 && hz < 2200.0 && after < -200.0, d);
+        free(x);
+    }
+
+    // Faster is higher: the ridge rate follows the speed.
+    {
+        slide_step st[64];
+        const int ns = steady_sweep(st, 10, 110, 600);
+        // Past the silent first burst and the window filling, before the end.
+        double hs, hf;
+        float* slow = slide_replay_probe(st, ns, 1.0f, SR, &hs, SR * 15 / 100, SR * 55 / 100);
+        const int nf = steady_sweep(st, 10, 110, 250);
+        float* fast = slide_replay_probe(st, nf, 1.0f, SR, &hf, SR * 12 / 100, SR * 24 / 100);
+        // 100/127 of the control in 0.6 s and in 0.25 s, at SLIDE_HZ_PER_SPEED.
+        const double ws = 450.0 * (100.0 / 127.0) / 0.6, wf = 450.0 * (100.0 / 127.0) / 0.25;
+        snprintf(d, sizeof d, "sweep in 600 ms: ridges at %.0f Hz (want %.0f); in 250 ms: "
+                 "%.0f Hz (want %.0f)", hs, ws, hf, wf);
+        report("the ridge rate follows the slide's speed",
+               fabs(hs / ws - 1.0) < 0.2 && fabs(hf / wf - 1.0) < 0.2, d);
+        free(slow);
+        free(fast);
+    }
+
+    // A jump, or Finger noise at 0, is silent.
+    {
+        const slide_step jump[] = {{0, 20}, {32, 24}, {64, 110}};
+        float* x = slide_replay(jump, 3, 1.0f, SR / 2);
+        const slide_step move[] = {{0, 10}, {32, 20}, {64, 30}, {96, 40}};
+        float* y = slide_replay(move, 4, 0.0f, SR / 2);
+        const double j = span_db(x, 0, SR / 2), o = span_db(y, 0, SR / 2);
+        snprintf(d, sizeof d, "a jump across the ribbon: %.0f dB; a slide at Finger noise 0: "
+                 "%.0f dB", j, o);
+        report("a jump or Finger noise at 0 is silent", j < -200.0 && o < -200.0, d);
+        free(x);
+        free(y);
+    }
 
     // Lifting off: a fretted note ticks, an open one has no finger to lift.
     const double fretted = lift_added(41), open_lift = lift_added(40);
     snprintf(d, sizeof d, "letting go of F2 (fret 1): %.1f dB added; of the open E: %.1f dB",
              fretted, open_lift);
     report("lifting a finger off a fretted note ticks, an open string does not",
-           fretted > -60.0 && open_lift < -200.0, d);
+           fretted > -66.0 && open_lift < -200.0, d);
 }
 
 int main(void) {
