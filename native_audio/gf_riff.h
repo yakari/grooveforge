@@ -109,6 +109,15 @@ typedef struct {
                        ///< string's harmonic blooms to this level and holds.
     int   fb_harmonic; ///< Which harmonic feeds back: 0 fundamental, 1 octave,
                        ///< 2 octave and fifth, 3 two octaves.
+    float pick_noise;  ///< 0-1: the pick's own noises on every picked note (its
+                       ///< click as the string slips off, its scrape along the
+                       ///< string, its rattle on a string still ringing). 0 =
+                       ///< none. Hammer-ons and pull-offs never have them.
+    int   fret_mute;   ///< 1 = the fretting hand mutes: every note is a dead note
+                       ///< (a short "chk"), and turning it on stops what rings.
+    int   ghost_velocity; ///< Notes softer than this (1-127) are dead notes, played
+                          ///< firmly; 0 = off. Funk on a keyboard: hard keys ring,
+                          ///< soft keys "chk".
 } gf_riff_params;
 
 typedef struct gf_riff gf_riff;

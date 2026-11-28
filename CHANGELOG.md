@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
+- Riff: **Pick noise**, the pick's click and scrape on every picked note, and its rattle on a string still ringing. Hammer-ons and pull-offs have none, so Legato and Overlap now stand out, even through a distorted Amp.
+- Riff: **Fret mute**, the fretting hand muting the strings: every note becomes the short "chk" of funk rhythm guitar. Put it on a pad, or set **Ghosts** to a velocity and play the soft keys as dead notes.
+- CC mappings: a **hold** mode, on only while the pad is held. Riff gets Palm mute, Fret mute and Legato (hold), which work with pads that send 0 on press and release alike (Alesis Vortex).
+- Riff: **Fret mute (slider)**, a CC target that mutes as soon as a slider or wheel leaves 0.
 - Patch view: tap a module's name to highlight its cables, and hold an input socket to pull its cable out and replug it elsewhere.
 - Patch view: back panels show the module's icon and a handle; hold it to move the module, its cables following.
 - Rename a module by tapping its name; the new name shows in the patch view, CC mappings and module pickers, and is saved with the project.
@@ -24,10 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moving a module: hold its handle; it follows your finger see-through and outlined in purple, and a purple zone shows where it will land. A preference folds the whole rack while you drag, in the patch view too, where folded modules keep their sockets.
 
 ### Fixed
+- Riff, Legato: a note played after letting go of the previous key was still slurred, without the pick's attack. It is now picked; letting go just before the next key (under 40 ms) still slurs.
 - Dragging a module scrolled the rack at once and dropped it away from your finger; the list now scrolls only near the edges, faster the closer you get.
 - A CC mapped to bypass on Jam Mode showed the toast but left Jam running.
 - A CC mapped to bypass on Xen left the keyboard snapping to the scale.
 - Android: saving a project under an existing name made "project.gf (1)", which Open did not offer. Now "project (1).gf", and Open accepts the old ones.
+
+### Architecture
+- `gf_riff.c`: the pick's noises. The burst gains a slip (the string dragged, then released at once) filtered higher than the push; the scrape is band-passed noise in the band the pickups pass, pitched by the winding on wound strings; the rattle is noise following the ringing string's swing while a re-pick damps it. New section 4d of `gf_riff_smoke_test`.
+- `gf_riff.c`: dead notes ring 30 ms (12 ms for the highs) through the same loss filters as the palm mute; ghost notes are rescaled to velocity 64-110. Section 4e of `gf_riff_smoke_test`.
 
 ## [3.6.1] - 2026-11-26
 

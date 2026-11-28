@@ -8,6 +8,10 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
+- Riff : **Médiator**, le clic et le frottement du médiator sur chaque note attaquée, et son frisement sur une corde qui sonne encore. Les hammer-ons et pull-offs n'en ont pas : Legato et Overlap s'entendent enfin, même à travers un Ampli saturé.
+- Riff : **Étouffer**, la main gauche qui étouffe les cordes : chaque note devient le court « tchk » de la guitare rythmique funk. À mettre sur un pad, ou réglez **Fantômes** sur une vélocité pour jouer les touches douces en notes étouffées.
+- Mappings CC : un mode **maintien**, actif seulement tant que le pad est enfoncé. Riff gagne Palm mute, Étouffement main gauche et Legato (maintenu), qui marchent aussi avec les pads qui envoient 0 à l'appui comme au relâchement (Alesis Vortex).
+- Riff : **Étouffement main gauche (slider)**, une cible CC qui étouffe dès qu'un slider ou une molette quitte 0.
 - Vue de câblage : touchez le nom d'un module pour mettre ses câbles en évidence, et maintenez une prise d'entrée pour en sortir le câble et le rebrancher ailleurs.
 - Vue de câblage : les panneaux arrière affichent l'icône du module et une poignée ; maintenez-la pour déplacer le module, ses câbles suivent.
 - Renommez un module en touchant son nom ; le nouveau nom apparaît dans la vue de câblage, les assignations CC et les choix de modules, et il est enregistré avec le projet.
@@ -24,10 +28,15 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Déplacer un module : maintenez sa poignée ; il suit le doigt, transparent et bordé de violet, et une zone violette montre où il va tomber. Une préférence replie tout le rack pendant le déplacement, en vue de câblage aussi, où les modules repliés gardent leurs prises.
 
 ### Corrigé
+- Riff, Legato : une note jouée après avoir relâché la touche précédente restait liée, sans l'attaque du médiator. Elle est maintenant grattée ; relâcher juste avant la touche suivante (moins de 40 ms) lie toujours.
 - Glisser un module faisait défiler le rack aussitôt et le déposait loin du doigt ; la liste ne défile plus qu'au bord, d'autant plus vite qu'on s'en approche.
 - Un CC assigné au bypass de Jam Mode affichait la notification mais laissait Jam actif.
 - Un CC assigné au bypass de Xen laissait le clavier corriger les notes vers la gamme.
 - Android : enregistrer un projet sous un nom existant créait « project.gf (1) », que Ouvrir ne proposait pas. Désormais « project (1).gf », et Ouvrir accepte les anciens.
+
+### Architecture
+- `gf_riff.c` : les bruits du médiator. L'impulsion d'attaque gagne un décrochage (la corde entraînée, puis relâchée d'un coup) filtré plus haut que la poussée ; le frottement est un bruit filtré dans la bande que passent les micros, accordé sur le filage des cordes filées ; le frisement est un bruit qui suit l'amplitude de la corde qui sonne pendant l'étouffement d'une réattaque. Nouvelle section 4d de `gf_riff_smoke_test`.
+- `gf_riff.c` : les notes étouffées sonnent 30 ms (12 ms pour les aigus) via les mêmes filtres de pertes que le palm mute ; les notes fantômes sont ramenées à une vélocité de 64 à 110. Section 4e de `gf_riff_smoke_test`.
 
 ## [3.6.1] - 2026-11-26
 

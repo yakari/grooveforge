@@ -86,6 +86,9 @@ void main() {
         11: 'pedal_sustain',
         12: 'feedback',
         13: 'fb_harmonic',
+        14: 'pick_noise',
+        15: 'fret_mute',
+        16: 'ghost_velocity',
       });
     });
 
@@ -155,7 +158,10 @@ void main() {
         final param = byId[entry.gfpaParamId];
         expect(param, isNotNull, reason: entry.paramKey);
         // A "_switch" entry is the same parameter on a button.
-        expect(entry.paramKey.replaceAll('_switch', ''), param!.id);
+        // A "_switch", "_hold" or "_slider" entry is the same parameter on
+        // another kind of control.
+        expect(entry.paramKey.replaceAll(RegExp(r'_(switch|hold|slider)$'), ''),
+            param!.id);
       }
     });
 
@@ -224,6 +230,95 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 260));
       }
       rack.dispose();
+    });
+
+    test('a slider mutes as soon as it leaves 0', () async {
+      final (rack, slot) = await riffRack('fret-slider');
+      // The slider's path, and the switch state after each value.
+      const path = [(0, 0.0), (1, 1.0), (64, 1.0), (127, 1.0), (3, 1.0), (0, 0.0)];
+      for (final (value, expected) in path) {
+        rack.handleSlotParamCc(
+            'fret-slider', 'fret_mute_slider', CcParamMode.absolute, value);
+        expect(slot.state['fret_mute'], expected, reason: 'CC $value');
+      }
+      rack.dispose();
+    });
+
+    group('hold pads', () {
+      /// One message from a hold-mode pad: [value] as the pad sends it,
+      /// then [gapMs] of real time before the next.
+      Future<void> send(RackState rack, String slot, String key, int value,
+          {int gapMs = 60}) async {
+        final entry = CcParamRegistry.findParam(kRiffPluginId, key)!;
+        rack.handleSlotParamCc(slot, key, entry.defaultMode, value);
+        await Future<void>.delayed(Duration(milliseconds: gapMs));
+      }
+
+      test('a pad sending 127 then 0 mutes only while held', () async {
+        final (rack, slot) = await riffRack('hold-127');
+        await send(rack, 'hold-127', 'fret_mute_hold', 127);
+        expect(slot.state['fret_mute'], 1.0);
+        // A pad repeating its held value changes nothing.
+        await send(rack, 'hold-127', 'fret_mute_hold', 127);
+        expect(slot.state['fret_mute'], 1.0);
+        await send(rack, 'hold-127', 'fret_mute_hold', 0);
+        expect(slot.state['fret_mute'], 0.0);
+        rack.dispose();
+      });
+
+      test('a pad sending 0 on press and on release (Vortex) holds too',
+          () async {
+        final (rack, slot) = await riffRack('hold-vortex');
+        for (var i = 0; i < 3; ++i) {
+          await send(rack, 'hold-vortex', 'fret_mute_hold', 0);
+          expect(slot.state['fret_mute'], 1.0, reason: 'press $i');
+          await send(rack, 'hold-vortex', 'fret_mute_hold', 0);
+          expect(slot.state['fret_mute'], 0.0, reason: 'release $i');
+        }
+        rack.dispose();
+      });
+
+      test('a quick funk tap keeps its release', () async {
+        final (rack, slot) = await riffRack('hold-tap');
+        // 60 ms between press and release: a switch's 250 ms debounce
+        // would swallow the release and leave the strings muted.
+        await send(rack, 'hold-tap', 'fret_mute_hold', 0, gapMs: 60);
+        await send(rack, 'hold-tap', 'fret_mute_hold', 0, gapMs: 60);
+        expect(slot.state['fret_mute'], 0.0);
+        rack.dispose();
+      });
+
+      test('a press sent twice in a row is one press', () async {
+        final (rack, slot) = await riffRack('hold-echo');
+        await send(rack, 'hold-echo', 'fret_mute_hold', 0, gapMs: 5);
+        await send(rack, 'hold-echo', 'fret_mute_hold', 0, gapMs: 60);
+        expect(slot.state['fret_mute'], 1.0);
+        await send(rack, 'hold-echo', 'fret_mute_hold', 0);
+        expect(slot.state['fret_mute'], 0.0);
+        rack.dispose();
+      });
+
+      test('holding the palm-mute pad goes to the knob\'s amount and back',
+          () async {
+        final (rack, slot) = await riffRack('hold-palm');
+        // A light palm already set on the knob stays when the pad lets go.
+        rack.handleSlotParamCc('hold-palm', 'palm_mute', CcParamMode.absolute, 20);
+        final light = slot.state['palm_mute'] as double;
+        await send(rack, 'hold-palm', 'palm_mute_hold', 127);
+        expect(slot.state['palm_mute'], 1.0);
+        await send(rack, 'hold-palm', 'palm_mute_hold', 0);
+        expect(slot.state['palm_mute'], light);
+        rack.dispose();
+      });
+
+      test('holding the legato pad slurs only while held', () async {
+        final (rack, slot) = await riffRack('hold-legato');
+        await send(rack, 'hold-legato', 'legato_hold', 127);
+        expect(slot.state['legato'], 1.0);
+        await send(rack, 'hold-legato', 'legato_hold', 0);
+        expect(slot.state['legato'], 0.0);
+        rack.dispose();
+      });
     });
 
     test('a pad switches palm mute off and back to the knob\'s amount',

@@ -14,6 +14,13 @@
 //      lands in open position, one note per string; a seventh note steals a
 //      string; the same note picked again reuses its string without piling
 //      up energy.
+//   4d. **Pick noise.** A picked note carries the pick's click and scrape,
+//      which a hammer-on does not; the noises stay at the attack and leave
+//      the note's level alone; picking a ringing string rattles.
+//   4e. **Fret-hand mute.** A dead note is a short "chk" with its attack
+//      intact; ghost notes follow the velocity threshold; turning the
+//      switch on stops what rings without a click; a dead note never
+//      slurs or feeds back.
 //   5. **Release and sustain pedal.**
 //   6. **Pickups** play at about the same loudness.
 //   7. **Robustness and cost**: random playing with every control at its
@@ -505,6 +512,41 @@ static gf_riff* legato_guitar(int first, int by_pedal) {
     return r;
 }
 
+/// Whether, with the Legato switch on, a close note (C4 then D4) played
+/// [gap] seconds after the first key was let go is slurred. Told by the
+/// pick: Pick noise moves between the two notes, and only a picked note
+/// takes it, so a slurred one renders bit for bit the same either way.
+/// A negative [gap] keeps the first key down.
+static int slurred_after(double gap) {
+    float* out[2];
+    const int n = SR / 5;
+    for (int k = 0; k < 2; ++k) {
+        gf_riff* r = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r, 0);
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.legato = 1;
+        p.pick_noise = 0.0f;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, 60, 100);
+        free(render(r, SR / 5));
+        if (gap >= 0.0) {
+            gf_riff_note_off(r, 60);
+            if (gap > 0.0) free(render(r, (int)(gap * SR)));
+        }
+        p.pick_noise = (float)k;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, 62, 100);
+        out[k] = render(r, n);
+        gf_riff_destroy(r);
+    }
+    int same = 1;
+    for (int i = 0; i < n; ++i) same &= out[0][i] == out[1][i];
+    free(out[0]);
+    free(out[1]);
+    return same;
+}
+
 static void test_legato(void) {
     printf("\n4b. Close notes and legato\n");
     char d[128];
@@ -676,6 +718,14 @@ static void test_legato(void) {
             gf_riff_destroy(r);
         }
     }
+
+    // Legato needs the finger still on the string: a key let go a moment
+    // before the next lands is still legato, a clear gap is picked.
+    report("legato: a close note over the held key slurs", slurred_after(-1.0), "");
+    report("legato: letting go 20 ms before the next key still slurs",
+           slurred_after(0.02), "");
+    report("legato: a note played 80 ms after letting go is picked",
+           !slurred_after(0.08), "");
 
     // What legato leaves alone: a chord, a wide jump, and legato off.
     static const char* names[] = {
@@ -904,6 +954,9 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.pedal_sustain = (float)(rand() % 2);
             p.feedback = feedback ? 1.0f : (float)(rand() % 2);
             p.fb_harmonic = rand() % 4;
+            p.pick_noise = (float)(rand() % 2);
+            p.fret_mute = rand() % 4 == 0;
+            p.ghost_velocity = rand() % 2 ? 0 : rand() % 128;
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -981,6 +1034,260 @@ static void test_robustness(void) {
     gf_riff_destroy(r);
 }
 
+// ── 4d. Pick noise ──────────────────────────────────────────────────────────
+
+/// Energy, dB, above 2 kHz in the [secs] from [start]. Two RBJ high-passes
+/// (Q 0.707) run over [x] from the top.
+static double hf_db(const float* x, int start, double secs) {
+    const double w0 = 2.0 * M_PI * 2000.0 / SR, al = sin(w0) / (2.0 * 0.7071);
+    const double a0 = 1.0 + al, c = cos(w0);
+    const double b0 = (1.0 + c) / 2.0 / a0, b1 = -(1.0 + c) / a0, b2 = b0;
+    const double a1 = -2.0 * c / a0, a2 = (1.0 - al) / a0;
+    double x1[2] = {0}, x2[2] = {0}, y1[2] = {0}, y2[2] = {0}, e = 0.0;
+    const int end = start + (int)(secs * SR);
+    for (int i = 0; i < end; ++i) {
+        double v = x[i];
+        for (int k = 0; k < 2; ++k) {
+            const double y = b0 * v + b1 * x1[k] + b2 * x2[k] - a1 * y1[k] - a2 * y2[k];
+            x2[k] = x1[k]; x1[k] = v; y2[k] = y1[k]; y1[k] = y;
+            v = y;
+        }
+        if (i >= start) e += v * v;
+    }
+    return 10.0 * log10(e / (end - start) + 1e-30);
+}
+
+/// Energy above 2 kHz in the 15 ms from [start]: where the pick's click and
+/// scrape live.
+static double onset_hf_db(const float* x, int start) { return hf_db(x, start, 0.015); }
+
+/// Jump in energy above 2 kHz, dB, when a second note (E4 to F#4) comes
+/// 0.3 s after the first: its first 15 ms against the 15 ms just before it,
+/// so the first string ringing on does not count. Hammered on with
+/// [legato], picked without; [noise] is the Pick noise control.
+static double second_note_hf(float noise, int legato) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.pick_noise = noise;
+    p.legato = legato;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 64, 100);
+    const int lead = (int)(0.3 * SR), tail = SR / 10;
+    float* x = malloc(sizeof(float) * (size_t)(lead + tail));
+    float* a = render(r, lead);
+    memcpy(x, a, sizeof(float) * (size_t)lead);
+    free(a);
+    gf_riff_note_on(r, 66, 100);
+    float* b = render(r, tail);
+    memcpy(x + lead, b, sizeof(float) * (size_t)tail);
+    free(b);
+    const double jump = onset_hf_db(x, lead) - onset_hf_db(x, lead - (int)(0.015 * SR));
+    free(x);
+    gf_riff_destroy(r);
+    return jump;
+}
+
+/// Level, dB, of one picked note from 50 to 150 ms: the note itself, after
+/// the attack's noises are over.
+static double body_db(float noise) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.pick_noise = noise;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 52, 100);
+    float* x = render(r, (int)(0.15 * SR));
+    const int a = (int)(0.05 * SR);
+    const double v = db(rms(x + a, (int)(0.1 * SR)));
+    free(x);
+    gf_riff_destroy(r);
+    return v;
+}
+
+/// Energy above 2 kHz, dB, in the first 3 ms of a re-pick of a ringing low
+/// E: the damping before the new pick starts, when the old note is stopped
+/// by the pick and (with Pick noise) rattles against it.
+static double repick_hf(float noise) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.pick_noise = 0.0f;   // the first pick the same both times
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 40, 120);
+    free(render(r, (int)(0.2 * SR)));
+    p.pick_noise = noise;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 40, 100);
+    float* x = render(r, SR / 10);
+    const double hf = hf_db(x, 0, 0.003);
+    free(x);
+    gf_riff_destroy(r);
+    return hf;
+}
+
+static void test_pick_noise(void) {
+    printf("\n4d. Pick noise\n");
+    char d[160];
+    const double pick = second_note_hf(0.5f, 0), slurred = second_note_hf(0.5f, 1);
+    const double pick0 = second_note_hf(0.0f, 0), slurred0 = second_note_hf(0.0f, 1);
+    const double gap = pick - slurred, gap0 = pick0 - slurred0;
+    snprintf(d, sizeof d, "jump above 2 kHz, pick minus hammer-on: %+.1f dB (Pick noise 50%%), "
+             "%+.1f dB (off)", gap, gap0);
+    // Measured when written: +8.4 dB at 50 %, +4.2 dB off (the burst alone
+    // is a little brighter than a finger's).
+    report("a picked note has a click a hammer-on does not", gap > 6.0 && gap > gap0 + 3.0, d);
+
+    // The first note is picked the same way both times, then Pick noise
+    // moves before the hammer-on: a slur that took any of it would differ.
+    float* h[2];
+    for (int k = 0; k < 2; ++k) {
+        gf_riff* r = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r, 0);
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.pick_noise = 0.0f;
+        p.legato = 1;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, 64, 100);
+        free(render(r, (int)(0.3 * SR)));
+        p.pick_noise = (float)k;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, 66, 100);
+        gf_riff_note_off(r, 66);   // and a pull-off back to E4
+        h[k] = render(r, SR / 5);
+        gf_riff_destroy(r);
+    }
+    double diff = 0.0;
+    for (int i = 0; i < SR / 5; ++i) diff = fmax(diff, fabs(h[0][i] - h[1][i]));
+    free(h[0]);
+    free(h[1]);
+    snprintf(d, sizeof d, "largest difference, Pick noise off vs full: %g", diff);
+    report("hammer-ons and pull-offs carry no pick noise", diff == 0.0, d);
+
+    const double b0 = body_db(0.0f), b1 = body_db(1.0f);
+    snprintf(d, sizeof d, "50-150 ms after the pick: %.1f dB off, %.1f dB full", b0, b1);
+    report("the noises stay at the attack: the note's level barely moves",
+           fabs(b1 - b0) < 3.0, d);
+
+    const double r0 = repick_hf(0.0f), r1 = repick_hf(1.0f);
+    snprintf(d, sizeof d, "first 3 ms of a re-pick, above 2 kHz: %.1f dB off, %.1f dB full",
+             r0, r1);
+    report("picking a ringing string rattles against the pick", r1 > r0 + 6.0, d);
+}
+
+// ── 4e. Fret-hand mute ──────────────────────────────────────────────────────
+
+/// Levels, dB, of one note: its first 15 ms ([onset]) and 100-200 ms after
+/// it starts ([late]). [fret_mute], [ghost] and [palm] set the controls.
+static void mute_levels(int note, int velocity, int fret_mute, int ghost, float palm,
+                        double* onset, double* late) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.fret_mute = fret_mute;
+    p.ghost_velocity = ghost;
+    p.palm_mute = palm;
+    gf_riff_set_params(r, &p);
+    // Let the palm settle on the strings before the note.
+    free(render(r, SR / 10));
+    gf_riff_note_on(r, note, velocity);
+    float* x = render(r, SR / 5);
+    *onset = db(rms(x, (int)(0.015 * SR)));
+    *late = db(rms(x + SR / 10, SR / 10));
+    free(x);
+    gf_riff_destroy(r);
+}
+
+/// Turns Fret mute on at the event's first block.
+static void fret_mute_on(gf_riff* r, int k) {
+    if (k != 0) return;
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.fret_mute = 1;
+    gf_riff_set_params(r, &p);
+}
+
+static void test_fret_mute(void) {
+    printf("\n4e. Fret-hand mute\n");
+    char d[200];
+    double on_n, late_n, on_d, late_d, on_p, late_p;
+    mute_levels(45, 100, 0, 0, 0.0f, &on_n, &late_n);
+    mute_levels(45, 100, 1, 0, 0.0f, &on_d, &late_d);
+    mute_levels(45, 100, 0, 0, 1.0f, &on_p, &late_p);
+    snprintf(d, sizeof d, "100-200 ms: %.1f dB ringing, %.1f palm-muted, %.1f dead; "
+             "first 15 ms: %.1f ringing, %.1f dead", late_n, late_p, late_d, on_n, on_d);
+    report("a dead note is a short chk, far shorter than a palm mute",
+           late_d < late_n - 40.0 && late_d < late_p - 20.0 && on_d > on_n - 8.0, d);
+
+    // Ghost notes: under the threshold dead, played firmly; over it, normal.
+    double on_g, late_g, on_hi, late_hi, on_soft, late_soft;
+    mute_levels(45, 10, 0, 40, 0.0f, &on_g, &late_g);
+    mute_levels(45, 100, 0, 40, 0.0f, &on_hi, &late_hi);
+    mute_levels(45, 10, 0, 0, 0.0f, &on_soft, &late_soft);
+    snprintf(d, sizeof d, "threshold 40: velocity 10 at %.1f dB late (onset %.1f, %.1f for a "
+             "dead note at 100), velocity 100 at %.1f dB late", late_g, on_g, on_d, late_hi);
+    report("ghost notes: soft keys play a firm chk, hard keys ring",
+           late_g < late_n - 40.0 && on_g > on_d - 6.0 && fabs(late_hi - late_n) < 1.0, d);
+    snprintf(d, sizeof d, "threshold off: velocity 10 at %.1f dB late, dead note %.1f",
+             late_soft, late_d);
+    report("with the threshold off, soft notes ring", late_soft > late_d + 20.0, d);
+
+    // Turning the switch on stops a ringing chord, without a click.
+    gf_riff* r = gf_riff_create(SR);
+    static const int chord[] = {40, 47, 52, 56, 59, 64};
+    for (int i = 0; i < 6; ++i) gf_riff_note_on(r, chord[i], 100);
+    float* a = render(r, SR / 2);
+    const double before = db(rms(a + SR / 4, SR / 4));
+    free(a);
+    fret_mute_on(r, 0);
+    float* b = render(r, SR / 4);
+    const double after = db(rms(b + (int)(0.15 * SR), SR / 10));
+    free(b);
+    gf_riff_destroy(r);
+    const double click = click_ratio(fret_mute_on);
+    snprintf(d, sizeof d, "chord %.1f dB, %.1f dB 150-250 ms after; largest step %.2fx steady",
+             before, after, click);
+    report("turning Fret mute on stops what rings, without a click",
+           after < before - 40.0 && click < 1.2, d);
+
+    // Legato on, Fret mute on: the next close note is picked, not slurred.
+    r = gf_riff_create(SR);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.legato = 1;
+    p.fret_mute = 1;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 64, 100);
+    free(render(r, SR / 50));
+    gf_riff_note_on(r, 66, 100);
+    free(render(r, SR / 50));
+    int still64 = 0;
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) still64 |= gf_riff_string_note(r, i) == 64;
+    gf_riff_destroy(r);
+    report("a dead note never slurs: the next note is picked on its own string", still64,
+           "");
+
+    // Feedback full, the key held: a dead string stays dead.
+    r = gf_riff_create(SR);
+    gf_riff_default_params(&p);
+    p.fret_mute = 1;
+    p.feedback = 1.0f;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 52, 100);
+    free(render(r, 2 * SR));
+    float* c = render(r, SR / 2);
+    const double fb = db(rms(c, SR / 2));
+    free(c);
+    gf_riff_destroy(r);
+    snprintf(d, sizeof d, "held dead note with Feedback full, after 2 s: %.1f dB", fb);
+    report("a dead string never feeds back", fb < -100.0, d);
+}
+
 int main(void) {
     printf("Riff guitar smoke test\n");
     test_tuning();
@@ -988,6 +1295,8 @@ int main(void) {
     test_bends();
     test_strings();
     test_legato();
+    test_pick_noise();
+    test_fret_mute();
     test_feedback();
     test_release();
     test_pickups();

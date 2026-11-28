@@ -1882,7 +1882,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRiffBody =>
-      'Riff est une guitare électrique modélisée corde par corde. Elle n\'a pas de touches : reliez le MIDI OUT d\'un clavier à son MIDI IN, ou jouez-la depuis un contrôleur sur son canal MIDI.\nLes notes proches vont sur des cordes différentes et sonnent ensemble. Avec Legato, une note proche de la précédente se joue en hammer-on ou en pull-off sur la même corde. Overlap fait de même, mais seulement quand vous enfoncez une touche avant de lâcher la précédente.\nLa molette de pitch fait des bends, la molette de modulation du vibrato, la pédale de sustain laisse sonner les cordes. Feedback fait monter les cordes tenues vers une harmonique, comme devant un ampli.\nPalm mute, Pos. médiator, Timbre et le sélecteur de micros agissent sur les cordes qui sonnent déjà : associez-les à une pédale ou un bouton avec Learn et jouez-en comme les mains d\'un guitariste. Pour du crunch ou de la saturation, branchez Riff dans l\'Ampli.';
+      'Riff est une guitare électrique modélisée corde par corde. Elle n\'a pas de touches : reliez le MIDI OUT d\'un clavier à son MIDI IN, ou jouez-la depuis un contrôleur sur son canal MIDI.\nLes notes proches vont sur des cordes différentes et sonnent ensemble. Avec Legato, une note proche de la précédente se joue en hammer-on ou en pull-off sur la même corde, tant que la touche précédente est encore enfoncée ; relâchez-la d\'abord et la note suivante est grattée. Overlap fait de même, mais seulement quand vous enfoncez une touche avant de lâcher la précédente. Le bouton Médiator règle combien on entend le médiator sur les notes attaquées (son clic, son frottement sur la corde) ; les notes liées n\'en ont pas, c\'est ce qui les distingue, même à travers un ampli saturé. Étouffer transforme chaque note en note étouffée par la main gauche, le « tchk » de la guitare rythmique funk (à mettre sur un pad) ; avec Fantômes au-dessus de 0, les touches jouées moins fort que cette vélocité donnent des notes étouffées, les autres sonnent.\nLa molette de pitch fait des bends, la molette de modulation du vibrato, la pédale de sustain laisse sonner les cordes. Feedback fait monter les cordes tenues vers une harmonique, comme devant un ampli.\nPalm mute, Pos. médiator, Timbre et le sélecteur de micros agissent sur les cordes qui sonnent déjà : associez-les à une pédale ou un bouton avec Learn et jouez-en comme les mains d\'un guitariste. Pour du crunch ou de la saturation, branchez Riff dans l\'Ampli.';
 
   @override
   String get guideAmpTitle => 'Ampli et IR de baffle';
@@ -3009,6 +3009,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ccParamModeCycle => 'cycle';
+
+  @override
+  String get ccParamModeHold => 'maintien';
 
   @override
   String get ccParamModeDirect => 'direct';
@@ -4231,6 +4234,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ccParamPalmMute => 'Palm mute';
 
   @override
+  String get ccParamPickNoise => 'Bruit de médiator';
+
+  @override
+  String get ccParamFretMute => 'Étouffement main gauche on/off';
+
+  @override
+  String get ccParamGhostVelocity => 'Vélocité des notes fantômes';
+
+  @override
+  String get ccParamLegatoHold => 'Legato (maintenu)';
+
+  @override
+  String get ccParamFretMuteHold => 'Étouffement main gauche (maintenu)';
+
+  @override
+  String get ccParamPalmMuteHold => 'Palm mute (maintenu)';
+
+  @override
+  String get ccParamFretMuteSlider => 'Étouffement main gauche (slider)';
+
+  @override
   String get ccParamOverlapLegato => 'Legato par chevauchement on/off';
 
   @override
@@ -4850,6 +4874,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaRiffOctPlus5th => 'Oct+5te';
+
+  @override
+  String get gfpaRiffNoises => 'Bruits';
+
+  @override
+  String get gfpaRiffPickNoise => 'Médiator';
+
+  @override
+  String get gfpaRiffFretMute => 'Étouffer';
+
+  @override
+  String get gfpaRiffGhosts => 'Fantômes';
 
   @override
   String get gfpaRiffOverlap => 'Overlap';

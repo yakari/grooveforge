@@ -89,6 +89,12 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// on a keyboard spreads a chord over a few milliseconds.
 #define LEGATO_CHORD_SEC 0.03
 
+/// How long after its key is let go a string can still be slurred from.
+/// Lifting the finger stops the string on a guitar, so a note played after
+/// a clear gap is picked; but a keyboard player's legato often lets go a
+/// few milliseconds before the next key lands, and that is still legato.
+#define LEGATO_GAP_SEC 0.04
+
 /// Hammer-on and pull-off: the level of the finger's tap or pluck, as a
 /// share of a pick at the same velocity, and how bright it is. A hammer is a
 /// soft thud; a pull-off plucks the string with the fingertip.
@@ -149,6 +155,58 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// Strength of the pitch glide after a hard pick (see tension_ratio).
 #define TENSION_K 0.035f
 
+// ── Fret-hand mute ───────────────────────────────────────────────────────────
+// A dead note: the fretting hand rests on the string without pressing it
+// to the fret, so the string is stopped along its length almost as soon as
+// the pick lets go. What is left is the "chk" of funk rhythm playing: the
+// pick's attack and noises, a hint of the note, then nothing.
+
+/// Ring of a dead note, seconds to fall 60 dB: two or three periods of a
+/// low string. Far shorter than the palm mute (PALM_T60), which leaves the
+/// note sounding.
+#define DEAD_T60 0.030
+
+/// Its highs, cut faster still by the soft flesh of the fingers.
+#define DEAD_T60_HIGH 0.012
+
+/// Velocity range a ghost note (see gf_riff_params.ghost_velocity) is
+/// played at: a key barely touched still gives an audible "chk", the
+/// softest keys at DEAD_VEL_MIN and the threshold at DEAD_VEL_MAX.
+#define DEAD_VEL_MIN 64
+#define DEAD_VEL_MAX 110
+
+// ── Pick noise ───────────────────────────────────────────────────────────────
+// What tells a picked note from a slurred one, even through a distorted amp
+// that evens out their levels: the noises of the pick itself. All three
+// scale with the Pick noise control (0 = none) and come only from a pick,
+// never from a hammer-on or a pull-off.
+
+/// Share of the pick burst given to the slip at full Pick noise: the string
+/// is dragged by the pick, then slips off it at once. That sudden release is
+/// the click at the start of a picked note.
+#define SLIP_MAX 0.6f
+
+/// The slip's corner is rounded off this many times higher than the push's
+/// smooth bump, so it reaches the pickups as a click.
+#define SLIP_BRIGHT 2.5
+
+/// Scrape at full Pick noise and velocity: the pick's edge rubbing along the
+/// string before it lets go. Heard by the pickups, not fed into the loop.
+#define SCRAPE_LEVEL 1.0f
+
+/// Strings 0 to WOUND_STRINGS-1 are wound (E, A, D on an electric set). The
+/// pick edge running across the winding ridges gives their scrape a pitch,
+/// higher the faster the pick moves, and makes it last; a plain string's is
+/// a short, broad tick. Both sit in the 1.5-6 kHz band the pickups pass: a
+/// scrape made of the highest frequencies would be lost in the coil's
+/// resonance, which rolls off above a few kHz.
+#define WOUND_STRINGS 3
+
+/// Rattle at full Pick noise: picking a string that is still ringing, the
+/// pick lands on a moving string, which beats against it for the few
+/// milliseconds before it slips off (see rattle_tick).
+#define RATTLE_LEVEL 3.0f
+
 typedef struct {
     float buf[POLS][BUF];  ///< The loops, one per vibration plane.
     float hist[BUF];       ///< The string's motion, for the pickups.
@@ -167,9 +225,11 @@ typedef struct {
     int   held;            ///< The key is down.
     int   sustained;       ///< Released while the sustain pedal was down.
     int   released;        ///< Finger lifted: the string is being damped.
+    int   dead;            ///< Muted by the fretting hand: a dead note.
     int   active;          ///< Worth computing.
     unsigned age;          ///< Order of the last pick, for stealing.
     double started;        ///< When the last note started, in samples.
+    double lifted;         ///< When its key was last let go, in samples.
     /// Keys still down under the sounding note (legato), oldest first: a
     /// pull-off falls back to the last of them.
     int   fingers[MAX_FINGERS];
@@ -197,7 +257,7 @@ typedef struct {
     /// the string at once — damping by the loop filter alone would take a
     /// full trip round the loop, longer than a pick's touch on a low string.
     float gain;
-    int   pending_note, pending_fret, pending_vel;
+    int   pending_note, pending_fret, pending_vel, pending_dead;
 
     double open_period;    ///< Samples per period of the open string.
     float d[POLS];         ///< Current delay read, in samples.
@@ -209,12 +269,19 @@ typedef struct {
     float drift, drift_to; ///< Slow pitch drift, cents, and where it heads.
     int   drift_left;      ///< Samples until the drift picks a new target.
     // The scrape of the pick, which the pickup hears before the string
-    // settles into its note: a short burst of high-passed noise.
-    int   scrape_left;
-    float scrape_amp, scrape_decay, scrape_hp;
+    // settles into its note: a burst of noise, band-passed around the
+    // winding ridges' pitch on a wound string, high-passed on a plain one.
+    int   scrape_left;     ///< Samples of scrape still to come.
+    int   scrape_rise;     ///< Length of its fade-in, in samples.
+    int   scrape_t;        ///< Samples of scrape played so far.
+    float scrape_amp, scrape_decay;
+    float sc_b0, sc_a1, sc_a2;              ///< Scrape band-pass.
+    float sc_x1, sc_x2, sc_y1, sc_y2;
+    float rattle;          ///< Rattle level while a re-pick damps the string.
     float loss_pm;         ///< Palm mute the loss filters were solved for.
     float loss_sus;        ///< Sustain they were solved for.
     int   loss_rel;        ///< Release state they were solved for.
+    int   loss_dead;       ///< Dead-note state they were solved for.
     int   loss_note;       ///< Note they were solved for (-1 = never).
     float env;             ///< Smoothed power: pitch glide and silence.
     double period_eff;     ///< Last full loop length, for inspection.
@@ -233,6 +300,7 @@ struct gf_riff {
     double vib_phase;
     int   pedal;
     int   legato_pedal;    ///< MIDI CC 68 down.
+    int   fret_mute;       ///< Fret mute switch as last applied, to see it turn on.
     double time;           ///< Samples rendered so far.
     int   humanize;        ///< Intonation spread and drift on (test switch).
 
@@ -433,9 +501,57 @@ static int choose_string(const gf_riff* r, int note) {
 /// soft the attack and the note are, then combed by the pick position.
 /// Scaled so the string starts at a level set by the velocity.
 ///
+/// Share of a pick's burst that ends in the slip click: the Pick noise
+/// control, more of it for a hard pick (Attack).
+static float pick_slip(const gf_riff* r) {
+    const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
+    return SLIP_MAX * amount * (0.4f + 0.6f * clampf(r->p.attack, 0.0f, 1.0f));
+}
+
+/// Starts the scrape of a pick on string [s] (see SCRAPE_LEVEL): louder for
+/// a hard, fast pick and quieter under the palm. A wound string's scrape is
+/// pitched by its winding ridges, a plain string's is a short tick.
+static void start_scrape(gf_riff* r, rstring* s) {
+    const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
+    s->scrape_left = 0;
+    if (amount <= 0.0f) return;
+    const int wound = (int)(s - r->s) < WOUND_STRINGS;
+    const float tau = wound ? 0.004f : 0.0015f;   // seconds
+    s->scrape_amp = SCRAPE_LEVEL * amount * powf(s->vel, 1.2f)
+                  * (0.3f + 0.7f * clampf(r->p.attack, 0.0f, 1.0f))
+                  * (1.0f - 0.6f * r->pm);
+    s->scrape_decay = expf(-1.0f / (tau * r->rate));
+    s->scrape_left = (int)(8.0f * tau * r->rate);
+    s->scrape_rise = (int)(0.0004f * r->rate) + 1;
+    s->scrape_t = 0;
+    // Centre: on a wound string, pick speed over the winding's pitch (a
+    // harder pick moves faster; each pick lands a little differently); on a
+    // plain string, the middle of the band the pickups pass.
+    const float u = 0.5f * (noise(r) + 1.0f);
+    double f = wound ? (1500.0 + 2500.0 * s->vel) * (0.85 + 0.3 * u)
+                     : 3500.0 * (0.85 + 0.3 * u);
+    if (f > 0.4 * r->rate) f = 0.4 * r->rate;
+    const double q = wound ? 3.0 : 0.8;   // a whine, or a broad tick
+    const double w0 = 2.0 * M_PI * f / r->rate;
+    const double alpha = sin(w0) / (2.0 * q);
+    const double a0 = 1.0 + alpha;
+    // The band-pass keeps 0 dB at its centre, so a narrow one passes less
+    // noise power: scaled by the band's share of the spectrum, every scrape
+    // keeps the level SCRAPE_LEVEL sets. sqrt(3) brings uniform noise to
+    // unit RMS.
+    s->scrape_amp *= (float)sqrt(3.0 * q * 0.5 * r->rate / f);
+    s->sc_b0 = (float)(alpha / a0);
+    s->sc_a1 = (float)(-2.0 * cos(w0) / a0);
+    s->sc_a2 = (float)((1.0 - alpha) / a0);
+    s->sc_x1 = s->sc_x2 = s->sc_y1 = s->sc_y2 = 0.0f;
+}
+
 /// [bright] scales the cutoff: 1 for a pick, lower for a finger tapping or
-/// plucking the string in a hammer-on or a pull-off.
-static void build_burst(gf_riff* r, rstring* s, double period, float vel, float bright) {
+/// plucking the string in a hammer-on or a pull-off. [slip] (0-1) is the
+/// share of the push that ends in a sudden release, the pick's click
+/// (SLIP_MAX); a finger has none.
+static void build_burst(gf_riff* r, rstring* s, double period, float vel, float bright,
+                        float slip) {
     // A burst of at most 4 ms, and never longer than one trip round the loop.
     int len = (int)fmin(period, 0.004 * r->rate);
     if (len < 8) len = 8;
@@ -445,7 +561,10 @@ static void build_burst(gf_riff* r, rstring* s, double period, float vel, float 
     fc *= 1.0 - 0.35 * r->pm;   // the palm also dulls the attack
     fc *= bright;
     const float k = (float)(1.0 - exp(-2.0 * M_PI * fc / r->rate));
-    float l1 = 0.0f, l2 = 0.0f;
+    // The slip's corner is filtered higher (SLIP_BRIGHT), below Nyquist.
+    const double fc_slip = fmin(fc * SLIP_BRIGHT, 0.4 * r->rate);
+    const float ks = (float)(1.0 - exp(-2.0 * M_PI * fc_slip / r->rate));
+    float l1 = 0.0f, l2 = 0.0f, m1 = 0.0f, m2 = 0.0f;
     // Pick position: from near the bridge (thin) to over the neck (round),
     // a fraction of the open string, as the pick does not move with frets.
     const double beta = 0.05 + 0.30 * clampf(r->p.pick_pos, 0.0f, 1.0f);
@@ -454,16 +573,22 @@ static void build_burst(gf_riff* r, rstring* s, double period, float vel, float 
     const int total = len + (int)comb + 2;
     float* e = s->exc;
     for (int i = 0; i < total; ++i) {
-        float x = 0.0f;
+        float x = 0.0f, y = 0.0f;
         if (i < len) {
             const float win = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (i + 0.5f) / len);
             // The push is mostly a smooth bump; the noise share is small so
             // picks vary by about a decibel, as a player's do, not more.
-            x = win * (1.0f + 0.35f * noise(r));
+            const float grain = 1.0f + 0.35f * noise(r);
+            x = (1.0f - slip) * win * grain;
+            // The slip: the string follows the pick further and further,
+            // then drops back as it slides off the edge.
+            y = slip * ((float)(i + 1) / (float)len) * grain;
         }
         l1 += (x - l1) * k;
         l2 += (l1 - l2) * k;
-        e[i] = l2;
+        m1 += (y - m1) * ks;
+        m2 += (m1 - m2) * ks;
+        e[i] = l2 + m2;
     }
     // Comb, in place from the end so earlier samples are still unfiltered.
     for (int i = total - 1; i >= 0; --i) {
@@ -534,7 +659,8 @@ static void design_dispersion(const gf_riff* r, rstring* s, int string, int note
 
 /// Starts [note] on string [s] now: the loop takes the new length and the
 /// pick burst starts.
-static void start_note(gf_riff* r, rstring* s, int note, int fret, int velocity) {
+static void start_note(gf_riff* r, rstring* s, int note, int fret, int velocity, int dead) {
+    s->dead = dead;
     s->n_fingers = 0;      // a pick starts afresh: no finger to pull off to
     s->peak_env = 0.0f;
     s->note = note;
@@ -547,17 +673,12 @@ static void start_note(gf_riff* r, rstring* s, int note, int fret, int velocity)
     s->loss_note = -1;     // solve the loss filters again
     const double period = r->rate / note_hz(note);
     design_dispersion(r, s, (int)(s - r->s), note, fret);
-    // The pick's scrape: brighter and louder for a hard pick, nearly
-    // nothing for a finger.
-    s->scrape_left = (int)(0.012 * r->rate);
-    s->scrape_amp = 0.10f * powf(s->vel, 1.4f) * (0.15f + 0.85f * r->p.attack)
-                  * (1.0f - 0.5f * r->pm);
-    s->scrape_decay = expf(-1.0f / (0.0015f * r->rate));
+    start_scrape(r, s);
     if (s->env < 1e-9f) {
         // A silent string starts at the right length rather than gliding.
         for (int p = 0; p < POLS; ++p) s->d[p] = (float)(r->rate / plane_hz(r, p, note_hz(note)));
     }
-    build_burst(r, s, period, s->vel, 1.0f);
+    build_burst(r, s, period, s->vel, 1.0f, pick_slip(r));
 }
 
 /// Ends a damping: folds the loop gain back into the rings, so the string
@@ -580,15 +701,21 @@ static void end_damping(rstring* s) {
 
 // ── Legato: hammer-ons and pull-offs ──────────────────────────────────────────
 
-/// Whether a new note slurs on string [last], the last one played: always
-/// with the Legato switch or pedal; with Overlap, only when the new key went
+/// Whether a new note slurs on string [last], the last one played: with the
+/// Legato switch or pedal, while [last]'s key is down or was let go only
+/// just now (LEGATO_GAP_SEC); with Overlap, only when the new key went
 /// down while [last]'s key was still held and no other key is, as a legato
 /// line on a keyboard is played. A melody over a held chord is picked, so it
 /// does not swallow a chord note.
 static int legato_wanted(const gf_riff* r, int last) {
-    if (r->p.legato || r->legato_pedal) return 1;
-    if (!r->p.legato_overlap) return 0;
     const rstring* s = &r->s[last];
+    if (r->p.legato || r->legato_pedal) {
+        // The finger must still be on the string: its key down, or let go
+        // within LEGATO_GAP_SEC. After that the string was lifted off and
+        // the new note is picked.
+        return s->held || r->time - s->lifted < LEGATO_GAP_SEC * r->rate;
+    }
+    if (!r->p.legato_overlap) return 0;
     if (!s->held) return 0;
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         if (i != last && r->s[i].held) return 0;
@@ -615,7 +742,7 @@ static int legato_string(const gf_riff* r, int note) {
     // on the neck.
     const int open = note == k_open[last] || s->fret == 0;
     if (jump == 0 || (jump > GF_RIFF_LEGATO_REACH && !open)) return -1;
-    if (s->repick_left > 0 || s->env < 1e-7f) return -1;
+    if (s->repick_left > 0 || s->env < 1e-7f || s->dead) return -1;
     if (r->time - s->started < LEGATO_CHORD_SEC * r->rate) return -1;
     if (out_of_range(last, note) > 0) return -1;
     return last;
@@ -649,8 +776,9 @@ static void slur(gf_riff* r, rstring* s, int note, float vel) {
     s->loss_note = -1;     // solve the loss filters for the new length
     design_dispersion(r, s, (int)(s - r->s), note, s->fret);
     const double period = r->rate / note_hz(note);
-    if (up) build_burst(r, s, period, vel * HAMMER_LEVEL, HAMMER_BRIGHT);
-    else build_burst(r, s, period, vel * PULL_LEVEL, PULL_BRIGHT);
+    // A finger, not a pick: no slip, no scrape.
+    if (up) build_burst(r, s, period, vel * HAMMER_LEVEL, HAMMER_BRIGHT, 0.0f);
+    else build_burst(r, s, period, vel * PULL_LEVEL, PULL_BRIGHT, 0.0f);
 }
 
 /// Hammers [note] onto string [i]. The key that was sounding stays under
@@ -683,11 +811,29 @@ static int lift_finger(gf_riff* r, int note) {
     return 0;
 }
 
+/// Whether a note at [velocity] is a dead note: the Fret mute switch is on,
+/// or the velocity is under the ghost-note threshold.
+static int is_dead(const gf_riff* r, int velocity) {
+    return r->p.fret_mute || velocity < r->p.ghost_velocity;
+}
+
+/// Velocity a ghost note is played at: the soft keys that trigger it are
+/// spread over DEAD_VEL_MIN..DEAD_VEL_MAX, since a "chk" is struck firmly.
+/// Notes made dead by the switch keep their velocity.
+static int dead_velocity(const gf_riff* r, int velocity) {
+    if (r->p.fret_mute || r->p.ghost_velocity <= 0) return velocity;
+    return DEAD_VEL_MIN + (DEAD_VEL_MAX - DEAD_VEL_MIN) * velocity / r->p.ghost_velocity;
+}
+
 void gf_riff_note_on(gf_riff* r, int note, int velocity) {
     if (!r) return;
     if (velocity <= 0) { gf_riff_note_off(r, note); return; }
     note = fold_note(note);
-    const int li = legato_string(r, note);
+    const int dead = is_dead(r, velocity);
+    if (dead) velocity = dead_velocity(r, velocity);
+    // A dead note is picked: the fingers resting on the string cannot
+    // hammer it.
+    const int li = dead ? -1 : legato_string(r, note);
     if (li >= 0) { hammer(r, li, note, velocity); return; }
     const int i = choose_string(r, note);
     if (i < 0) return;
@@ -711,12 +857,16 @@ void gf_riff_note_on(gf_riff* r, int note, int velocity) {
         s->pending_note = note;
         s->pending_fret = fret;
         s->pending_vel = velocity;
+        s->pending_dead = dead;
+        s->rattle = RATTLE_LEVEL * clampf(r->p.pick_noise, 0.0f, 1.0f)
+                  * (0.3f + 0.7f * clampf(r->p.attack, 0.0f, 1.0f))
+                  * (1.0f - r->pm);
         s->note = note;   // the key now belongs to this string
         s->n_fingers = 0;
         s->released = 0;
         return;
     }
-    start_note(r, s, note, fret, velocity);
+    start_note(r, s, note, fret, velocity, dead);
 }
 
 /// Lifts the finger off string [s].
@@ -739,6 +889,7 @@ void gf_riff_note_off(gf_riff* r, int note) {
             slur(r, s, s->fingers[--s->n_fingers], s->vel);
             continue;
         }
+        s->lifted = r->time;
         if (r->pedal) { s->held = 0; s->sustained = 1; }
         else release_string(s);
     }
@@ -792,7 +943,7 @@ static void update_loss(gf_riff* r, rstring* s) {
     const float stretch = pedal_stretch(r, s);
     if (s->loss_note == s->tuned && fabsf(s->loss_pm - r->pm) < 1e-3f
         && s->loss_sus == sus && s->loss_rel == s->released
-        && s->loss_stretch == stretch) return;
+        && s->loss_dead == s->dead && s->loss_stretch == stretch) return;
     const double f0 = note_hz(s->tuned);
     // With the pedal down the string rings longer than held (see
     // PEDAL_STRETCH): the pedal is the player's sustainer.
@@ -812,6 +963,10 @@ static void update_loss(gf_riff* r, rstring* s) {
         t0 = fmin(t0, RELEASE_T60);
         th = fmin(th, RELEASE_T60_HIGH);
     }
+    if (s->dead) {
+        t0 = fmin(t0, DEAD_T60);
+        th = fmin(th, DEAD_T60_HIGH);
+    }
     th = fmin(th, t0);
     for (int p = 0; p < POLS; ++p) {
         solve_loss(r, s, p, f0, t0 * k_plane_t60[p], th * k_plane_t60[p]);
@@ -820,6 +975,7 @@ static void update_loss(gf_riff* r, rstring* s) {
     s->loss_pm = r->pm;
     s->loss_sus = sus;
     s->loss_rel = s->released;
+    s->loss_dead = s->dead;
     s->loss_stretch = stretch;
 }
 
@@ -842,7 +998,7 @@ static float target_delay(const gf_riff* r, rstring* s, int pol, double semis) {
 /// Ends a damping-before-pick, starting the waiting note.
 static void finish_repick(gf_riff* r, rstring* s) {
     end_damping(s);
-    start_note(r, s, s->pending_note, s->pending_fret, s->pending_vel);
+    start_note(r, s, s->pending_note, s->pending_fret, s->pending_vel, s->pending_dead);
 }
 
 /// The guitar's tone knob and pickup type set the coil's resonance. Single
@@ -941,16 +1097,34 @@ static void chase_drift(gf_riff* r, rstring* s, int n) {
     s->drift += (s->drift_to - s->drift) * (1.0f - expf(-(float)n / (0.3f * r->rate)));
 }
 
-/// One sample of the pick's scrape: high-passed noise, decaying fast.
+/// One sample of the pick's scrape: band-passed noise (see start_scrape),
+/// fading in over a fraction of a millisecond and decaying fast.
 static float scrape_tick(gf_riff* r, rstring* s) {
     if (s->scrape_left <= 0) return 0.0f;
     s->scrape_left--;
+    // RBJ band-pass, 0 dB at its centre.
     const float x = noise(r);
-    const float hp = x - s->scrape_hp;   // first difference: a gentle high-pass
-    s->scrape_hp = x;
-    const float v = hp * s->scrape_amp;
+    float v = s->sc_b0 * (x - s->sc_x2) - s->sc_a1 * s->sc_y1 - s->sc_a2 * s->sc_y2;
+    s->sc_x2 = s->sc_x1; s->sc_x1 = x;
+    s->sc_y2 = s->sc_y1; s->sc_y1 = v;
+    const float rise = s->scrape_t < s->scrape_rise
+                     ? (float)(s->scrape_t + 1) / (float)s->scrape_rise : 1.0f;
+    s->scrape_t++;
+    v *= s->scrape_amp * rise;
     s->scrape_amp *= s->scrape_decay;
     return v;
+}
+
+/// One sample of the rattle against the pick while a re-pick damps a
+/// ringing string (RATTLE_LEVEL): the string, still swinging, beats against
+/// the pick that is stopping it, a burst of noise as strong as its swing.
+/// The swing is the string's level ([env]) under the damping's falling
+/// gain, not its position this sample: the damping lasts a few
+/// milliseconds, often less than one crest of a low note, and a position
+/// caught near a zero crossing would leave the rattle silent.
+static float rattle_tick(gf_riff* r, const rstring* s) {
+    if (s->repick_left <= 0 || s->rattle <= 0.0f) return 0.0f;
+    return s->rattle * sqrtf(2.0f * s->env) * s->gain * noise(r);
 }
 
 // ── Feedback ────────────────────────────────────────────────────────────────
@@ -987,7 +1161,7 @@ static void tune_feedback(gf_riff* r, rstring* s) {
 /// so the harmonic blooms, then holds instead of running away.
 static float feedback_drive(gf_riff* r, rstring* s, int n) {
     const float target = FB_LEVEL * r->fb * (1.0f - r->pm);
-    if (s->released || !(s->held || s->sustained) || target <= 1e-6f) {
+    if (s->released || s->dead || !(s->held || s->sustained) || target <= 1e-6f) {
         s->fb_int = 0.0f;
         return 0.0f;
     }
@@ -1050,7 +1224,7 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
             h += plane_tick(s, p, s->d[p], exc);
         }
         s->fb_prev = h;
-        s->hist[s->w] = h + scrape_tick(r, s);
+        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s);
         s->w = (s->w + 1) & MASK;
         s->env += (h * h - s->env) * k_env;
         out[i] += pickup_tick(r, s);
@@ -1131,6 +1305,9 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->pedal_sustain = 0.5f;
     out->feedback = 0.0f;
     out->fb_harmonic = 1;
+    out->pick_noise = 0.5f;
+    out->fret_mute = 0;
+    out->ghost_velocity = 0;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -1139,6 +1316,17 @@ void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
     if (r->p.pickup < 0 || r->p.pickup >= GF_RIFF_PICKUP_COUNT) r->p.pickup = GF_RIFF_PICKUP_BRIDGE;
     r->p.sustain = clampf(r->p.sustain, 0.0f, 1.0f);
     r->p.attack = clampf(r->p.attack, 0.0f, 1.0f);
+    r->p.ghost_velocity = r->p.ghost_velocity < 0 ? 0
+                        : (r->p.ghost_velocity > 127 ? 127 : r->p.ghost_velocity);
+    // The fretting hand relaxing onto the strings: whatever rings dies as
+    // a dead note would.
+    r->p.fret_mute = r->p.fret_mute ? 1 : 0;
+    if (r->p.fret_mute && !r->fret_mute) {
+        for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
+            if (r->s[i].active) r->s[i].dead = 1;
+        }
+    }
+    r->fret_mute = r->p.fret_mute;
 }
 
 /// Values that follow the sample rate.
@@ -1164,9 +1352,13 @@ void gf_riff_reset(gf_riff* r) {
         s->note = -1;
         s->tuned = -1;
         s->held = s->sustained = s->released = s->active = 0;
+        s->dead = s->pending_dead = 0;
+        s->lifted = -1e12;
+        s->loss_dead = 0;
         s->repick_left = 0;
         s->scrape_left = 0;
-        s->scrape_hp = 0.0f;
+        s->sc_x1 = s->sc_x2 = s->sc_y1 = s->sc_y2 = 0.0f;
+        s->rattle = 0.0f;
         s->drift = s->drift_to = 0.0f;
         s->drift_left = 0;
         s->gain = 1.0f;

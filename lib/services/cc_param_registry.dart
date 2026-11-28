@@ -48,6 +48,12 @@ class CcParamEntry {
   /// entry. Null for every other mode.
   final List<CcDirectChoice> Function()? directChoices;
 
+  /// Turns an [CcParamMode.absolute] controller into a switch: any value
+  /// above this one is on, this one and below are off. With 0, a slider or
+  /// a wheel is on as soon as it leaves the bottom. Null for an ordinary
+  /// continuous mapping.
+  final int? gateAbove;
+
   const CcParamEntry({
     required this.paramKey,
     required this.displayName,
@@ -55,6 +61,7 @@ class CcParamEntry {
     required this.defaultMode,
     this.cycleCount,
     this.directChoices,
+    this.gateAbove,
   });
 }
 
@@ -99,6 +106,15 @@ class CcParamRegistry {
       gfpaParamId: 0,
       defaultMode: CcParamMode.toggle,
     ),
+    // The palm on the strings for as long as a pad is held: the natural way
+    // to play it from a pad. See CcParamMode.hold for pads that send 0 on
+    // press and release alike.
+    CcParamEntry(
+      paramKey: 'palm_mute_hold',
+      displayName: 'Palm mute (hold)',
+      gfpaParamId: 0,
+      defaultMode: CcParamMode.hold,
+    ),
     CcParamEntry(
       paramKey: 'pick_pos',
       displayName: 'Pick position',
@@ -121,6 +137,12 @@ class CcParamRegistry {
       gfpaParamId: 9,
       defaultMode: CcParamMode.toggle,
     ),
+    CcParamEntry(
+      paramKey: 'legato_hold',
+      displayName: 'Legato (hold)',
+      gfpaParamId: 9,
+      defaultMode: CcParamMode.hold,
+    ),
     // The larsen on a slider or an expression pedal: the player rides it,
     // as a guitarist turns towards the amp and away.
     CcParamEntry(
@@ -140,6 +162,45 @@ class CcParamRegistry {
       paramKey: 'pedal_sustain',
       displayName: 'Pedal sustain',
       gfpaParamId: 11,
+      defaultMode: CcParamMode.absolute,
+    ),
+    // The fretting hand muting, on a pad: each press flips it, like the
+    // Legato switch, since some pads send the same value on press and
+    // release. Funk rhythm: tap it between chords.
+    CcParamEntry(
+      paramKey: 'fret_mute',
+      displayName: 'Fret mute on/off',
+      gfpaParamId: 15,
+      defaultMode: CcParamMode.toggle,
+    ),
+    CcParamEntry(
+      paramKey: 'fret_mute_hold',
+      displayName: 'Fret mute (hold)',
+      gfpaParamId: 15,
+      defaultMode: CcParamMode.hold,
+    ),
+    // On a slider or a wheel: the hand rests on the strings as soon as the
+    // control leaves 0, and lifts when it is back at 0. Easier to ride than a
+    // pad in a fast funk part, and the slider's travel does not matter.
+    CcParamEntry(
+      paramKey: 'fret_mute_slider',
+      displayName: 'Fret mute (slider)',
+      gfpaParamId: 15,
+      defaultMode: CcParamMode.absolute,
+      gateAbove: 0,
+    ),
+    CcParamEntry(
+      paramKey: 'ghost_velocity',
+      displayName: 'Ghost note velocity',
+      gfpaParamId: 16,
+      defaultMode: CcParamMode.absolute,
+    ),
+    // How much of the pick is heard: a knob or a slider, set per song
+    // rather than played.
+    CcParamEntry(
+      paramKey: 'pick_noise',
+      displayName: 'Pick noise',
+      gfpaParamId: 14,
       defaultMode: CcParamMode.absolute,
     ),
     CcParamEntry(

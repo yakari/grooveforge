@@ -1758,6 +1758,22 @@ class RackState extends ChangeNotifier {
   /// and cycles from a jittery CC knob.
   final Map<String, int> _ccDebounce = {};
 
+  /// Hold-mode pads currently down, by `slotId:paramId`.
+  final Map<String, bool> _ccHeld = {};
+
+  /// When each hold-mode pad last sent a message, by `slotId:paramId`, in
+  /// milliseconds: a repeated 0 closer than [_holdRepeatMs] is the same
+  /// press sent twice, not a release.
+  final Map<String, int> _ccHeldAt = {};
+
+  /// What a held parameter goes back to on release, by `slotId:paramId`.
+  final Map<String, double> _ccHoldRestore = {};
+
+  /// Shortest gap between a press and a release a hold-mode pad can make.
+  /// A tap is 50 ms or more; a controller echoing one press arrives within
+  /// a few.
+  static const int _holdRepeatMs = 30;
+
   /// Handles an incoming CC event targeted at a specific slot parameter.
   ///
   /// Dispatches based on [mode]:
@@ -1861,6 +1877,8 @@ class RackState extends ChangeNotifier {
         _cycleGfpaParam(slotId, plugin, entry);
       } else if (mode == CcParamMode.toggle) {
         _toggleGfpaParam(slotId, plugin, entry);
+      } else if (mode == CcParamMode.hold) {
+        _holdGfpaParam(slotId, plugin, entry, ccValue);
       }
     }
   }
@@ -2185,7 +2203,18 @@ class RackState extends ChangeNotifier {
   ) {
     final descParam = _ccDescriptorParam(plugin, entry);
     if (descParam == null) return;
-    _applyGfpaParamFromCc(slotId, plugin, descParam, ccValue / 127.0);
+    final gate = entry.gateAbove;
+    if (gate == null) {
+      _applyGfpaParamFromCc(slotId, plugin, descParam, ccValue / 127.0);
+      return;
+    }
+    // A switch on a slider (CcParamEntry.gateAbove): only crossing the gate
+    // changes anything, so a slider moving within the "on" range does not
+    // keep re-sending the same value.
+    final norm = ccValue > gate ? 1.0 : 0.0;
+    final current = (plugin.state[descParam.id] as num?)?.toDouble();
+    if (current == norm) return;
+    _applyGfpaParamFromCc(slotId, plugin, descParam, norm);
   }
 
   /// The descriptor parameter a CC [entry] drives on [plugin], or null when
@@ -2229,6 +2258,57 @@ class RackState extends ChangeNotifier {
     VstHostService.instance.setGfpaDspParam(slotId, param.id, physical);
     plugin.state[param.id] = norm;
     notifyListeners();
+  }
+
+  /// Drives a GFPA parameter from a pad in [CcParamMode.hold]: on while the
+  /// pad is down, back to where it was when it is let go.
+  ///
+  /// A value above 0 means the pad is down. A 0 is a release when the pad
+  /// is down, and a press otherwise: pads that send 0 both ways (the Alesis
+  /// Vortex) then alternate press and release. A second 0 within
+  /// [_holdRepeatMs] of the first is a repeat and changes nothing.
+  void _holdGfpaParam(
+    String slotId,
+    GFpaPluginInstance plugin,
+    CcParamEntry entry,
+    int ccValue,
+  ) {
+    final param = _ccDescriptorParam(plugin, entry);
+    if (param == null) return;
+    final key = '$slotId:${param.id}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = _ccHeldAt[key];
+    _ccHeldAt[key] = now;
+    final down = _ccHeld[key] ?? false;
+    if (ccValue == 0 && last != null && now - last < _holdRepeatMs) return;
+    final press = ccValue > 0 || !down;
+    if (press == down) return; // a pad repeating its held value
+    _ccHeld[key] = press;
+    if (press) {
+      _pressHeldGfpaParam(slotId, plugin, param, key);
+    } else {
+      final back = _ccHoldRestore.remove(key) ?? 0.0;
+      _applyGfpaParamFromCc(slotId, plugin, param, back);
+    }
+  }
+
+  /// Turns a held parameter on, remembering where it was. A switch goes to
+  /// on; a knob (palm mute) to the level a toggle pad would bring back, the
+  /// knob's maximum when never set.
+  void _pressHeldGfpaParam(
+    String slotId,
+    GFpaPluginInstance plugin,
+    GFDescriptorParameter param,
+    String key,
+  ) {
+    final current = (plugin.state[param.id] as num?)?.toDouble() ?? 0.0;
+    _ccHoldRestore[key] = current;
+    final isSwitch =
+        param.type == GFDescriptorParamType.toggle || param.options.length == 2;
+    final on = isSwitch
+        ? 1.0
+        : (plugin.state['__onLevel_${param.id}'] as num?)?.toDouble() ?? 1.0;
+    _applyGfpaParamFromCc(slotId, plugin, param, on);
   }
 
   /// Flips a GFPA parameter between off and on from a button.

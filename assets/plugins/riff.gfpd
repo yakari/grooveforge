@@ -121,6 +121,28 @@ parameters:
     default: 0.0
     type: toggle
 
+  # Fret-hand mute: the fretting hand rests on the strings without pressing
+  # them, and every note is a dead note, the short "chk" of funk rhythm
+  # playing. Turning it on also stops what rings. Meant for a pad, like the
+  # palm mute's switch.
+  - id: fret_mute
+    paramId: 15
+    name: "Fret mute"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Ghost notes: keys played softer than this velocity are dead notes, struck
+  # firmly; harder keys ring. Funk on a keyboard with no pad. 0 = off.
+  - id: ghost_velocity
+    paramId: 16
+    name: "Ghost note velocity"
+    min: 0.0
+    max: 127.0
+    default: 0.0
+    display: value
+
   # How much longer the strings ring while the sustain pedal is down than
   # when the keys are only held: x1 at 0 (the pedal just holds released
   # strings), about x6 at 50, x40 at 100 (endless, a sustainer).
@@ -154,6 +176,20 @@ parameters:
     default: 1.0
     type: selector
     options: ["Root", "Octave", "Oct+5th", "2 Oct"]
+
+  # ── Noises ──
+  # The pick's own noises on every picked note: the click as the string
+  # slips off it, its scrape along the string (a whine on the wound strings)
+  # and, on a string still ringing, the rattle against it. 0 = none.
+  # Hammer-ons and pull-offs never have them, which is what makes a slur
+  # sound slurred.
+  - id: pick_noise
+    paramId: 14
+    name: "Pick noise"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
 
   # ── Output ──
   - id: level
@@ -192,6 +228,13 @@ ui:
         - type: toggle
           param: legato_overlap
           label: "Overlap"
+        - type: toggle
+          param: fret_mute
+          label: "Fret mute"
+        - type: knob
+          param: ghost_velocity
+          label: "Ghosts"
+          size: small
         - type: knob
           param: bend_range
           label: "Bend"
@@ -219,6 +262,13 @@ ui:
         - type: selector
           param: fb_harmonic
           label: "Harmonic"
+
+    - label: "Noises"
+      controls:
+        - type: knob
+          param: pick_noise
+          label: "Pick"
+          size: small
 
     - label: "Strings"
       controls:

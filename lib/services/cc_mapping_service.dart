@@ -270,6 +270,16 @@ enum CcParamMode {
   /// that — it can only step through a list, so reaching the tenth scale means
   /// nine taps and no way back.
   direct,
+
+  /// On while the pad is held, back to how it was when it is let go: a
+  /// guitarist's palm resting on the strings for as long as they want.
+  ///
+  /// Works with both kinds of pads. One that sends a value while held and 0
+  /// on release is read by its value. One that sends the same 0 on press and
+  /// on release (the Alesis Vortex) cannot be read that way, so each of its
+  /// messages flips the state: press on, release off. Never debounced, or a
+  /// quick tap would lose its release and stay on.
+  hold,
 }
 
 /// Transport-level actions that can be triggered by CC.

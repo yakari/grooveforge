@@ -3413,7 +3413,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRiffBody.
   ///
   /// In en, this message translates to:
-  /// **'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string. Overlap does the same only when you press a key before letting go of the last one.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
+  /// **'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
   String get guideRiffBody;
 
   /// No description provided for @guideAmpTitle.
@@ -5365,6 +5365,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'cycle'**
   String get ccParamModeCycle;
+
+  /// No description provided for @ccParamModeHold.
+  ///
+  /// In en, this message translates to:
+  /// **'hold'**
+  String get ccParamModeHold;
 
   /// No description provided for @ccParamModeDirect.
   ///
@@ -7454,6 +7460,48 @@ abstract class AppLocalizations {
   /// **'Palm mute'**
   String get ccParamPalmMute;
 
+  /// No description provided for @ccParamPickNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick noise'**
+  String get ccParamPickNoise;
+
+  /// No description provided for @ccParamFretMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret mute on/off'**
+  String get ccParamFretMute;
+
+  /// No description provided for @ccParamGhostVelocity.
+  ///
+  /// In en, this message translates to:
+  /// **'Ghost note velocity'**
+  String get ccParamGhostVelocity;
+
+  /// No description provided for @ccParamLegatoHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Legato (hold)'**
+  String get ccParamLegatoHold;
+
+  /// No description provided for @ccParamFretMuteHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret mute (hold)'**
+  String get ccParamFretMuteHold;
+
+  /// No description provided for @ccParamPalmMuteHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm mute (hold)'**
+  String get ccParamPalmMuteHold;
+
+  /// No description provided for @ccParamFretMuteSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret mute (slider)'**
+  String get ccParamFretMuteSlider;
+
   /// No description provided for @ccParamOverlapLegato.
   ///
   /// In en, this message translates to:
@@ -8635,6 +8683,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Oct+5th'**
   String get gfpaRiffOctPlus5th;
+
+  /// No description provided for @gfpaRiffNoises.
+  ///
+  /// In en, this message translates to:
+  /// **'Noises'**
+  String get gfpaRiffNoises;
+
+  /// No description provided for @gfpaRiffPickNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick'**
+  String get gfpaRiffPickNoise;
+
+  /// No description provided for @gfpaRiffFretMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret mute'**
+  String get gfpaRiffFretMute;
+
+  /// No description provided for @gfpaRiffGhosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Ghosts'**
+  String get gfpaRiffGhosts;
 
   /// No description provided for @gfpaRiffOverlap.
   ///

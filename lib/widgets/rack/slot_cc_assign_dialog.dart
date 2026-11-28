@@ -551,11 +551,13 @@ class _AddValueButton extends StatelessWidget {
 /// assign dialog and in the CC mapping list of the preferences.
 ///
 /// Absolute follows the knob position, toggle flips on/off, cycle steps to
-/// the next option, direct recalls one fixed value.
+/// the next option, direct recalls one fixed value, hold is on while the
+/// pad is held.
 String ccParamModeLabel(AppLocalizations l10n, CcParamMode mode) =>
     switch (mode) {
       CcParamMode.absolute => l10n.ccParamModeAbsolute,
       CcParamMode.toggle => l10n.ccParamModeToggle,
       CcParamMode.cycle => l10n.ccParamModeCycle,
       CcParamMode.direct => l10n.ccParamModeDirect,
+      CcParamMode.hold => l10n.ccParamModeHold,
     };

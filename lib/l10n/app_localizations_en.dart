@@ -1871,7 +1871,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRiffBody =>
-      'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string. Overlap does the same only when you press a key before letting go of the last one.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.';
+      'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.';
 
   @override
   String get guideAmpTitle => 'Amp and cabinet IRs';
@@ -2991,6 +2991,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ccParamModeCycle => 'cycle';
+
+  @override
+  String get ccParamModeHold => 'hold';
 
   @override
   String get ccParamModeDirect => 'direct';
@@ -4208,6 +4211,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ccParamPalmMute => 'Palm mute';
 
   @override
+  String get ccParamPickNoise => 'Pick noise';
+
+  @override
+  String get ccParamFretMute => 'Fret mute on/off';
+
+  @override
+  String get ccParamGhostVelocity => 'Ghost note velocity';
+
+  @override
+  String get ccParamLegatoHold => 'Legato (hold)';
+
+  @override
+  String get ccParamFretMuteHold => 'Fret mute (hold)';
+
+  @override
+  String get ccParamPalmMuteHold => 'Palm mute (hold)';
+
+  @override
+  String get ccParamFretMuteSlider => 'Fret mute (slider)';
+
+  @override
   String get ccParamOverlapLegato => 'Overlap legato on/off';
 
   @override
@@ -4824,6 +4848,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gfpaRiffOctPlus5th => 'Oct+5th';
+
+  @override
+  String get gfpaRiffNoises => 'Noises';
+
+  @override
+  String get gfpaRiffPickNoise => 'Pick';
+
+  @override
+  String get gfpaRiffFretMute => 'Fret mute';
+
+  @override
+  String get gfpaRiffGhosts => 'Ghosts';
 
   @override
   String get gfpaRiffOverlap => 'Overlap';
