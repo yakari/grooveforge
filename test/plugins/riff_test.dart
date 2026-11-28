@@ -89,6 +89,7 @@ void main() {
         14: 'pick_noise',
         15: 'fret_mute',
         16: 'ghost_velocity',
+        17: 'fret_buzz',
       });
     });
 

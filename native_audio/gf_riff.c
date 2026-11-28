@@ -175,6 +175,50 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 #define DEAD_VEL_MIN 64
 #define DEAD_VEL_MAX 110
 
+// ── Fret buzz ────────────────────────────────────────────────────────────────
+// A string set too close to the frets (low action, a worn neck, a cheap
+// guitar) slaps against the frets past the one it is held at while it
+// swings wide. Each slap flattens the top of its swing, which buzzes; as the
+// note dies away the swing shrinks, stops reaching the frets, and the buzz
+// fades on its own. Hard notes and low positions buzz most. Modelled as a
+// barrier on one side of the plane of vibration facing the fretboard.
+
+/// Gap between string and frets, in the loop's amplitude units, at Fret
+/// buzz 0+ (only the hardest notes touch: a picked note peaks at 0.1 to 0.9
+/// in the loop, from soft to hard) down to full Fret buzz (everything
+/// buzzes for a long time).
+#define BUZZ_GAP_MAX 0.6f
+#define BUZZ_GAP_MIN 0.03f
+
+/// How much the gap opens per fret: the string rises away from the
+/// fretboard towards the body, so a note at the 12th fret has twice the
+/// room of an open string.
+#define BUZZ_GAP_PER_FRET (1.0f / 12.0f)
+
+/// Share of the swing past the fret the string keeps: it bounces off the
+/// fret rather than stopping dead, losing a little each time, which is why a
+/// buzzing string sustains less. Stopping it dead (0) turned the barrier
+/// into a limiter: one slap flattened the string to the gap for good, and
+/// it never touched again.
+#define BUZZ_KEEP 0.85f
+
+/// The slap itself: each time the string hits the fret, the fret rings a
+/// short metallic "ping", struck as hard as the string was moving when it
+/// arrived. It comes back once a period, at the same point of the swing, so
+/// the buzz is pitched on the note (a "bzzz") rather than a hiss. White noise
+/// in its place sounded like a distortion pedal. A string that only grazes
+/// the fret arrives slowly and barely pings, so the buzz fades with the note.
+#define BUZZ_PING 10.0f
+
+/// The fret's ring: a band-pass around this frequency (a little higher on
+/// the thinner strings), narrow enough to sound metallic.
+#define BUZZ_PING_HZ 3000.0
+#define BUZZ_PING_Q 8.0
+
+/// Impact speed, in loop amplitude, past which a ping stops growing as
+/// fast: a feedback bloom or a two-octave bend would otherwise make it roar.
+#define BUZZ_SPEED_SAT 1.0f
+
 // ── Pick noise ───────────────────────────────────────────────────────────────
 // What tells a picked note from a slurred one, even through a distorted amp
 // that evens out their levels: the noises of the pick itself. All three
@@ -278,6 +322,12 @@ typedef struct {
     float sc_b0, sc_a1, sc_a2;              ///< Scrape band-pass.
     float sc_x1, sc_x2, sc_y1, sc_y2;
     float rattle;          ///< Rattle level while a re-pick damps the string.
+    float buzz_gap;        ///< Fret buzz barrier, loop amplitude; huge when off.
+    float slap;            ///< How far the swing went past the frets this sample.
+    float v0_prev;         ///< The facing plane's last sample: impact speed.
+    float pk_in;           ///< Strike for the fret's ping this sample.
+    float pk_b0, pk_a1, pk_a2;              ///< The ping's band-pass.
+    float pk_x1, pk_x2, pk_y1, pk_y2;
     float loss_pm;         ///< Palm mute the loss filters were solved for.
     float loss_sus;        ///< Sustain they were solved for.
     int   loss_rel;        ///< Release state they were solved for.
@@ -311,6 +361,7 @@ struct gf_riff {
     float tone;
     float level;
     float fb;              ///< Feedback amount, 0-1.
+    float buzz;            ///< Fret buzz, 0-1.
 
     // Pickup resonance: RBJ low-pass, coefficients for [res_tone, res_hb].
     float res_b0, res_b1, res_b2, res_a1, res_a2;
@@ -1037,6 +1088,7 @@ static void chase_controls(gf_riff* r) {
     const float lv = powf(10.0f, clampf(r->p.level_db, -60.0f, 12.0f) / 20.0f);
     r->level += (lv - r->level) * k;
     r->fb += (clampf(r->p.feedback, 0.0f, 1.0f) - r->fb) * k;
+    r->buzz += (clampf(r->p.fret_buzz, 0.0f, 1.0f) - r->buzz) * k;
 }
 
 // ── Per-sample processing ───────────────────────────────────────────────────
@@ -1056,9 +1108,34 @@ static float plane_tick(rstring* s, int p, float d, float exc) {
             y = o;
         }
     }
-    const float v = y + exc * k_plane_exc[p];
+    float v = y + exc * k_plane_exc[p];
+    // Fret buzz: where the plane facing the fretboard (0) swings past the
+    // frets, the string slaps them and loses a little of that swing.
+    if (p == 0) {
+        const float was = s->slap;
+        s->slap = v > s->buzz_gap ? v - s->buzz_gap : 0.0f;
+        s->pk_in = 0.0f;
+        if (s->slap > 0.0f && was <= 0.0f) {
+            // Impact: the swing's speed as it reaches the fret, scaled by the
+            // loop length to amplitude units (the same for every note).
+            const float speed = (v - s->v0_prev) * d * (1.0f / 6.2831853f);
+            s->pk_in = speed / (1.0f + fabsf(speed) / BUZZ_SPEED_SAT);
+        }
+        s->v0_prev = v;
+        if (s->slap > 0.0f) v = s->buzz_gap + BUZZ_KEEP * s->slap;
+    }
     s->buf[p][s->w] = v / s->gain;
     return v;
+}
+
+/// Fret buzz barrier for string [s] now (see BUZZ_GAP_MAX): narrower as
+/// Fret buzz rises, wider at higher frets. Off below a trace of the control.
+static float buzz_gap(const gf_riff* r, const rstring* s) {
+    if (r->buzz < 1e-3f) return 1e30f;
+    const float b = r->buzz;
+    const float gap = BUZZ_GAP_MIN + (BUZZ_GAP_MAX - BUZZ_GAP_MIN) * powf(1.0f - b, 1.5f);
+    const int fret = s->fret > 0 ? s->fret : 0;
+    return gap * (1.0f + BUZZ_GAP_PER_FRET * (float)fret);
 }
 
 /// What the pickups hear of string [s] after the sample at [w-1] was
@@ -1183,8 +1260,31 @@ static float feedback_drive(gf_riff* r, rstring* s, int n) {
     return (float)fmax(0.0, fmin(drive, FB_DRIVE_MAX));
 }
 
+/// One sample of the fret's ping (see BUZZ_PING), struck by [pk_in]. The
+/// strike is one sample long, and a band-pass's response to it shrinks as
+/// the rate rises: scaled by the rate, the ping sounds the same at 44.1 or
+/// 192 kHz.
+static float ping_tick(const gf_riff* r, rstring* s) {
+    const float x = s->pk_in * BUZZ_PING * (r->rate * (1.0f / 48000.0f));
+    const float y = s->pk_b0 * (x - s->pk_x2) - s->pk_a1 * s->pk_y1 - s->pk_a2 * s->pk_y2;
+    s->pk_x2 = s->pk_x1; s->pk_x1 = x;
+    s->pk_y2 = s->pk_y1; s->pk_y1 = y;
+    return y;
+}
+
+/// Tunes string [s]'s fret ping: BUZZ_PING_HZ, 8% higher per string.
+static void tune_ping(const gf_riff* r, rstring* s) {
+    const double f = fmin(BUZZ_PING_HZ * (1.0 + 0.08 * (double)(s - r->s)), 0.4 * r->rate);
+    const double w0 = 2.0 * M_PI * f / r->rate;
+    const double al = sin(w0) / (2.0 * BUZZ_PING_Q), a0 = 1.0 + al;
+    s->pk_b0 = (float)(al / a0);
+    s->pk_a1 = (float)(-2.0 * cos(w0) / a0);
+    s->pk_a2 = (float)((1.0 - al) / a0);
+}
+
 static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis) {
     update_loss(r, s);
+    s->buzz_gap = buzz_gap(r, s);
     chase_drift(r, s, n);
     float d0[POLS], step[POLS];
     for (int p = 0; p < POLS; ++p) {
@@ -1224,7 +1324,7 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
             h += plane_tick(s, p, s->d[p], exc);
         }
         s->fb_prev = h;
-        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s);
+        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s) + ping_tick(r, s);
         s->w = (s->w + 1) & MASK;
         s->env += (h * h - s->env) * k_env;
         out[i] += pickup_tick(r, s);
@@ -1308,6 +1408,7 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->pick_noise = 0.5f;
     out->fret_mute = 0;
     out->ghost_velocity = 0;
+    out->fret_buzz = 0.0f;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -1334,6 +1435,7 @@ static void update_rate(gf_riff* r) {
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         rstring* s = &r->s[i];
         s->open_period = r->rate / note_hz(k_open[i]);
+        tune_ping(r, s);
     }
     r->dc_g = 1.0f - (float)(2.0 * M_PI * 20.0 / r->rate);
     r->res_tone = -1.0f;   // recompute the resonance
@@ -1359,6 +1461,10 @@ void gf_riff_reset(gf_riff* r) {
         s->scrape_left = 0;
         s->sc_x1 = s->sc_x2 = s->sc_y1 = s->sc_y2 = 0.0f;
         s->rattle = 0.0f;
+        s->buzz_gap = 1e30f;
+        s->slap = 0.0f;
+        s->v0_prev = s->pk_in = 0.0f;
+        s->pk_x1 = s->pk_x2 = s->pk_y1 = s->pk_y2 = 0.0f;
         s->drift = s->drift_to = 0.0f;
         s->drift_left = 0;
         s->gain = 1.0f;
@@ -1387,6 +1493,7 @@ static void snap_controls(gf_riff* r) {
     r->tone = r->p.tone;
     r->level = powf(10.0f, clampf(r->p.level_db, -60.0f, 12.0f) / 20.0f);
     r->fb = clampf(r->p.feedback, 0.0f, 1.0f);
+    r->buzz = clampf(r->p.fret_buzz, 0.0f, 1.0f);
     const gf_riff_pickup pk = (gf_riff_pickup)r->p.pickup;
     for (int i = 0; i < 3; ++i) r->pick_w[i] = 0.0f;
     if (pk == GF_RIFF_PICKUP_NECK) r->pick_w[0] = 1.0f;

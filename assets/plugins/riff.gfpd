@@ -191,6 +191,18 @@ parameters:
     default: 50.0
     unit: "%"
 
+  # Strings slapping the frets: a guitar with a low action, a worn neck, or
+  # a clumsy hand. A little buzzes only hard notes at their attack; more
+  # reaches softer notes and lasts longer. Each note's buzz fades as it dies
+  # away. 0 = a well set-up guitar.
+  - id: fret_buzz
+    paramId: 17
+    name: "Fret buzz"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
   # ── Output ──
   - id: level
     paramId: 8
@@ -268,6 +280,10 @@ ui:
         - type: knob
           param: pick_noise
           label: "Pick"
+          size: small
+        - type: knob
+          param: fret_buzz
+          label: "Buzz"
           size: small
 
     - label: "Strings"

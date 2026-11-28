@@ -52,6 +52,7 @@ struct RiffSlot {
     std::atomic<int>   fbHarmonic{1};
     std::atomic<float> pickNoise{0.5f};
     std::atomic<int>   fretMute{0}, ghostVelocity{0};
+    std::atomic<float> fretBuzz{0.0f};
     std::atomic<int>   pickup{GF_RIFF_PICKUP_BRIDGE}, humbucker{1}, legato{0}, legatoOverlap{0};
     std::atomic<bool>  muted{false};
 };
@@ -120,6 +121,7 @@ void pushParams(RiffSlot& s) {
     p.pick_noise = s.pickNoise.load(std::memory_order_relaxed);
     p.fret_mute = s.fretMute.load(std::memory_order_relaxed);
     p.ghost_velocity = s.ghostVelocity.load(std::memory_order_relaxed);
+    p.fret_buzz = s.fretBuzz.load(std::memory_order_relaxed);
     gf_riff_set_params(s.riff, &p);
 }
 
@@ -202,6 +204,7 @@ void resetKnobs(RiffSlot& s) {
     s.pickNoise.store(p.pick_noise);
     s.fretMute.store(p.fret_mute);
     s.ghostVelocity.store(p.ghost_velocity);
+    s.fretBuzz.store(p.fret_buzz);
     s.muted.store(false);
 }
 
@@ -258,6 +261,7 @@ void gfpa_riff_slot_set_param(int slot, const char* id, float v) {
     else if (std::strcmp(id, "pick_noise") == 0) s.pickNoise.store(v / 100.0f);
     else if (std::strcmp(id, "fret_mute") == 0) s.fretMute.store(v >= 0.5f ? 1 : 0);
     else if (std::strcmp(id, "ghost_velocity") == 0) s.ghostVelocity.store((int)(v + 0.5f));
+    else if (std::strcmp(id, "fret_buzz") == 0) s.fretBuzz.store(v / 100.0f);
 }
 
 void gfpa_riff_slot_set_muted(int slot, bool muted) {

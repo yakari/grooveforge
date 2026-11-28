@@ -3413,7 +3413,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRiffBody.
   ///
   /// In en, this message translates to:
-  /// **'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
+  /// **'Riff is an electric guitar modelled string by string. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring. Buzz makes the strings slap the frets, like a guitar with a low action: a little buzzes only hard notes, more reaches every note.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone and the pickup selector change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
   String get guideRiffBody;
 
   /// No description provided for @guideAmpTitle.
@@ -7502,6 +7502,12 @@ abstract class AppLocalizations {
   /// **'Fret mute (slider)'**
   String get ccParamFretMuteSlider;
 
+  /// No description provided for @ccParamFretBuzz.
+  ///
+  /// In en, this message translates to:
+  /// **'Fret buzz'**
+  String get ccParamFretBuzz;
+
   /// No description provided for @ccParamOverlapLegato.
   ///
   /// In en, this message translates to:
@@ -8707,6 +8713,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ghosts'**
   String get gfpaRiffGhosts;
+
+  /// No description provided for @gfpaRiffBuzz.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzz'**
+  String get gfpaRiffBuzz;
 
   /// No description provided for @gfpaRiffOverlap.
   ///

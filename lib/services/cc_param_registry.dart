@@ -195,6 +195,14 @@ class CcParamRegistry {
       gfpaParamId: 16,
       defaultMode: CcParamMode.absolute,
     ),
+    // How badly the guitar is set up: a knob, or a slider to make it worse
+    // for one part.
+    CcParamEntry(
+      paramKey: 'fret_buzz',
+      displayName: 'Fret buzz',
+      gfpaParamId: 17,
+      defaultMode: CcParamMode.absolute,
+    ),
     // How much of the pick is heard: a knob or a slider, set per song
     // rather than played.
     CcParamEntry(

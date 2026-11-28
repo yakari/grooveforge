@@ -21,6 +21,9 @@
 //      intact; ghost notes follow the velocity threshold; turning the
 //      switch on stops what rings without a click; a dead note never
 //      slurs or feeds back.
+//   4f. **Fret buzz.** A little buzzes only hard notes; the buzz stops once
+//      the swing no longer reaches the frets; full buzz reaches soft notes;
+//      the note stays in tune.
 //   5. **Release and sustain pedal.**
 //   6. **Pickups** play at about the same loudness.
 //   7. **Robustness and cost**: random playing with every control at its
@@ -957,6 +960,7 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.pick_noise = (float)(rand() % 2);
             p.fret_mute = rand() % 4 == 0;
             p.ghost_velocity = rand() % 2 ? 0 : rand() % 128;
+            p.fret_buzz = (float)(rand() % 2);
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -1288,6 +1292,125 @@ static void test_fret_mute(void) {
     report("a dead string never feeds back", fb < -100.0, d);
 }
 
+// ── 4f. Fret buzz ───────────────────────────────────────────────────────────
+
+/// Share of the energy above 2 kHz, dB, in [secs] seconds from [start] of
+/// a low E at [velocity] with Fret buzz at [buzz]: where the sizzle shows.
+static double buzz_share(float buzz, int velocity, double start, double secs) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.fret_buzz = buzz;
+    gf_riff_set_params(r, &p);
+    gf_riff_note_on(r, 40, velocity);
+    const int a = (int)(start * SR), n = (int)(secs * SR);
+    float* x = render(r, a + n);
+    const double hf = hf_db(x, a, secs);
+    const double all = db(rms(x + a, n));
+    free(x);
+    gf_riff_destroy(r);
+    return hf - all;
+}
+
+/// How much what Fret buzz adds to [note] (velocity 110, 0.1-0.4 s, above
+/// 2 kHz) repeats from one period to the next: the normalised correlation
+/// of that added signal with itself one period later, searched within 3%
+/// for the stiff string's stretched partials. A buzz pitched on the note
+/// comes close to 1; a hiss stays low (white noise in its place: 0.25).
+static double buzz_periodicity(int note, float buzz) {
+    const int n = SR / 2;
+    float* x[2];
+    for (int k = 0; k < 2; ++k) {
+        gf_riff* r = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r, 0);
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.fret_buzz = k ? buzz : 0.0f;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, note, 110);
+        x[k] = render(r, n);
+        gf_riff_destroy(r);
+    }
+    // The added part, high-passed at 2 kHz (two RBJ sections).
+    const double w0 = 2.0 * M_PI * 2000.0 / SR, al = sin(w0) / (2.0 * 0.7071);
+    const double a0 = 1.0 + al, c = cos(w0);
+    const double b0 = (1.0 + c) / 2.0 / a0, b1 = -(1.0 + c) / a0, b2 = b0;
+    const double a1 = -2.0 * c / a0, a2 = (1.0 - al) / a0;
+    double x1[2] = {0}, x2[2] = {0}, y1[2] = {0}, y2[2] = {0};
+    float* dd = malloc(sizeof(float) * (size_t)n);
+    for (int i = 0; i < n; ++i) {
+        double v = (double)x[1][i] - x[0][i];
+        for (int k = 0; k < 2; ++k) {
+            const double y = b0 * v + b1 * x1[k] + b2 * x2[k] - a1 * y1[k] - a2 * y2[k];
+            x2[k] = x1[k]; x1[k] = v; y2[k] = y1[k]; y1[k] = y;
+            v = y;
+        }
+        dd[i] = (float)v;
+    }
+    const double period = SR / note_hz(note);
+    const int from = SR / 10, to = (int)(0.4 * SR);
+    double best = -1.0;
+    for (int lag = (int)(0.97 * period); lag <= (int)(1.03 * period) + 1; ++lag) {
+        double num = 0, d1 = 0, d2 = 0;
+        for (int i = from; i < to; ++i) {
+            num += (double)dd[i] * dd[i + lag];
+            d1 += (double)dd[i] * dd[i];
+            d2 += (double)dd[i + lag] * dd[i + lag];
+        }
+        best = fmax(best, num / sqrt(d1 * d2 + 1e-30));
+    }
+    free(dd);
+    free(x[0]);
+    free(x[1]);
+    return best;
+}
+
+static void test_fret_buzz(void) {
+    printf("\n4f. Fret buzz\n");
+    char d[200];
+    // A little: only the hard note reaches the frets.
+    const double hard0 = buzz_share(0.0f, 110, 0.02, 0.1), hard3 = buzz_share(0.3f, 110, 0.02, 0.1);
+    const double soft0 = buzz_share(0.0f, 60, 0.02, 0.1), soft3 = buzz_share(0.3f, 60, 0.02, 0.1);
+    snprintf(d, sizeof d, "above 2 kHz, Fret buzz 30%%: hard low E %+.1f dB, soft one %+.1f dB",
+             hard3 - hard0, soft3 - soft0);
+    report("a little fret buzz touches only hard notes",
+           hard3 - hard0 > 5.0 && fabs(soft3 - soft0) < 0.5, d);
+
+    // The buzz lasts while the swing still reaches the frets, then stops:
+    // after 2 s a hard low E at 60% no longer touches them.
+    const double late0 = buzz_share(0.0f, 110, 2.0, 0.2), late6 = buzz_share(0.6f, 110, 2.0, 0.2);
+    const double early6 = buzz_share(0.6f, 110, 0.02, 0.1);
+    snprintf(d, sizeof d, "Fret buzz 60%%, hard low E: %+.1f dB at the attack, %+.1f dB after 2 s",
+             early6 - hard0, late6 - late0);
+    report("the buzz stops once the note no longer reaches the frets",
+           early6 - hard0 > 5.0 && late6 - late0 < 3.0, d);
+
+    // Full: even a soft note buzzes, and keeps buzzing.
+    const double soft10 = buzz_share(1.0f, 60, 0.02, 0.1);
+    const double softlate0 = buzz_share(0.0f, 60, 1.0, 0.2), softlate10 = buzz_share(1.0f, 60, 1.0, 0.2);
+    snprintf(d, sizeof d, "Fret buzz full, soft low E: %+.1f dB at the attack, %+.1f dB after 1 s",
+             soft10 - soft0, softlate10 - softlate0);
+    report("full fret buzz reaches soft notes and lasts",
+           soft10 - soft0 > 8.0 && softlate10 - softlate0 > 8.0, d);
+
+    // Pitched on the note, not a hiss: each slap comes back once a period.
+    const double per_e = buzz_periodicity(40, 0.6f), per_a = buzz_periodicity(45, 0.6f);
+    snprintf(d, sizeof d, "what the buzz adds repeats period to period at %.2f (E2), %.2f (A2); "
+             "a hiss: 0.25", per_e, per_a);
+    report("the buzz is pitched on the note, not a hiss", per_e > 0.5 && per_a > 0.5, d);
+
+    // In tune, even at full buzz: the slap changes the tone, not the note.
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.fret_buzz = 1.0f;
+    static const int notes[] = {40, 45, 52, 64, 76};
+    double worst = 0.0;
+    for (int k = 0; k < 5; ++k) worst = fmax(worst, fabs(tuning_error(SR, notes[k], &p)));
+    snprintf(d, sizeof d, "worst %.2f cents over E2, A2, E3, E4, E5 at full buzz", worst);
+    report("fret buzz keeps the notes in tune", worst < 3.0, d);
+}
+
 int main(void) {
     printf("Riff guitar smoke test\n");
     test_tuning();
@@ -1297,6 +1420,7 @@ int main(void) {
     test_legato();
     test_pick_noise();
     test_fret_mute();
+    test_fret_buzz();
     test_feedback();
     test_release();
     test_pickups();

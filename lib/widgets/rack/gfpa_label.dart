@@ -253,6 +253,7 @@ String? _bundledLabel(AppLocalizations l10n, String address) {
       'riff|option|fb_harmonic.2' => l10n.gfpaRiffOctPlus5th,
       'riff|option|fb_harmonic.3' => l10n.gfpaRiff2Oct,
       'riff|control|pick_noise' => l10n.gfpaRiffPickNoise,
+      'riff|control|fret_buzz' => l10n.gfpaRiffBuzz,
       'riff|control|fret_mute' => l10n.gfpaRiffFretMute,
       'riff|control|ghost_velocity' => l10n.gfpaRiffGhosts,
       'riff|control|sustain' => l10n.gfpaRiffSustain,

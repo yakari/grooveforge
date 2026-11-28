@@ -124,6 +124,7 @@ String ccParamLabel(AppLocalizations l10n, CcParamEntry entry) {
     'Feedback (larsen)' => l10n.ccParamFeedback,
     'Feedback harmonic' => l10n.ccParamFeedbackHarmonic,
     'Pick noise' => l10n.ccParamPickNoise,
+    'Fret buzz' => l10n.ccParamFretBuzz,
     'Fret mute on/off' => l10n.ccParamFretMute,
     'Ghost note velocity' => l10n.ccParamGhostVelocity,
     'Envelope Release' => l10n.ccParamEnvRelease,

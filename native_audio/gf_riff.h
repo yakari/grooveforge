@@ -118,6 +118,10 @@ typedef struct {
     int   ghost_velocity; ///< Notes softer than this (1-127) are dead notes, played
                           ///< firmly; 0 = off. Funk on a keyboard: hard keys ring,
                           ///< soft keys "chk".
+    float fret_buzz;   ///< 0-1: strings slapping the frets, a guitar set up with a
+                       ///< low action (or played clumsily). 0 = never; a little
+                       ///< buzzes only hard notes at their attack; full buzzes
+                       ///< everything. Fades as each note dies away.
 } gf_riff_params;
 
 typedef struct gf_riff gf_riff;
