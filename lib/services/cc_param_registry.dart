@@ -203,6 +203,26 @@ class CcParamRegistry {
       gfpaParamId: 17,
       defaultMode: CcParamMode.absolute,
     ),
+    CcParamEntry(
+      paramKey: 'finger_noise',
+      displayName: 'Finger noise',
+      gfpaParamId: 18,
+      defaultMode: CcParamMode.absolute,
+    ),
+    // The hand moving along the neck, on a ribbon or a slider: the squeak
+    // follows how fast the finger travels, up or down.
+    CcParamEntry(
+      paramKey: 'finger_slide',
+      displayName: 'Finger slide',
+      gfpaParamId: 19,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'slide_auto',
+      displayName: 'Slide auto on/off',
+      gfpaParamId: 20,
+      defaultMode: CcParamMode.toggle,
+    ),
     // How much of the pick is heard: a knob or a slider, set per song
     // rather than played.
     CcParamEntry(

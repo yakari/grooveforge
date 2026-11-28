@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Riff: **Fret mute**, the fretting hand muting the strings: every note becomes the short "chk" of funk rhythm guitar. Put it on a pad, or set **Ghosts** to a velocity and play the soft keys as dead notes.
 - CC mappings: a **hold** mode, on only while the pad is held. Riff gets Palm mute, Fret mute and Legato (hold), which work with pads that send 0 on press and release alike (Alesis Vortex).
 - Riff: **Fret buzz**, the strings slapping the frets like on a guitar set up too low. A little buzzes only hard notes at their attack; more reaches every note. Each note's buzz fades as it dies away.
+- Riff: **Finger noise**, the squeak of fingers sliding along the wound strings and the tick of a finger lifting off a fretted note. **Slide auto** squeaks now and then once every key is let go; **Slide** makes it follow a ribbon or a slider.
 - Riff: **Fret mute (slider)**, a CC target that mutes as soon as a slider or wheel leaves 0.
 - Patch view: tap a module's name to highlight its cables, and hold an input socket to pull its cable out and replug it elsewhere.
 - Patch view: back panels show the module's icon and a handle; hold it to move the module, its cables following.
@@ -39,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gf_riff.c`: the pick's noises. The burst gains a slip (the string dragged, then released at once) filtered higher than the push; the scrape is band-passed noise in the band the pickups pass, pitched by the winding on wound strings; the rattle is noise following the ringing string's swing while a re-pick damps it. New section 4d of `gf_riff_smoke_test`.
 - `gf_riff.c`: dead notes ring 30 ms (12 ms for the highs) through the same loss filters as the palm mute; ghost notes are rescaled to velocity 64-110. Section 4e of `gf_riff_smoke_test`.
 - `gf_riff.c`: fret buzz is a one-sided barrier on the plane of vibration facing the fretboard, the string bouncing off it with 85% of its swing past the fret, and each slap striking a short metallic ping (a band-pass around 3 kHz) as hard as the string arrived, so the buzz is pitched on the note. The gap narrows with the control and opens by 1/12 per fret. Section 4f of `gf_riff_smoke_test`.
+- `gf_riff.c`: a squeak is a whistle (with its second harmonic and a grain of noise) whose pitch follows the hand's speed, mixed before the pickup resonance. Slide auto draws one at random when every key is up after a fretted wound-string note (more likely after a longer note, at most one per 0.5 s); the Slide control's speed comes from its steps, and a step after stillness or a large one is silent. The lift tick is band-passed noise around 900 Hz. Finger noises and squeaks have their own random generators, so they never change the pick's sound. Section 4g of `gf_riff_smoke_test`.
 
 ## [3.6.1] - 2026-11-26
 

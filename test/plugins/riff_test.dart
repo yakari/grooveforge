@@ -90,6 +90,9 @@ void main() {
         15: 'fret_mute',
         16: 'ghost_velocity',
         17: 'fret_buzz',
+        18: 'finger_noise',
+        19: 'finger_slide',
+        20: 'slide_auto',
       });
     });
 

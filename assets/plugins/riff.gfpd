@@ -203,6 +203,39 @@ parameters:
     default: 0.0
     unit: "%"
 
+  # The fretting hand's noises: the squeak of fingers sliding along the
+  # wound strings as the hand moves to a new position, and the tick of a
+  # finger lifting off a fretted note. 0 = none.
+  - id: finger_noise
+    paramId: 18
+    name: "Finger noise"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+
+  # The hand's position along the neck, for a ribbon or a slider: moving it
+  # squeaks, louder and higher the faster it moves. A jump (a finger landing
+  # on a ribbon) is silent. Scaled by Finger noise.
+  - id: finger_slide
+    paramId: 19
+    name: "Slide"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # The hand squeaks now and then on its own, once every key is let go
+  # after a held fretted note on a wound string. Off: only the Slide
+  # control squeaks.
+  - id: slide_auto
+    paramId: 20
+    name: "Slide auto"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
   # ── Output ──
   - id: level
     paramId: 8
@@ -284,6 +317,17 @@ ui:
         - type: knob
           param: fret_buzz
           label: "Buzz"
+          size: small
+        - type: knob
+          param: finger_noise
+          label: "Fingers"
+          size: small
+        - type: toggle
+          param: slide_auto
+          label: "Slide auto"
+        - type: knob
+          param: finger_slide
+          label: "Slide"
           size: small
 
     - label: "Strings"

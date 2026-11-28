@@ -219,6 +219,69 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// fast: a feedback bloom or a two-octave bend would otherwise make it roar.
 #define BUZZ_SPEED_SAT 1.0f
 
+// ── Finger noise ─────────────────────────────────────────────────────────────
+// The fretting hand's own noises, all scaled by the Finger noise control
+// (0 = none):
+//
+//   - The squeak of fingers sliding along the wound strings as the hand
+//     moves to a new position: the skin runs over the winding's ridges,
+//     which whistle at a pitch set by how fast it moves. The hand moves
+//     between notes, not on them, so the squeak comes once the keyboard is
+//     let go entirely (Slide auto), now and then, rising or falling; or it
+//     follows a slide control (a ribbon, a slider), its speed, as the player
+//     moves it.
+//   - The tick of a finger lifting off a fretted note.
+
+/// Chance that letting go of everything after a fretted note on a wound
+/// string squeaks, for a note held SLIDE_HOLD_SEC or more. Shorter notes
+/// squeak less in proportion: a staccato riff stays in place, a chord held
+/// then left is a hand about to move.
+#define SLIDE_CHANCE 0.5f
+#define SLIDE_HOLD_SEC 0.15
+
+/// Shortest time between two automatic squeaks: a hand does not travel the
+/// neck on every gap.
+#define SLIDE_REST_SEC 0.5
+
+/// An automatic squeak starts this long after the keys are let go (the
+/// fingers leave the frets first), lasts this long, and whistles up to this
+/// pitch at its fastest, each drawn at random between the two values.
+#define SLIDE_DELAY_MIN_SEC 0.005f
+#define SLIDE_DELAY_MAX_SEC 0.040f
+#define SLIDE_LEN_MIN_SEC 0.060f
+#define SLIDE_LEN_MAX_SEC 0.180f
+#define SLIDE_HZ_MIN 1500.0f
+#define SLIDE_HZ_MAX 3800.0f
+
+/// Squeak at full Finger noise and full speed, in output amplitude units.
+#define SQUEAK_LEVEL 0.3f
+
+/// Slide control: the whistle's pitch for each control length travelled a
+/// second. A full sweep in half a second whistles at 1.6 kHz, as a hand
+/// covering a dozen frets would.
+#define SLIDE_HZ_PER_SPEED 800.0f
+#define SLIDE_CTL_HZ_MIN 250.0f
+#define SLIDE_CTL_HZ_MAX 5000.0f
+
+/// Slide control speeds, control lengths a second: silent below the first,
+/// full level from the second.
+#define SLIDE_SPEED_MIN 0.1f
+#define SLIDE_SPEED_FULL 2.0f
+
+/// A slide control step after this much stillness, or larger than
+/// SLIDE_JUMP, is a finger landing somewhere on a ribbon, or a preset
+/// loading: the position moves without a squeak.
+#define SLIDE_IDLE_SEC 0.060
+#define SLIDE_JUMP 0.12f
+
+/// The slide control's speed falls to zero when it has not moved for this
+/// long, and follows its steps through a smoother this slow.
+#define SLIDE_STILL_SEC 0.040
+#define SLIDE_SMOOTH_SEC 0.015f
+
+/// Lift tick at full Finger noise.
+#define LIFT_LEVEL 0.25f
+
 // ── Pick noise ───────────────────────────────────────────────────────────────
 // What tells a picked note from a slurred one, even through a distorted amp
 // that evens out their levels: the noises of the pick itself. All three
@@ -322,6 +385,10 @@ typedef struct {
     float sc_b0, sc_a1, sc_a2;              ///< Scrape band-pass.
     float sc_x1, sc_x2, sc_y1, sc_y2;
     float rattle;          ///< Rattle level while a re-pick damps the string.
+    // The tick of a finger lifting off (see LIFT_LEVEL): band-passed noise.
+    int   lf_left;
+    float lf_amp, lf_decay;
+    float lf_b0, lf_a1, lf_a2, lf_x1, lf_x2, lf_y1, lf_y2;
     float buzz_gap;        ///< Fret buzz barrier, loop amplitude; huge when off.
     float slap;            ///< How far the swing went past the frets this sample.
     float v0_prev;         ///< The facing plane's last sample: impact speed.
@@ -343,6 +410,31 @@ struct gf_riff {
     rstring s[GF_RIFF_STRINGS];
     unsigned clock;        ///< Pick counter.
     unsigned noise;        ///< Noise generator state.
+    /// The finger noises' own generator, so turning Finger noise up or down
+    /// leaves every other random detail (the pick's grain, its scrape)
+    /// exactly as it was.
+    unsigned fnoise;
+    /// The hand's squeak has a third, so drawing whether it squeaks leaves
+    /// the lift ticks as they were.
+    unsigned snoise;
+
+    // The hand's slide along the wound strings (see SLIDE_CHANCE).
+    int    sl_wound;       ///< A fretted note on a wound string was let go.
+    double sl_hold;        ///< How long the longest of them was held, samples.
+    double sl_last;        ///< When the last automatic squeak was drawn.
+    int    sl_wait;        ///< Samples until the drawn squeak starts; -1 none.
+    int    sl_left, sl_len; ///< Samples of automatic squeak to go, and in all.
+    float  sl_amp;         ///< Its peak level.
+    float  sl_hz;          ///< Its whistle at the fastest point, Hz.
+    float  sl_peak;        ///< Where in it the hand is fastest, 0-1: early
+                           ///< falls in pitch, late rises.
+    double sl_phase;       ///< Whistle phase, radians.
+    // The slide control (a ribbon): its position and how fast it moves.
+    int    sl_init;        ///< Position seen at least once.
+    float  sl_pos;         ///< Last position seen, 0-1.
+    double sl_moved;       ///< When it last changed, samples.
+    float  sl_target;      ///< Speed its last step gave, lengths a second.
+    float  sl_speed;       ///< The same, smoothed.
 
     float bend;            ///< Pitch bend, -1..1, as received.
     float bend_s;          ///< Smoothed: wheels and ribbons send steps.
@@ -380,6 +472,12 @@ static float clampf(float x, float lo, float hi) {
 static float noise(gf_riff* r) {
     r->noise = r->noise * 1664525u + 1013904223u;
     return (float)((int32_t)r->noise) * (1.0f / 2147483648.0f);
+}
+
+/// The same, from the finger noises' own generator (see gf_riff.fnoise).
+static float finger_rand(gf_riff* r) {
+    r->fnoise = r->fnoise * 1664525u + 1013904223u;
+    return (float)((int32_t)r->fnoise) * (1.0f / 2147483648.0f);
 }
 
 static double note_hz(double note) { return 440.0 * pow(2.0, (note - 69.0) / 12.0); }
@@ -557,6 +655,157 @@ static int choose_string(const gf_riff* r, int note) {
 static float pick_slip(const gf_riff* r) {
     const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
     return SLIP_MAX * amount * (0.4f + 0.6f * clampf(r->p.attack, 0.0f, 1.0f));
+}
+
+/// Starts the tick of a finger lifting off string [s], fretted: a short,
+/// dull burst of band-passed noise, lower and softer than a pick's scrape,
+/// louder after a harder note.
+static void start_lift(gf_riff* r, rstring* s) {
+    const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
+    if (amount <= 0.0f || s->fret <= 0 || s->dead || s->env < 1e-6f) return;
+    const float tau = 0.003f;
+    const double f = fmin(900.0, 0.4 * r->rate), q = 1.0;
+    const double w0 = 2.0 * M_PI * f / r->rate;
+    const double alpha = sin(w0) / (2.0 * q), a0 = 1.0 + alpha;
+    // Scaled so the band-passed noise keeps LIFT_LEVEL (see start_scrape).
+    s->lf_amp = LIFT_LEVEL * amount * (0.5f + 0.5f * s->vel)
+              * (float)sqrt(3.0 * q * 0.5 * r->rate / f);
+    s->lf_decay = expf(-1.0f / (tau * r->rate));
+    s->lf_left = (int)(8.0f * tau * r->rate);
+    s->lf_b0 = (float)(alpha / a0);
+    s->lf_a1 = (float)(-2.0 * cos(w0) / a0);
+    s->lf_a2 = (float)((1.0 - alpha) / a0);
+    s->lf_x1 = s->lf_x2 = s->lf_y1 = s->lf_y2 = 0.0f;
+}
+
+/// One sample of the lift tick.
+static float lift_tick(gf_riff* r, rstring* s) {
+    if (s->lf_left <= 0) return 0.0f;
+    s->lf_left--;
+    const float x = finger_rand(r);
+    const float y = s->lf_b0 * (x - s->lf_x2) - s->lf_a1 * s->lf_y1 - s->lf_a2 * s->lf_y2;
+    s->lf_x2 = s->lf_x1; s->lf_x1 = x;
+    s->lf_y2 = s->lf_y1; s->lf_y1 = y;
+    const float v = y * s->lf_amp;
+    s->lf_amp *= s->lf_decay;
+    return v;
+}
+
+/// The same, from the squeak's own generator (see gf_riff.snoise).
+static float slide_rand(gf_riff* r) {
+    r->snoise = r->snoise * 1664525u + 1013904223u;
+    return (float)((int32_t)r->snoise) * (1.0f / 2147483648.0f);
+}
+
+/// A random number between [lo] and [hi], from the squeak's generator.
+static float finger_between(gf_riff* r, float lo, float hi) {
+    return lo + (hi - lo) * 0.5f * (slide_rand(r) + 1.0f);
+}
+
+/// Notes that string [s] is let go: a fretted note on a wound string puts
+/// the hand where moving away will squeak (see SLIDE_CHANCE).
+static void note_slide_source(gf_riff* r, const rstring* s) {
+    if ((int)(s - r->s) >= WOUND_STRINGS || s->fret <= 0 || s->dead) return;
+    r->sl_wound = 1;
+    const double held = r->time - s->started;
+    if (held > r->sl_hold) r->sl_hold = held;
+}
+
+/// Every key is up: the hand may now move along the neck, and squeak. Draws
+/// whether it does (SLIDE_CHANCE), and if so when, how long, how loud, how
+/// high and which way its pitch goes. Draws nothing from the generator when
+/// no squeak is possible, so the other noises stay as they were.
+static void maybe_slide(gf_riff* r) {
+    const int wound = r->sl_wound;
+    const double held = r->sl_hold / r->rate;
+    r->sl_wound = 0;
+    r->sl_hold = 0.0;
+    const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
+    if (!wound || amount <= 0.0f || !r->p.slide_auto) return;
+    if (r->time - r->sl_last < SLIDE_REST_SEC * r->rate) return;
+    const float chance = SLIDE_CHANCE * (float)fmin(held / SLIDE_HOLD_SEC, 1.0);
+    if (finger_between(r, 0.0f, 1.0f) >= chance) return;
+    r->sl_last = r->time;
+    r->sl_wait = (int)(finger_between(r, SLIDE_DELAY_MIN_SEC, SLIDE_DELAY_MAX_SEC) * r->rate);
+    r->sl_len = (int)(finger_between(r, SLIDE_LEN_MIN_SEC, SLIDE_LEN_MAX_SEC) * r->rate);
+    r->sl_hz = finger_between(r, SLIDE_HZ_MIN, SLIDE_HZ_MAX);
+    r->sl_peak = finger_between(r, 0.15f, 0.85f);
+    r->sl_amp = SQUEAK_LEVEL * amount * finger_between(r, 0.35f, 1.0f);
+    r->sl_left = 0;
+}
+
+/// Reads the slide control once a chunk: how fast it moved since its last
+/// step, in control lengths a second. A step after stillness, or a big
+/// one, moves it silently (see SLIDE_IDLE_SEC).
+static void track_slide_control(gf_riff* r) {
+    const float pos = clampf(r->p.finger_slide, 0.0f, 1.0f);
+    if (!r->sl_init) {
+        r->sl_init = 1;
+        r->sl_pos = pos;
+        r->sl_moved = -1e12;
+        return;
+    }
+    const double since = r->time - r->sl_moved;
+    if (pos == r->sl_pos) {
+        if (since > SLIDE_STILL_SEC * r->rate) r->sl_target = 0.0f;
+        return;
+    }
+    const float step = fabsf(pos - r->sl_pos);
+    const int landing = since > SLIDE_IDLE_SEC * r->rate || step > SLIDE_JUMP;
+    r->sl_target = landing ? 0.0f : step * r->rate / (float)fmax(since, 0.002 * r->rate);
+    r->sl_pos = pos;
+    r->sl_moved = r->time;
+}
+
+/// The automatic squeak's level and pitch for this sample, advancing it:
+/// the hand's speed rises to its fastest at sl_peak and falls back, and
+/// the whistle follows it.
+static void auto_slide_sample(gf_riff* r, float* amp, float* hz) {
+    *amp = 0.0f;
+    *hz = 0.0f;
+    if (r->sl_wait >= 0 && r->sl_wait-- == 0) r->sl_left = r->sl_len;
+    if (r->sl_left <= 0) return;
+    const float t = 1.0f - (float)r->sl_left / (float)r->sl_len;   // 0 to 1
+    r->sl_left--;
+    const float speed = t < r->sl_peak
+        ? sinf(0.5f * (float)M_PI * t / r->sl_peak)
+        : cosf(0.5f * (float)M_PI * (t - r->sl_peak) / (1.0f - r->sl_peak));
+    *amp = r->sl_amp * speed;
+    *hz = r->sl_hz * (0.35f + 0.65f * speed);
+}
+
+/// The slide control's squeak level and pitch for this sample: louder and
+/// higher the faster it moves.
+static void control_slide_sample(gf_riff* r, float k, float amount, float* amp, float* hz) {
+    r->sl_speed += (r->sl_target - r->sl_speed) * k;
+    const float x = (r->sl_speed - SLIDE_SPEED_MIN) / (SLIDE_SPEED_FULL - SLIDE_SPEED_MIN);
+    *amp = SQUEAK_LEVEL * amount * clampf(x, 0.0f, 1.0f);
+    *hz = clampf(r->sl_speed * SLIDE_HZ_PER_SPEED, SLIDE_CTL_HZ_MIN, SLIDE_CTL_HZ_MAX);
+}
+
+/// Adds the hand's squeak to a chunk: the automatic one and the slide
+/// control's, the louder of the two setting the pitch. A whistle with the
+/// second harmonic the winding's ridges give it, and a grain of skin noise.
+static void slide_chunk(gf_riff* r, float* out, int n) {
+    track_slide_control(r);
+    const int quiet = r->sl_wait < 0 && r->sl_left <= 0
+                   && r->sl_target == 0.0f && r->sl_speed < 1e-4f;
+    if (quiet) { r->sl_speed = 0.0f; return; }
+    const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
+    const float k = 1.0f - expf(-1.0f / (SLIDE_SMOOTH_SEC * r->rate));
+    const float nyq = 0.4f * r->rate;
+    for (int i = 0; i < n; ++i) {
+        float a_auto, hz_auto, a_ctl, hz_ctl;
+        auto_slide_sample(r, &a_auto, &hz_auto);
+        control_slide_sample(r, k, amount, &a_ctl, &hz_ctl);
+        const float amp = fmaxf(a_auto, a_ctl);
+        if (amp <= 0.0f) continue;
+        const float hz = fminf(a_auto >= a_ctl ? hz_auto : hz_ctl, nyq);
+        r->sl_phase += 2.0 * M_PI * hz / r->rate;
+        if (r->sl_phase > 2.0 * M_PI) r->sl_phase -= 2.0 * M_PI;
+        const float tone = (float)(sin(r->sl_phase) + 0.4 * sin(2.0 * r->sl_phase));
+        out[i] += amp * tone * (0.75f + 0.25f * slide_rand(r));
+    }
 }
 
 /// Starts the scrape of a pick on string [s] (see SCRAPE_LEVEL): louder for
@@ -927,11 +1176,20 @@ static void release_string(rstring* s) {
     s->sustained = 0;
 }
 
+/// Whether any key still holds a string.
+static int any_held(const gf_riff* r) {
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
+        if (r->s[i].held) return 1;
+    }
+    return 0;
+}
+
 void gf_riff_note_off(gf_riff* r, int note) {
     if (!r) return;
     note = fold_note(note);
     // A finger under a hammered note: lifting it changes nothing heard.
     if (lift_finger(r, note)) return;
+    int let_go = 0;
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         rstring* s = &r->s[i];
         if (!s->held || s->note != note) continue;
@@ -941,9 +1199,13 @@ void gf_riff_note_off(gf_riff* r, int note) {
             continue;
         }
         s->lifted = r->time;
+        start_lift(r, s);
+        note_slide_source(r, s);
+        let_go = 1;
         if (r->pedal) { s->held = 0; s->sustained = 1; }
         else release_string(s);
     }
+    if (let_go && !any_held(r)) maybe_slide(r);
 }
 
 void gf_riff_all_notes_off(gf_riff* r) {
@@ -1324,7 +1586,8 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
             h += plane_tick(s, p, s->d[p], exc);
         }
         s->fb_prev = h;
-        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s) + ping_tick(r, s);
+        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s) + ping_tick(r, s)
+                      + lift_tick(r, s);
         s->w = (s->w + 1) & MASK;
         s->env += (h * h - s->env) * k_env;
         out[i] += pickup_tick(r, s);
@@ -1367,6 +1630,7 @@ static void process_chunk(gf_riff* r, float* out, int n) {
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         if (r->s[i].active) string_chunk(r, &r->s[i], out, n, semis);
     }
+    slide_chunk(r, out, n);
     output_chunk(r, out, n);
 }
 
@@ -1409,6 +1673,9 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->fret_mute = 0;
     out->ghost_velocity = 0;
     out->fret_buzz = 0.0f;
+    out->finger_noise = 0.3f;
+    out->finger_slide = 0.0f;
+    out->slide_auto = 1;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -1462,6 +1729,8 @@ void gf_riff_reset(gf_riff* r) {
         s->sc_x1 = s->sc_x2 = s->sc_y1 = s->sc_y2 = 0.0f;
         s->rattle = 0.0f;
         s->buzz_gap = 1e30f;
+        s->lf_left = 0;
+        s->lf_x1 = s->lf_x2 = s->lf_y1 = s->lf_y2 = 0.0f;
         s->slap = 0.0f;
         s->v0_prev = s->pk_in = 0.0f;
         s->pk_x1 = s->pk_x2 = s->pk_y1 = s->pk_y2 = 0.0f;
@@ -1481,6 +1750,13 @@ void gf_riff_reset(gf_riff* r) {
         for (int p = 0; p < POLS; ++p) s->d[p] = 100.0f;
     }
     r->legato_pedal = 0;
+    r->sl_wound = 0;
+    r->sl_hold = 0.0;
+    r->sl_last = -1e12;
+    r->sl_wait = -1;
+    r->sl_left = r->sl_len = 0;
+    r->sl_phase = 0.0;
+    r->sl_target = r->sl_speed = 0.0f;
     r->res_x1 = r->res_x2 = r->res_y1 = r->res_y2 = 0.0f;
     r->dc_x1 = r->dc_y1 = 0.0f;
 }
@@ -1508,6 +1784,8 @@ gf_riff* gf_riff_create(float sample_rate) {
     if (!r) return NULL;
     r->rate = sample_rate;
     r->noise = 0x9E3779B9u;
+    r->fnoise = 0x85EBCA6Bu;
+    r->snoise = 0xC2B2AE35u;
     r->humanize = 1;
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         r->s[i].intonation = INTONATION_CENTS * noise(r);

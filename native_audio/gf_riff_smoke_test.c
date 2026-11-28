@@ -24,6 +24,11 @@
 //   4f. **Fret buzz.** A little buzzes only hard notes; the buzz stops once
 //      the swing no longer reaches the frets; full buzz reaches soft notes;
 //      the note stays in tune.
+//   4g. **Finger noise.** Letting go of a held fretted note on a wound
+//      string squeaks now and then, at varied levels; staccato notes
+//      rarely, open strings never, and never while a key is down; the
+//      slide control squeaks with its speed but not on a jump; lifting off
+//      a fretted note ticks, an open string does not.
 //   5. **Release and sustain pedal.**
 //   6. **Pickups** play at about the same loudness.
 //   7. **Robustness and cost**: random playing with every control at its
@@ -961,6 +966,9 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.fret_mute = rand() % 4 == 0;
             p.ghost_velocity = rand() % 2 ? 0 : rand() % 128;
             p.fret_buzz = (float)(rand() % 2);
+            p.finger_noise = (float)(rand() % 2);
+            p.finger_slide = (float)(rand() % 100) / 99.0f;
+            p.slide_auto = rand() % 2;
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -1411,6 +1419,196 @@ static void test_fret_buzz(void) {
     report("fret buzz keeps the notes in tune", worst < 3.0, d);
 }
 
+// ── 4g. Finger noise ────────────────────────────────────────────────────────
+
+/// What Finger noise adds, dB, in the 100 ms after key [a] is let go, held
+/// 0.4 s: the lift off it. -300 when it adds nothing at all. Slide auto is
+/// off: only the lift is measured.
+static double lift_added(int a) {
+    const int lead = (int)(0.4 * SR), n = SR / 10;
+    float* x[2];
+    for (int k = 0; k < 2; ++k) {
+        gf_riff* r = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r, 0);
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.finger_noise = (float)k;
+        p.slide_auto = 0;
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, a, 100);
+        free(render(r, lead));
+        gf_riff_note_off(r, a);
+        x[k] = render(r, n);
+        gf_riff_destroy(r);
+    }
+    double e = 0.0;
+    for (int i = 0; i < n; ++i) {
+        const double v = (double)x[1][i] - x[0][i];
+        e += v * v;
+    }
+    free(x[0]);
+    free(x[1]);
+    return e > 0.0 ? 10.0 * log10(e / n) : -300.0;
+}
+
+#define SLIDE_PHRASES 12
+
+/// Plays [note] SLIDE_PHRASES times, held [hold] s then let go for [gap] s,
+/// with Slide auto on and off at full Finger noise, and stores in [added]
+/// what Slide auto adds to each gap, dB (-300 for nothing). Returns how many
+/// gaps squeaked.
+static int slide_gaps(int note, double hold, double gap, double* added) {
+    const int nh = (int)(hold * SR), ng = (int)(gap * SR);
+    gf_riff* r[2];
+    for (int k = 0; k < 2; ++k) {
+        r[k] = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r[k], 0);
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.finger_noise = 1.0f;
+        p.slide_auto = k;
+        gf_riff_set_params(r[k], &p);
+    }
+    int squeaks = 0;
+    for (int j = 0; j < SLIDE_PHRASES; ++j) {
+        float* x[2];
+        for (int k = 0; k < 2; ++k) {
+            gf_riff_note_on(r[k], note, 100);
+            free(render(r[k], nh));
+            gf_riff_note_off(r[k], note);
+            x[k] = render(r[k], ng);
+        }
+        double e = 0.0;
+        for (int i = 0; i < ng; ++i) {
+            const double v = (double)x[1][i] - x[0][i];
+            e += v * v;
+        }
+        added[j] = e > 0.0 ? 10.0 * log10(e / ng) : -300.0;
+        if (added[j] > -70.0) squeaks++;
+        free(x[0]);
+        free(x[1]);
+    }
+    gf_riff_destroy(r[0]);
+    gf_riff_destroy(r[1]);
+    return squeaks;
+}
+
+/// Moves the slide control from [from] to [to] over [sec] s, in 256-sample
+/// blocks as a host would, with no note playing, at Finger noise
+/// [amount]. Stores the level, dB (-300 for silence), and the zero
+/// crossings a second of the squeak.
+static void slide_sweep(float from, float to, double sec, float amount,
+                        double* db, double* crossings) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.finger_noise = amount;
+    p.finger_slide = from;
+    gf_riff_set_params(r, &p);
+    free(render(r, SR / 5));   // still, long enough to count as a landing
+    const int blocks = (int)(sec * SR / 256) + 1, n = blocks * 256 + SR / 10;
+    float* x = (float*)calloc((size_t)n, sizeof(float));
+    for (int b = 0; b < blocks; ++b) {
+        p.finger_slide = from + (to - from) * (float)(b + 1) / (float)blocks;
+        gf_riff_set_params(r, &p);
+        gf_riff_process(r, x + b * 256, 256);
+    }
+    gf_riff_process(r, x + blocks * 256, n - blocks * 256);
+    double e = 0.0;
+    int zc = 0;
+    for (int i = 0; i < n; ++i) {
+        e += (double)x[i] * x[i];
+        if (i > 0 && (x[i - 1] < 0.0f) != (x[i] < 0.0f)) zc++;
+    }
+    *db = e > 0.0 ? 10.0 * log10(e / n) : -300.0;
+    *crossings = zc / sec;
+    free(x);
+    gf_riff_destroy(r);
+}
+
+static void test_finger_noise(void) {
+    printf("\n4g. Finger noise\n");
+    char d[240];
+    double added[SLIDE_PHRASES];
+
+    // A chord held, then let go: the hand moves on, and now and then
+    // squeaks, never twice alike.
+    const int held = slide_gaps(43, 0.4, 0.35, added);
+    double lo = 0.0, hi = -300.0;
+    for (int j = 0; j < SLIDE_PHRASES; ++j) {
+        if (added[j] <= -70.0) continue;
+        lo = fmin(lo, added[j]);
+        hi = fmax(hi, added[j]);
+    }
+    snprintf(d, sizeof d, "G2 on the low E held 0.4 s, let go: %d of %d gaps squeak, "
+             "%.1f to %.1f dB", held, SLIDE_PHRASES, lo, hi);
+    report("letting go of a held fretted note squeaks now and then",
+           held >= 3 && held <= 9 && hi - lo > 3.0, d);
+
+    // Staccato: the hand stays put.
+    const int stab = slide_gaps(43, 0.04, 0.6, added);
+    snprintf(d, sizeof d, "G2 held 40 ms: %d of %d gaps squeak", stab, SLIDE_PHRASES);
+    report("staccato notes rarely squeak", stab <= 3, d);
+
+    // No finger on a wound string: nothing to squeak.
+    const int open = slide_gaps(40, 0.4, 0.35, added);
+    snprintf(d, sizeof d, "open low E: %d of %d gaps squeak", open, SLIDE_PHRASES);
+    report("an open string never squeaks", open == 0, d);
+
+    // While a key is down, the hand is on the neck: never a squeak, even
+    // through a chord change with a key held across it.
+    {
+        double e = 0.0;
+        float* x[2];
+        for (int k = 0; k < 2; ++k) {
+            gf_riff* r = gf_riff_create(SR);
+            gf_riff_params p;
+            gf_riff_default_params(&p);
+            p.finger_noise = 1.0f;
+            p.slide_auto = k;
+            gf_riff_set_params(r, &p);
+            gf_riff_note_on(r, 43, 100);
+            gf_riff_note_on(r, 50, 100);
+            free(render(r, SR / 2));
+            gf_riff_note_on(r, 55, 100);
+            gf_riff_note_off(r, 43);
+            gf_riff_note_off(r, 50);
+            gf_riff_note_on(r, 48, 100);
+            x[k] = render(r, SR / 2);
+            gf_riff_destroy(r);
+        }
+        for (int i = 0; i < SR / 2; ++i) {
+            const double v = (double)x[1][i] - x[0][i];
+            e += v * v;
+        }
+        free(x[0]);
+        free(x[1]);
+        snprintf(d, sizeof d, "chord change with a key held: %s",
+                 e == 0.0 ? "bit-exact" : "differs");
+        report("no squeak while a key is still down", e == 0.0, d);
+    }
+
+    // The slide control: a sweep squeaks, faster is higher; standing still,
+    // a jump, or Finger noise at 0 are silent.
+    double slow_db, slow_zc, fast_db, fast_zc, jump_db, jump_zc, off_db, off_zc;
+    slide_sweep(0.1f, 0.9f, 0.6, 1.0f, &slow_db, &slow_zc);
+    slide_sweep(0.1f, 0.9f, 0.25, 1.0f, &fast_db, &fast_zc);
+    slide_sweep(0.1f, 0.9f, 0.0, 1.0f, &jump_db, &jump_zc);
+    slide_sweep(0.1f, 0.9f, 0.25, 0.0f, &off_db, &off_zc);
+    snprintf(d, sizeof d, "sweep 0.6 s: %.1f dB, %.0f crossings/s; 0.25 s: %.1f dB, %.0f/s; "
+             "jump %.0f dB; Finger noise 0: %.0f dB",
+             slow_db, slow_zc, fast_db, fast_zc, jump_db, off_db);
+    report("the slide control squeaks with its speed, never on a jump",
+           slow_db > -50.0 && fast_zc > 1.5 * slow_zc && jump_db < -200.0 && off_db < -200.0, d);
+
+    // Lifting off: a fretted note ticks, an open one has no finger to lift.
+    const double fretted = lift_added(41), open_lift = lift_added(40);
+    snprintf(d, sizeof d, "letting go of F2 (fret 1): %.1f dB added; of the open E: %.1f dB",
+             fretted, open_lift);
+    report("lifting a finger off a fretted note ticks, an open string does not",
+           fretted > -60.0 && open_lift < -200.0, d);
+}
+
 int main(void) {
     printf("Riff guitar smoke test\n");
     test_tuning();
@@ -1421,6 +1619,7 @@ int main(void) {
     test_pick_noise();
     test_fret_mute();
     test_fret_buzz();
+    test_finger_noise();
     test_feedback();
     test_release();
     test_pickups();

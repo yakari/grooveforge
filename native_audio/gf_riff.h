@@ -122,6 +122,15 @@ typedef struct {
                        ///< low action (or played clumsily). 0 = never; a little
                        ///< buzzes only hard notes at their attack; full buzzes
                        ///< everything. Fades as each note dies away.
+    float finger_noise; ///< 0-1: the fretting hand's noises, the squeak of fingers
+                        ///< sliding along the wound strings and the tick of a
+                        ///< finger lifting off. 0 = none.
+    float finger_slide; ///< 0-1: the hand's position along the neck, from a slide
+                        ///< control (a ribbon). Moving it squeaks, louder and
+                        ///< higher the faster it moves; a jump does not.
+    int   slide_auto;   ///< 1 = the hand squeaks now and then on its own, once
+                        ///< every key is let go after a fretted note on a
+                        ///< wound string.
 } gf_riff_params;
 
 typedef struct gf_riff gf_riff;
