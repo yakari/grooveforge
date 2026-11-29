@@ -257,6 +257,8 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// Squeak at full Finger noise and full speed, in output amplitude units.
 /// 0.3 was a little loud by ear.
 #define SQUEAK_LEVEL 0.21f
+/// Share of the squeak the folk guitar takes in (see slide_chunk): -4.4 dB.
+#define SQUEAK_FOLK_TRIM 0.6f
 
 /// The squeak's sound: the fingertip knocks on each turn of the winding
 /// wire, a click per ridge, at a rate set by the hand's speed; the string
@@ -441,15 +443,97 @@ static const body_mode k_body_classical[] = {
 /// sound hole and the top moving in cancel. A second-order high-pass here.
 #define BODY_LOW_HZ 80.0
 
+/// Most bands of a body's voicing EQ.
+#define BODY_EQ_BANDS 10
+
+/// One band of a body's voicing EQ: a peak (RBJ peaking, [q] its width),
+/// or an RBJ shelf of slope 0.7, from [hz] up ([shelf] 1) or down (2).
+typedef struct { int shelf; float hz, db, q; } body_eq_band;
+
+/// The Studio FG460s's voice, which the modes alone do not give. Measured
+/// as a listener hears it: the long-term spectrum of a playing corpus (a
+/// fingerpicked verse, strums at two velocities, every note from E2 to
+/// G5), Riff's against the soundfont rendered dry, in sixth octaves; the
+/// difference was folded into this EQ and the corpus measured again, until
+/// it stayed within 3.5 dB everywhere (2 dB over most of the range). A
+/// first fit on each note's attack harmonics alone cut the low mids the
+/// recording is full of and lifted 2 and 4 kHz: a thin, glassy guitar.
+///
+/// Low shelf and high shelf lift the warmth below 150 Hz and the steel
+/// strings' air above 4 kHz; the peaks between them shape the body: less
+/// of the modes' ring at 190 Hz, more at 440 Hz, a nasal band at 860 Hz
+/// and a harsh one at 1.6 kHz taken down, and a broad dip at 4.3 kHz that
+/// keeps the high shelf from making the attack glassy.
+static const body_eq_band k_eq_folk[] = {
+    {0,   192.6f,   -5.7f,  6.00f},
+    {0,   436.6f,   +4.6f,  5.82f},
+    {0,   864.9f,   -7.4f,  5.66f},
+    {0,   926.0f,   +2.4f,  1.07f},
+    {0,  1645.6f,   -7.3f,  2.62f},
+    {0,  4305.2f,   -6.0f,  0.84f},
+    {2,   135.1f,  +12.8f,  0.00f},
+    {1,  4418.5f,  +14.2f,  0.00f},
+};
+
+/// Overall level of the folk voicing EQ, from the same fit.
+#define FOLK_EQ_GAIN_DB -0.9
+
 /// Where the top stops radiating, Hz, at the tone knob's default: a folk
-/// guitar's top is stiff and bright, a classical's soft.
-#define TOP_HZ_FOLK 6500.0
+/// guitar's top is stiff and bright (the FG460s keeps its harmonics up to
+/// 12 kHz and more), a classical's soft.
+#define TOP_HZ_FOLK 16000.0
 #define TOP_HZ_CLASSICAL 1300.0
 
 /// What each guitar's strings are, against an electric's (see
 /// guitar_strings): stiffness (inharmonicity), how long the fundamental and
 /// the highs ring, how bright a pick or finger gets them going, how far
 /// a hard note glides in pitch, and the level Feedback blooms to.
+/// Frequencies, Hz, at which a string_loss gives its decay rates.
+#define LOSS_KNOTS 7
+static const double k_loss_hz[LOSS_KNOTS] = {150, 300, 600, 1200, 2400, 4800, 9600};
+
+/// How fast one string's vibration dies, frequency by frequency, measured
+/// on a recorded guitar: decay rate in dB per second at each of k_loss_hz
+/// (60 dB/s = gone in one second). On a real string it depends on the
+/// frequency, not on the fret: on a given string, a harmonic at 1 kHz dies
+/// about as fast whether the string is played open or at the 5th fret. So
+/// one curve per string serves every fret.
+///
+/// The loop's loss filter has a pole and a zero (a first-order shelf):
+/// a plain one-pole can only make losses grow with the square of the
+/// frequency, but a real wound string loses little below 600 Hz and then
+/// much more, and a plain string's losses grow gently all the way up.
+/// [pole_hz] places the shelf's corner, chosen per string to fit best.
+///
+/// [inharm] scales the string's stiffness (k_inharm times the guitar's
+/// inharm), set so the harmonics stretch as measured on the same guitar.
+typedef struct string_loss {
+    double pole_hz;
+    double rate[LOSS_KNOTS];
+    double inharm;
+} string_loss;
+
+/// Studio FG460s (a Yamaha dreadnought with bronze strings), the normal
+/// pick layers, measured partial by partial over the first 2.5 s of every
+/// note and pooled per string (median per band). Wound strings: the
+/// fundamental rings very long, everything above 1 kHz dies fast. Plain
+/// strings: everything dies slowly and evenly, which is what keeps a
+/// folk guitar's trebles sparkling.
+///
+/// Stiffness: B (f_k = k f0 sqrt(1 + B k^2)) fitted on the first 20
+/// harmonics of every note, then compared with Riff's own notes measured
+/// the same way. Open-string B on the FG460s: 9.1e-5, 7.9e-5, 5.5e-5,
+/// 2.9e-5, 5.2e-5, 1.5e-5; it grows with the fret as 2^(fret/6), as it
+/// should. The plain B string is stiffer than the wound G beside it.
+static const string_loss k_loss_folk[GF_RIFF_STRINGS] = {
+    {2000, {6.0, 7.5, 12, 34, 60, 110, 180}, 0.66},     // E, wound
+    {2000, {5.0, 8.0, 10, 30, 69, 113, 180}, 0.93},     // A, wound
+    {3000, {4.4, 5.0, 9.4, 22, 52, 120, 200}, 0.90},    // D, wound
+    {5000, {18, 16, 9.0, 12, 35, 70, 120}, 0.71},       // G, wound
+    {3000, {6.0, 6.3, 8.0, 12, 21, 30, 45}, 1.47},      // B, plain
+    {2000, {5.7, 5.7, 12, 17, 23, 28, 40}, 0.38},       // e, plain
+};
+
 typedef struct {
     double inharm, t60, t60_high, bright;
     float tension;
@@ -463,18 +547,48 @@ typedef struct {
     /// coil rounds off: on the folk guitar they came out 6.6 dB louder than
     /// on the electric at the same setting.
     float noises;
+    /// How fast each string's harmonics die, measured on a real guitar; NULL
+    /// for the older rule (one decay time for the fundamental, a faster one
+    /// for the highs, both falling with pitch).
+    const struct string_loss* loss;
+    /// The second vibration plane (see plane_hz): how long it rings against
+    /// the first, and how far it sits from it, in Hz: [beat_hz] plus
+    /// [beat_per_hz] per hertz of the note. Every harmonic k of the note
+    /// beats at k times that.
+    double plane2_t60, beat_hz, beat_per_hz;
+    /// How hard the pick strikes the second plane (the first: 0.7). The
+    /// deeper the beats: on the FG460s they swing 1 to 7 dB, median 3.
+    float plane2_exc;
+    /// Whether the pick strikes the two planes differently (see
+    /// build_burst's tilt): each harmonic then beats to its own depth.
+    int tilt;
+    /// Longest the pick's push lasts, as a share of the note's period. A
+    /// push as long as a period smothers the 2nd harmonic (a Hann window's
+    /// first null): on the FG460s's trebles it is 7 dB stronger than that
+    /// gave, so the folk guitar's push is shorter, as a pick's is.
+    double burst_share;
+    /// Where the pick strikes at the knob's setting, against the electric:
+    /// the FG460s was picked close to the bridge (its open strings miss
+    /// their 10th-11th harmonics), so the folk guitar's default lands there.
+    double pick_scale;
+    /// How the pick's brightness follows velocity (see pick_brightness):
+    /// 0 for the older linear rule, else the power of the folk curve.
+    double vel_bright_pow;
 } string_set;
 
 static const string_set k_strings[GF_RIFF_GUITAR_COUNT] = {
     // Electric: a light 10-46 set, losing little to a solid body.
-    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f, 1.0f},
+    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f, 1.0f, NULL, 0.6, 0.25, 0.0015, 0.3f, 0, 1.0, 1.0, 0.0},
     // Folk: a 12-53 bronze set, wound up to the G, heavier and stiffer. The
     // body drinks energy a solid body would keep, but the heavier strings
     // carry more: they ring about as long.
-    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f, 0.47f},
+    // Its planes measured on the FG460s like its decay: harmonics beat at
+    // 1 to 2 Hz whatever their rank, each to its own depth, and the second
+    // plane dies only a little sooner (a note fades almost in one slope).
+    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f, 0.47f, k_loss_folk, 0.85, 0.35, 0.0002, 0.15f, 1, 0.85, 0.55, 1.05},
     // Classical: nylon trebles and nylon-cored basses, much less stiff, low
     // tension (a hard pluck glides further), and the highs die fast.
-    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f, 1.0f},
+    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f, 1.0f, NULL, 0.6, 0.25, 0.0015, 0.3f, 0, 1.0, 1.0, 0.0},
 };
 
 /// One body: its modes' resonators, fed by one input.
@@ -485,12 +599,21 @@ typedef struct {
     float x1, x2;
     float hp_b0, hp_b1, hp_b2, hp_a1, hp_a2;   ///< BODY_LOW_HZ high-pass.
     float hp_x1, hp_x2, hp_y1, hp_y2;
+    /// The guitar's measured voice (see body_eq_band), a biquad cascade.
+    int   n_eq;
+    float eq_b0[BODY_EQ_BANDS], eq_b1[BODY_EQ_BANDS], eq_b2[BODY_EQ_BANDS];
+    float eq_a1[BODY_EQ_BANDS], eq_a2[BODY_EQ_BANDS];
+    float eq_x1[BODY_EQ_BANDS], eq_x2[BODY_EQ_BANDS];
+    float eq_y1[BODY_EQ_BANDS], eq_y2[BODY_EQ_BANDS];
 } body_bank;
 
 typedef struct {
     float buf[POLS][BUF];  ///< The loops, one per vibration plane.
     float hist[BUF];       ///< The string's motion, for the pickups.
     float exc[BUF];        ///< Pick burst still to inject.
+    /// Delay, samples, of the second plane's tilt (0 = none): that plane
+    /// gets the burst minus itself this much later.
+    int   tilt_lag;
     int   w;               ///< Write index, shared by every ring.
     int   exc_len, exc_pos;
 
@@ -541,10 +664,14 @@ typedef struct {
 
     double open_period;    ///< Samples per period of the open string.
     float d[POLS];         ///< Current delay read, in samples.
-    float lp[POLS];        ///< Loss filter state.
+    float lp[POLS];        ///< Loss filter state: its last output.
+    float lx[POLS];        ///< Its last input.
     int   loss_guitar;     ///< Guitar the loss filters were solved for.
     float ap_x[POLS][DISP_SECTIONS], ap_y[POLS][DISP_SECTIONS];  ///< Stiffness.
-    float la[POLS], lb[POLS];            ///< Loss filter: y = lb*x - la*y1.
+    /// Loss filter: y = lb*(x + lz*x1) - la*y1. The zero (lz) is 0 for the
+    /// electric's plain one-pole; the acoustic guitars use it to shape how
+    /// fast each harmonic dies (see string_loss).
+    float la[POLS], lb[POLS], lz[POLS];
     float c_disp;          ///< Stiffness all-pass coefficient, set per note.
     float intonation;      ///< This string's fixed tuning offset, cents.
     float drift, drift_to; ///< Slow pitch drift, cents, and where it heads.
@@ -824,29 +951,104 @@ static void solve_loss(gf_riff* r, rstring* s, int pol, double f0, double t0, do
     if (b / (1.0 + a) > 0.99995) b = 0.99995 * (1.0 + a);
     s->la[pol] = (float)a;
     s->lb[pol] = (float)b;
+    s->lz[pol] = 0.0f;
+}
+
+/// Decay rate, dB per second, of string [string] at [hz] on [loss]:
+/// interpolated between the measured bands on a log-frequency scale, held
+/// flat past the first and last.
+static double loss_rate(const string_loss* loss, int string, double hz) {
+    const double* rate = loss[string].rate;
+    if (hz <= k_loss_hz[0]) return rate[0];
+    for (int k = 1; k < LOSS_KNOTS; ++k) {
+        if (hz > k_loss_hz[k]) continue;
+        const double u = log(hz / k_loss_hz[k - 1]) / log(k_loss_hz[k] / k_loss_hz[k - 1]);
+        return rate[k - 1] + u * (rate[k] - rate[k - 1]);
+    }
+    return rate[LOSS_KNOTS - 1];
+}
+
+/// |(1 + b e^{-jw}) / (1 + a e^{-jw})|: the shelf loss filter's magnitude.
+static double shelf_mag(double a, double b, double w) {
+    return den_mag(b, w) / den_mag(a, w);
+}
+
+/// Solves the shelf loss filter (see string_loss) of plane [pol] so its
+/// fundamental dies in [t0] seconds and the 4 kHz region in [th], with
+/// its pole at [pole_hz]. Bisection on the zero: moving it up from the
+/// pole (a flat filter) towards Nyquist cuts the highs more and more.
+/// When even the strongest cut is too little (a palm-muted or released
+/// string), falls back to the free one-pole, which can cut further.
+static void solve_shelf(gf_riff* r, rstring* s, int pol, double f0, double t0, double th,
+                        double pole_hz) {
+    const double w0 = 2.0 * M_PI * f0 / r->rate;
+    const double hh = fmin(HIGH_HZ, 0.45 * r->rate);
+    const double wh = 2.0 * M_PI * fmax(hh, 1.5 * f0) / r->rate;
+    const double m0 = pow(10.0, -3.0 / (f0 * t0));
+    const double mh = pow(10.0, -3.0 / (f0 * th));
+    const double want = mh / m0;
+    const double a = -exp(-2.0 * M_PI * fmin(pole_hz, 0.45 * r->rate) / r->rate);
+    const double b_max = 0.999;
+    if (shelf_mag(a, b_max, wh) / shelf_mag(a, b_max, w0) > want) {
+        solve_loss(r, s, pol, f0, t0, th);
+        return;
+    }
+    double lo = a, hi = b_max;
+    for (int i = 0; i < 40; ++i) {
+        const double b = 0.5 * (lo + hi);
+        const double ratio = shelf_mag(a, b, wh) / shelf_mag(a, b, w0);
+        if (ratio > want) lo = b; else hi = b;   // higher zero = darker
+    }
+    const double b = 0.5 * (lo + hi);
+    double g = m0 / shelf_mag(a, b, w0);
+    // Never a gain at DC (see solve_loss).
+    const double dc = g * (1.0 + b) / (1.0 + a);
+    if (dc > 0.99995) g *= 0.99995 / dc;
+    s->la[pol] = (float)a;
+    s->lb[pol] = (float)g;
+    s->lz[pol] = (float)b;
 }
 
 /// Delay the loop's filters add at [f0]: the loss filter and the stiffness
 /// all-passes. Subtracted from the delay line so the note is in tune.
 static double filter_delay(const gf_riff* r, const rstring* s, int pol, double f0) {
     const double w0 = 2.0 * M_PI * f0 / r->rate;
-    double d = loss_delay(s->la[pol], w0);
+    // The pole delays, the zero advances: the zero's phase is the
+    // pole's formula with the opposite sign.
+    double d = loss_delay(s->la[pol], w0) - loss_delay(s->lz[pol], w0);
     if (s->c_disp != 0.0f) d += DISP_SECTIONS * allpass_delay(s->c_disp, w0);
     return d;
 }
 
 /// The two planes beat slowly against each other: a fraction of a hertz on
-/// the low strings, a little more higher up. The main plane, picked harder
-/// and ringing longer, is the note; the second sits slightly sharp of it.
+/// the low strings, a little more higher up (see string_set). The main
+/// plane, picked harder and ringing longer, is the note; the second sits
+/// slightly sharp of it.
 static double plane_hz(const gf_riff* r, int pol, double f0) {
-    if (!r->humanize) return f0;
-    const double beat = 0.25 + 0.0015 * f0;
-    return pol == 0 ? f0 : f0 + beat;
+    if (!r->humanize || pol == 0) return f0;
+    const string_set* set = guitar_strings(r);
+    return f0 + set->beat_hz + set->beat_per_hz * f0;
 }
 
-/// Second plane: picked less hard, and dies a little sooner.
-static const float k_plane_exc[POLS] = {0.7f, 0.3f};
-static const double k_plane_t60[POLS] = {1.0, 0.6};
+/// How hard the pick strikes plane [pol]: the second, less (see
+/// string_set.plane2_exc).
+static float plane_exc(const gf_riff* r, int pol) {
+    return pol == 0 ? 0.7f : guitar_strings(r)->plane2_exc;
+}
+
+/// How long plane [pol] rings against the note's decay time: the second
+/// dies a little sooner.
+static double plane_t60(const gf_riff* r, int pol) {
+    return pol == 0 ? 1.0 : guitar_strings(r)->plane2_t60;
+}
+
+/// Share of a period the tilt's delay spans (see build_burst), drawn per
+/// pick between these.
+#define TILT_MIN 0.15
+#define TILT_MAX 0.45
+/// Level of the tilted burst against the plain one: the difference of two
+/// copies is about 1.4 times louder on average.
+#define TILT_GAIN 0.7f
 
 // ── String assignment ───────────────────────────────────────────────────────
 
@@ -1144,9 +1346,13 @@ static void slide_chunk(gf_riff* r, float* out, float* ac, int n) {
     // An acoustic guitar's top hears the squeak at the bridge too, but its
     // bridge force is scaled up to the pickups' level by BRIDGE_GAIN and
     // down by Body's level compensation: the squeak goes in scaled the other
-    // way, so it comes out as loud as on the electric.
+    // way, so it comes out as loud as on the electric. The folk guitar's
+    // voicing EQ lifts the squeak's band: it goes in that much quieter
+    // (SQUEAK_FOLK_TRIM), level with the FG460s's recorded slides again.
     const float we = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC];
-    const float wa = (1.0f - we) * (1.0f + BODY_LOUDNESS * r->body_k) / BRIDGE_GAIN;
+    const float wf = r->guitar_w[GF_RIFF_GUITAR_FOLK];
+    const float wa = (1.0f - we - wf * (1.0f - SQUEAK_FOLK_TRIM))
+                   * (1.0f + BODY_LOUDNESS * r->body_k) / BRIDGE_GAIN;
     for (int i = 0; i < n; ++i) {
         float a_auto, hz_auto, a_ctl, hz_ctl;
         auto_slide_sample(r, &a_auto, &hz_auto);
@@ -1217,14 +1423,32 @@ static void start_scrape(gf_riff* r, rstring* s) {
 /// plucking the string in a hammer-on or a pull-off. [slip] (0-1) is the
 /// share of the push that ends in a sudden release, the pick's click
 /// (SLIP_MAX); a finger has none.
+/// Velocity the folk brightness curve is anchored at (85 of 127), and the
+/// older rule's value there: the voicing (k_eq_folk) was measured at it.
+#define BRIGHT_REF_VEL 0.67
+#define BRIGHT_REF 0.785
+
+/// How bright velocity [vel] (0-1) makes the pick, 0-1 of its range. The
+/// older rule moves little: the softest note keeps a third of the
+/// brightness. The FG460s's softest layer is far darker than that (-8 dB
+/// at 2.5-5 kHz, -18 dB above 5 kHz against its normal layer) while its
+/// hard layer is only a little brighter: a power curve through the older
+/// rule's value at velocity 85, so the voicing measured there holds.
+static double pick_brightness(const gf_riff* r, double vel) {
+    const double p = guitar_strings(r)->vel_bright_pow;
+    if (p <= 0.0) return 0.35 + 0.65 * vel;
+    return fmin(BRIGHT_REF * pow(vel / BRIGHT_REF_VEL, p), 1.0);
+}
+
 static void build_burst(gf_riff* r, rstring* s, double period, float vel, float bright,
                         float slip) {
-    // A burst of at most 4 ms, and never longer than one trip round the loop.
-    int len = (int)fmin(period, 0.004 * r->rate);
+    // A burst of at most 4 ms, and never longer than one trip round the
+    // loop (a share of it on the folk guitar, see string_set.burst_share).
+    int len = (int)fmin(period * guitar_strings(r)->burst_share, 0.004 * r->rate);
     if (len < 8) len = 8;
     // Brightness: a hard pick and a hard note reach high; a finger is dark.
     const double atk = r->p.attack;
-    double fc = 900.0 + 7000.0 * pow(atk, 1.5) * (0.35 + 0.65 * vel);
+    double fc = 900.0 + 7000.0 * pow(atk, 1.5) * pick_brightness(r, vel);
     fc *= 1.0 - 0.35 * r->pm;   // the palm also dulls the attack
     fc *= bright * guitar_strings(r)->bright;   // nylon is darker than steel
     const float k = (float)(1.0 - exp(-2.0 * M_PI * fc / r->rate));
@@ -1234,7 +1458,8 @@ static void build_burst(gf_riff* r, rstring* s, double period, float vel, float 
     float l1 = 0.0f, l2 = 0.0f, m1 = 0.0f, m2 = 0.0f;
     // Pick position: from near the bridge (thin) to over the neck (round),
     // a fraction of the open string, as the pick does not move with frets.
-    const double beta = 0.05 + 0.30 * clampf(r->p.pick_pos, 0.0f, 1.0f);
+    const double beta = (0.05 + 0.30 * clampf(r->p.pick_pos, 0.0f, 1.0f))
+                      * guitar_strings(r)->pick_scale;
     float comb = (float)(beta * s->open_period);
     if (comb > 0.5f * (float)period) comb = 0.5f * (float)period;
     const int total = len + (int)comb + 2;
@@ -1276,6 +1501,16 @@ static void build_burst(gf_riff* r, rstring* s, double period, float vel, float 
     for (int i = 0; i < total; ++i) e[i] *= g;
     s->exc_len = total;
     s->exc_pos = 0;
+    // Tilt: a pick never moves exactly along one plane, and the string
+    // leaves its edge twisting. The second plane gets the burst minus a
+    // copy of itself a fraction of a period later, a comb whose notches
+    // land on different harmonics each pick, so each harmonic beats to its
+    // own depth, as on a real string, not all of them alike.
+    s->tilt_lag = 0;
+    if (guitar_strings(r)->tilt) {
+        const double u = TILT_MIN + (TILT_MAX - TILT_MIN) * (0.5 + 0.5 * noise(r));
+        s->tilt_lag = (int)(u * period);
+    }
 }
 
 /// Stretch, in cents, of harmonic [n] of a loop of [period] samples through
@@ -1313,7 +1548,9 @@ static void design_dispersion(const gf_riff* r, rstring* s, int string, int note
     // such as the wound low E retuned for a note five octaves up, would
     // otherwise get all-passes so strong that a bend pumps energy into the
     // loop.
-    const double b = fmin(k_inharm[string] * guitar_strings(r)->inharm * pow(2.0, 2.0 * f / 12.0),
+    const string_set* set = guitar_strings(r);
+    const double measured = set->loss != NULL ? set->loss[string].inharm : 1.0;
+    const double b = fmin(k_inharm[string] * set->inharm * measured * pow(2.0, 2.0 * f / 12.0),
                           k_inharm[GF_RIFF_STRINGS - 1] * pow(2.0, 2.0 * GF_RIFF_FRETS / 12.0));
     const double want = 1200.0 * log2(sqrt(1.0 + b * n * n));
     double lo = -0.95, hi = 0.0;   // more negative = more stretch
@@ -1618,6 +1855,49 @@ static float pedal_stretch(const gf_riff* r, const rstring* s) {
     return (float)pow(PEDAL_STRETCH, x);
 }
 
+/// Sustain the measured decay curves (string_loss) were taken at: the
+/// control's default. Each step of 0.1 away rings 10^0.1 times longer or
+/// shorter, as the older rule's sustain does.
+#define LOSS_SUSTAIN_REF 0.7
+
+/// Moves [x] towards [to] on a log scale by [press] (0 = x, 1 = to).
+static double log_blend(double x, double to, double press) {
+    return exp(log(x) * (1.0 - press) + log(to) * press);
+}
+
+/// Solves the loss filters of string [s] from its guitar's measured decay
+/// curve (string_loss): the fundamental's and the 4 kHz region's decay
+/// times come from the curve, the sustain control and the pedal stretch
+/// them, palm mute, a lifted finger or a dead note shorten them as in the
+/// older rule.
+static void update_rule_loss(gf_riff* r, rstring* s, double f0, float sus, float stretch);
+
+static void update_measured_loss(gf_riff* r, rstring* s, double f0, float sus, float stretch) {
+    const string_set* set = guitar_strings(r);
+    const int string = (int)(s - r->s);
+    const double fh = fmax(fmin(HIGH_HZ, 0.45 * r->rate), 1.5 * f0);
+    const double scale = set->t60 * pow(10.0, (double)sus - LOSS_SUSTAIN_REF);
+    double t0 = fmin(60.0 / loss_rate(set->loss, string, f0) * scale * stretch, MAX_T60);
+    double th = 60.0 / loss_rate(set->loss, string, fh) * scale * sqrt(stretch);
+    // Palm mute: both move to the older rule's fully muted times.
+    const double press = pow(r->pm, 0.7);
+    t0 = log_blend(t0, PALM_T60, press);
+    th = log_blend(th, PALM_T60 * 0.45, press);
+    if (s->released) {
+        t0 = fmin(t0, RELEASE_T60);
+        th = fmin(th, RELEASE_T60_HIGH);
+    }
+    if (s->dead) {
+        t0 = fmin(t0, DEAD_T60);
+        th = fmin(th, DEAD_T60_HIGH);
+    }
+    th = fmin(th, t0);
+    const double pole_hz = set->loss[string].pole_hz;
+    for (int p = 0; p < POLS; ++p) {
+        solve_shelf(r, s, p, f0, t0 * plane_t60(r, p), th * plane_t60(r, p), pole_hz);
+    }
+}
+
 static void update_loss(gf_riff* r, rstring* s) {
     const float sus = r->p.sustain;
     const float stretch = pedal_stretch(r, s);
@@ -1626,6 +1906,25 @@ static void update_loss(gf_riff* r, rstring* s) {
         && s->loss_dead == s->dead && s->loss_stretch == stretch
         && s->loss_guitar == r->p.guitar) return;
     const double f0 = note_hz(s->tuned);
+    const string_set* set = guitar_strings(r);
+    if (set->loss != NULL) {
+        update_measured_loss(r, s, f0, sus, stretch);
+    } else {
+        update_rule_loss(r, s, f0, sus, stretch);
+    }
+    s->loss_note = s->tuned;
+    s->loss_pm = r->pm;
+    s->loss_sus = sus;
+    s->loss_rel = s->released;
+    s->loss_dead = s->dead;
+    s->loss_stretch = stretch;
+    s->loss_guitar = r->p.guitar;
+}
+
+/// Solves the loss filters of string [s] by the older rule (the electric's,
+/// and the classical's until it gets a measured curve): one decay time for
+/// the fundamental, falling with pitch, and a shorter one for the highs.
+static void update_rule_loss(gf_riff* r, rstring* s, double f0, float sus, float stretch) {
     const string_set* set = guitar_strings(r);
     // With the pedal down the string rings longer than held (see
     // PEDAL_STRETCH): the pedal is the player's sustainer. An acoustic
@@ -1652,15 +1951,8 @@ static void update_loss(gf_riff* r, rstring* s) {
     }
     th = fmin(th, t0);
     for (int p = 0; p < POLS; ++p) {
-        solve_loss(r, s, p, f0, t0 * k_plane_t60[p], th * k_plane_t60[p]);
+        solve_loss(r, s, p, f0, t0 * plane_t60(r, p), th * plane_t60(r, p));
     }
-    s->loss_note = s->tuned;
-    s->loss_pm = r->pm;
-    s->loss_sus = sus;
-    s->loss_rel = s->released;
-    s->loss_dead = s->dead;
-    s->loss_stretch = stretch;
-    s->loss_guitar = r->p.guitar;
 }
 
 /// Pitch ratio from the string's energy: a hard pick stretches the string
@@ -1740,9 +2032,10 @@ static void chase_controls(gf_riff* r) {
 /// One plane of one string, one sample: read the loop, lose energy, add
 /// stiffness, add the pick, write back.
 static float plane_tick(rstring* s, int p, float d, float exc) {
-    float y = s->gain * read_lagrange(s->buf[p], s->w, d);
-    s->lp[p] = s->lb[p] * y - s->la[p] * s->lp[p];
-    y = s->lp[p];
+    const float x = s->gain * read_lagrange(s->buf[p], s->w, d);
+    s->lp[p] = s->lb[p] * (x + s->lz[p] * s->lx[p]) - s->la[p] * s->lp[p];
+    s->lx[p] = x;
+    float y = s->lp[p];
     if (s->c_disp != 0.0f) {
         const float c = s->c_disp;
         for (int k = 0; k < DISP_SECTIONS; ++k) {
@@ -1752,7 +2045,7 @@ static float plane_tick(rstring* s, int p, float d, float exc) {
             y = o;
         }
     }
-    float v = y + exc * k_plane_exc[p];
+    float v = y + exc;
     // Fret buzz: where the plane facing the fretboard (0) swings past the
     // frets, the string slaps them and loses a little of that swing.
     if (p == 0) {
@@ -1906,7 +2199,7 @@ static float feedback_drive(gf_riff* r, rstring* s, int n) {
     // at the harmonic; upper harmonics die fast, so this is most of it on a
     // high note), then grow or shrink by up to FB_GROWTH nepers a second
     // towards the target, spread over the trips the loop makes.
-    const double loss = (double)s->lb[0] / den_mag(s->la[0], s->fb_w);
+    const double loss = (double)s->lb[0] * shelf_mag(s->la[0], s->lz[0], s->fb_w);
     const double makeup = loss > 1e-3 ? 1.0 / loss - 1.0 : 0.0;
     const float err = clampf((target - amp) / target, -1.0f, 1.0f);
     s->fb_int = clampf(s->fb_int + FB_KI * err * (float)n / r->rate, FB_INT_MIN, FB_INT_MAX);
@@ -1943,6 +2236,8 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, float* ac, int n, d
     s->buzz_gap = buzz_gap(r, s);
     chase_drift(r, s, n);
     float d0[POLS], step[POLS];
+    float pick_share[POLS];   // how hard the pick strikes each plane
+    for (int p = 0; p < POLS; ++p) pick_share[p] = plane_exc(r, p);
     for (int p = 0; p < POLS; ++p) {
         d0[p] = s->d[p];
         step[p] = (target_delay(r, s, p, semis) - d0[p]) / (float)n;
@@ -1965,8 +2260,12 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, float* ac, int n, d
             s->gain *= s->repick_mul;
             if (--s->repick_left == 0) finish_repick(r, s);
         }
-        float exc = 0.0f;
-        if (s->exc_pos < s->exc_len) exc = s->exc[s->exc_pos++];
+        float exc = 0.0f, tilt = 0.0f;   // pick burst, and its tilted copy
+        if (s->exc_pos < s->exc_len) {
+            const int at = s->exc_pos++;
+            exc = s->exc[at];
+            if (s->tilt_lag > 0 && at >= s->tilt_lag) tilt = s->exc[at - s->tilt_lag];
+        }
         if (fb_on) {
             // The harmonic, picked out of the string's last sample, fed back.
             const float x = s->fb_prev;
@@ -1979,7 +2278,9 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, float* ac, int n, d
         float h = 0.0f;
         for (int p = 0; p < POLS; ++p) {
             s->d[p] = d0[p] + step[p] * (float)(i + 1);
-            h += plane_tick(s, p, s->d[p], exc);
+            // The second plane hears the tilted burst (see build_burst).
+            const float e = (p == 0 || s->tilt_lag == 0) ? exc : TILT_GAIN * (exc - tilt);
+            h += plane_tick(s, p, s->d[p], e * pick_share[p]);
         }
         s->fb_prev = h;
         // With Noises only the string still rings, for the noises that
@@ -2026,8 +2327,65 @@ static void tune_body(const gf_riff* r, body_bank* b, const body_mode* modes, in
     b->hp_a2 = (float)((1.0 - al) / a0);
 }
 
+/// Tunes body [b]'s voicing EQ on [bands]. Bands past 40% of the rate are
+/// left out.
+static void tune_eq(const gf_riff* r, body_bank* b, const body_eq_band* bands, int count) {
+    b->n_eq = 0;
+    for (int k = 0; k < count && b->n_eq < BODY_EQ_BANDS; ++k) {
+        if (bands[k].hz > 0.4f * r->rate) continue;
+        const double A = pow(10.0, bands[k].db / 40.0);
+        const double w0 = 2.0 * M_PI * bands[k].hz / r->rate, c = cos(w0);
+        double b0, b1, b2, a0, a1, a2;
+        if (bands[k].shelf == 2) {
+            const double al = sin(w0) / 2.0 * sqrt((A + 1.0 / A) * (1.0 / 0.7 - 1.0) + 2.0);
+            const double sa = 2.0 * sqrt(A) * al;
+            b0 = A * ((A + 1.0) - (A - 1.0) * c + sa);
+            b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * c);
+            b2 = A * ((A + 1.0) - (A - 1.0) * c - sa);
+            a0 = (A + 1.0) + (A - 1.0) * c + sa;
+            a1 = -2.0 * ((A - 1.0) + (A + 1.0) * c);
+            a2 = (A + 1.0) + (A - 1.0) * c - sa;
+        } else if (bands[k].shelf) {
+            const double al = sin(w0) / 2.0 * sqrt((A + 1.0 / A) * (1.0 / 0.7 - 1.0) + 2.0);
+            const double sa = 2.0 * sqrt(A) * al;
+            b0 = A * ((A + 1.0) + (A - 1.0) * c + sa);
+            b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * c);
+            b2 = A * ((A + 1.0) + (A - 1.0) * c - sa);
+            a0 = (A + 1.0) - (A - 1.0) * c + sa;
+            a1 = 2.0 * ((A - 1.0) - (A + 1.0) * c);
+            a2 = (A + 1.0) - (A - 1.0) * c - sa;
+        } else {
+            const double al = sin(w0) / (2.0 * bands[k].q);
+            b0 = 1.0 + al * A; b1 = -2.0 * c; b2 = 1.0 - al * A;
+            a0 = 1.0 + al / A; a1 = -2.0 * c; a2 = 1.0 - al / A;
+        }
+        const int m = b->n_eq++;
+        b->eq_b0[m] = (float)(b0 / a0);
+        b->eq_b1[m] = (float)(b1 / a0);
+        b->eq_b2[m] = (float)(b2 / a0);
+        b->eq_a1[m] = (float)(a1 / a0);
+        b->eq_a2[m] = (float)(a2 / a0);
+    }
+}
+
+/// One sample of body [b]'s voicing EQ.
+static float body_eq(body_bank* b, float x) {
+    for (int m = 0; m < b->n_eq; ++m) {
+        const float y = b->eq_b0[m] * x + b->eq_b1[m] * b->eq_x1[m] + b->eq_b2[m] * b->eq_x2[m]
+                      - b->eq_a1[m] * b->eq_y1[m] - b->eq_a2[m] * b->eq_y2[m];
+        b->eq_x2[m] = b->eq_x1[m]; b->eq_x1[m] = x;
+        b->eq_y2[m] = b->eq_y1[m]; b->eq_y1[m] = y;
+        x = y;
+    }
+    return x;
+}
+
 /// Clears body [b]'s ringing.
 static void clear_body(body_bank* b) {
+    memset(b->eq_x1, 0, sizeof(b->eq_x1));
+    memset(b->eq_x2, 0, sizeof(b->eq_x2));
+    memset(b->eq_y1, 0, sizeof(b->eq_y1));
+    memset(b->eq_y2, 0, sizeof(b->eq_y2));
     memset(b->y1, 0, sizeof(b->y1));
     memset(b->y2, 0, sizeof(b->y2));
     b->x1 = b->x2 = 0.0f;
@@ -2086,7 +2444,7 @@ static void acoustic_chunk(gf_riff* r, int which, const float* ac, float* out, i
     for (int i = 0; i < n; ++i) {
         l1 += (ac[i] - l1) * k;
         l2 += (l1 - l2) * k;
-        const float v = body_highpass(b, dir * l2 + bod * body_tick(b, l2));
+        const float v = body_eq(b, body_highpass(b, dir * l2 + bod * body_tick(b, l2)));
         out[i] += top_limit(v, knee, ceil);
     }
     r->top_lp[which][0] = l1;
@@ -2222,6 +2580,15 @@ static void update_rate(gf_riff* r) {
     tune_body(r, &r->body[0], k_body_folk, (int)(sizeof(k_body_folk) / sizeof(k_body_folk[0])));
     tune_body(r, &r->body[1], k_body_classical,
               (int)(sizeof(k_body_classical) / sizeof(k_body_classical[0])));
+    tune_eq(r, &r->body[0], k_eq_folk, (int)(sizeof(k_eq_folk) / sizeof(k_eq_folk[0])));
+    // The make-up gain rides on the first band's feed-forward taps.
+    if (r->body[0].n_eq > 0) {
+        const float g = (float)pow(10.0, FOLK_EQ_GAIN_DB / 20.0);
+        r->body[0].eq_b0[0] *= g;
+        r->body[0].eq_b1[0] *= g;
+        r->body[0].eq_b2[0] *= g;
+    }
+    r->body[1].n_eq = 0;
     r->res_tone = -1.0f;   // recompute the resonance
 }
 
