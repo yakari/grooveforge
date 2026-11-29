@@ -387,15 +387,20 @@ class GFDescriptorControlGroup {
     if (condition == null) return true;
     final value = rawValueOf(condition.paramId);
     if (value == null) return true; // unknown parameter: never dim
+    final atMost = condition.atMost;
+    if (atMost != null && value > atMost) return false;
     return value >= condition.atLeast;
   }
 }
 
-/// "This group counts only while [paramId] has reached [atLeast]."
+/// "This group counts only while [paramId] lies between [atLeast] and
+/// [atMost]."
 ///
-/// Deliberately the one comparison rather than a general expression: it is
-/// what an N-of-M control needs (voice 3's lane is live once the voice count
-/// reaches 3), and it stays trivially parseable from the `.gfpd`.
+/// Deliberately a range rather than a general expression: it is what an
+/// N-of-M control needs (voice 3's lane is live once the voice count
+/// reaches 3) and what a mode selector needs (Riff's pickups count only on
+/// the electric guitar, its body only on the acoustic ones), and it stays
+/// trivially parseable from the `.gfpd`.
 class GFGroupActiveWhen {
   /// [GFDescriptorParameter.id] whose raw value is tested.
   final String paramId;
@@ -403,7 +408,14 @@ class GFGroupActiveWhen {
   /// The value the parameter must reach for the group to be active.
   final double atLeast;
 
-  const GFGroupActiveWhen({required this.paramId, required this.atLeast});
+  /// The value the parameter must not pass, or null for no upper bound.
+  final double? atMost;
+
+  const GFGroupActiveWhen({
+    required this.paramId,
+    this.atLeast = double.negativeInfinity,
+    this.atMost,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────

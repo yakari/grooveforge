@@ -93,6 +93,8 @@ String ccParamLabel(AppLocalizations l10n, CcParamEntry entry) {
     'Previous Pattern' => l10n.ccParamPrevPattern,
     'Previous Patch' => l10n.ccParamPrevPatch,
     'Pickup type' => l10n.ccParamPickupType,
+    'Guitar' => l10n.ccParamGuitar,
+    'Body' => l10n.ccParamBody,
     'Pickup' => l10n.ccParamPickup,
     'Pick position' => l10n.ccParamPickPosition,
     'Pedal sustain' => l10n.ccParamPedalSustain,

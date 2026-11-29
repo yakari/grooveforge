@@ -93,6 +93,8 @@ void main() {
         18: 'finger_noise',
         19: 'finger_slide',
         20: 'slide_auto',
+        21: 'guitar',
+        22: 'body',
       });
     });
 
@@ -118,6 +120,26 @@ void main() {
             r'[^\n]*\n\s*GF_RIFF_PICKUP_BRIDGE,[^\n]*\n\s*GF_RIFF_PICKUP_NECK_BRIDGE,')),
       );
       expect(options('pickup_type'), ['Single coil', 'Humbucker']);
+    });
+
+    test('guitar options follow the native enum', () {
+      final header = File('native_audio/gf_riff.h').readAsStringSync();
+      final guitar = descriptor.parameters.firstWhere((p) => p.id == 'guitar');
+      expect(guitar.options, ['Electric', 'Folk', 'Classical']);
+      expect(
+        header,
+        matches(RegExp(r'GF_RIFF_GUITAR_ELECTRIC = 0,[^\n]*\n\s*GF_RIFF_GUITAR_FOLK,'
+            r'[^\n]*\n\s*GF_RIFF_GUITAR_CLASSICAL,')),
+      );
+    });
+
+    test('pickups dim on an acoustic guitar, the body on the electric', () {
+      final groups = {for (final g in descriptor.groups) g.label: g};
+      double? on(String id, double guitar) => id == 'guitar' ? guitar : null;
+      expect(groups['Pickups']!.isActive((id) => on(id, 0)), isTrue);
+      expect(groups['Pickups']!.isActive((id) => on(id, 1)), isFalse);
+      expect(groups['Body']!.isActive((id) => on(id, 0)), isFalse);
+      expect(groups['Body']!.isActive((id) => on(id, 2)), isTrue);
     });
 
     test('feedback harmonic options follow the native table', () {

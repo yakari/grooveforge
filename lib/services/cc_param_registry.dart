@@ -244,6 +244,20 @@ class CcParamRegistry {
       defaultMode: CcParamMode.cycle,
       cycleCount: 4,
     ),
+    // Electric, folk or classical: a footswitch flips between them mid-song.
+    CcParamEntry(
+      paramKey: 'guitar',
+      displayName: 'Guitar',
+      gfpaParamId: 21,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 3,
+    ),
+    CcParamEntry(
+      paramKey: 'body',
+      displayName: 'Body',
+      gfpaParamId: 22,
+      defaultMode: CcParamMode.absolute,
+    ),
     CcParamEntry(
       paramKey: 'pickup_type',
       displayName: 'Pickup type',

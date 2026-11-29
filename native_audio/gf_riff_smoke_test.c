@@ -31,6 +31,10 @@
 //      a fretted note ticks, an open string does not.
 //   5. **Release and sustain pedal.**
 //   6. **Pickups** play at about the same loudness.
+//   6b. **Acoustic guitars.** Folk and Classical play at about the electric's
+//      loudness and in tune, nylon is darker than steel, Body brings out the
+//      box's low resonances, and switching guitar on ringing strings never
+//      clicks.
 //   7. **Robustness and cost**: random playing with every control at its
 //      extremes stays finite and bounded; six ringing strings are cheap.
 //
@@ -934,6 +938,122 @@ static void test_pickups(void) {
     report("every pickup plays at about the same level (within 6 dB)", hi - lo < 6.0, d2);
 }
 
+// ── 6b. Acoustic guitars ────────────────────────────────────────────────────
+
+/// An E major chord on guitar [guitar] with Body at [body], [secs] long, at
+/// velocity [vel].
+static float* acoustic_strum(int guitar, float body, int vel, double secs) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.guitar = guitar;
+    p.body = body;
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_set_params(r, &p);
+    static const int open_chord[] = {40, 47, 52, 56, 59, 64};
+    for (int i = 0; i < 6; ++i) gf_riff_note_on(r, open_chord[i], vel);
+    float* out = render(r, (int)(secs * SR));
+    gf_riff_destroy(r);
+    return out;
+}
+
+/// Share of [x]'s energy between [lo] and [hi] Hz, dB: the DFT bins there
+/// against the whole signal (Parseval). [n] = SR / 2, so a bin is 2 Hz.
+static double band_share_db(const float* x, double lo, double hi) {
+    const int n = SR / 2;
+    double band = 0, all = 0;
+    for (int i = 0; i < n; ++i) all += (double)x[i] * x[i];
+    for (double f = lo; f < hi; f += 2.0) {
+        double re = 0, im = 0;
+        const double w = 2.0 * M_PI * f / SR;
+        for (int i = 0; i < n; ++i) { re += x[i] * cos(w * i); im += x[i] * sin(w * i); }
+        band += re * re + im * im;
+    }
+    return 10.0 * log10(2.0 * band / (n * all));
+}
+
+static double hf_db(const float* x, int start, double secs);
+
+/// Level, dB, of [note]'s fundamental on the folk guitar at Body 100 against
+/// Body 0.
+static double body_lift(int note) {
+    double share[2];
+    for (int k = 0; k < 2; ++k) {
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.guitar = GF_RIFF_GUITAR_FOLK;
+        p.body = (float)k;
+        gf_riff* r = gf_riff_create(SR);
+        gf_riff_debug_set_humanize(r, 0);
+        gf_riff_set_params(r, &p);
+        gf_riff_note_on(r, note, 90);
+        float* x = render(r, SR / 2);
+        share[k] = band_share_db(x, note_hz(note) - 4.0, note_hz(note) + 4.0)
+                 + db(rms(x, SR / 2));
+        free(x);
+        gf_riff_destroy(r);
+    }
+    return share[1] - share[0];
+}
+
+static void guitar_cycle(gf_riff* r, int k) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.guitar = (k / 10) % GF_RIFF_GUITAR_COUNT;
+    gf_riff_set_params(r, &p);
+}
+
+static void test_acoustic(void) {
+    printf("\n6b. Acoustic guitars\n");
+    static const char* names[] = {"electric", "folk", "classical"};
+    double level[3], bright[3], peak = 0;
+    for (int g = 0; g < GF_RIFF_GUITAR_COUNT; ++g) {
+        float* x = acoustic_strum(g, 0.6f, 90, 1.0);
+        level[g] = db(rms(x, SR));
+        bright[g] = hf_db(x, 0, 1.0) - level[g];
+        free(x);
+        float* hard = acoustic_strum(g, 1.0f, 127, 1.0);
+        for (int i = 0; i < SR; ++i) peak = fmax(peak, fabs(hard[i]));
+        free(hard);
+    }
+    char d[160];
+    snprintf(d, sizeof d, "%s %.1f  %s %.1f  %s %.1f dB", names[0], level[0], names[1], level[1],
+             names[2], level[2]);
+    const double spread = fmax(fabs(level[1] - level[0]), fabs(level[2] - level[0]));
+    report("folk and classical play at about the electric's level (6 dB)", spread < 6.0, d);
+    snprintf(d, sizeof d, "peak %.2f (%.1f dBFS) at velocity 127, full Body", peak, db(peak));
+    report("a full acoustic chord at maximum velocity stays below full scale", peak < 1.0, d);
+    snprintf(d, sizeof d, "energy above 2 kHz: folk %.1f dB, classical %.1f dB", bright[1], bright[2]);
+    report("nylon is darker than steel", bright[2] < bright[1] - 3.0, d);
+
+    // Body: a G2 (98 Hz) sits on the folk body's air mode, an A2 (110 Hz)
+    // between it and the top's first mode. Turning Body up must lift the
+    // fundamental on the mode far more than the one between modes (the
+    // whole is kept at the same level, so the one between modes drops).
+    const double on_mode = body_lift(43), off_mode = body_lift(45);
+    snprintf(d, sizeof d, "fundamental lifted %.1f dB on the air mode (G2), %.1f dB off it (A2)",
+             on_mode, off_mode);
+    report("Body brings out the box's resonances", on_mode > off_mode + 3.0, d);
+
+    double worst = 0;
+    int worst_note = 0, worst_g = 0;
+    static const int notes[] = {40, 45, 52, 57, 64, 69, 76, 84};
+    for (int g = GF_RIFF_GUITAR_FOLK; g < GF_RIFF_GUITAR_COUNT; ++g) {
+        gf_riff_params p;
+        gf_riff_default_params(&p);
+        p.guitar = g;
+        for (int k = 0; k < 8; ++k) {
+            const double e = fabs(tuning_error(SR, notes[k], &p));
+            if (e > worst) { worst = e; worst_note = notes[k]; worst_g = g; }
+        }
+    }
+    snprintf(d, sizeof d, "worst %.2f cents (MIDI %d, %s)", worst, worst_note, names[worst_g]);
+    report("acoustic guitars play in tune", worst < 2.5, d);
+
+    const double click = click_ratio(guitar_cycle);
+    snprintf(d, sizeof d, "largest step %.2fx the note's own", click);
+    report("switching guitar on a ringing string does not click", click < 2.0, d);
+}
+
 // ── 7. Robustness and cost ──────────────────────────────────────────────────
 
 /// Peak of [secs] seconds of random playing at [rate] from [seed]: random
@@ -969,6 +1089,8 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.finger_noise = (float)(rand() % 2);
             p.finger_slide = (float)(rand() % 100) / 99.0f;
             p.slide_auto = rand() % 2;
+            p.guitar = rand() % GF_RIFF_GUITAR_COUNT;
+            p.body = (float)(rand() % 2);
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -1714,6 +1836,7 @@ int main(void) {
     test_feedback();
     test_release();
     test_pickups();
+    test_acoustic();
     test_robustness();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");

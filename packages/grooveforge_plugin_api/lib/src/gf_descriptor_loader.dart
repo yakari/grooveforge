@@ -325,7 +325,8 @@ class GFDescriptorLoader {
     }).toList(growable: false);
   }
 
-  /// Parse a group's optional `activeWhen: { param: <id>, atLeast: <n> }`.
+  /// Parse a group's optional `activeWhen: { param: <id>, atLeast: <n> }`,
+  /// or `atMost: <n>`, or both.
   ///
   /// Anything malformed yields null, which means "always active" — a
   /// descriptor with a typo renders a live control rather than one
@@ -336,7 +337,8 @@ class GFDescriptorLoader {
     if (paramId.isEmpty) return null;
     return GFGroupActiveWhen(
       paramId: paramId,
-      atLeast: _double(raw, 'atLeast'),
+      atLeast: _double(raw, 'atLeast', fallback: double.negativeInfinity),
+      atMost: (raw['atMost'] as num?)?.toDouble(),
     );
   }
 

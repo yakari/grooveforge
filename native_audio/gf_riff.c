@@ -1,4 +1,4 @@
-// gf_riff.c — Riff: a physically modelled electric guitar. See gf_riff.h.
+// gf_riff.c — Riff: a physically modelled guitar. See gf_riff.h.
 
 #include "gf_riff.h"
 
@@ -324,18 +324,124 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// string before it lets go. Heard by the pickups, not fed into the loop.
 #define SCRAPE_LEVEL 1.0f
 
-/// Strings 0 to WOUND_STRINGS-1 are wound (E, A, D on an electric set). The
-/// pick edge running across the winding ridges gives their scrape a pitch,
+/// Strings 0 to wound-1 are wound (E, A, D on an electric set, up to the G
+/// on a folk guitar's; see k_strings). The pick edge running across the winding ridges gives their scrape a pitch,
 /// higher the faster the pick moves, and makes it last; a plain string's is
 /// a short, broad tick. Both sit in the 1.5-6 kHz band the pickups pass: a
 /// scrape made of the highest frequencies would be lost in the coil's
 /// resonance, which rolls off above a few kHz.
-#define WOUND_STRINGS 3
-
 /// Rattle at full Pick noise: picking a string that is still ringing, the
 /// pick lands on a moving string, which beats against it for the few
 /// milliseconds before it slips off (see rattle_tick).
 #define RATTLE_LEVEL 3.0f
+
+// ── Acoustic guitars ─────────────────────────────────────────────────────────
+// With no pickups, what a listener hears is the wooden body: the strings push
+// on the bridge, the bridge shakes the top, and the top and the air inside
+// the box ring at their own frequencies. Each of those modes is a resonator;
+// the body is their sum, plus the top's broadband radiation (the direct
+// path), all fed by the force the strings put on the bridge.
+
+/// The bridge feels the slope of the string where it is anchored: what the
+/// string's motion looks like this close to the bridge, as a fraction of the
+/// open string's length. As a pickup there would, it hears almost every
+/// harmonic, with the fundamental much weaker than over the neck.
+#define BRIDGE_POS 0.04
+
+/// Level of the bridge force against the electric pickups' output, so the
+/// selector changes the sound, not the loudness. Measured on strummed
+/// chords through the default Body.
+#define BRIDGE_GAIN 3.1f
+
+/// The top can only move so far: past ACOUSTIC_KNEE of full scale its
+/// motion saturates smoothly, never passing full scale. Only the first
+/// millisecond of the hardest notes reaches it (a full chord at velocity
+/// 127, picked against the bridge with Attack full and no Body): a picked
+/// note right at the bridge is a spike the electric's coil rounds off and a
+/// bare bridge does not. In the output's units, before OUT_GAIN.
+#define ACOUSTIC_KNEE 0.7f
+
+/// The body's modes add to the top's plain radiation, so turning Body up
+/// would also turn the guitar up, by 8 dB on chords. Dividing by
+/// 1 + BODY_LOUDNESS x Body keeps the level and changes only the sound.
+#define BODY_LOUDNESS 1.6f
+
+/// Most modes a body has.
+#define BODY_MODES 16
+
+/// One body mode: its frequency, how sharp it is (Q: a long ring when high)
+/// and how far it rises above the top's plain radiation at full Body
+/// (linear: 4.5 is +13 dB).
+typedef struct { float hz, q, rise; } body_mode;
+
+/// A steel-string dreadnought: the air mode (Helmholtz resonance of the box
+/// through its sound hole) just under 100 Hz, the top's first mode near
+/// 200 Hz with the back's beside it, then plate modes thinning out into the
+/// kilohertz, where the wood stops answering. After the admittance curves in
+/// Rossing, "The Science of String Instruments" (2010), ch. 3: the first
+/// modes stand 10-15 dB above the rest of the curve, the upper ones 5-8.
+static const body_mode k_body_folk[] = {
+    {  98.0f, 18.0f, 3.0f}, { 196.0f, 22.0f, 4.5f}, { 232.0f, 24.0f, 2.0f},
+    { 385.0f, 20.0f, 2.5f}, { 470.0f, 22.0f, 2.0f}, { 560.0f, 18.0f, 2.0f},
+    { 720.0f, 16.0f, 1.8f}, { 880.0f, 15.0f, 1.8f}, {1090.0f, 13.0f, 1.6f},
+    {1380.0f, 11.0f, 1.5f}, {1760.0f, 10.0f, 1.4f}, {2250.0f,  9.0f, 1.3f},
+    {2850.0f,  8.0f, 1.2f}, {3600.0f,  7.0f, 1.0f}, {4600.0f,  6.0f, 0.8f},
+};
+
+/// A classical guitar: a lighter, fan-braced top, so the top's modes sit
+/// closer together and lower, and almost nothing answers above 2-3 kHz,
+/// which is much of why nylon sounds soft.
+static const body_mode k_body_classical[] = {
+    {  96.0f, 16.0f, 3.0f}, { 185.0f, 18.0f, 4.5f}, { 240.0f, 20.0f, 2.5f},
+    { 290.0f, 18.0f, 2.0f}, { 410.0f, 18.0f, 2.0f}, { 540.0f, 16.0f, 1.8f},
+    { 680.0f, 14.0f, 1.6f}, { 850.0f, 12.0f, 1.5f}, {1050.0f, 10.0f, 1.3f},
+    {1350.0f,  9.0f, 1.1f}, {1700.0f,  8.0f, 1.0f}, {2200.0f,  7.0f, 0.7f},
+};
+
+/// Below the air mode a guitar hardly radiates: the air pushed out of the
+/// sound hole and the top moving in cancel. A second-order high-pass here.
+#define BODY_LOW_HZ 80.0
+
+/// Where the top stops radiating, Hz, at the tone knob's default: a folk
+/// guitar's top is stiff and bright, a classical's soft.
+#define TOP_HZ_FOLK 6500.0
+#define TOP_HZ_CLASSICAL 1300.0
+
+/// What each guitar's strings are, against an electric's (see
+/// guitar_strings): stiffness (inharmonicity), how long the fundamental and
+/// the highs ring, how bright a pick or finger gets them going, how far
+/// a hard note glides in pitch, and the level Feedback blooms to.
+typedef struct {
+    double inharm, t60, t60_high, bright;
+    float tension;
+    int wound;   ///< Wound strings, from the low E up.
+    /// An acoustic body rings up to 6 dB louder on a harmonic that lands on
+    /// one of its modes than between them, and feedback holds a harmonic:
+    /// half the electric's level keeps the loudest case below full scale.
+    float feedback;
+} string_set;
+
+static const string_set k_strings[GF_RIFF_GUITAR_COUNT] = {
+    // Electric: a light 10-46 set, losing little to a solid body.
+    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f},
+    // Folk: a 12-53 bronze set, wound up to the G, heavier and stiffer. The
+    // body drinks energy a solid body would keep, but the heavier strings
+    // carry more: they ring about as long.
+    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f},
+    // Classical: nylon trebles and nylon-cored basses, much less stiff, low
+    // tension (a hard pluck glides further), and the highs die fast.
+    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f},
+};
+
+/// One body: its modes' resonators, fed by one input.
+typedef struct {
+    int   n;
+    float b0[BODY_MODES], a1[BODY_MODES], a2[BODY_MODES], g[BODY_MODES];
+    float y1[BODY_MODES], y2[BODY_MODES];
+    float x1, x2;
+    float hp_b0, hp_b1, hp_b2, hp_a1, hp_a2;   ///< BODY_LOW_HZ high-pass.
+    float hp_x1, hp_x2, hp_y1, hp_y2;
+} body_bank;
 
 typedef struct {
     float buf[POLS][BUF];  ///< The loops, one per vibration plane.
@@ -392,6 +498,7 @@ typedef struct {
     double open_period;    ///< Samples per period of the open string.
     float d[POLS];         ///< Current delay read, in samples.
     float lp[POLS];        ///< Loss filter state.
+    int   loss_guitar;     ///< Guitar the loss filters were solved for.
     float ap_x[POLS][DISP_SECTIONS], ap_y[POLS][DISP_SECTIONS];  ///< Stiffness.
     float la[POLS], lb[POLS];            ///< Loss filter: y = lb*x - la*y1.
     float c_disp;          ///< Stiffness all-pass coefficient, set per note.
@@ -481,6 +588,16 @@ struct gf_riff {
     float level;
     float fb;              ///< Feedback amount, 0-1.
     float buzz;            ///< Fret buzz, 0-1.
+    /// How much of each guitar is heard: electric, folk, classical. Exactly
+    /// one is 1 except while the selector moves, when they cross-fade.
+    float guitar_w[GF_RIFF_GUITAR_COUNT];
+    float body_k;          ///< Body control, 0-1.
+
+    // Acoustic bodies: folk and classical, and the top's radiation (a
+    // one-pole low-pass on the bridge force, per body).
+    body_bank body[2];
+    float top_lp[2][2];    ///< Two one-pole stages per body.
+    float ac_buf[CHUNK];   ///< Bridge force of every string, this chunk.
 
     // Pickup resonance: RBJ low-pass, coefficients for [res_tone, res_hb].
     float res_b0, res_b1, res_b2, res_a1, res_a2;
@@ -508,6 +625,11 @@ static float finger_rand(gf_riff* r) {
 }
 
 static double note_hz(double note) { return 440.0 * pow(2.0, (note - 69.0) / 12.0); }
+
+/// The strings of the guitar the selector names (see k_strings).
+static const string_set* guitar_strings(const gf_riff* r) {
+    return &k_strings[r->p.guitar];
+}
 
 /// Reads ring [b] [delay] samples back from write index [w], between samples,
 /// by third-order Lagrange interpolation. [delay] must be at least 2.
@@ -732,7 +854,7 @@ static float finger_between(gf_riff* r, float lo, float hi) {
 /// Notes that string [s] is let go: a fretted note on a wound string puts
 /// the hand where moving away will squeak (see SLIDE_CHANCE).
 static void note_slide_source(gf_riff* r, const rstring* s) {
-    if ((int)(s - r->s) >= WOUND_STRINGS || s->fret <= 0 || s->dead) return;
+    if ((int)(s - r->s) >= guitar_strings(r)->wound || s->fret <= 0 || s->dead) return;
     r->sl_wound = 1;
     const double held = r->time - s->started;
     if (held > r->sl_hold) r->sl_hold = held;
@@ -849,7 +971,7 @@ static float slide_source(gf_riff* r, float hz) {
 /// control's, the louder of the two setting the ridge rate, rung through
 /// the winding's band-pass. Scaled so a click train keeps about the level
 /// the gain sets, whatever the band-pass's narrowness.
-static void slide_chunk(gf_riff* r, float* out, int n) {
+static void slide_chunk(gf_riff* r, float* out, float* ac, int n) {
     track_slide_control(r);
     const int quiet = r->sl_wait < 0 && r->sl_left <= 0
                    && r->sl_target == 0.0f && r->sl_speed < 1e-4f;
@@ -862,6 +984,11 @@ static void slide_chunk(gf_riff* r, float* out, int n) {
     const float k = 1.0f - expf(-1.0f / (SLIDE_SMOOTH_SEC * r->rate));
     const float nyq = 0.4f * r->rate;
     const float norm = 0.5f / r->sl_b0;
+    // An acoustic guitar's top hears the squeak at the bridge too, but its
+    // bridge force is scaled up to the pickups' level by BRIDGE_GAIN: the
+    // squeak goes in scaled down by as much.
+    const float we = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC];
+    const float wa = (1.0f - we) / BRIDGE_GAIN;
     for (int i = 0; i < n; ++i) {
         float a_auto, hz_auto, a_ctl, hz_ctl;
         auto_slide_sample(r, &a_auto, &hz_auto);
@@ -872,7 +999,8 @@ static void slide_chunk(gf_riff* r, float* out, int n) {
         const float y = r->sl_b0 * (x - r->sl_x2) - r->sl_a1 * r->sl_y1 - r->sl_a2 * r->sl_y2;
         r->sl_x2 = r->sl_x1; r->sl_x1 = x;
         r->sl_y2 = r->sl_y1; r->sl_y1 = y;
-        out[i] += y * norm;
+        out[i] += y * norm * we;
+        ac[i] += y * norm * wa;
     }
 }
 
@@ -883,7 +1011,7 @@ static void start_scrape(gf_riff* r, rstring* s) {
     const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
     s->scrape_left = 0;
     if (amount <= 0.0f) return;
-    const int wound = (int)(s - r->s) < WOUND_STRINGS;
+    const int wound = (int)(s - r->s) < guitar_strings(r)->wound;
     const float tau = wound ? 0.004f : 0.0015f;   // seconds
     s->scrape_amp = SCRAPE_LEVEL * amount * powf(s->vel, 1.2f)
                   * (0.3f + 0.7f * clampf(r->p.attack, 0.0f, 1.0f))
@@ -927,7 +1055,7 @@ static void build_burst(gf_riff* r, rstring* s, double period, float vel, float 
     const double atk = r->p.attack;
     double fc = 900.0 + 7000.0 * pow(atk, 1.5) * (0.35 + 0.65 * vel);
     fc *= 1.0 - 0.35 * r->pm;   // the palm also dulls the attack
-    fc *= bright;
+    fc *= bright * guitar_strings(r)->bright;   // nylon is darker than steel
     const float k = (float)(1.0 - exp(-2.0 * M_PI * fc / r->rate));
     // The slip's corner is filtered higher (SLIP_BRIGHT), below Nyquist.
     const double fc_slip = fmin(fc * SLIP_BRIGHT, 0.4 * r->rate);
@@ -1014,7 +1142,7 @@ static void design_dispersion(const gf_riff* r, rstring* s, int string, int note
     // such as the wound low E retuned for a note five octaves up, would
     // otherwise get all-passes so strong that a bend pumps energy into the
     // loop.
-    const double b = fmin(k_inharm[string] * pow(2.0, 2.0 * f / 12.0),
+    const double b = fmin(k_inharm[string] * guitar_strings(r)->inharm * pow(2.0, 2.0 * f / 12.0),
                           k_inharm[GF_RIFF_STRINGS - 1] * pow(2.0, 2.0 * GF_RIFF_FRETS / 12.0));
     const double want = 1200.0 * log2(sqrt(1.0 + b * n * n));
     double lo = -0.95, hi = 0.0;   // more negative = more stretch
@@ -1324,11 +1452,14 @@ static void update_loss(gf_riff* r, rstring* s) {
     const float stretch = pedal_stretch(r, s);
     if (s->loss_note == s->tuned && fabsf(s->loss_pm - r->pm) < 1e-3f
         && s->loss_sus == sus && s->loss_rel == s->released
-        && s->loss_dead == s->dead && s->loss_stretch == stretch) return;
+        && s->loss_dead == s->dead && s->loss_stretch == stretch
+        && s->loss_guitar == r->p.guitar) return;
     const double f0 = note_hz(s->tuned);
+    const string_set* set = guitar_strings(r);
     // With the pedal down the string rings longer than held (see
-    // PEDAL_STRETCH): the pedal is the player's sustainer.
-    double t0 = fmin(t60_fundamental(sus, f0) * stretch, MAX_T60);
+    // PEDAL_STRETCH): the pedal is the player's sustainer. An acoustic
+    // body takes energy from the strings to sound, so they ring shorter.
+    double t0 = fmin(t60_fundamental(sus, f0) * set->t60 * stretch, MAX_T60);
     // Palm mute: the hand on the strings cuts the ring to a fixed, short
     // time whatever the sustain, moving there on a log scale as the palm
     // presses harder. Shortening by a ratio was not enough: a heavy
@@ -1339,7 +1470,7 @@ static void update_loss(gf_riff* r, rstring* s) {
     // Muted, the highs still die faster than the fundamental, but not so
     // fast that only a sine is left: a near-sine into a distortion pedal
     // comes out as a square wave, the sound of a 16-bit console.
-    double th = t0 / sqrt(stretch) * (0.12 + 0.33 * r->pm);
+    double th = t0 / sqrt(stretch) * (0.12 + 0.33 * r->pm) * set->t60_high / set->t60;
     if (s->released) {
         t0 = fmin(t0, RELEASE_T60);
         th = fmin(th, RELEASE_T60_HIGH);
@@ -1358,18 +1489,19 @@ static void update_loss(gf_riff* r, rstring* s) {
     s->loss_rel = s->released;
     s->loss_dead = s->dead;
     s->loss_stretch = stretch;
+    s->loss_guitar = r->p.guitar;
 }
 
 /// Pitch ratio from the string's energy: a hard pick stretches the string
 /// and raises its pitch; it settles as the string calms down.
-static double tension_ratio(const rstring* s) {
-    return 1.0 + TENSION_K * s->env;
+static double tension_ratio(const gf_riff* r, const rstring* s) {
+    return 1.0 + TENSION_K * guitar_strings(r)->tension * s->env;
 }
 
 /// Target delay of plane [pol] for the current pitch, bend and vibrato.
 static float target_delay(const gf_riff* r, rstring* s, int pol, double semis) {
     const double cents = r->humanize ? s->intonation + s->drift : 0.0;
-    const double f0 = note_hz(s->tuned + semis + cents / 100.0) * tension_ratio(s);
+    const double f0 = note_hz(s->tuned + semis + cents / 100.0) * tension_ratio(r, s);
     const double hz = plane_hz(r, pol, f0);
     double d = r->rate / hz - filter_delay(r, s, pol, hz);
     if (pol == 0) s->period_eff = r->rate / hz;
@@ -1419,6 +1551,13 @@ static void chase_controls(gf_riff* r) {
     r->level += (lv - r->level) * k;
     r->fb += (clampf(r->p.feedback, 0.0f, 1.0f) - r->fb) * k;
     r->buzz += (clampf(r->p.fret_buzz, 0.0f, 1.0f) - r->buzz) * k;
+    for (int g = 0; g < GF_RIFF_GUITAR_COUNT; ++g) {
+        const float want = g == r->p.guitar ? 1.0f : 0.0f;
+        float w = r->guitar_w[g] + (want - r->guitar_w[g]) * k;
+        if (fabsf(want - w) < 1e-4f) w = want;
+        r->guitar_w[g] = w;
+    }
+    r->body_k += (clampf(r->p.body, 0.0f, 1.0f) - r->body_k) * k;
 }
 
 // ── Per-sample processing ───────────────────────────────────────────────────
@@ -1492,7 +1631,17 @@ static float pickup_tick(const gf_riff* r, const rstring* s) {
     return out;
 }
 
-/// Renders one string over a chunk, adding into [out].
+/// What the bridge of an acoustic guitar feels of string [s] after the
+/// sample at [w-1] was written: the string's slope where it is anchored
+/// (BRIDGE_POS), the force that drives the body.
+static float bridge_tick(const rstring* s) {
+    const float h = s->hist[(s->w - 1) & MASK];
+    float d = (float)(BRIDGE_POS * s->open_period);
+    const float cap = 0.95f * s->d[0];
+    if (d > cap) d = cap;
+    return h - read_linear(s->hist, s->w - 1, d);
+}
+
 /// Moves the string's slow pitch drift one chunk: a new random target every
 /// quarter to half second, approached over ~0.3 s.
 static void chase_drift(gf_riff* r, rstring* s, int n) {
@@ -1567,7 +1716,7 @@ static void tune_feedback(gf_riff* r, rstring* s) {
 /// less and less under the palm), and only up to a level set by Feedback,
 /// so the harmonic blooms, then holds instead of running away.
 static float feedback_drive(gf_riff* r, rstring* s, int n) {
-    const float target = FB_LEVEL * r->fb * (1.0f - r->pm);
+    const float target = FB_LEVEL * guitar_strings(r)->feedback * r->fb * (1.0f - r->pm);
     if (s->released || s->dead || !(s->held || s->sustained) || target <= 1e-6f) {
         s->fb_int = 0.0f;
         return 0.0f;
@@ -1612,7 +1761,9 @@ static void tune_ping(const gf_riff* r, rstring* s) {
     s->pk_a2 = (float)((1.0 - al) / a0);
 }
 
-static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis) {
+/// Renders one string over a chunk: what the pickups hear into [out], what
+/// the bridge feels into [ac]. Each is skipped while its guitar is silent.
+static void string_chunk(gf_riff* r, rstring* s, float* out, float* ac, int n, double semis) {
     update_loss(r, s);
     s->buzz_gap = buzz_gap(r, s);
     chase_drift(r, s, n);
@@ -1623,6 +1774,8 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
     }
     const float k_env = 1.0f - expf(-1.0f / (0.02f * r->rate));
     const int fb_on = r->fb > 1e-4f && s->tuned >= 0;
+    const int electric = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC] > 1e-4f;
+    const int acoustic = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC] < 1.0f - 1e-4f;
     float drive = 0.0f;
     if (fb_on) {
         tune_feedback(r, s);
@@ -1658,7 +1811,8 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
                       + lift_tick(r, s);
         s->w = (s->w + 1) & MASK;
         s->env += (h * h - s->env) * k_env;
-        out[i] += pickup_tick(r, s);
+        if (electric) out[i] += pickup_tick(r, s);
+        if (acoustic) ac[i] += bridge_tick(s);
     }
     if (s->env > s->peak_env) s->peak_env = s->env;
     // A string that has died away, with no pick pending, stops computing.
@@ -1668,14 +1822,116 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, int n, double semis
     }
 }
 
-/// Pickup resonance and DC blocker over a chunk, then the output level.
-static void output_chunk(gf_riff* r, float* out, int n) {
+/// Tunes body [b]'s resonators on [modes]: RBJ band-passes, 0 dB at their
+/// centres, each scaled by its mode's gain. Modes past 40% of the rate are
+/// left out.
+static void tune_body(const gf_riff* r, body_bank* b, const body_mode* modes, int count) {
+    b->n = 0;
+    for (int k = 0; k < count && b->n < BODY_MODES; ++k) {
+        if (modes[k].hz > 0.4f * r->rate) break;
+        const double w0 = 2.0 * M_PI * modes[k].hz / r->rate;
+        const double al = sin(w0) / (2.0 * modes[k].q), a0 = 1.0 + al;
+        const int m = b->n++;
+        b->b0[m] = (float)(al / a0);
+        b->a1[m] = (float)(-2.0 * cos(w0) / a0);
+        b->a2[m] = (float)((1.0 - al) / a0);
+        b->g[m] = modes[k].rise;
+    }
+    // RBJ high-pass, Q 0.707.
+    const double w0 = 2.0 * M_PI * BODY_LOW_HZ / r->rate;
+    const double al = sin(w0) / (2.0 * 0.7071), cw = cos(w0), a0 = 1.0 + al;
+    b->hp_b0 = (float)((1.0 + cw) * 0.5 / a0);
+    b->hp_b1 = (float)(-(1.0 + cw) / a0);
+    b->hp_b2 = b->hp_b0;
+    b->hp_a1 = (float)(-2.0 * cw / a0);
+    b->hp_a2 = (float)((1.0 - al) / a0);
+}
+
+/// Clears body [b]'s ringing.
+static void clear_body(body_bank* b) {
+    memset(b->y1, 0, sizeof(b->y1));
+    memset(b->y2, 0, sizeof(b->y2));
+    b->x1 = b->x2 = 0.0f;
+    b->hp_x1 = b->hp_x2 = b->hp_y1 = b->hp_y2 = 0.0f;
+}
+
+/// One sample of body [b]'s high-pass (BODY_LOW_HZ).
+static float body_highpass(body_bank* b, float x) {
+    const float y = b->hp_b0 * x + b->hp_b1 * b->hp_x1 + b->hp_b2 * b->hp_x2
+                  - b->hp_a1 * b->hp_y1 - b->hp_a2 * b->hp_y2;
+    b->hp_x2 = b->hp_x1; b->hp_x1 = x;
+    b->hp_y2 = b->hp_y1; b->hp_y1 = y;
+    return y;
+}
+
+/// One sample of body [b] answering bridge force [x]: the sum of its modes.
+static float body_tick(body_bank* b, float x) {
+    float sum = 0.0f;
+    for (int m = 0; m < b->n; ++m) {
+        const float y = b->b0[m] * (x - b->x2) - b->a1[m] * b->y1[m] - b->a2[m] * b->y2[m];
+        b->y2[m] = b->y1[m];
+        b->y1[m] = y;
+        sum += b->g[m] * y;
+    }
+    b->x2 = b->x1;
+    b->x1 = x;
+    return sum;
+}
+
+/// Bends [x] smoothly past [knee] so it never passes [ceil]: linear below
+/// the knee, a hyperbolic tangent above it.
+static float top_limit(float x, float knee, float ceil) {
+    const float a = fabsf(x);
+    if (a <= knee) return x;
+    const float room = ceil - knee;
+    const float y = knee + room * tanhf((a - knee) / room);
+    return x < 0.0f ? -y : y;
+}
+
+/// Adds acoustic body [which] (0 folk, 1 classical) to [out] at weight [w]:
+/// the bridge force [ac], dulled where the top stops radiating (set by the
+/// tone knob), radiated plainly by the top and, by Body, through the
+/// body's modes.
+static void acoustic_chunk(gf_riff* r, int which, const float* ac, float* out, int n, float w) {
+    const double top = which == 0 ? TOP_HZ_FOLK : TOP_HZ_CLASSICAL;
+    const double fc = fmin(top * pow(2.0, (r->tone - 0.7) * 1.6), 0.45 * r->rate);
+    const float k = (float)(1.0 - exp(-2.0 * M_PI * fc / r->rate));
+    const float dir = BRIDGE_GAIN * w / (1.0f + BODY_LOUDNESS * r->body_k);
+    const float bod = r->body_k * dir;
+    body_bank* b = &r->body[which];
+    // Two stages: the top rolls off at 12 dB an octave, which also rounds
+    // off the pick's slip into a knock the way the electric's coil does.
+    // One stage let it through as a click sharp enough to clip.
+    float l1 = r->top_lp[which][0], l2 = r->top_lp[which][1];
+    const float ceil = w / OUT_GAIN, knee = ACOUSTIC_KNEE * ceil;
+    for (int i = 0; i < n; ++i) {
+        l1 += (ac[i] - l1) * k;
+        l2 += (l1 - l2) * k;
+        const float v = body_highpass(b, dir * l2 + bod * body_tick(b, l2));
+        out[i] += top_limit(v, knee, ceil);
+    }
+    r->top_lp[which][0] = l1;
+    r->top_lp[which][1] = l2;
+}
+
+/// Pickup resonance over a chunk, mixed with the acoustic bodies, then the
+/// DC blocker and the output level. [ac] is the strings' bridge force.
+static void output_chunk(gf_riff* r, float* out, const float* ac, int n) {
+    const float we = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC];
     for (int i = 0; i < n; ++i) {
         const float x = out[i];
         const float y = r->res_b0 * x + r->res_b1 * r->res_x1 + r->res_b2 * r->res_x2
                       - r->res_a1 * r->res_y1 - r->res_a2 * r->res_y2;
         r->res_x2 = r->res_x1; r->res_x1 = x;
         r->res_y2 = r->res_y1; r->res_y1 = y;
+        out[i] = y * we;
+    }
+    for (int g = 0; g < 2; ++g) {
+        const float w = r->guitar_w[GF_RIFF_GUITAR_FOLK + g];
+        if (w > 0.0f) acoustic_chunk(r, g, ac, out, n, w);
+    }
+    for (int i = 0; i < n; ++i) {
+        const float y = out[i];
         const float dc = y - r->dc_x1 + r->dc_g * r->dc_y1;
         r->dc_x1 = y;
         r->dc_y1 = dc;
@@ -1695,11 +1951,12 @@ static void process_chunk(gf_riff* r, float* out, int n) {
     const double semis = r->bend_s * clampf(r->p.bend_range, 0.0f, 12.0f)
                        + 0.4 * r->vib_depth * sin(r->vib_phase);
     memset(out, 0, sizeof(float) * (size_t)n);
+    memset(r->ac_buf, 0, sizeof(float) * (size_t)n);
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
-        if (r->s[i].active) string_chunk(r, &r->s[i], out, n, semis);
+        if (r->s[i].active) string_chunk(r, &r->s[i], out, r->ac_buf, n, semis);
     }
-    slide_chunk(r, out, n);
-    output_chunk(r, out, n);
+    slide_chunk(r, out, r->ac_buf, n);
+    output_chunk(r, out, r->ac_buf, n);
 }
 
 void gf_riff_process(gf_riff* r, float* out, int n) {
@@ -1744,12 +2001,15 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->finger_noise = 0.3f;
     out->finger_slide = 0.0f;
     out->slide_auto = 1;
+    out->guitar = GF_RIFF_GUITAR_ELECTRIC;
+    out->body = 0.6f;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
     if (!r || !p) return;
     r->p = *p;
     if (r->p.pickup < 0 || r->p.pickup >= GF_RIFF_PICKUP_COUNT) r->p.pickup = GF_RIFF_PICKUP_BRIDGE;
+    if (r->p.guitar < 0 || r->p.guitar >= GF_RIFF_GUITAR_COUNT) r->p.guitar = GF_RIFF_GUITAR_ELECTRIC;
     r->p.sustain = clampf(r->p.sustain, 0.0f, 1.0f);
     r->p.attack = clampf(r->p.attack, 0.0f, 1.0f);
     r->p.ghost_velocity = r->p.ghost_velocity < 0 ? 0
@@ -1774,6 +2034,9 @@ static void update_rate(gf_riff* r) {
     }
     r->dc_g = 1.0f - (float)(2.0 * M_PI * 20.0 / r->rate);
     tune_slide_body(r);
+    tune_body(r, &r->body[0], k_body_folk, (int)(sizeof(k_body_folk) / sizeof(k_body_folk[0])));
+    tune_body(r, &r->body[1], k_body_classical,
+              (int)(sizeof(k_body_classical) / sizeof(k_body_classical[0])));
     r->res_tone = -1.0f;   // recompute the resonance
 }
 
@@ -1830,6 +2093,10 @@ void gf_riff_reset(gf_riff* r) {
     r->sl_ring_w = 0;
     r->sl_target = r->sl_speed = 0.0f;
     r->res_x1 = r->res_x2 = r->res_y1 = r->res_y2 = 0.0f;
+    for (int g = 0; g < 2; ++g) {
+        clear_body(&r->body[g]);
+        r->top_lp[g][0] = r->top_lp[g][1] = 0.0f;
+    }
     r->dc_x1 = r->dc_y1 = 0.0f;
 }
 
@@ -1842,6 +2109,8 @@ static void snap_controls(gf_riff* r) {
     r->level = powf(10.0f, clampf(r->p.level_db, -60.0f, 12.0f) / 20.0f);
     r->fb = clampf(r->p.feedback, 0.0f, 1.0f);
     r->buzz = clampf(r->p.fret_buzz, 0.0f, 1.0f);
+    for (int g = 0; g < GF_RIFF_GUITAR_COUNT; ++g) r->guitar_w[g] = g == r->p.guitar ? 1.0f : 0.0f;
+    r->body_k = clampf(r->p.body, 0.0f, 1.0f);
     const gf_riff_pickup pk = (gf_riff_pickup)r->p.pickup;
     for (int i = 0; i < 3; ++i) r->pick_w[i] = 0.0f;
     if (pk == GF_RIFF_PICKUP_NECK) r->pick_w[0] = 1.0f;

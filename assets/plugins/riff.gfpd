@@ -4,8 +4,8 @@ name: "Riff"
 version: "1.0.0"
 type: instrument
 
-# Riff: an electric guitar simulated string by string (native_audio/gf_riff.h)
-# rather than played from recordings. It is an instrument played from MIDI —
+# Riff: a guitar simulated string by string (native_audio/gf_riff.h) rather
+# than played from recordings: an electric, or a folk or classical acoustic. It is an instrument played from MIDI —
 # a keyboard, MIDI FX or the looper — and is usually cabled into the Amp.
 #
 # The guitar is native only (gfpa_riff.cpp behind the GFPA DSP handle): the
@@ -48,6 +48,30 @@ parameters:
     default: 70.0
     unit: "%"
 
+  # ── Guitar ──
+  # Which guitar: an electric heard through its pickups, or an acoustic heard
+  # through its wooden body, with steel (Folk) or nylon (Classical) strings.
+  # Order matches gf_riff_guitar in native_audio/gf_riff.h.
+  - id: guitar
+    paramId: 21
+    name: "Guitar"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["Electric", "Folk", "Classical"]
+
+  # Acoustic guitars: how much of the body is heard, from the bridge alone
+  # (an under-saddle pickup) to a full, booming body (a microphone close to
+  # it).
+  - id: body
+    paramId: 22
+    name: "Body"
+    min: 0.0
+    max: 100.0
+    default: 60.0
+    unit: "%"
+
   # ── Pickups ──
   # Order matches gf_riff_pickup in native_audio/gf_riff.h.
   - id: pickup
@@ -68,7 +92,8 @@ parameters:
     type: selector
     options: ["Single coil", "Humbucker"]
 
-  # The guitar's own tone knob: dark to bright.
+  # The guitar's own tone knob: dark to bright. On an acoustic guitar, how
+  # bright its top sounds.
   - id: tone
     paramId: 5
     name: "Tone"
@@ -285,7 +310,20 @@ ui:
           label: "Bend"
           size: small
 
+    - label: "Guitar"
+      controls:
+        - type: selector
+          param: guitar
+          label: "Guitar"
+        - type: knob
+          param: tone
+          label: "Tone"
+          size: small
+
+    # Pickups count only on the electric guitar, the body only on the
+    # acoustic ones: the other dims.
     - label: "Pickups"
+      activeWhen: { param: guitar, atMost: 0 }
       controls:
         - type: selector
           param: pickup
@@ -293,9 +331,13 @@ ui:
         - type: selector
           param: pickup_type
           label: "Type"
+
+    - label: "Body"
+      activeWhen: { param: guitar, atLeast: 1 }
+      controls:
         - type: knob
-          param: tone
-          label: "Tone"
+          param: body
+          label: "Body"
           size: small
 
     - label: "Feedback"

@@ -1,9 +1,10 @@
-// gf_riff.h — Riff: a physically modelled electric guitar.
+// gf_riff.h — Riff: a physically modelled guitar.
 //
-// Instead of playing back recordings, Riff simulates the six strings of an
-// electric guitar. Each string is a loop: a delay line as long as one period
-// of the note, through filters that take away a little energy on every trip,
-// the way a real string loses energy to the air and the bridge. A short burst
+// Instead of playing back recordings, Riff simulates the six strings of a
+// guitar, electric or acoustic. Each string is a loop: a delay line as long
+// as one period of the note, through filters that take away a little energy
+// on every trip, the way a real string loses energy to the air and the
+// bridge. A short burst
 // of noise — the "pick" — is injected into the loop, and the loop rings at
 // the note's pitch and dies away like a string. This is the extended
 // Karplus-Strong / digital waveguide family (Karplus and Strong 1983; Jaffe
@@ -40,6 +41,16 @@
 //     side by side. The coil and the cable then make a resonant low-pass
 //     around 2-5 kHz, which gives each pickup its voice (Paiva, Pakarinen and
 //     Välimäki, "Acoustics and Modeling of Pickups", JAES 2012).
+//   - **Acoustic guitars.** With the Guitar selector on Folk or Classical
+//     there are no pickups: the strings drive the bridge, and the bridge
+//     drives the wooden body, whose own resonances (the air in the box
+//     around 100 Hz, the top around 200 Hz, then a thicket of plate modes)
+//     give an acoustic guitar its voice. The body is a bank of resonators,
+//     one per mode, after the modal body models of Karjalainen and Smith
+//     ("Body Modeling Techniques for String Instrument Synthesis", ICMC
+//     1996). The strings change too: a folk guitar's are heavier and lose
+//     more to the body than an electric's; nylon strings are far less stiff,
+//     darker, and die sooner.
 //
 // Playing it like a guitar. A note is given to one of the six strings, in
 // standard tuning, that can play it (the low string also takes everything
@@ -90,6 +101,14 @@ typedef enum {
     GF_RIFF_PICKUP_COUNT
 } gf_riff_pickup;
 
+/// Which guitar Riff is, in the order the panel lists them.
+typedef enum {
+    GF_RIFF_GUITAR_ELECTRIC = 0, ///< Steel strings over magnetic pickups.
+    GF_RIFF_GUITAR_FOLK,         ///< Steel strings on a wooden body (a dreadnought).
+    GF_RIFF_GUITAR_CLASSICAL,    ///< Nylon strings on a wooden body.
+    GF_RIFF_GUITAR_COUNT
+} gf_riff_guitar;
+
 /// What the player sets. Everything acts on strings that are already ringing.
 typedef struct {
     float palm_mute;   ///< 0 = strings ring freely, 1 = fully muted by the palm.
@@ -131,6 +150,13 @@ typedef struct {
     int   slide_auto;   ///< 1 = the hand squeaks now and then on its own, once
                         ///< every key is let go after a fretted note on a
                         ///< wound string.
+    int   guitar;       ///< gf_riff_guitar. On an acoustic guitar the pickups
+                        ///< and their type do nothing; the tone knob sets how
+                        ///< bright the body sounds.
+    float body;         ///< 0-1, acoustic guitars only: how much of the wooden
+                        ///< body is heard. 0 = the bridge alone, thin and
+                        ///< bright like an under-saddle pickup; 1 = a full,
+                        ///< booming body, as from a microphone close to it.
 } gf_riff_params;
 
 typedef struct gf_riff gf_riff;
