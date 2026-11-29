@@ -607,6 +607,15 @@ typedef struct {
     float eq_y1[BODY_EQ_BANDS], eq_y2[BODY_EQ_BANDS];
 } body_bank;
 
+/// One recorded note playing on a string (HD mode, see hd_start).
+typedef struct {
+    const gf_riff_note* smp;   ///< The recording; NULL when silent.
+    double pos;                ///< Read position, in recorded samples.
+    float  ratio;              ///< Read step per output sample, this chunk's end.
+    float  gain;               ///< Current amplitude.
+    float  lp;                 ///< Palm mute low-pass state.
+} hd_voice;
+
 typedef struct {
     float buf[POLS][BUF];  ///< The loops, one per vibration plane.
     float hist[BUF];       ///< The string's motion, for the pickups.
@@ -614,6 +623,9 @@ typedef struct {
     /// Delay, samples, of the second plane's tilt (0 = none): that plane
     /// gets the burst minus itself this much later.
     int   tilt_lag;
+    /// HD mode: the recorded note this string sounds, and the one a new
+    /// pick is fading out (HD_SWAP_SEC).
+    hd_voice hd, hd_old;
     int   w;               ///< Write index, shared by every ring.
     int   exc_len, exc_pos;
 
@@ -774,6 +786,7 @@ struct gf_riff {
     float guitar_w[GF_RIFF_GUITAR_COUNT];
     float body_k;          ///< Body control, 0-1.
     float strings_w;       ///< 1 = the strings heard, 0 = only their noises.
+    float hd_w;            ///< 1 = HD mode's recorded notes heard.
 
     // Acoustic bodies: folk and classical, and the top's radiation (a
     // one-pole low-pass on the bridge force, per body).
@@ -812,6 +825,86 @@ static double note_hz(double note) { return 440.0 * pow(2.0, (note - 69.0) / 12.
 
 /// Whether the recorded noises replace the synthesized ones now.
 static int samples_on(const gf_riff* r) { return r->p.noise_samples && r->bank != NULL; }
+
+// ── HD mode: the soundfont's recorded notes as the strings ──────────────────
+//
+// With HD on, the folk guitar's strings are the soundfont's recordings
+// (gf_riff_note): each string plays the note it was assigned, picked from
+// the velocity layer the soundfont would use, at the gain FluidSynth would
+// give it, so it sounds as the soundfont does from a keyboard. Riff keeps
+// what a keyboard cannot do: the note follows the string's pitch the whole
+// time it rings (bends, vibrato, hammer-ons and pull-offs glide the
+// recording instead of starting a new one), one note per string (a new pick
+// fades the old one out), and the string's damping (a lifted finger, palm
+// mute, dead notes). The modelled strings carry on underneath, silent, for
+// the noises they make.
+
+/// Whether HD mode plays: switched on, folk guitar, and recordings loaded.
+static int hd_on(const gf_riff* r) {
+    return r->p.hd && r->p.guitar == GF_RIFF_GUITAR_FOLK && r->bank != NULL && r->bank->n_notes > 0;
+}
+
+/// Gain of the recordings, set so a strum in HD mode plays at about the
+/// modelled folk guitar's level.
+#define HD_GAIN 0.35f
+
+/// How fast a re-picked string's old note fades under the new one.
+#define HD_SWAP_SEC 0.005
+
+/// Decay the soundfont adds to its recordings while a key is held: its
+/// volume envelope falls 100 dB in 25 s (a decay of 5573 timecents). At the
+/// Sustain control's default; Sustain stretches or shortens it.
+#define HD_DECAY_DB 4.0
+
+/// Below this amplitude a recorded note stops.
+#define HD_SILENT 1e-4f
+
+/// Where palm mute leaves the recordings' highs: from open (no filter) to
+/// HD_PALM_HZ fully pressed, on a log scale.
+#define HD_OPEN_HZ 16000.0
+#define HD_PALM_HZ 900.0
+
+/// The recording for [note] in the layer [velocity] (1-127) falls in, or
+/// the nearest key recorded in that layer when [note] itself is not.
+static const gf_riff_note* hd_note(const gf_riff_noise_bank* b, int note, int velocity) {
+    int want = GF_RIFF_LAYERS - 1;
+    for (int l = 0; l < GF_RIFF_LAYERS; ++l) {
+        if (velocity <= b->layer_top[l]) { want = l; break; }
+    }
+    // The layer asked for first, then the nearest ones (a soundfont may
+    // lack some); in a layer, search outwards from the key: the closest
+    // recording shifts the least.
+    for (int dl = 0; dl < GF_RIFF_LAYERS; ++dl) {
+        for (int sl = -1; sl <= 1; sl += 2) {
+            const int layer = want + sl * dl;
+            if (layer < 0 || layer >= GF_RIFF_LAYERS || (dl == 0 && sl > 0)) continue;
+            for (int d = 0; d < 128; ++d) {
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    const int k = note + sgn * d;
+                    if (k >= 0 && k < 128 && b->notes[layer][k].data) return &b->notes[layer][k];
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+/// Starts string [s]'s recorded note for a pick at [vel] (0-1): the one
+/// already sounding moves to the fading slot.
+static void hd_start(gf_riff* r, rstring* s, float vel) {
+    if (!hd_on(r)) return;
+    const int velocity = (int)lrintf(clampf(vel, 0.0f, 1.0f) * 127.0f);
+    const gf_riff_note* smp = hd_note(r->bank, s->note, velocity < 1 ? 1 : velocity);
+    if (!smp) return;
+    if (s->hd.smp) s->hd_old = s->hd;
+    s->hd.smp = smp;
+    s->hd.pos = 0.0;
+    s->hd.ratio = 0.0f;   // set on the first chunk
+    s->hd.lp = 0.0f;
+    // FluidSynth's default velocity curve: 40 dB over the key's travel.
+    s->hd.gain = HD_GAIN * vel * vel;
+}
+
 
 /// One of the [n] recordings in [set], chosen by [u] in [-1, 1).
 static const gf_riff_sample* sample_of(const gf_riff_sample* set, int n, float u) {
@@ -1583,6 +1676,7 @@ static void start_note(gf_riff* r, rstring* s, int note, int fret, int velocity,
         for (int p = 0; p < POLS; ++p) s->d[p] = (float)(r->rate / plane_hz(r, p, note_hz(note)));
     }
     build_burst(r, s, period, s->vel, 1.0f, pick_slip(r));
+    hd_start(r, s, s->vel);
 }
 
 /// Ends a damping: folds the loop gain back into the rings, so the string
@@ -2021,10 +2115,13 @@ static void chase_controls(gf_riff* r) {
         r->guitar_w[g] = w;
     }
     r->body_k += (clampf(r->p.body, 0.0f, 1.0f) - r->body_k) * k;
-    const float strings = r->p.noises_only ? 0.0f : 1.0f;
+    const float strings = (r->p.noises_only || hd_on(r)) ? 0.0f : 1.0f;
     r->strings_w += (strings - r->strings_w) * k;
     // Snaps from -60 dB: Noises only must leave no trace of the strings.
     if (fabsf(strings - r->strings_w) < 1e-3f) r->strings_w = strings;
+    const float hd = hd_on(r) ? 1.0f : 0.0f;
+    r->hd_w += (hd - r->hd_w) * k;
+    if (fabsf(hd - r->hd_w) < 1e-3f) r->hd_w = hd;
 }
 
 // ── Per-sample processing ───────────────────────────────────────────────────
@@ -2478,6 +2575,81 @@ static void output_chunk(gf_riff* r, float* out, const float* ac, int n) {
     }
 }
 
+/// One sample of [smp] at [pos], 4-point Hermite interpolation; 0 past its
+/// end.
+static float hd_read(const gf_riff_note* smp, double pos) {
+    const int i = (int)pos;
+    if (i < 1 || i + 2 >= smp->len) {
+        return (i >= 0 && i < smp->len) ? smp->data[i] * (1.0f / 32768.0f) : 0.0f;
+    }
+    const float t = (float)(pos - i);
+    const float y0 = smp->data[i - 1], y1 = smp->data[i], y2 = smp->data[i + 1], y3 = smp->data[i + 2];
+    const float c1 = 0.5f * (y2 - y0);
+    const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+    const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+    return (((c3 * t + c2) * t + c1) * t + y1) * (1.0f / 32768.0f);
+}
+
+/// Per-sample gain step of string [s]'s note now: the soundfont's own
+/// decay stretched by Sustain, or the damping of a lifted finger, a dead
+/// note or palm mute (the modelled string's times, see update_loss).
+static float hd_decay_step(const gf_riff* r, const rstring* s) {
+    double t60 = 60.0 / HD_DECAY_DB * pow(10.0, (double)r->p.sustain - LOSS_SUSTAIN_REF);
+    t60 *= pedal_stretch(r, s);
+    t60 = log_blend(t60, PALM_T60, pow(r->pm, 0.7));
+    if (s->released) t60 = fmin(t60, RELEASE_T60);
+    if (s->dead) t60 = fmin(t60, DEAD_T60);
+    return (float)pow(10.0, -3.0 / (t60 * r->rate));
+}
+
+/// Renders voice [v] for [n] samples into [out] at weight [w], its read
+/// step moving from where it was to [ratio], its gain multiplied by [step]
+/// each sample, through the one-pole low-pass of coefficient [k_lp] (1 =
+/// open).
+static void hd_voice_chunk(hd_voice* v, float* out, int n, float w, float ratio, float step,
+                           float k_lp) {
+    const gf_riff_note* smp = v->smp;
+    const float r0 = v->ratio > 0.0f ? v->ratio : ratio;
+    const float dr = (ratio - r0) / (float)n;
+    const int looped = smp->loop_end > smp->loop_start;
+    for (int i = 0; i < n; ++i) {
+        const float x = hd_read(smp, v->pos);
+        v->lp += (x - v->lp) * k_lp;
+        out[i] += v->lp * v->gain * w;
+        v->gain *= step;
+        v->pos += r0 + dr * (float)(i + 1);
+        // The soundfont loops the tail of each recording to sustain it.
+        if (looped && v->pos >= smp->loop_end) v->pos -= smp->loop_end - smp->loop_start;
+        else if (!looped && v->pos >= smp->len) { v->gain = 0.0f; break; }
+    }
+    v->ratio = ratio;
+    if (v->gain < HD_SILENT) v->smp = NULL;
+}
+
+/// Plays every string's recorded note for one chunk into r->smp_buf (after
+/// the body: a recording already is a whole guitar).
+static void hd_chunk(gf_riff* r, int n, double semis) {
+    if (r->hd_w <= 0.0f && !r->p.hd) return;
+    const double fc = exp(log(HD_OPEN_HZ) + (log(HD_PALM_HZ) - log(HD_OPEN_HZ)) * pow(r->pm, 0.7));
+    const float k_lp = r->pm < 1e-3f ? 1.0f
+                     : (float)(1.0 - exp(-2.0 * M_PI * fmin(fc, 0.45 * r->rate) / r->rate));
+    const float swap = (float)pow(10.0, -3.0 / (HD_SWAP_SEC * r->rate));
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
+        rstring* s = &r->s[i];
+        if (s->hd_old.smp) {
+            hd_voice_chunk(&s->hd_old, r->smp_buf, n, r->hd_w, s->hd_old.ratio, swap, k_lp);
+        }
+        if (!s->hd.smp) continue;
+        // The string's pitch, as the modelled loop tunes it (target_delay),
+        // without the pitch glide of a hard pick: the recording has its own.
+        const double cents = r->humanize ? s->intonation + s->drift : 0.0;
+        const double pitch = s->tuned + semis + cents / 100.0;
+        const float ratio = (float)(pow(2.0, (pitch - s->hd.smp->pitch) / 12.0)
+                                    * s->hd.smp->rate / r->rate);
+        hd_voice_chunk(&s->hd, r->smp_buf, n, r->hd_w, ratio, hd_decay_step(r, s), k_lp);
+    }
+}
+
 static void process_chunk(gf_riff* r, float* out, int n) {
     chase_controls(r);
     update_resonance(r);
@@ -2497,6 +2669,7 @@ static void process_chunk(gf_riff* r, float* out, int n) {
     }
     slide_chunk(r, out, r->ac_buf, n);
     smp_chunk(r, n);
+    hd_chunk(r, n, semis);
     output_chunk(r, out, r->ac_buf, n);
 }
 
@@ -2546,6 +2719,7 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->body = 0.6f;
     out->noises_only = 0;
     out->noise_samples = 0;
+    out->hd = 0;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -2602,6 +2776,8 @@ void gf_riff_reset(gf_riff* r) {
         memset(s->ap_x, 0, sizeof(s->ap_x));
         memset(s->ap_y, 0, sizeof(s->ap_y));
         s->exc_len = s->exc_pos = 0;
+        memset(&s->hd, 0, sizeof(hd_voice));
+        memset(&s->hd_old, 0, sizeof(hd_voice));
         s->note = -1;
         s->tuned = -1;
         s->held = s->sustained = s->released = s->active = 0;
@@ -2668,7 +2844,8 @@ static void snap_controls(gf_riff* r) {
     r->buzz = clampf(r->p.fret_buzz, 0.0f, 1.0f);
     for (int g = 0; g < GF_RIFF_GUITAR_COUNT; ++g) r->guitar_w[g] = g == r->p.guitar ? 1.0f : 0.0f;
     r->body_k = clampf(r->p.body, 0.0f, 1.0f);
-    r->strings_w = r->p.noises_only ? 0.0f : 1.0f;
+    r->strings_w = (r->p.noises_only || hd_on(r)) ? 0.0f : 1.0f;
+    r->hd_w = hd_on(r) ? 1.0f : 0.0f;
     const gf_riff_pickup pk = (gf_riff_pickup)r->p.pickup;
     for (int i = 0; i < 3; ++i) r->pick_w[i] = 0.0f;
     if (pk == GF_RIFF_PICKUP_NECK) r->pick_w[0] = 1.0f;
@@ -2731,7 +2908,18 @@ void gf_riff_set_noise_bank(gf_riff* r, const gf_riff_noise_bank* bank) {
     memset(r->smp, 0, sizeof(r->smp));
     r->scrub = NULL;
     r->scrub_gain = 0.0f;
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
+        memset(&r->s[i].hd, 0, sizeof(hd_voice));
+        memset(&r->s[i].hd_old, 0, sizeof(hd_voice));
+    }
     r->bank = bank;
+}
+
+int gf_riff_debug_hd_voices(const gf_riff* r) {
+    if (!r) return 0;
+    int n = 0;
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) n += r->s[i].hd.smp != NULL;
+    return n;
 }
 
 int gf_riff_debug_sample_voices(const gf_riff* r) {

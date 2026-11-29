@@ -1930,33 +1930,43 @@ static void put_name(uint8_t* buf, size_t* len, const char* name) {
 /// a chord slide (ChSld_a1, 0.3 s), finger noise (FngDrt_1, 0.2 s), and two
 /// pick attacks (0.1 s) mapped to keys 41 and 64 by an instrument named
 /// "Kof_Ws", as the Studio FG460s pack has them. Returns 0 on failure.
+/// Length of the test soundfont's recorded note, samples (1 s at 44.1 kHz).
+#define HD_TEST_LEN 44100
+
 static int write_noise_sf2(const char* path) {
-    static const char* names[4] = {"ChSld_a1", "FngDrt_1", "1_Fa_Kz", "6_Mi_Kz"};
-    static const int lens[4] = {13230, 8820, 4410, 4410};
+    static const char* names[5] = {"ChSld_a1", "FngDrt_1", "1_Fa_Kz", "6_Mi_Kz", "4La_2"};
+    static const int lens[5] = {13230, 8820, 4410, 4410, HD_TEST_LEN};
     // Sample data: decaying noise, each sample followed by 46 zero samples
-    // as the format asks.
-    static uint8_t smpl[2 * (13230 + 8820 + 4410 + 4410 + 4 * 46)];
+    // as the format asks. The fifth is a note for HD mode: a 220.5 Hz tone
+    // (200 samples a period at 44.1 kHz) with its last 400 samples looped.
+    static uint8_t smpl[2 * (13230 + 8820 + 4410 + 4410 + HD_TEST_LEN + 5 * 46)];
     size_t sl = 0;
-    uint32_t starts[4];
+    uint32_t starts[5];
     unsigned seed = 12345;
-    for (int k = 0; k < 4; ++k) {
+    for (int k = 0; k < 5; ++k) {
         starts[k] = (uint32_t)(sl / 2);
         for (int i = 0; i < lens[k] + 46; ++i) {
             seed = seed * 1664525u + 1013904223u;
-            const float env = i < lens[k] ? expf(-4.0f * (float)i / (float)lens[k]) : 0.0f;
-            const int16_t v = (int16_t)(env * 12000.0f * ((float)(int32_t)seed / 2147483648.0f));
+            int16_t v;
+            if (k == 4) {
+                const float ph = 2.0f * (float)M_PI * (float)i / 200.0f;
+                v = i < lens[k] ? (int16_t)(12000.0f * (sinf(ph) + 0.3f * sinf(2.0f * ph))) : 0;
+            } else {
+                const float env = i < lens[k] ? expf(-4.0f * (float)i / (float)lens[k]) : 0.0f;
+                v = (int16_t)(env * 12000.0f * ((float)(int32_t)seed / 2147483648.0f));
+            }
             put_u16(smpl, &sl, (uint16_t)v);
         }
     }
     // pdta tables.
-    static uint8_t shdr[5 * 46], inst[2 * 22], ibag[3 * 4], igen[4 * 4];
+    static uint8_t shdr[6 * 46], inst[3 * 22], ibag[4 * 4], igen[9 * 4];
     size_t hl = 0, il = 0, bl = 0, gl = 0;
-    for (int k = 0; k < 5; ++k) {
-        put_name(shdr, &hl, k < 4 ? names[k] : "EOS");
-        const uint32_t st = k < 4 ? starts[k] : 0, en = k < 4 ? starts[k] + (uint32_t)lens[k] : 0;
+    for (int k = 0; k < 6; ++k) {
+        put_name(shdr, &hl, k < 5 ? names[k] : "EOS");
+        const uint32_t st = k < 5 ? starts[k] : 0, en = k < 5 ? starts[k] + (uint32_t)lens[k] : 0;
         put_u32(shdr, &hl, st);
         put_u32(shdr, &hl, en);
-        put_u32(shdr, &hl, st);
+        put_u32(shdr, &hl, k == 4 ? en - 400 : st);
         put_u32(shdr, &hl, en);
         put_u32(shdr, &hl, 44100);
         const uint8_t pitch[2] = {60, 0};
@@ -1966,14 +1976,24 @@ static int write_noise_sf2(const char* path) {
     }
     put_name(inst, &il, "Kof_Ws");
     put_u16(inst, &il, 0);
-    put_name(inst, &il, "EOI");
+    put_name(inst, &il, "Nrm_Pr");
     put_u16(inst, &il, 2);
-    for (int z = 0; z < 3; ++z) { put_u16(ibag, &bl, (uint16_t)(2 * z)); put_u16(ibag, &bl, 0); }
-    // Zone 0: key 41 -> sample 2; zone 1: key 64 -> sample 3.
+    put_name(inst, &il, "EOI");
+    put_u16(inst, &il, 3);
+    const uint16_t bag_gen[4] = {0, 2, 4, 9};
+    for (int z = 0; z < 4; ++z) { put_u16(ibag, &bl, bag_gen[z]); put_u16(ibag, &bl, 0); }
+    // Kof_Ws zone 0: key 41 -> sample 2; zone 1: key 64 -> sample 3.
     put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(41 | (41 << 8)));
     put_u16(igen, &gl, 53); put_u16(igen, &gl, 2);
     put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(64 | (64 << 8)));
     put_u16(igen, &gl, 53); put_u16(igen, &gl, 3);
+    // Nrm_Pr: key 57 (A3), looped, root 57, tuned 4 cents down (the tone is
+    // 3.9 cents sharp of 220 Hz), sample 4.
+    put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(57 | (57 << 8)));
+    put_u16(igen, &gl, 54); put_u16(igen, &gl, 1);
+    put_u16(igen, &gl, 58); put_u16(igen, &gl, 57);
+    put_u16(igen, &gl, 52); put_u16(igen, &gl, (uint16_t)(int16_t)-4);
+    put_u16(igen, &gl, 53); put_u16(igen, &gl, 4);
 
     static uint8_t sdta[sizeof smpl + 16], pdta[sizeof shdr + sizeof inst + sizeof ibag + sizeof igen + 64];
     size_t dl = 0, pl = 0;
@@ -2076,6 +2096,111 @@ static void ribbon_with_bank(const gf_riff_noise_bank* bank, double* moving, dou
     gf_riff_destroy(r);
 }
 
+/// Frequency of [x] ([n] samples), Hz, from its rising zero crossings,
+/// interpolated.
+static double crossing_hz(const float* x, int n) {
+    double first = -1.0, last = -1.0;
+    int count = 0;
+    for (int i = 1; i < n; ++i) {
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+            const double t = (i - 1) + x[i - 1] / (double)(x[i - 1] - x[i]);
+            if (first < 0.0) first = t; else count++;
+            last = t;
+        }
+    }
+    return count > 0 ? SR * count / (last - first) : 0.0;
+}
+
+/// A folk guitar in HD mode with [bank], noises off, humanizing off.
+static gf_riff* hd_guitar(const gf_riff_noise_bank* bank, int guitar, int hd) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.guitar = guitar;
+    p.hd = hd;
+    p.pick_noise = 0.0f;
+    p.finger_noise = 0.0f;
+    p.slide_auto = 0;
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_set_noise_bank(r, bank);
+    gf_riff_set_params(r, &p);
+    free(render(r, SR / 4));   // let the strings' fade settle
+    return r;
+}
+
+/// HD mode: the strings are the soundfont's notes, played by Riff's hands.
+static void test_hd(const gf_riff_noise_bank* bank) {
+    char d[200];
+    // A3 is recorded (220.5 Hz, tuned 4 cents down: 220 Hz); B3 is not and
+    // plays the A3 recording two semitones up.
+    gf_riff* r = hd_guitar(bank, GF_RIFF_GUITAR_FOLK, 1);
+    gf_riff_note_on(r, 57, 90);
+    float* x = render(r, SR / 2);
+    const double a3 = crossing_hz(x + SR / 10, SR / 4);
+    const int voices = gf_riff_debug_hd_voices(r);
+    free(x);
+    gf_riff_note_off(r, 57);
+    free(render(r, SR / 10));
+    gf_riff_note_on(r, 59, 90);
+    x = render(r, SR / 2);
+    const double b3 = crossing_hz(x + SR / 10, SR / 4);
+    free(x);
+    snprintf(d, sizeof d, "A3 %.2f Hz (220.00), B3 %.2f Hz (246.94), %d string(s) sounding",
+             a3, b3, voices);
+    report("HD plays the recorded note, in tune, and shifts it for unrecorded keys",
+           voices == 1 && fabs(1200.0 * log2(a3 / 220.0)) < 2.0
+           && fabs(1200.0 * log2(b3 / 246.94)) < 2.0, d);
+
+    // A bend glides the recording: two semitones up.
+    gf_riff_pitch_bend(r, 1.0f);
+    x = render(r, SR / 2);
+    const double bent = crossing_hz(x + SR / 5, SR / 4);
+    free(x);
+    gf_riff_pitch_bend(r, 0.0f);
+    snprintf(d, sizeof d, "B3 bent up 2: %.2f Hz (277.18)", bent);
+    report("a bend glides the recorded note", fabs(1200.0 * log2(bent / 277.18)) < 5.0, d);
+
+    // Letting go damps it as a lifted finger damps a string; the recording
+    // loops, so only the damping can stop it.
+    x = render(r, SR / 10);
+    const double held = db(rms(x, SR / 10));
+    free(x);
+    gf_riff_note_off(r, 59);
+    free(render(r, SR / 2));
+    x = render(r, SR / 10);
+    const double gone = db(rms(x, SR / 10));
+    free(x);
+    snprintf(d, sizeof d, "held %.1f dB, 0.5 s after the release %.1f dB, %d still sounding",
+             held, gone, gf_riff_debug_hd_voices(r));
+    report("a released note is damped and stops", held > -60.0 && gone < held - 40.0
+           && gf_riff_debug_hd_voices(r) == 0, d);
+
+    // A held note keeps sounding past the end of its recording (the loop).
+    gf_riff_note_on(r, 57, 90);
+    free(render(r, SR * 3 / 2));
+    x = render(r, SR / 10);
+    const double looped = db(rms(x, SR / 10));
+    free(x);
+    snprintf(d, sizeof d, "1.5 s into a 1 s recording: %.1f dB", looped);
+    report("a held note loops past its recording's end", looped > -60.0, d);
+    gf_riff_destroy(r);
+
+    // On another guitar, or switched off, HD changes nothing.
+    gf_riff* e0 = hd_guitar(bank, GF_RIFF_GUITAR_ELECTRIC, 0);
+    gf_riff* e1 = hd_guitar(bank, GF_RIFF_GUITAR_ELECTRIC, 1);
+    gf_riff_note_on(e0, 57, 90);
+    gf_riff_note_on(e1, 57, 90);
+    float* xa = render(e0, SR / 2);
+    float* xb = render(e1, SR / 2);
+    report("HD is ignored on the electric guitar",
+           memcmp(xa, xb, sizeof(float) * (SR / 2)) == 0 && gf_riff_debug_hd_voices(e1) == 0,
+           "bit-exact with HD off");
+    free(xa);
+    free(xb);
+    gf_riff_destroy(e0);
+    gf_riff_destroy(e1);
+}
+
 static void test_recorded_noises(void) {
     printf("\n4h. Recorded noises\n");
     char d[200];
@@ -2083,12 +2208,12 @@ static void test_recorded_noises(void) {
     gf_riff_noise_bank* bank = write_noise_sf2(path) ? gf_riff_noise_bank_load(path) : NULL;
     remove(path);
     const int found = bank && bank->n_slides == 1 && bank->n_lifts == 1 && bank->n_picks == 2
-                   && bank->pick_key[0] == 41 && bank->pick_key[1] == 64;
-    snprintf(d, sizeof d, "slides %d, finger noises %d, pick attacks %d (keys %d, %d)",
+                   && bank->pick_key[0] == 41 && bank->pick_key[1] == 64 && bank->n_notes == 1;
+    snprintf(d, sizeof d, "slides %d, finger noises %d, pick attacks %d (keys %d, %d), notes %d",
              bank ? bank->n_slides : -1, bank ? bank->n_lifts : -1, bank ? bank->n_picks : -1,
              bank && bank->n_picks > 0 ? bank->pick_key[0] : -1,
-             bank && bank->n_picks > 1 ? bank->pick_key[1] : -1);
-    report("a soundfont's slides, finger noises and pick attacks are read", found, d);
+             bank && bank->n_picks > 1 ? bank->pick_key[1] : -1, bank ? bank->n_notes : -1);
+    report("a soundfont's slides, finger noises, pick attacks and notes are read", found, d);
     const char* junk = "gf_riff_smoke_junk.bin";
     FILE* jf = fopen(junk, "wb");
     if (jf) { fputs("RIFF not a soundfont at all", jf); fclose(jf); }
@@ -2128,6 +2253,7 @@ static void test_recorded_noises(void) {
              moving, after);
     report("the ribbon plays the recorded slide while moving, then stops",
            moving > -70.0 && after < moving - 40.0, d);
+    test_hd(bank);
     g_bank = bank;   // kept for section 7, freed at the end
 }
 

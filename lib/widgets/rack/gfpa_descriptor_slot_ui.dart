@@ -13,6 +13,7 @@ import 'amp_cabinet_ir_row.dart';
 import 'autotune_pitch_display.dart';
 import 'gfpa_label.dart';
 import 'gfpa_param_readout.dart';
+import 'riff_hd_guard.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Effect slot UI (type: effect / instrument)
@@ -101,20 +102,40 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
         // ── Parameter controls ────────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: GFDescriptorPluginUI(
-            plugin: plugin,
-            paramNotifier: notifier,
-            vuController: _vuController,
-            valueFormatter: (param, raw) =>
-                gfpaParamReadout(l10n, param, raw),
-            labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
-            languageCode: gfpaLanguageCode(l10n),
-            laneEnabled: scalePatched ? _isNotScaleLane : null,
+          child: _withRiffHdGuard(
+            plugin,
+            notifier,
+            GFDescriptorPluginUI(
+              plugin: plugin,
+              paramNotifier: notifier,
+              vuController: _vuController,
+              valueFormatter:
+                  (param, raw) => gfpaParamReadout(l10n, param, raw),
+              labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
+              languageCode: gfpaLanguageCode(l10n),
+              laneEnabled: scalePatched ? _isNotScaleLane : null,
+            ),
           ),
         ),
         if (widget.instance.pluginId == kAmpPluginId)
           AmpCabinetIrRow(slotId: widget.instance.id),
       ],
+    );
+  }
+
+  /// Riff's panel goes under [RiffHdGuard], which offers the FG460s pack
+  /// when HD is switched on without it; other panels are left as they are.
+  Widget _withRiffHdGuard(
+    GFPlugin plugin,
+    ValueNotifier<int> notifier,
+    Widget panel,
+  ) {
+    if (widget.instance.pluginId != kRiffPluginId) return panel;
+    return RiffHdGuard(
+      plugin: plugin,
+      descriptor: widget.descriptor,
+      paramNotifier: notifier,
+      child: panel,
     );
   }
 
@@ -127,15 +148,17 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: ValueListenableBuilder<String>(
         valueListenable: engine.notationFormat,
-        builder: (_, format, _) => AutotunePitchDisplay(
-          solfege: format.toLowerCase() == 'solfege',
-          scalePatched: scalePatched,
-          read: () => AutotunePitch.fromReadouts(
-            inputNote: vst.getGfpaDspReadout(slotId, 'input_note'),
-            targetNote: vst.getGfpaDspReadout(slotId, 'target_note'),
-            correction: vst.getGfpaDspReadout(slotId, 'correction'),
-          ),
-        ),
+        builder:
+            (_, format, _) => AutotunePitchDisplay(
+              solfege: format.toLowerCase() == 'solfege',
+              scalePatched: scalePatched,
+              read:
+                  () => AutotunePitch.fromReadouts(
+                    inputNote: vst.getGfpaDspReadout(slotId, 'input_note'),
+                    targetNote: vst.getGfpaDspReadout(slotId, 'target_note'),
+                    correction: vst.getGfpaDspReadout(slotId, 'correction'),
+                  ),
+            ),
       ),
     );
   }
@@ -257,8 +280,7 @@ class _GFpaMidiFxDescriptorSlotUIState
           child: GFDescriptorPluginUI(
             plugin: plugin,
             paramNotifier: _paramNotifier,
-            valueFormatter: (param, raw) =>
-                gfpaParamReadout(l10n, param, raw),
+            valueFormatter: (param, raw) => gfpaParamReadout(l10n, param, raw),
             labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
             languageCode: gfpaLanguageCode(l10n),
           ),

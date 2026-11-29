@@ -59,6 +59,7 @@ struct RiffSlot {
     std::atomic<float> body{0.6f};
     std::atomic<int>   noisesOnly{0};
     std::atomic<int>   noiseSamples{0};
+    std::atomic<int>   hd{0};
     std::atomic<int>   pickup{GF_RIFF_PICKUP_BRIDGE}, humbucker{1}, legato{0}, legatoOverlap{0};
     std::atomic<bool>  muted{false};
 };
@@ -141,6 +142,7 @@ void pushParams(RiffSlot& s) {
     p.body = s.body.load(std::memory_order_relaxed);
     p.noises_only = s.noisesOnly.load(std::memory_order_relaxed);
     p.noise_samples = s.noiseSamples.load(std::memory_order_relaxed);
+    p.hd = s.hd.load(std::memory_order_relaxed);
     gf_riff_set_params(s.riff, &p);
     gf_riff_set_noise_bank(s.riff, g_noiseBank.load(std::memory_order_acquire));
 }
@@ -232,6 +234,7 @@ void resetKnobs(RiffSlot& s) {
     s.body.store(p.body);
     s.noisesOnly.store(p.noises_only);
     s.noiseSamples.store(p.noise_samples);
+    s.hd.store(p.hd);
     s.muted.store(false);
 }
 
@@ -296,6 +299,7 @@ void gfpa_riff_slot_set_param(int slot, const char* id, float v) {
     else if (std::strcmp(id, "body") == 0)      s.body.store(v / 100.0f);
     else if (std::strcmp(id, "noises_only") == 0) s.noisesOnly.store(v >= 0.5f ? 1 : 0);
     else if (std::strcmp(id, "noise_samples") == 0) s.noiseSamples.store(v >= 0.5f ? 1 : 0);
+    else if (std::strcmp(id, "hd") == 0) s.hd.store(v >= 0.5f ? 1 : 0);
 }
 
 void gfpa_riff_slot_set_muted(int slot, bool muted) {

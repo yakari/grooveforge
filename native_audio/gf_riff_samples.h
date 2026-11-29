@@ -8,7 +8,12 @@
 //   - chord slides: samples named "ChSld_*", a hand sliding along the neck;
 //   - finger noise: "FngDrt_*", fingers leaving the strings;
 //   - pick attacks: the zones of the instrument "Kof_Ws", one short sample per
-//     key, which that soundfont layers over its notes.
+//     key, which that soundfont layers over its notes;
+//   - the notes themselves, for Riff's HD mode: every key from E2 to C6,
+//     each recorded on the string a guitarist would play it on, at four
+//     strengths (instruments "Hbr_Pr", "Sft_Pr", "Nrm_Pr", "Hrd_Pr", the
+//     velocity layers of its "FG460s Pure Gtr" preset). About 27 MB, kept
+//     as 16-bit samples.
 //
 // gf_riff_noise_bank_load reads only those samples out of the file. The bank
 // is then handed to every guitar (gf_riff_set_noise_bank) and read, never
@@ -19,6 +24,8 @@
 
 #ifndef GF_RIFF_SAMPLES_H
 #define GF_RIFF_SAMPLES_H
+
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +41,20 @@ typedef struct {
     float  rate;     ///< Recording sample rate, Hz.
 } gf_riff_sample;
 
+/// Velocity layers of the recorded notes.
+#define GF_RIFF_LAYERS 4
+
+/// One recorded note, mono, 16-bit as in the file.
+typedef struct {
+    int16_t* data;   ///< Samples, NULL when the key has no recording.
+    int   len;       ///< Length in samples.
+    int   loop_start, loop_end;  ///< Sustain loop, in samples; none when equal.
+    float rate;      ///< Recording sample rate, Hz.
+    /// Pitch the recording plays at when read at its own rate, in MIDI
+    /// semitones (the zone's root key less its tuning corrections).
+    float pitch;
+} gf_riff_note;
+
 /// The noises Riff can play from a soundfont.
 typedef struct gf_riff_noise_bank {
     gf_riff_sample slides[GF_RIFF_BANK_MAX];   ///< Hand sliding along the neck.
@@ -43,6 +64,11 @@ typedef struct gf_riff_noise_bank {
     gf_riff_sample picks[GF_RIFF_BANK_MAX];    ///< Pick attacks, by key.
     int pick_key[GF_RIFF_BANK_MAX];            ///< MIDI key of each pick attack.
     int n_picks;
+    /// Recorded notes by velocity layer and MIDI key (see GF_RIFF_LAYERS).
+    gf_riff_note notes[GF_RIFF_LAYERS][128];
+    /// Highest velocity (1-127) each layer plays, as the preset maps them.
+    int layer_top[GF_RIFF_LAYERS];
+    int n_notes;     ///< Recordings loaded, over every layer.
 } gf_riff_noise_bank;
 
 /// Reads the noise samples out of the SoundFont 2 file at [path]. Returns

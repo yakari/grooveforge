@@ -165,6 +165,13 @@ typedef struct {
                          ///< recorded in the noise bank (gf_riff_set_noise_bank)
                          ///< instead of synthesizing them. Without a bank the
                          ///< synthesized ones play.
+    int   hd;           ///< 1 = folk guitar only: the strings are the
+                        ///< recorded notes of the loaded soundfont
+                        ///< (gf_riff_set_noise_bank), played by Riff's own
+                        ///< hands: one per string, following bends, slides,
+                        ///< hammer-ons, palm mute and damping. The modelled
+                        ///< strings then carry only their noises. Without
+                        ///< recorded notes, or on another guitar, ignored.
 } gf_riff_params;
 
 /// Recorded noises read from a soundfont (gf_riff_samples.h).
@@ -253,6 +260,9 @@ double gf_riff_string_period(const gf_riff* r, int s);
 
 /// Recorded noises playing now (the slide control's included).
 int gf_riff_debug_sample_voices(const gf_riff* r);
+
+/// Test hook: how many strings are sounding a recorded note (HD mode).
+int gf_riff_debug_hd_voices(const gf_riff* r);
 
 /// Test only: 0 tunes every string exactly, without the small offsets, the
 /// slow drift and the beating between the two planes of vibration that

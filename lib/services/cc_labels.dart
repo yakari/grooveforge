@@ -97,6 +97,7 @@ String ccParamLabel(AppLocalizations l10n, CcParamEntry entry) {
     'Body' => l10n.ccParamBody,
     'Noises only on/off' => l10n.ccParamNoisesOnly,
     'Recorded noises on/off' => l10n.ccParamNoiseSamples,
+    'HD strings on/off' => l10n.ccParamHd,
     'Pickup' => l10n.ccParamPickup,
     'Pick position' => l10n.ccParamPickPosition,
     'Pedal sustain' => l10n.ccParamPedalSustain,

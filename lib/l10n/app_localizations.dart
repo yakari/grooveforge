@@ -7550,6 +7550,12 @@ abstract class AppLocalizations {
   /// **'Recorded noises on/off'**
   String get ccParamNoiseSamples;
 
+  /// No description provided for @ccParamHd.
+  ///
+  /// In en, this message translates to:
+  /// **'HD strings on/off'**
+  String get ccParamHd;
+
   /// No description provided for @ccParamOverlapLegato.
   ///
   /// In en, this message translates to:
@@ -8822,6 +8828,12 @@ abstract class AppLocalizations {
   /// **'Recorded'**
   String get gfpaRiffNoiseSamples;
 
+  /// No description provided for @gfpaRiffHd.
+  ///
+  /// In en, this message translates to:
+  /// **'HD'**
+  String get gfpaRiffHd;
+
   /// No description provided for @gfpaRiffOverlap.
   ///
   /// In en, this message translates to:
@@ -9175,6 +9187,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Installed'**
   String get soundLibraryInstalled;
+
+  /// No description provided for @soundLibraryNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get soundLibraryNotNow;
+
+  /// No description provided for @riffHdNeedsPack.
+  ///
+  /// In en, this message translates to:
+  /// **'HD plays the notes recorded on a real Yamaha FG460s guitar. Download the pack to use it; until then Riff keeps its modelled strings.'**
+  String get riffHdNeedsPack;
 
   /// No description provided for @soundLibraryNetworkError.
   ///

@@ -22,9 +22,14 @@
 #define BAG_SIZE 4
 #define GEN_SIZE 4
 
-/// Generator numbers used: a zone's key range and its sample.
+/// Generator numbers used: a zone's key range and its sample, and the
+/// note zones' tuning (SoundFont 2.04, section 8.1.2).
+#define GEN_COARSE_TUNE 51
+#define GEN_FINE_TUNE 52
 #define GEN_KEY_RANGE 43
 #define GEN_SAMPLE_ID 53
+#define GEN_ROOT_KEY 58
+#define GEN_SAMPLE_MODES 54
 
 /// Longest sample kept, in samples: no noise lasts 10 s, and a corrupt header
 /// must not make us allocate the whole file.
@@ -232,6 +237,87 @@ static void load_picks(FILE* f, const sf2_tables* t, gf_riff_noise_bank* b) {
     }
 }
 
+/// The FG460s's note instruments, softest first, and the top velocity its
+/// "FG460s Pure Gtr" preset gives each.
+static const struct { const char* name; int top; } k_layers[GF_RIFF_LAYERS] = {
+    {"Hbr_Pr", 33}, {"Sft_Pr", 66}, {"Nrm_Pr", 99}, {"Hrd_Pr", 127},
+};
+
+/// Loads sample [i] as 16-bit data into note [n], with its loop. Returns 0
+/// on a bad header or a failed read.
+static int load_note_data(FILE* f, const sf2_tables* t, uint32_t i, gf_riff_note* n) {
+    const uint8_t* h = t->shdr + i * SHDR_SIZE;
+    const uint32_t start = u32(h + 20), end = u32(h + 24);
+    const uint32_t ls = u32(h + 28), le = u32(h + 32), rate = u32(h + 36);
+    if (end <= start || end > t->smpl_count || end - start > MAX_SAMPLE_LEN || rate == 0) return 0;
+    const int len = (int)(end - start);
+    int16_t* data = (int16_t*)malloc(sizeof(int16_t) * (size_t)len);
+    if (!data || fseek(f, t->smpl_offset + (long)start * 2, SEEK_SET) != 0
+        || fread(data, 2, (size_t)len, f) != (size_t)len) {
+        free(data);
+        return 0;
+    }
+    for (int k = 0; k < len; ++k) {
+        // Little-endian on disk, whatever the machine.
+        const uint8_t* b = (const uint8_t*)&data[k];
+        data[k] = (int16_t)(b[0] | (b[1] << 8));
+    }
+    n->data = data;
+    n->len = len;
+    n->rate = (float)rate;
+    n->loop_start = n->loop_end = 0;
+    if (ls >= start && le > ls + 4 && le <= end) {
+        n->loop_start = (int)(ls - start);
+        n->loop_end = (int)(le - start);
+    }
+    return 1;
+}
+
+/// Loads the zones of note instrument [inst] into layer [layer]: one
+/// recording per key, single-key looped zones only. A sustained note loops
+/// its tail; the noises the same instrument maps around the notes (slides,
+/// finger squeaks) play once.
+static void load_layer(FILE* f, const sf2_tables* t, int inst, int layer, gf_riff_noise_bank* b) {
+    const uint32_t bag0 = u16(t->inst + (uint32_t)inst * INST_SIZE + 20);
+    const uint32_t bag1 = u16(t->inst + (uint32_t)(inst + 1) * INST_SIZE + 20);
+    for (uint32_t z = bag0; z < bag1 && z + 1 < t->n_ibag; ++z) {
+        const uint32_t g0 = u16(t->ibag + z * BAG_SIZE), g1 = u16(t->ibag + (z + 1) * BAG_SIZE);
+        int lo = -1, hi = -1, sample = -1, root = -1, coarse = 0, fine = 0, loops = 0;
+        for (uint32_t g = g0; g < g1 && g < t->n_igen; ++g) {
+            const uint8_t* gen = t->igen + g * GEN_SIZE;
+            const int op = u16(gen);
+            const int amount = (int16_t)u16(gen + 2);
+            if (op == GEN_KEY_RANGE) { lo = gen[2]; hi = gen[3]; }
+            else if (op == GEN_SAMPLE_ID) sample = u16(gen + 2);
+            else if (op == GEN_ROOT_KEY) root = amount;
+            else if (op == GEN_COARSE_TUNE) coarse = amount;
+            else if (op == GEN_FINE_TUNE) fine = amount;
+            else if (op == GEN_SAMPLE_MODES) loops = (amount & 1) != 0;
+        }
+        if (!loops || lo < 0 || lo != hi || sample < 0 || (uint32_t)sample + 1 >= t->n_shdr) continue;
+        gf_riff_note* n = &b->notes[layer][lo];
+        if (n->data || !load_note_data(f, t, (uint32_t)sample, n)) continue;
+        // The sample's own pitch correction, in cents (signed byte 41).
+        const int corr = (int8_t)t->shdr[(uint32_t)sample * SHDR_SIZE + 41];
+        if (root < 0) root = t->shdr[(uint32_t)sample * SHDR_SIZE + 40];
+        // A key K plays the zone's sample shifted by (K + coarse + fine/100)
+        // - (root - corr/100) semitones: read at its own rate, it sounds at
+        // the key where that shift is zero.
+        n->pitch = (float)root - (float)(corr + fine) / 100.0f - (float)coarse;
+        b->n_notes++;
+    }
+}
+
+/// Loads the four velocity layers of the notes (see k_layers).
+static void load_notes(FILE* f, const sf2_tables* t, gf_riff_noise_bank* b) {
+    if (!t->ibag || !t->igen) return;
+    for (int l = 0; l < GF_RIFF_LAYERS; ++l) {
+        b->layer_top[l] = k_layers[l].top;
+        const int inst = find_instrument(t, k_layers[l].name);
+        if (inst >= 0) load_layer(f, t, inst, l, b);
+    }
+}
+
 gf_riff_noise_bank* gf_riff_noise_bank_load(const char* path) {
     if (!path) return NULL;
     FILE* f = fopen(path, "rb");
@@ -246,7 +332,8 @@ gf_riff_noise_bank* gf_riff_noise_bank_load(const char* path) {
             for (int i = 0; i < b->n_slides; ++i) trim_slide(&b->slides[i]);
             load_by_prefix(f, &t, "FngDrt", b->lifts, &b->n_lifts);
             load_picks(f, &t, b);
-            if (b->n_slides + b->n_lifts + b->n_picks == 0) {
+            load_notes(f, &t, b);
+            if (b->n_slides + b->n_lifts + b->n_picks + b->n_notes == 0) {
                 free(b);
                 b = NULL;
             }
@@ -262,5 +349,8 @@ void gf_riff_noise_bank_free(gf_riff_noise_bank* b) {
     for (int i = 0; i < b->n_slides; ++i) free(b->slides[i].data);
     for (int i = 0; i < b->n_lifts; ++i) free(b->lifts[i].data);
     for (int i = 0; i < b->n_picks; ++i) free(b->picks[i].data);
+    for (int l = 0; l < GF_RIFF_LAYERS; ++l) {
+        for (int k = 0; k < 128; ++k) free(b->notes[l][k].data);
+    }
     free(b);
 }

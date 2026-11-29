@@ -285,6 +285,19 @@ parameters:
     default: 0.0
     type: toggle
 
+  # Folk guitar only, once the Yamaha FG460s pack is loaded: the strings
+  # are the pack's recorded notes, four velocity layers, played by Riff's
+  # hands (bends, slides, hammer-ons and damping follow). The modelled
+  # strings then only make their noises. Without the pack, or on another
+  # guitar, the modelled strings play.
+  - id: hd
+    paramId: 25
+    name: "HD"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
   # ── Output ──
   - id: level
     paramId: 8
@@ -343,6 +356,9 @@ ui:
           param: tone
           label: "Tone"
           size: small
+        - type: toggle
+          param: hd
+          label: "HD"
 
     # Pickups count only on the electric guitar, the body only on the
     # acoustic ones: the other dims.

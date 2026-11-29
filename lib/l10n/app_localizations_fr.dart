@@ -4279,6 +4279,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ccParamNoiseSamples => 'Bruits enregistrés on/off';
 
   @override
+  String get ccParamHd => 'Cordes HD on/off';
+
+  @override
   String get ccParamOverlapLegato => 'Legato par chevauchement on/off';
 
   @override
@@ -4945,6 +4948,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaRiffNoiseSamples => 'Enregistrés';
 
   @override
+  String get gfpaRiffHd => 'HD';
+
+  @override
   String get gfpaRiffOverlap => 'Overlap';
 
   @override
@@ -5123,6 +5129,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get soundLibraryInstalled => 'Installée';
+
+  @override
+  String get soundLibraryNotNow => 'Plus tard';
+
+  @override
+  String get riffHdNeedsPack =>
+      'HD joue les notes enregistrées sur une vraie guitare Yamaha FG460s. Téléchargez le pack pour l\'utiliser ; en attendant, Riff garde ses cordes modélisées.';
 
   @override
   String get soundLibraryNetworkError =>

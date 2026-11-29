@@ -22,7 +22,7 @@ class SoundLibraryCard extends StatelessWidget {
     return Card(
       child: Column(
         children: [
-          for (final item in kSoundLibrary) _SoundLibraryTile(item: item),
+          for (final item in kSoundLibrary) SoundLibraryTile(item: item),
         ],
       ),
     );
@@ -30,16 +30,17 @@ class SoundLibraryCard extends StatelessWidget {
 }
 
 /// One pack: its name, author and licence, and a Download button that turns
-/// into a progress bar, then into an "Installed" mark.
-class _SoundLibraryTile extends StatefulWidget {
+/// into a progress bar, then into an "Installed" mark. Used by the sound
+/// library card and by [showSoundLibraryDialog].
+class SoundLibraryTile extends StatefulWidget {
   final SoundLibraryItem item;
-  const _SoundLibraryTile({required this.item});
+  const SoundLibraryTile({super.key, required this.item});
 
   @override
-  State<_SoundLibraryTile> createState() => _SoundLibraryTileState();
+  State<SoundLibraryTile> createState() => _SoundLibraryTileState();
 }
 
-class _SoundLibraryTileState extends State<_SoundLibraryTile> {
+class _SoundLibraryTileState extends State<SoundLibraryTile> {
   /// Share of the file received, 0-1, while downloading; null otherwise.
   double? _progress;
 
@@ -71,35 +72,52 @@ class _SoundLibraryTileState extends State<_SoundLibraryTile> {
     final lines = <Widget>[
       Text(loc.soundLibraryDetails(megabytes, item.author, item.licenseName)),
       InkWell(
-        onTap: () => launchUrl(Uri.parse(item.sourceUrl),
-            mode: LaunchMode.externalApplication),
-        child: Text(loc.soundLibrarySource,
-            style: const TextStyle(color: Colors.blueAccent)),
+        onTap:
+            () => launchUrl(
+              Uri.parse(item.sourceUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+        child: Text(
+          loc.soundLibrarySource,
+          style: const TextStyle(color: Colors.blueAccent),
+        ),
       ),
     ];
     final progress = _progress;
     if (progress != null) {
-      lines.add(Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: LinearProgressIndicator(value: progress),
-      ));
+      lines.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: LinearProgressIndicator(value: progress),
+        ),
+      );
     }
     final failure = _failure;
     if (failure != null) {
-      lines.add(Text(_failureText(loc, failure),
-          style: const TextStyle(color: Colors.redAccent)));
+      lines.add(
+        Text(
+          _failureText(loc, failure),
+          style: const TextStyle(color: Colors.redAccent),
+        ),
+      );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lines,
+    );
   }
 
   /// "Installed", the percentage while downloading, or the Download button.
   Widget _trailing(AppLocalizations loc, bool installed) {
     if (installed) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.check_circle, color: Colors.green),
-        const SizedBox(width: 4),
-        Text(loc.soundLibraryInstalled),
-      ]);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle, color: Colors.green),
+          const SizedBox(width: 4),
+          Text(loc.soundLibraryInstalled),
+        ],
+      );
     }
     final progress = _progress;
     if (progress != null) return Text('${(progress * 100).round()} %');
@@ -148,5 +166,69 @@ class _SoundLibraryTileState extends State<_SoundLibraryTile> {
     } on IOException {
       // A leftover in the temporary folder: the system clears it.
     }
+  }
+}
+
+/// Offers [item] for download in a dialog, under [message] (why it is
+/// needed). The dialog closes by itself once the pack is installed. Returns
+/// whether it is installed when the dialog closes.
+Future<bool> showSoundLibraryDialog(
+  BuildContext context,
+  SoundLibraryItem item,
+  String message,
+) async {
+  final engine = context.read<AudioEngine>();
+  if (item.isInstalledIn(engine.loadedSoundfonts)) return true;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => _SoundLibraryDialog(item: item, message: message),
+  );
+  return item.isInstalledIn(engine.loadedSoundfonts);
+}
+
+/// The dialog of [showSoundLibraryDialog]: the message, the pack's tile,
+/// and a button to close it without downloading.
+class _SoundLibraryDialog extends StatelessWidget {
+  final SoundLibraryItem item;
+  final String message;
+  const _SoundLibraryDialog({required this.item, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final engine = context.watch<AudioEngine>();
+    return ValueListenableBuilder<int>(
+      valueListenable: engine.stateNotifier,
+      builder: (context, _, _) {
+        if (item.isInstalledIn(engine.loadedSoundfonts)) {
+          // Installed: nothing left to ask. Closed after this frame, as a
+          // route cannot be popped while it builds.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) Navigator.of(context).maybePop();
+          });
+        }
+        return AlertDialog(
+          title: Text(loc.soundLibraryTitle),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message),
+                const SizedBox(height: 12),
+                SoundLibraryTile(item: item),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(loc.soundLibraryNotNow),
+            ),
+          ],
+        );
+      },
+    );
   }
 }

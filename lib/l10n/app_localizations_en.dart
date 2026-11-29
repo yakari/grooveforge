@@ -4256,6 +4256,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ccParamNoiseSamples => 'Recorded noises on/off';
 
   @override
+  String get ccParamHd => 'HD strings on/off';
+
+  @override
   String get ccParamOverlapLegato => 'Overlap legato on/off';
 
   @override
@@ -4919,6 +4922,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gfpaRiffNoiseSamples => 'Recorded';
 
   @override
+  String get gfpaRiffHd => 'HD';
+
+  @override
   String get gfpaRiffOverlap => 'Overlap';
 
   @override
@@ -5097,6 +5103,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get soundLibraryInstalled => 'Installed';
+
+  @override
+  String get soundLibraryNotNow => 'Not now';
+
+  @override
+  String get riffHdNeedsPack =>
+      'HD plays the notes recorded on a real Yamaha FG460s guitar. Download the pack to use it; until then Riff keeps its modelled strings.';
 
   @override
   String get soundLibraryNetworkError =>
