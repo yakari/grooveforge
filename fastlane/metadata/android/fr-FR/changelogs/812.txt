@@ -1,0 +1,12 @@
+Ajouté
+- Riff : guitares folk et classique calquées sur de vraies, et un mode HD aux notes enregistrées
+- Riff : bruits de médiator, frisottis, glissés de doigts et étouffement
+- Bibliothèque de sons : packs de guitare à télécharger
+- Contrôleurs MIDI Bluetooth
+- Vue patch : surligner, rebrancher et déplacer câbles et modules
+- Renommer et replier les modules
+
+Corrigé
+- Legato de Riff après relâchement
+- Bypass par CC sur Jam et Xen
+- Noms d'enregistrement sur Android

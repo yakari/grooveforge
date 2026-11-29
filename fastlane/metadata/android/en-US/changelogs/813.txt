@@ -1,0 +1,12 @@
+Added
+- Riff: folk and classical guitars modelled on real ones, and an HD mode playing recorded notes
+- Riff: pick, fret buzz, finger slides and fret mute noises
+- Sound library: download guitar packs from Preferences
+- Bluetooth MIDI controllers
+- Patch view: highlight, replug and move cables and modules
+- Rename and fold modules
+
+Fixed
+- Riff legato after letting go of a key
+- CC bypass on Jam and Xen
+- Project save names on Android

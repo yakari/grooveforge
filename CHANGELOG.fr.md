@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [3.9.0] - 2026-11-29
 
 ### Ajouté
 - Riff : **Médiator**, le clic et le frottement du médiator sur chaque note attaquée, et son frisement sur une corde qui sonne encore. Les hammer-ons et pull-offs n'en ont pas : Legato et Overlap s'entendent enfin, même à travers un Ampli saturé.
