@@ -21,6 +21,8 @@ import 'latency_probe_screen.dart';
 import 'usb_audio_debug_screen.dart';
 import '../widgets/usb_direct_output_help.dart';
 import '../widgets/midi_device_picker_dialog.dart';
+import '../widgets/credits_dialog.dart';
+import '../widgets/sound_library_card.dart';
 import '../services/vst_host_service.dart';
 import 'dart:async';
 
@@ -324,6 +326,15 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 ],
               ),
             ),
+            if (!kIsWeb) ...[
+              const SizedBox(height: 16),
+              Text(
+                loc.soundLibraryTitle,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const SoundLibraryCard(),
+            ],
             const SizedBox(height: 32),
             // ======== AUDIO INPUT SECTION ========
             Text(
@@ -1033,6 +1044,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     subtitle: Text(loc.viewChangelogSubtitle),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _showChangelogDialog,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.favorite_border, color: Colors.grey),
+                    title: Text(loc.creditsTitle),
+                    subtitle: Text(loc.creditsSubtitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showCreditsDialog(context),
                   ),
                   if (!kIsWeb && Platform.isAndroid) ...[
                     const Divider(height: 1),

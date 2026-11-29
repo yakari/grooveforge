@@ -272,6 +272,19 @@ parameters:
     default: 0.0
     type: toggle
 
+  # Plays the slides, finger noises and pick attacks recorded on a real
+  # guitar instead of synthesizing them, once the Yamaha FG460s pack is
+  # loaded (Preferences, Sound library). The rattle and the fret buzz stay
+  # synthesized: they follow the string's own motion. Without the pack, the
+  # synthesized noises play.
+  - id: noise_samples
+    paramId: 24
+    name: "Recorded noises"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
   # ── Output ──
   - id: level
     paramId: 8
@@ -385,6 +398,9 @@ ui:
         - type: toggle
           param: noises_only
           label: "Noises only"
+        - type: toggle
+          param: noise_samples
+          label: "Recorded"
 
     - label: "Strings"
       controls:

@@ -95,6 +95,8 @@ typedef _GfpaRiffBendNative = Void Function(Pointer<Void>, Double);
 typedef _GfpaRiffBend = void Function(Pointer<Void>, double);
 
 /// Native signature for gfpa_riff_bus_render_fn.
+typedef _GfpaRiffLoadBankNative = Int32 Function(Pointer<Utf8>);
+typedef _GfpaRiffLoadBank = int Function(Pointer<Utf8>);
 typedef _GfpaRiffFnNative = IntPtr Function(Pointer<Void>);
 
 /// Dart binding for gfpa_riff_bus_render_fn.
@@ -269,6 +271,11 @@ class GfpaAndroidBindings {
   late final _GfpaDspLoadIr _gfpaDspLoadIr =
       _lib.lookupFunction<_GfpaDspLoadIrNative, _GfpaDspLoadIr>(
           'gfpa_dsp_load_ir');
+
+  /// Riff guitar: the recorded noises of a SoundFont, for every guitar.
+  late final _GfpaRiffLoadBank _gfpaRiffLoadNoiseBank =
+      _lib.lookupFunction<_GfpaRiffLoadBankNative, _GfpaRiffLoadBank>(
+          'gfpa_riff_load_noise_bank');
 
   /// Riff guitar MIDI entry points and its AAudio-bus render function.
   late final _GfpaRiffTwoInt _gfpaRiffNoteOn =
@@ -468,6 +475,17 @@ class GfpaAndroidBindings {
   /// Remove the cabinet impulse response from an Amp DSP instance; the audio
   /// thread fades it out. Returns true on success.
   bool gfpaDspClearIr(Pointer<Void> handle) => _gfpaDspClearIr(handle) == 0;
+
+  /// Loads the recorded noises of the SoundFont at [sf2Path] for every Riff
+  /// guitar. Returns how many recordings were found.
+  int gfpaRiffLoadNoiseBank(String sf2Path) {
+    final p = sf2Path.toNativeUtf8();
+    try {
+      return _gfpaRiffLoadNoiseBank(p);
+    } finally {
+      malloc.free(p);
+    }
+  }
 
   /// Picks [note] at [velocity] on a Riff guitar; queued for the audio thread.
   void gfpaRiffNoteOn(Pointer<Void> handle, int note, int velocity) =>

@@ -245,6 +245,12 @@ class CcParamRegistry {
       cycleCount: 4,
     ),
     CcParamEntry(
+      paramKey: 'noise_samples',
+      displayName: 'Recorded noises on/off',
+      gfpaParamId: 24,
+      defaultMode: CcParamMode.toggle,
+    ),
+    CcParamEntry(
       paramKey: 'noises_only',
       displayName: 'Noises only on/off',
       gfpaParamId: 23,

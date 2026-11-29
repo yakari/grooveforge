@@ -29,6 +29,11 @@
 //      rarely, open strings never, and never while a key is down; the
 //      slide control squeaks with its speed but not on a jump; lifting off
 //      a fretted note ticks, an open string does not.
+//   4h. **Recorded noises.** A noise bank read from a SoundFont the test
+//      writes itself: its slides, finger noises and pick attacks are found;
+//      with Noise samples on they replace the synthesized noises (a lift, a
+//      pick, a ribbon sweep that stops on release); without a bank the
+//      synthesized ones play, unchanged.
 //   5. **Release and sustain pedal.**
 //   6. **Pickups** play at about the same loudness.
 //   6b. **Acoustic guitars.** Folk and Classical play at about the electric's
@@ -45,8 +50,10 @@
 // Run  : ./scripts/run_smoke_tests.sh riff
 
 #include "gf_riff.h"
+#include "gf_riff_samples.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,6 +66,10 @@
 #define SR 48000
 
 static int g_failures = 0;
+
+/// The recorded noises of section 4h, kept for the random playing of
+/// section 7 (NULL until 4h runs).
+static gf_riff_noise_bank* g_bank = NULL;
 
 static void report(const char* name, int ok, const char* detail) {
     printf("   %-58s %s\n", name, ok ? "PASS" : "FAIL");
@@ -1120,6 +1131,7 @@ static void test_noises_only(void) {
 static double random_play_peak(double rate, unsigned seed, int secs, int feedback) {
     srand(seed);
     gf_riff* r = gf_riff_create((float)rate);
+    gf_riff_set_noise_bank(r, g_bank);
     gf_riff_params p;
     float buf[256];
     double peak = 0;
@@ -1149,6 +1161,7 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.guitar = rand() % GF_RIFF_GUITAR_COUNT;
             p.body = (float)(rand() % 2);
             p.noises_only = rand() % 4 == 0;
+            p.noise_samples = rand() % 2;
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -1881,6 +1894,243 @@ static void test_finger_noise(void) {
            fretted > -66.0 && open_lift < -200.0, d);
 }
 
+// ── 4h. Recorded noises ─────────────────────────────────────────────────────
+
+/// Appends [n] bytes of [data] to [buf] at [*len].
+static void put(uint8_t* buf, size_t* len, const void* data, size_t n) {
+    memcpy(buf + *len, data, n);
+    *len += n;
+}
+
+static void put_u32(uint8_t* buf, size_t* len, uint32_t v) {
+    const uint8_t b[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)};
+    put(buf, len, b, 4);
+}
+
+static void put_u16(uint8_t* buf, size_t* len, uint16_t v) {
+    const uint8_t b[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
+    put(buf, len, b, 2);
+}
+
+/// Appends a chunk [id] holding [n] bytes of [data].
+static void put_chunk(uint8_t* buf, size_t* len, const char* id, const void* data, size_t n) {
+    put(buf, len, id, 4);
+    put_u32(buf, len, (uint32_t)n);
+    put(buf, len, data, n);
+}
+
+/// A 20-byte name field.
+static void put_name(uint8_t* buf, size_t* len, const char* name) {
+    char field[20] = {0};
+    strncpy(field, name, 19);
+    put(buf, len, field, 20);
+}
+
+/// Writes a minimal SoundFont 2 with four noises a guitar pack would hold:
+/// a chord slide (ChSld_a1, 0.3 s), finger noise (FngDrt_1, 0.2 s), and two
+/// pick attacks (0.1 s) mapped to keys 41 and 64 by an instrument named
+/// "Kof_Ws", as the Studio FG460s pack has them. Returns 0 on failure.
+static int write_noise_sf2(const char* path) {
+    static const char* names[4] = {"ChSld_a1", "FngDrt_1", "1_Fa_Kz", "6_Mi_Kz"};
+    static const int lens[4] = {13230, 8820, 4410, 4410};
+    // Sample data: decaying noise, each sample followed by 46 zero samples
+    // as the format asks.
+    static uint8_t smpl[2 * (13230 + 8820 + 4410 + 4410 + 4 * 46)];
+    size_t sl = 0;
+    uint32_t starts[4];
+    unsigned seed = 12345;
+    for (int k = 0; k < 4; ++k) {
+        starts[k] = (uint32_t)(sl / 2);
+        for (int i = 0; i < lens[k] + 46; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            const float env = i < lens[k] ? expf(-4.0f * (float)i / (float)lens[k]) : 0.0f;
+            const int16_t v = (int16_t)(env * 12000.0f * ((float)(int32_t)seed / 2147483648.0f));
+            put_u16(smpl, &sl, (uint16_t)v);
+        }
+    }
+    // pdta tables.
+    static uint8_t shdr[5 * 46], inst[2 * 22], ibag[3 * 4], igen[4 * 4];
+    size_t hl = 0, il = 0, bl = 0, gl = 0;
+    for (int k = 0; k < 5; ++k) {
+        put_name(shdr, &hl, k < 4 ? names[k] : "EOS");
+        const uint32_t st = k < 4 ? starts[k] : 0, en = k < 4 ? starts[k] + (uint32_t)lens[k] : 0;
+        put_u32(shdr, &hl, st);
+        put_u32(shdr, &hl, en);
+        put_u32(shdr, &hl, st);
+        put_u32(shdr, &hl, en);
+        put_u32(shdr, &hl, 44100);
+        const uint8_t pitch[2] = {60, 0};
+        put(shdr, &hl, pitch, 2);
+        put_u16(shdr, &hl, 0);
+        put_u16(shdr, &hl, 1);   // mono
+    }
+    put_name(inst, &il, "Kof_Ws");
+    put_u16(inst, &il, 0);
+    put_name(inst, &il, "EOI");
+    put_u16(inst, &il, 2);
+    for (int z = 0; z < 3; ++z) { put_u16(ibag, &bl, (uint16_t)(2 * z)); put_u16(ibag, &bl, 0); }
+    // Zone 0: key 41 -> sample 2; zone 1: key 64 -> sample 3.
+    put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(41 | (41 << 8)));
+    put_u16(igen, &gl, 53); put_u16(igen, &gl, 2);
+    put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(64 | (64 << 8)));
+    put_u16(igen, &gl, 53); put_u16(igen, &gl, 3);
+
+    static uint8_t sdta[sizeof smpl + 16], pdta[sizeof shdr + sizeof inst + sizeof ibag + sizeof igen + 64];
+    size_t dl = 0, pl = 0;
+    put(sdta, &dl, "sdta", 4);
+    put_chunk(sdta, &dl, "smpl", smpl, sl);
+    put(pdta, &pl, "pdta", 4);
+    put_chunk(pdta, &pl, "inst", inst, il);
+    put_chunk(pdta, &pl, "ibag", ibag, bl);
+    put_chunk(pdta, &pl, "igen", igen, gl);
+    put_chunk(pdta, &pl, "shdr", shdr, hl);
+
+    FILE* f = fopen(path, "wb");
+    if (!f) return 0;
+    uint8_t head[12];
+    size_t n = 0;
+    put(head, &n, "RIFF", 4);
+    put_u32(head, &n, (uint32_t)(4 + 8 + dl + 8 + pl));
+    put(head, &n, "sfbk", 4);
+    int ok = fwrite(head, 1, n, f) == n;
+    uint8_t lh[8];
+    size_t m = 0;
+    put(lh, &m, "LIST", 4);
+    put_u32(lh, &m, (uint32_t)dl);
+    ok = ok && fwrite(lh, 1, 8, f) == 8 && fwrite(sdta, 1, dl, f) == dl;
+    m = 0;
+    put(lh, &m, "LIST", 4);
+    put_u32(lh, &m, (uint32_t)pl);
+    ok = ok && fwrite(lh, 1, 8, f) == 8 && fwrite(pdta, 1, pl, f) == pl;
+    fclose(f);
+    return ok;
+}
+
+/// A guitar with [bank], Noise samples [on], every noise at full, and the
+/// strings silenced (Noises only) so only noises are heard.
+static gf_riff* noise_guitar(const gf_riff_noise_bank* bank, int on) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.noises_only = 1;
+    p.noise_samples = on;
+    p.pick_noise = 1.0f;
+    p.finger_noise = 1.0f;
+    p.slide_auto = 0;
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    gf_riff_set_noise_bank(r, bank);
+    gf_riff_set_params(r, &p);
+    free(render(r, SR / 4));   // let Noises only settle
+    return r;
+}
+
+/// RMS, dB, of a picked G2 (fret 3, low E) held 0.3 s then let go, over the
+/// pick (first 0.1 s) and over the lift (0.1 s from the release), and how
+/// many recordings were playing at the pick and at the lift.
+static void pick_and_lift(const gf_riff_noise_bank* bank, int on, double* pick_db,
+                          double* lift_db, int* pick_voices, int* lift_voices) {
+    gf_riff* r = noise_guitar(bank, on);
+    // Counted 10 ms in: the test's pick attack lasts 0.1 s.
+    gf_riff_note_on(r, 43, 110);
+    free(render(r, SR / 100));
+    *pick_voices = gf_riff_debug_sample_voices(r);
+    float* a = render(r, SR / 10);
+    free(render(r, SR / 5));
+    gf_riff_note_off(r, 43);
+    float* b = render(r, SR / 10);
+    *lift_voices = gf_riff_debug_sample_voices(r);
+    *pick_db = db(rms(a, SR / 10));
+    *lift_db = db(rms(b, SR / 10));
+    free(a);
+    free(b);
+    gf_riff_destroy(r);
+}
+
+/// The Vortex sweep replayed on the slide control of a guitar with [bank]:
+/// RMS, dB, while the finger moves (100-350 ms), and from 150 ms after it
+/// lifts.
+static void ribbon_with_bank(const gf_riff_noise_bank* bank, double* moving, double* after) {
+    gf_riff* r = noise_guitar(bank, 1);
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.noises_only = 1;
+    p.noise_samples = 1;
+    p.finger_noise = 1.0f;
+    p.slide_auto = 0;
+    const int n = (int)(sizeof k_vortex_sweep / sizeof k_vortex_sweep[0]);
+    const int len = SR * 7 / 10;
+    float* out = malloc(sizeof(float) * (size_t)len);
+    int step = 0;
+    for (int done = 0; done < len; done += 64) {
+        const int ms = done * 1000 / SR;
+        while (step < n && k_vortex_sweep[step].ms <= ms) {
+            p.finger_slide = (float)k_vortex_sweep[step].value / 127.0f;
+            gf_riff_set_params(r, &p);
+            step++;
+        }
+        gf_riff_process(r, out + done, 64);
+    }
+    *moving = db(rms(out + SR / 10, SR / 4));
+    *after = db(rms(out + SR * 52 / 100, SR * 18 / 100));
+    free(out);
+    gf_riff_destroy(r);
+}
+
+static void test_recorded_noises(void) {
+    printf("\n4h. Recorded noises\n");
+    char d[200];
+    const char* path = "gf_riff_smoke_noises.sf2";
+    gf_riff_noise_bank* bank = write_noise_sf2(path) ? gf_riff_noise_bank_load(path) : NULL;
+    remove(path);
+    const int found = bank && bank->n_slides == 1 && bank->n_lifts == 1 && bank->n_picks == 2
+                   && bank->pick_key[0] == 41 && bank->pick_key[1] == 64;
+    snprintf(d, sizeof d, "slides %d, finger noises %d, pick attacks %d (keys %d, %d)",
+             bank ? bank->n_slides : -1, bank ? bank->n_lifts : -1, bank ? bank->n_picks : -1,
+             bank && bank->n_picks > 0 ? bank->pick_key[0] : -1,
+             bank && bank->n_picks > 1 ? bank->pick_key[1] : -1);
+    report("a soundfont's slides, finger noises and pick attacks are read", found, d);
+    const char* junk = "gf_riff_smoke_junk.bin";
+    FILE* jf = fopen(junk, "wb");
+    if (jf) { fputs("RIFF not a soundfont at all", jf); fclose(jf); }
+    const int rejected = gf_riff_noise_bank_load(junk) == NULL
+                      && gf_riff_noise_bank_load("/nonexistent.sf2") == NULL;
+    remove(junk);
+    report("a file that is not a soundfont gives no bank", rejected, "");
+    if (!bank) return;
+
+    double sp, sl, rp, rl;
+    int spv, slv, rpv, rlv;
+    pick_and_lift(bank, 0, &sp, &sl, &spv, &slv);
+    pick_and_lift(bank, 1, &rp, &rl, &rpv, &rlv);
+    snprintf(d, sizeof d, "pick %.1f dB (recorded) / %.1f dB (synthesized); lift %.1f / %.1f dB; "
+             "recordings playing: %d at the pick, %d at the lift (0, %d synthesized)",
+             rp, sp, rl, sl, rpv, rlv, spv + slv);
+    report("Noise samples plays the recorded pick and lift instead",
+           rpv == 1 && rlv >= 1 && spv + slv == 0 && rp > -90.0 && rl > -90.0, d);
+
+    // Without a bank, Noise samples changes nothing.
+    gf_riff* a = noise_guitar(NULL, 0);
+    gf_riff* b = noise_guitar(NULL, 1);
+    gf_riff_note_on(a, 43, 110);
+    gf_riff_note_on(b, 43, 110);
+    float* xa = render(a, SR / 2);
+    float* xb = render(b, SR / 2);
+    report("without a bank the synthesized noises play, unchanged",
+           memcmp(xa, xb, sizeof(float) * (SR / 2)) == 0, "bit-exact with Noise samples off");
+    free(xa);
+    free(xb);
+    gf_riff_destroy(a);
+    gf_riff_destroy(b);
+
+    double moving, after;
+    ribbon_with_bank(bank, &moving, &after);
+    snprintf(d, sizeof d, "while the finger moves %.1f dB; from 150 ms after it lifts %.1f dB",
+             moving, after);
+    report("the ribbon plays the recorded slide while moving, then stops",
+           moving > -70.0 && after < moving - 40.0, d);
+    g_bank = bank;   // kept for section 7, freed at the end
+}
+
 int main(void) {
     printf("Riff guitar smoke test\n");
     test_tuning();
@@ -1892,12 +2142,14 @@ int main(void) {
     test_fret_mute();
     test_fret_buzz();
     test_finger_noise();
+    test_recorded_noises();
     test_feedback();
     test_release();
     test_pickups();
     test_acoustic();
     test_noises_only();
     test_robustness();
+    gf_riff_noise_bank_free(g_bank);
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;

@@ -240,6 +240,13 @@ The default sound bank, TimGM6mb by Tim Brechbill
 reads it as data, so the source stays MIT, but a built app that contains it
 cannot be redistributed as MIT-only.
 
+The app can also download, from its Preferences, the
+[Studio FG460s II Pro Guitar Pack](https://www.polyphone.io/en/soundfonts/guitars/247-studio-fg460s-ii-pro-guitar-pack)
+by Mitrofanis George Gemitros, a Yamaha FG460s acoustic guitar, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is hosted
+unmodified as a file of this repository's `sounds-fg460s-v1` release and is
+not part of the app itself.
+
 Other parts and their licenses:
 
 - [FluidSynth](https://www.fluidsynth.org/), the SoundFont engine: LGPL-2.1 or

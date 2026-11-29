@@ -161,7 +161,14 @@ typedef struct {
                         ///< noises are heard (pick, rattle, fret buzz, finger
                         ///< squeaks and ticks): a layer over a sampled guitar
                         ///< played from the same notes.
+    int   noise_samples; ///< 1 = play the slides, finger noises and pick attacks
+                         ///< recorded in the noise bank (gf_riff_set_noise_bank)
+                         ///< instead of synthesizing them. Without a bank the
+                         ///< synthesized ones play.
 } gf_riff_params;
+
+/// Recorded noises read from a soundfont (gf_riff_samples.h).
+typedef struct gf_riff_noise_bank gf_riff_noise_bank;
 
 typedef struct gf_riff gf_riff;
 
@@ -223,6 +230,11 @@ void gf_riff_legato_pedal(gf_riff* r, int down);
 /// Vibrato depth in [0, 1] (mod wheel or aftertouch): up to ±0.4 semitone.
 void gf_riff_vibrato(gf_riff* r, float depth);
 
+/// Hands the guitar the recorded noises to play when Noise samples is on, or
+/// NULL for none. The bank is only read, never freed, by the guitar: it must
+/// outlive it. Cheap: call it before every block from the audio thread.
+void gf_riff_set_noise_bank(gf_riff* r, const gf_riff_noise_bank* bank);
+
 /// Renders [n] mono samples into [out], replacing its content.
 void gf_riff_process(gf_riff* r, float* out, int n);
 
@@ -238,6 +250,9 @@ int gf_riff_string_fret(const gf_riff* r, int s);
 /// as the loop actually runs it: the delay read plus the filters' delay.
 /// The note's frequency is sample_rate / this.
 double gf_riff_string_period(const gf_riff* r, int s);
+
+/// Recorded noises playing now (the slide control's included).
+int gf_riff_debug_sample_voices(const gf_riff* r);
 
 /// Test only: 0 tunes every string exactly, without the small offsets, the
 /// slow drift and the beating between the two planes of vibration that

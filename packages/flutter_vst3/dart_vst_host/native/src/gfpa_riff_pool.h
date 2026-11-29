@@ -51,6 +51,11 @@ void* gfpa_riff_slot_render_fn(int slot);
 /// Render function for the Android bus: void (float* L, float* R, int n, void*).
 void* gfpa_riff_slot_bus_render_fn(int slot);
 
+/// Loads the recorded noises of the SoundFont at [path] for every guitar
+/// (native_audio/gf_riff_samples.h). Returns how many recordings were found,
+/// 0 when the file has none or cannot be read. Dart isolate only.
+int gfpa_riff_pool_load_noise_bank(const char* path);
+
 /// The stream's live sample rate, 0 before one opens (gfpa_dsp.cpp).
 float gfpa_stream_sample_rate();
 

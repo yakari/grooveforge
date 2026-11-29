@@ -254,6 +254,19 @@ class VstHost {
   bool clearGfpaIr(Pointer<Void> dspHandle) =>
       _b.gfpaDspClearIr(dspHandle) == 0;
 
+  /// Loads the recorded guitar noises (chord slides, finger noises, pick
+  /// attacks) of the SoundFont at [sf2Path] for every Riff guitar. Reads the
+  /// file, a few milliseconds. Returns how many recordings were found, 0 when
+  /// it has none.
+  int riffLoadNoiseBank(String sf2Path) {
+    final p = sf2Path.toNativeUtf8();
+    try {
+      return _b.gfpaRiffLoadNoiseBank(p);
+    } finally {
+      malloc.free(p);
+    }
+  }
+
   /// Picks [note] at [velocity] on a Riff guitar DSP instance. The event is
   /// queued for the audio thread's next block; the call returns at once.
   void riffNoteOn(Pointer<Void> dspHandle, int note, int velocity) =>

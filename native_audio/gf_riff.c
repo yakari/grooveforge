@@ -1,6 +1,7 @@
 // gf_riff.c — Riff: a physically modelled guitar. See gf_riff.h.
 
 #include "gf_riff.h"
+#include "gf_riff_samples.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -341,6 +342,38 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// milliseconds before it slips off (see rattle_tick).
 #define RATTLE_LEVEL 3.0f
 
+// ── Recorded noises ──────────────────────────────────────────────────────────
+// With Noise samples on and a noise bank loaded (gf_riff_samples.h), the
+// hand's slides, the finger lifting and the pick's attack are recordings of
+// a real guitar instead of synthesized. The rattle and the fret buzz stay
+// synthesized: they follow the string's own motion.
+
+/// Recordings that can sound at once.
+#define SMP_VOICES 12
+
+/// Levels of the recordings at full Finger noise or Pick noise, in output
+/// amplitude (after OUT_GAIN), set so each has the RMS of the synthesized
+/// noise it replaces at the same setting (measured on the FG460s bank over
+/// a fingerpicked part). The raw recordings are about 30 dB louder.
+#define SMP_SLIDE_GAIN 0.036f
+#define SMP_SCRUB_GAIN 0.17f
+#define SMP_LIFT_GAIN 0.015f
+#define SMP_PICK_GAIN 0.014f
+
+/// The slide control plays a recorded slide at its recorded speed when it
+/// moves this many control lengths a second (a normal sweep along the Vortex
+/// ribbon), faster or slower as the finger does: the squeak follows it.
+#define SMP_SCRUB_REF_SPEED 3.5f
+
+/// One recording playing.
+typedef struct {
+    const gf_riff_sample* s;   ///< NULL when free.
+    double pos;                ///< Read position, samples of the recording.
+    double step;               ///< Advance per output sample.
+    float gain;
+    int wait;                  ///< Output samples before it starts.
+} smp_voice;
+
 // ── Acoustic guitars ─────────────────────────────────────────────────────────
 // With no pickups, what a listener hears is the wooden body: the strings push
 // on the bridge, the bridge shakes the top, and the top and the air inside
@@ -581,6 +614,16 @@ struct gf_riff {
     float  sl_target;      ///< Speed over SLIDE_WINDOW_SEC, lengths a second.
     float  sl_speed;       ///< The same, smoothed.
 
+    // Recorded noises (see SMP_VOICES).
+    const gf_riff_noise_bank* bank;
+    smp_voice smp[SMP_VOICES];
+    float  smp_buf[CHUNK]; ///< This chunk's recordings, output amplitude.
+    // The slide control's recording, scrubbed at the finger's speed.
+    const gf_riff_sample* scrub;
+    double scrub_pos;
+    float  scrub_gain;
+    int    scrub_new;      ///< The finger landed: take another recording.
+
     float bend;            ///< Pitch bend, -1..1, as received.
     float bend_s;          ///< Smoothed: wheels and ribbons send steps.
     float vib_depth;       ///< 0..1.
@@ -637,6 +680,68 @@ static float finger_rand(gf_riff* r) {
 }
 
 static double note_hz(double note) { return 440.0 * pow(2.0, (note - 69.0) / 12.0); }
+
+// ── Recorded noises: playback ───────────────────────────────────────────────
+
+/// Whether the recorded noises replace the synthesized ones now.
+static int samples_on(const gf_riff* r) { return r->p.noise_samples && r->bank != NULL; }
+
+/// One of the [n] recordings in [set], chosen by [u] in [-1, 1).
+static const gf_riff_sample* sample_of(const gf_riff_sample* set, int n, float u) {
+    int i = (int)((u + 1.0f) * 0.5f * (float)n);
+    if (i < 0) i = 0;
+    if (i >= n) i = n - 1;
+    return &set[i];
+}
+
+/// Recording [s] at [pos], linearly interpolated; 0 past its end.
+static float smp_read(const gf_riff_sample* s, double pos) {
+    const int k = (int)pos;
+    if (k < 0 || k >= s->len) return 0.0f;
+    if (k + 1 >= s->len) return s->data[k];
+    const float f = (float)(pos - (double)k);
+    return s->data[k] + (s->data[k + 1] - s->data[k]) * f;
+}
+
+/// Starts recording [s] at [gain], played [speed] times its recorded speed
+/// (a pitch shift), after [wait] output samples. Takes a free voice, or the
+/// quietest one.
+static void smp_start(gf_riff* r, const gf_riff_sample* s, float gain, float speed, int wait) {
+    int best = 0;
+    float quietest = 1e30f;
+    for (int i = 0; i < SMP_VOICES; ++i) {
+        if (!r->smp[i].s) { best = i; break; }
+        if (r->smp[i].gain < quietest) { quietest = r->smp[i].gain; best = i; }
+    }
+    smp_voice* v = &r->smp[best];
+    v->s = s;
+    v->pos = 0.0;
+    v->step = (double)speed * s->rate / r->rate;
+    v->gain = gain;
+    v->wait = wait > 0 ? wait : 0;
+}
+
+/// Adds the playing recordings to this chunk's [smp_buf].
+static void smp_chunk(gf_riff* r, int n) {
+    for (int v = 0; v < SMP_VOICES; ++v) {
+        smp_voice* sv = &r->smp[v];
+        for (int i = 0; i < n && sv->s; ++i) {
+            if (sv->wait > 0) { sv->wait--; continue; }
+            r->smp_buf[i] += sv->gain * smp_read(sv->s, sv->pos);
+            sv->pos += sv->step;
+            if (sv->pos >= (double)(sv->s->len - 1)) sv->s = NULL;
+        }
+    }
+}
+
+/// The bank's pick attack recorded nearest to [note].
+static int nearest_pick(const gf_riff_noise_bank* b, int note) {
+    int best = 0;
+    for (int k = 1; k < b->n_picks; ++k) {
+        if (abs(b->pick_key[k] - note) < abs(b->pick_key[best] - note)) best = k;
+    }
+    return best;
+}
 
 /// The strings of the guitar the selector names (see k_strings).
 static const string_set* guitar_strings(const gf_riff* r) {
@@ -824,6 +929,14 @@ static float pick_slip(const gf_riff* r) {
 static void start_lift(gf_riff* r, rstring* s) {
     const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
     if (amount <= 0.0f || s->fret <= 0 || s->dead || s->env < 1e-6f) return;
+    if (samples_on(r) && r->bank->n_lifts > 0) {
+        // A recorded finger leaving the strings, a little faster or slower
+        // each time so no two sound alike.
+        const gf_riff_sample* rec = sample_of(r->bank->lifts, r->bank->n_lifts, finger_rand(r));
+        const float speed = 0.95f + 0.05f * finger_rand(r);
+        smp_start(r, rec, SMP_LIFT_GAIN * amount * (0.5f + 0.5f * s->vel), speed, 0);
+        return;
+    }
     const float tau = 0.003f;
     const double f = fmin(900.0, 0.4 * r->rate), q = 1.0;
     const double w0 = 2.0 * M_PI * f / r->rate;
@@ -893,6 +1006,14 @@ static void maybe_slide(gf_riff* r) {
     r->sl_peak = finger_between(r, 0.15f, 0.85f);
     r->sl_amp = SQUEAK_LEVEL * amount * finger_between(r, 0.35f, 1.0f);
     r->sl_left = 0;
+    if (samples_on(r) && r->bank->n_slides > 0) {
+        // A recorded slide instead, as loud as the drawn squeak and played
+        // faster for a higher one.
+        const gf_riff_sample* rec = sample_of(r->bank->slides, r->bank->n_slides, slide_rand(r));
+        const float speed = r->sl_hz / (0.5f * (SLIDE_HZ_MIN + SLIDE_HZ_MAX));
+        smp_start(r, rec, SMP_SLIDE_GAIN * r->sl_amp / SQUEAK_LEVEL, speed, r->sl_wait);
+        r->sl_wait = -1;
+    }
 }
 
 /// Sets every remembered position of the slide control to [pos]: it is
@@ -917,7 +1038,10 @@ static void track_slide_control(gf_riff* r) {
         const int landing = r->time - r->sl_moved > SLIDE_IDLE_SEC * r->rate
                          || step > SLIDE_JUMP
                          || (pos == 0.0f && step > SLIDE_LIFT);
-        if (landing) fill_slide_ring(r, pos);
+        if (landing) {
+            fill_slide_ring(r, pos);
+            r->scrub_new = 1;   // a new gesture plays another recording
+        }
         r->sl_pos = pos;
         r->sl_moved = r->time;
     }
@@ -967,6 +1091,25 @@ static void control_slide_sample(gf_riff* r, float k, float amount, float* amp, 
     *hz = clampf(r->sl_speed * SLIDE_HZ_PER_SPEED, SLIDE_CTL_HZ_MIN, SLIDE_CTL_HZ_MAX);
 }
 
+/// One sample of the slide control's recording at slot [i] of this chunk:
+/// a recorded slide read at the finger's speed (SMP_SCRUB_REF_SPEED), so it
+/// squeaks faster and higher as the finger speeds up, at level [a] (the
+/// synthesized squeak's, which it replaces), smoothed by [k].
+static void scrub_tick(gf_riff* r, float k, float a, int i) {
+    const float target = a / SQUEAK_LEVEL * SMP_SCRUB_GAIN;
+    r->scrub_gain += (target - r->scrub_gain) * k;
+    if (r->scrub_gain < 1e-6f && target <= 0.0f) return;
+    if (!r->scrub || r->scrub_new) {
+        r->scrub = sample_of(r->bank->slides, r->bank->n_slides, slide_rand(r));
+        // Somewhere in its first half: no two gestures start alike.
+        r->scrub_pos = 0.25 * (slide_rand(r) + 1.0f) * r->scrub->len;
+        r->scrub_new = 0;
+    }
+    r->smp_buf[i] += r->scrub_gain * smp_read(r->scrub, r->scrub_pos);
+    r->scrub_pos += (double)(r->sl_speed / SMP_SCRUB_REF_SPEED) * r->scrub->rate / r->rate;
+    if (r->scrub_pos >= (double)(r->scrub->len - 1)) r->scrub_new = 1;
+}
+
 /// One sample of the squeak's raw sound at ridge rate [hz]: a click on
 /// each ridge the finger crosses, of varying strength, over skin hiss.
 static float slide_source(gf_riff* r, float hz) {
@@ -990,8 +1133,10 @@ static void slide_chunk(gf_riff* r, float* out, float* ac, int n) {
     if (quiet) {
         r->sl_speed = 0.0f;
         r->sl_x1 = r->sl_x2 = r->sl_y1 = r->sl_y2 = 0.0f;
+        r->scrub_gain = 0.0f;
         return;
     }
+    const int scrubbing = samples_on(r) && r->bank->n_slides > 0;
     const float amount = clampf(r->p.finger_noise, 0.0f, 1.0f);
     const float k = 1.0f - expf(-1.0f / (SLIDE_SMOOTH_SEC * r->rate));
     const float nyq = 0.4f * r->rate;
@@ -1006,6 +1151,10 @@ static void slide_chunk(gf_riff* r, float* out, float* ac, int n) {
         float a_auto, hz_auto, a_ctl, hz_ctl;
         auto_slide_sample(r, &a_auto, &hz_auto);
         control_slide_sample(r, k, amount, &a_ctl, &hz_ctl);
+        if (scrubbing) {
+            scrub_tick(r, k, a_ctl, i);
+            a_ctl = 0.0f;   // the recording replaces the synthesized squeak
+        }
         const float amp = fmaxf(a_auto, a_ctl);
         const float hz = fminf(a_auto >= a_ctl ? hz_auto : hz_ctl, nyq);
         const float x = amp > 0.0f ? amp * slide_source(r, hz) : 0.0f;
@@ -1024,6 +1173,15 @@ static void start_scrape(gf_riff* r, rstring* s) {
     const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
     s->scrape_left = 0;
     if (amount <= 0.0f) return;
+    if (samples_on(r) && r->bank->n_picks > 0) {
+        // The pick attack recorded nearest the note, shifted to its pitch.
+        const int k = nearest_pick(r->bank, s->note);
+        const float speed = clampf(powf(2.0f, (float)(s->note - r->bank->pick_key[k]) / 12.0f), 0.5f, 2.0f);
+        const float gain = SMP_PICK_GAIN * amount * powf(s->vel, 1.2f)
+                         * (0.3f + 0.7f * clampf(r->p.attack, 0.0f, 1.0f)) * (1.0f - 0.6f * r->pm);
+        smp_start(r, &r->bank->picks[k], gain, speed, 0);
+        return;
+    }
     const int wound = (int)(s - r->s) < guitar_strings(r)->wound;
     const float tau = wound ? 0.004f : 0.0015f;   // seconds
     s->scrape_amp = SCRAPE_LEVEL * amount * powf(s->vel, 1.2f)
@@ -1956,7 +2114,9 @@ static void output_chunk(gf_riff* r, float* out, const float* ac, int n) {
         const float dc = y - r->dc_x1 + r->dc_g * r->dc_y1;
         r->dc_x1 = y;
         r->dc_y1 = dc;
-        out[i] = dc * OUT_GAIN * r->level;
+        // The recordings are already at output amplitude, and already a
+        // guitar's sound: neither the pickups nor the body color them.
+        out[i] = dc * OUT_GAIN * r->level + r->smp_buf[i] * r->level;
     }
 }
 
@@ -1973,10 +2133,12 @@ static void process_chunk(gf_riff* r, float* out, int n) {
                        + 0.4 * r->vib_depth * sin(r->vib_phase);
     memset(out, 0, sizeof(float) * (size_t)n);
     memset(r->ac_buf, 0, sizeof(float) * (size_t)n);
+    memset(r->smp_buf, 0, sizeof(float) * (size_t)n);
     for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
         if (r->s[i].active) string_chunk(r, &r->s[i], out, r->ac_buf, n, semis);
     }
     slide_chunk(r, out, r->ac_buf, n);
+    smp_chunk(r, n);
     output_chunk(r, out, r->ac_buf, n);
 }
 
@@ -2025,6 +2187,7 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->guitar = GF_RIFF_GUITAR_ELECTRIC;
     out->body = 0.6f;
     out->noises_only = 0;
+    out->noise_samples = 0;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -2120,6 +2283,11 @@ void gf_riff_reset(gf_riff* r) {
         r->top_lp[g][0] = r->top_lp[g][1] = 0.0f;
     }
     r->dc_x1 = r->dc_y1 = 0.0f;
+    memset(r->smp, 0, sizeof(r->smp));
+    r->scrub = NULL;
+    r->scrub_pos = 0.0;
+    r->scrub_gain = 0.0f;
+    r->scrub_new = 1;
 }
 
 /// Starts every smoothed control on its target: a fresh guitar must not
@@ -2188,6 +2356,22 @@ double gf_riff_string_period(const gf_riff* r, int s) {
     const rstring* st = &r->s[s];
     const double f = r->rate / st->d[0];
     return st->d[0] + filter_delay(r, st, 0, f);
+}
+
+void gf_riff_set_noise_bank(gf_riff* r, const gf_riff_noise_bank* bank) {
+    if (!r || r->bank == bank) return;
+    // Recordings of the previous bank stop: it may be about to go away.
+    memset(r->smp, 0, sizeof(r->smp));
+    r->scrub = NULL;
+    r->scrub_gain = 0.0f;
+    r->bank = bank;
+}
+
+int gf_riff_debug_sample_voices(const gf_riff* r) {
+    if (!r) return 0;
+    int n = r->scrub_gain > 1e-4f ? 1 : 0;
+    for (int i = 0; i < SMP_VOICES; ++i) n += r->smp[i].s != NULL;
+    return n;
 }
 
 float gf_riff_debug_slide_hz(const gf_riff* r) {

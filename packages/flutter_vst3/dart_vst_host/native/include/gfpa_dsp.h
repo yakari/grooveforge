@@ -121,6 +121,12 @@ DVH_API intptr_t gfpa_riff_render_fn(GfpaDspHandle handle);
 /// (oboe_stream_add_source); 0 when [handle] is not a Riff.
 DVH_API intptr_t gfpa_riff_bus_render_fn(GfpaDspHandle handle);
 
+/// Loads the recorded guitar noises (chord slides, finger noises, pick
+/// attacks) of the SoundFont at [sf2Path] for every Riff guitar, to play
+/// with Noise samples on. Reads the file: never on the audio thread. Returns
+/// how many recordings were found, 0 when the file has none.
+DVH_API int32_t gfpa_riff_load_noise_bank(const char* sf2Path);
+
 /// Set the bypass state of a DSP instance.
 ///
 /// When bypassed, the insert callback copies input to output unchanged

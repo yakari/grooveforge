@@ -100,6 +100,7 @@ void main() {
         21: 'guitar',
         22: 'body',
         23: 'noises_only',
+        24: 'noise_samples',
       });
     });
 

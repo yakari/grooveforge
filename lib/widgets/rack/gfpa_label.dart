@@ -250,6 +250,7 @@ String? _bundledLabel(AppLocalizations l10n, String address) {
       'riff|option|guitar.2' => l10n.gfpaRiffClassical,
       'riff|control|body' => l10n.gfpaRiffBody,
       'riff|control|noises_only' => l10n.gfpaRiffNoisesOnly,
+      'riff|control|noise_samples' => l10n.gfpaRiffNoiseSamples,
       'riff|control|pickup_type' => l10n.gfpaLabelType,
       'riff|option|pickup_type.0' => l10n.gfpaRiffSingleCoil,
       'riff|option|pickup_type.1' => l10n.gfpaRiffHumbucker,

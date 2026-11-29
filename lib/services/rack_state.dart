@@ -23,6 +23,7 @@ import 'audio_engine.dart';
 import 'audio_input_ffi.dart';
 import '../models/audio_port_id.dart';
 import 'audio_graph.dart';
+import 'sound_library.dart';
 import 'cc_mapping_service.dart';
 import 'cc_param_registry.dart';
 import 'custom_plugin_library.dart';
@@ -133,6 +134,8 @@ class RackState extends ChangeNotifier {
 
   RackState(this._engine, this._transport, this._audioGraph) {
     _engine.riffSink = _RiffRouter(this);
+    // Riff plays the recorded noises of the FG460s pack once it is loaded.
+    _engine.stateNotifier.addListener(_loadRiffNoiseBank);
     _engine.bpmProvider = () => _transport.bpm;
     _engine.isPlayingProvider = () => _transport.isPlaying;
     _transport.onBeat = (bool isDownbeat) {
@@ -356,6 +359,7 @@ class RackState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _engine.stateNotifier.removeListener(_loadRiffNoiseBank);
     _bpmSaveDebounce?.cancel();
     _midiFxTicker?.cancel();
     _transport.removeListener(_onTransportChanged);
@@ -2507,6 +2511,7 @@ class RackState extends ChangeNotifier {
           _plugins,
           keyboardSfIds: _buildKeyboardSfIds(),
         );
+        _loadRiffNoiseBank();
       }
     } catch (e) {
       _markSilentEffect(instance, silent: true);
@@ -3109,6 +3114,23 @@ class RackState extends ChangeNotifier {
     if (fx.targetSlotIds.any(sourceSlotIds.contains)) return true;
     // hasMidiOutTo avoids allocating a list of cables per slot.
     return sourceSlotIds.any((id) => _audioGraph.hasMidiOutTo(id, fx.id));
+  }
+
+  /// Soundfont whose recorded noises the Riff guitars hold, once loaded.
+  String? _riffNoiseBankPath;
+
+  /// Hands every Riff guitar the recorded slides, finger noises and pick
+  /// attacks of the FG460s pack, when it is among the loaded soundfonts
+  /// (downloaded from the sound library or imported by hand). Runs when the
+  /// soundfonts change and when a Riff is added; loads each file once. A
+  /// load that finds nothing (the native side not up yet) is tried again on
+  /// the next of those.
+  void _loadRiffNoiseBank() {
+    final path = kFg460sFolkGuitar.installedPathIn(_engine.loadedSoundfonts);
+    if (path == null || path == _riffNoiseBankPath) return;
+    if (VstHostService.instance.riffLoadNoiseBank(path) > 0) {
+      _riffNoiseBankPath = path;
+    }
   }
 
   /// Whether a note sent down a MIDI cable to [target] should be played on

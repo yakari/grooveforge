@@ -1637,4 +1637,8 @@ intptr_t gfpa_riff_bus_render_fn(GfpaDspHandle handle) {
     return reinterpret_cast<intptr_t>(gfpa_riff_slot_bus_render_fn(riffSlotOf(handle)));
 }
 
+int32_t gfpa_riff_load_noise_bank(const char* sf2Path) {
+    return gfpa_riff_pool_load_noise_bank(sf2Path);
+}
+
 } // extern "C"

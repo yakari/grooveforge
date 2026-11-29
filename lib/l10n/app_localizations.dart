@@ -3413,7 +3413,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRiffBody.
   ///
   /// In en, this message translates to:
-  /// **'Riff is a guitar modelled string by string: an electric, or with Guitar on Folk or Classical, an acoustic with steel or nylon strings, which sounds right without an amp. Body sets how much of its wooden body you hear. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring. Buzz makes the strings slap the frets, like a guitar with a low action: a little buzzes only hard notes, more reaches every note. Fingers sets the fretting hand\'s noises: the squeak of fingers sliding along the wound strings as the hand moves, and the tick of a finger lifting off. With Slide auto, the hand squeaks now and then once you let go of every key after a held note; map Slide to a ribbon or a slider and the squeak follows your finger, up or down, louder the faster it moves. Noises only silences the strings and keeps their noises: give a keyboard a guitar soundfont and cable its MIDI OUT into Riff, set to another channel, and the sampled guitar gets the buzz and the fingers (turn Pick down: the samples have their own).\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone, the guitar and the pickup selectors change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
+  /// **'Riff is a guitar modelled string by string: an electric, or with Guitar on Folk or Classical, an acoustic with steel or nylon strings, which sounds right without an amp. Body sets how much of its wooden body you hear. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring. Buzz makes the strings slap the frets, like a guitar with a low action: a little buzzes only hard notes, more reaches every note. Fingers sets the fretting hand\'s noises: the squeak of fingers sliding along the wound strings as the hand moves, and the tick of a finger lifting off. With Slide auto, the hand squeaks now and then once you let go of every key after a held note; map Slide to a ribbon or a slider and the squeak follows your finger, up or down, louder the faster it moves. Noises only silences the strings and keeps their noises: give a keyboard a guitar soundfont and cable its MIDI OUT into Riff, set to another channel, and the sampled guitar gets the buzz and the fingers (turn Pick down: the samples have their own). Recorded plays the slides, finger noises and pick attacks of the Yamaha FG460s pack (Preferences, Sound library) instead of the synthesized ones; on the ribbon, the recorded slide follows your finger\'s speed.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone, the guitar and the pickup selectors change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.'**
   String get guideRiffBody;
 
   /// No description provided for @guideAmpTitle.
@@ -7544,6 +7544,12 @@ abstract class AppLocalizations {
   /// **'Noises only on/off'**
   String get ccParamNoisesOnly;
 
+  /// No description provided for @ccParamNoiseSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded noises on/off'**
+  String get ccParamNoiseSamples;
+
   /// No description provided for @ccParamOverlapLegato.
   ///
   /// In en, this message translates to:
@@ -8810,6 +8816,12 @@ abstract class AppLocalizations {
   /// **'Noises only'**
   String get gfpaRiffNoisesOnly;
 
+  /// No description provided for @gfpaRiffNoiseSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get gfpaRiffNoiseSamples;
+
   /// No description provided for @gfpaRiffOverlap.
   ///
   /// In en, this message translates to:
@@ -9133,6 +9145,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No sound: this plugin\'s graph could not be built, so it leaves the audio unchanged. Check its node types and connections against the plugin guide.'**
   String get gfpdSilentEffect;
+
+  /// No description provided for @soundLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound library'**
+  String get soundLibraryTitle;
+
+  /// No description provided for @soundLibraryDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{megabytes} MB · {author} · {license}'**
+  String soundLibraryDetails(int megabytes, String author, String license);
+
+  /// No description provided for @soundLibrarySource.
+  ///
+  /// In en, this message translates to:
+  /// **'Original source'**
+  String get soundLibrarySource;
+
+  /// No description provided for @soundLibraryDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get soundLibraryDownload;
+
+  /// No description provided for @soundLibraryInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get soundLibraryInstalled;
+
+  /// No description provided for @soundLibraryNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'The download failed. Check your connection and try again.'**
+  String get soundLibraryNetworkError;
+
+  /// No description provided for @soundLibraryCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file was damaged and has been deleted. Try again.'**
+  String get soundLibraryCorrupted;
+
+  /// No description provided for @creditsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get creditsTitle;
+
+  /// No description provided for @creditsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds and software GrooveForge is built with'**
+  String get creditsSubtitle;
+
+  /// No description provided for @creditsAllLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'All licenses'**
+  String get creditsAllLicenses;
+
+  /// No description provided for @creditsModified.
+  ///
+  /// In en, this message translates to:
+  /// **'modified'**
+  String get creditsModified;
+
+  /// No description provided for @creditsUnmodified.
+  ///
+  /// In en, this message translates to:
+  /// **'unmodified'**
+  String get creditsUnmodified;
+
+  /// No description provided for @creditsRoleDefaultSoundfont.
+  ///
+  /// In en, this message translates to:
+  /// **'default soundfont'**
+  String get creditsRoleDefaultSoundfont;
+
+  /// No description provided for @creditsRoleDownloadable.
+  ///
+  /// In en, this message translates to:
+  /// **'sound library'**
+  String get creditsRoleDownloadable;
+
+  /// No description provided for @creditsRoleFluidSynth.
+  ///
+  /// In en, this message translates to:
+  /// **'soundfont playback'**
+  String get creditsRoleFluidSynth;
+
+  /// No description provided for @creditsRoleVst3.
+  ///
+  /// In en, this message translates to:
+  /// **'VST3 plugin hosting'**
+  String get creditsRoleVst3;
+
+  /// No description provided for @creditsRoleMidiPro.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI and soundfonts on mobile'**
+  String get creditsRoleMidiPro;
+
+  /// No description provided for @creditsRoleFlutterVst3.
+  ///
+  /// In en, this message translates to:
+  /// **'VST3 host and audio backends'**
+  String get creditsRoleFlutterVst3;
 }
 
 class _AppLocalizationsDelegate

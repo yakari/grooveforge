@@ -109,6 +109,9 @@ class VstHostService {
   bool clearGfpaDspIr(String slotId) => false;
 
   /// Not supported on web — Riff is native only.
+  int riffLoadNoiseBank(String sf2Path) => 0;
+
+  /// Not supported on web — Riff is native only.
   void riffNoteOn(String slotId, int note, int velocity) {}
 
   /// Not supported on web — Riff is native only.

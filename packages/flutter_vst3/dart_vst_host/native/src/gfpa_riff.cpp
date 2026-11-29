@@ -4,6 +4,7 @@
 
 #include "gfpa_riff_pool.h"
 #include "gf_riff.h"
+#include "gf_riff_samples.h"
 
 #include <atomic>
 #include <cstring>
@@ -57,12 +58,19 @@ struct RiffSlot {
     std::atomic<int>   guitar{GF_RIFF_GUITAR_ELECTRIC};
     std::atomic<float> body{0.6f};
     std::atomic<int>   noisesOnly{0};
+    std::atomic<int>   noiseSamples{0};
     std::atomic<int>   pickup{GF_RIFF_PICKUP_BRIDGE}, humbucker{1}, legato{0}, legatoOverlap{0};
     std::atomic<bool>  muted{false};
 };
 
 RiffSlot g_slots[kRiffSlots];
 std::mutex g_poolMutex;   ///< Serialises acquire/release (Dart isolate only).
+
+/// The recorded noises every guitar plays with Noise samples on, or null.
+/// Published with release ordering once fully loaded; a bank replaced by
+/// another is never freed, since a render may still be reading it. A few
+/// megabytes, replaced at most when the player swaps soundfonts.
+std::atomic<const gf_riff_noise_bank*> g_noiseBank{nullptr};
 
 bool validSlot(int slot) { return slot >= 0 && slot < kRiffSlots; }
 
@@ -132,7 +140,9 @@ void pushParams(RiffSlot& s) {
     p.guitar = s.guitar.load(std::memory_order_relaxed);
     p.body = s.body.load(std::memory_order_relaxed);
     p.noises_only = s.noisesOnly.load(std::memory_order_relaxed);
+    p.noise_samples = s.noiseSamples.load(std::memory_order_relaxed);
     gf_riff_set_params(s.riff, &p);
+    gf_riff_set_noise_bank(s.riff, g_noiseBank.load(std::memory_order_acquire));
 }
 
 /// Audio thread: a freshly acquired slot starts silent, without the events
@@ -221,6 +231,7 @@ void resetKnobs(RiffSlot& s) {
     s.guitar.store(p.guitar);
     s.body.store(p.body);
     s.noisesOnly.store(p.noises_only);
+    s.noiseSamples.store(p.noise_samples);
     s.muted.store(false);
 }
 
@@ -284,6 +295,7 @@ void gfpa_riff_slot_set_param(int slot, const char* id, float v) {
     else if (std::strcmp(id, "guitar") == 0)    s.guitar.store((int)(v + 0.5f));
     else if (std::strcmp(id, "body") == 0)      s.body.store(v / 100.0f);
     else if (std::strcmp(id, "noises_only") == 0) s.noisesOnly.store(v >= 0.5f ? 1 : 0);
+    else if (std::strcmp(id, "noise_samples") == 0) s.noiseSamples.store(v >= 0.5f ? 1 : 0);
 }
 
 void gfpa_riff_slot_set_muted(int slot, bool muted) {
@@ -316,4 +328,13 @@ void* gfpa_riff_slot_render_fn(int slot) {
 
 void* gfpa_riff_slot_bus_render_fn(int slot) {
     return validSlot(slot) ? reinterpret_cast<void*>(kBusFns[slot]) : nullptr;
+}
+
+int gfpa_riff_pool_load_noise_bank(const char* path) {
+    // Loading reads the file: here, on the Dart isolate, never on the audio
+    // thread. The previous bank, if any, is left allocated (see g_noiseBank).
+    gf_riff_noise_bank* bank = gf_riff_noise_bank_load(path);
+    if (!bank) return 0;
+    g_noiseBank.store(bank, std::memory_order_release);
+    return bank->n_slides + bank->n_lifts + bank->n_picks;
 }

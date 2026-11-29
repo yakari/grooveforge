@@ -141,7 +141,7 @@ endif()
 # clean bends and damping, string assignment, pickups, cost.
 if (NOT ANDROID AND NOT IOS)
     add_executable(gf_riff_smoke_test EXCLUDE_FROM_ALL
-        gf_riff_smoke_test.c gf_riff.c)
+        gf_riff_smoke_test.c gf_riff.c gf_riff_samples.c)
     if (UNIX)
         target_link_libraries(gf_riff_smoke_test PRIVATE m)
     endif()
@@ -240,6 +240,7 @@ if (NOT ANDROID AND NOT IOS)
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
@@ -263,6 +264,7 @@ if (NOT ANDROID AND NOT IOS)
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
@@ -286,6 +288,7 @@ if (NOT ANDROID AND NOT IOS)
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
@@ -310,6 +313,7 @@ if (NOT ANDROID AND NOT IOS)
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c

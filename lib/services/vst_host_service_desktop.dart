@@ -1182,6 +1182,16 @@ class VstHostService {
     return fn == 0 ? null : fn;
   }
 
+  /// Loads the recorded guitar noises of the SoundFont at [sf2Path] for
+  /// every Riff guitar, to play with Noise samples on. Returns how many
+  /// recordings were found (0: none, or the native library is not up yet).
+  int riffLoadNoiseBank(String sf2Path) {
+    if (Platform.isAndroid) {
+      return GfpaAndroidBindings.instance.gfpaRiffLoadNoiseBank(sf2Path);
+    }
+    return _host?.riffLoadNoiseBank(sf2Path) ?? 0;
+  }
+
   /// Picks [note] at [velocity] on the Riff guitar in [slotId].
   void riffNoteOn(String slotId, int note, int velocity) {
     final handle = _gfpaHandles[slotId];
