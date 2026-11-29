@@ -127,6 +127,11 @@ DVH_API intptr_t gfpa_riff_bus_render_fn(GfpaDspHandle handle);
 /// how many recordings were found, 0 when the file has none.
 DVH_API int32_t gfpa_riff_load_noise_bank(const char* sf2Path);
 
+/// Loads the recorded notes of the nylon SoundFont at [sf2Path] that every
+/// Riff's classical guitar plays in HD mode. Reads the file: never on the
+/// audio thread. Returns how many notes were found, 0 when it has none.
+DVH_API int32_t gfpa_riff_load_classical_bank(const char* sf2Path);
+
 /// Set the bypass state of a DSP instance.
 ///
 /// When bypassed, the insert callback copies input to output unchanged

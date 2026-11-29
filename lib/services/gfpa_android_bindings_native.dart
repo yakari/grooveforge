@@ -277,6 +277,12 @@ class GfpaAndroidBindings {
       _lib.lookupFunction<_GfpaRiffLoadBankNative, _GfpaRiffLoadBank>(
           'gfpa_riff_load_noise_bank');
 
+  /// Riff guitar: the recorded notes of a nylon SoundFont, for the classical
+  /// guitar's HD mode.
+  late final _GfpaRiffLoadBank _gfpaRiffLoadClassicalBank =
+      _lib.lookupFunction<_GfpaRiffLoadBankNative, _GfpaRiffLoadBank>(
+          'gfpa_riff_load_classical_bank');
+
   /// Riff guitar MIDI entry points and its AAudio-bus render function.
   late final _GfpaRiffTwoInt _gfpaRiffNoteOn =
       _lib.lookupFunction<_GfpaRiffTwoIntNative, _GfpaRiffTwoInt>(
@@ -482,6 +488,17 @@ class GfpaAndroidBindings {
     final p = sf2Path.toNativeUtf8();
     try {
       return _gfpaRiffLoadNoiseBank(p);
+    } finally {
+      malloc.free(p);
+    }
+  }
+
+  /// Loads the recorded notes of the nylon SoundFont at [sf2Path] for the
+  /// classical guitar's HD mode. Returns how many notes were found.
+  int gfpaRiffLoadClassicalBank(String sf2Path) {
+    final p = sf2Path.toNativeUtf8();
+    try {
+      return _gfpaRiffLoadClassicalBank(p);
     } finally {
       malloc.free(p);
     }

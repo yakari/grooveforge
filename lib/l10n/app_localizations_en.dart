@@ -5108,6 +5108,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get soundLibraryNotNow => 'Not now';
 
   @override
+  String get riffHdNeedsNylonPack =>
+      'HD plays the notes recorded on a real Spanish classical guitar. Download the pack to use it; until then Riff keeps its modelled strings.';
+
+  @override
   String get riffHdNeedsPack =>
       'HD plays the notes recorded on a real Yamaha FG460s guitar. Download the pack to use it; until then Riff keeps its modelled strings.';
 

@@ -35,6 +35,9 @@
 /// must not make us allocate the whole file.
 #define MAX_SAMPLE_LEN (44100 * 10)
 
+/// Longest note kept: a low nylon string recorded to its end rings 16 s.
+#define MAX_NOTE_LEN (48000 * 20)
+
 /// The tables of a file, as raw bytes, and where its samples start.
 typedef struct {
     uint8_t* shdr; uint32_t n_shdr;
@@ -249,7 +252,7 @@ static int load_note_data(FILE* f, const sf2_tables* t, uint32_t i, gf_riff_note
     const uint8_t* h = t->shdr + i * SHDR_SIZE;
     const uint32_t start = u32(h + 20), end = u32(h + 24);
     const uint32_t ls = u32(h + 28), le = u32(h + 32), rate = u32(h + 36);
-    if (end <= start || end > t->smpl_count || end - start > MAX_SAMPLE_LEN || rate == 0) return 0;
+    if (end <= start || end > t->smpl_count || end - start > MAX_NOTE_LEN || rate == 0) return 0;
     const int len = (int)(end - start);
     int16_t* data = (int16_t*)malloc(sizeof(int16_t) * (size_t)len);
     if (!data || fseek(f, t->smpl_offset + (long)start * 2, SEEK_SET) != 0
@@ -263,6 +266,7 @@ static int load_note_data(FILE* f, const sf2_tables* t, uint32_t i, gf_riff_note
         data[k] = (int16_t)(b[0] | (b[1] << 8));
     }
     n->data = data;
+    n->owns = 1;
     n->len = len;
     n->rate = (float)rate;
     n->loop_start = n->loop_end = 0;
@@ -273,11 +277,13 @@ static int load_note_data(FILE* f, const sf2_tables* t, uint32_t i, gf_riff_note
     return 1;
 }
 
-/// Loads the zones of note instrument [inst] into layer [layer]: one
-/// recording per key, single-key looped zones only. A sustained note loops
-/// its tail; the noises the same instrument maps around the notes (slides,
-/// finger squeaks) play once.
-static void load_layer(FILE* f, const sf2_tables* t, int inst, int layer, gf_riff_noise_bank* b) {
+/// Loads the zones of note instrument [inst] into layer [layer]. With
+/// [strict] (the FG460s), single-key looped zones only: a sustained note
+/// loops its tail, and the noises the same instrument maps around the notes
+/// (slides, finger squeaks) play once. Otherwise every zone, each key of its
+/// range sharing its recording.
+static void load_layer(FILE* f, const sf2_tables* t, int inst, int layer, int strict,
+                       gf_riff_noise_bank* b) {
     const uint32_t bag0 = u16(t->inst + (uint32_t)inst * INST_SIZE + 20);
     const uint32_t bag1 = u16(t->inst + (uint32_t)(inst + 1) * INST_SIZE + 20);
     for (uint32_t z = bag0; z < bag1 && z + 1 < t->n_ibag; ++z) {
@@ -294,9 +300,13 @@ static void load_layer(FILE* f, const sf2_tables* t, int inst, int layer, gf_rif
             else if (op == GEN_FINE_TUNE) fine = amount;
             else if (op == GEN_SAMPLE_MODES) loops = (amount & 1) != 0;
         }
-        if (!loops || lo < 0 || lo != hi || sample < 0 || (uint32_t)sample + 1 >= t->n_shdr) continue;
+        if (lo < 0 || hi < lo || sample < 0 || (uint32_t)sample + 1 >= t->n_shdr) continue;
+        if (strict && (!loops || lo != hi)) continue;
         gf_riff_note* n = &b->notes[layer][lo];
         if (n->data || !load_note_data(f, t, (uint32_t)sample, n)) continue;
+        // A zone that does not loop plays its recording once, whatever loop
+        // points the sample header carries.
+        if (!loops) n->loop_start = n->loop_end = 0;
         // The sample's own pitch correction, in cents (signed byte 41).
         const int corr = (int8_t)t->shdr[(uint32_t)sample * SHDR_SIZE + 41];
         if (root < 0) root = t->shdr[(uint32_t)sample * SHDR_SIZE + 40];
@@ -305,17 +315,28 @@ static void load_layer(FILE* f, const sf2_tables* t, int inst, int layer, gf_rif
         // the key where that shift is zero.
         n->pitch = (float)root - (float)(corr + fine) / 100.0f - (float)coarse;
         b->n_notes++;
+        // The rest of the zone's keys play the same recording, shifted.
+        for (int k = lo + 1; k <= hi && k < 128; ++k) {
+            if (b->notes[layer][k].data) continue;
+            b->notes[layer][k] = *n;
+            b->notes[layer][k].owns = 0;
+        }
     }
 }
 
-/// Loads the four velocity layers of the notes (see k_layers).
+/// Loads the notes: the FG460s's four velocity layers (see k_layers) when
+/// the file has them, else its first instrument as one layer for every
+/// velocity.
 static void load_notes(FILE* f, const sf2_tables* t, gf_riff_noise_bank* b) {
     if (!t->ibag || !t->igen) return;
     for (int l = 0; l < GF_RIFF_LAYERS; ++l) {
         b->layer_top[l] = k_layers[l].top;
         const int inst = find_instrument(t, k_layers[l].name);
-        if (inst >= 0) load_layer(f, t, inst, l, b);
+        if (inst >= 0) load_layer(f, t, inst, l, 1, b);
     }
+    if (b->n_notes > 0 || t->n_inst < 2) return;
+    for (int l = 0; l < GF_RIFF_LAYERS; ++l) b->layer_top[l] = l == 0 ? 127 : 0;
+    load_layer(f, t, 0, 0, 0, b);
 }
 
 gf_riff_noise_bank* gf_riff_noise_bank_load(const char* path) {
@@ -350,7 +371,9 @@ void gf_riff_noise_bank_free(gf_riff_noise_bank* b) {
     for (int i = 0; i < b->n_lifts; ++i) free(b->lifts[i].data);
     for (int i = 0; i < b->n_picks; ++i) free(b->picks[i].data);
     for (int l = 0; l < GF_RIFF_LAYERS; ++l) {
-        for (int k = 0; k < 128; ++k) free(b->notes[l][k].data);
+        for (int k = 0; k < 128; ++k) {
+            if (b->notes[l][k].owns) free(b->notes[l][k].data);
+        }
     }
     free(b);
 }

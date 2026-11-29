@@ -56,6 +56,11 @@ void* gfpa_riff_slot_bus_render_fn(int slot);
 /// 0 when the file has none or cannot be read. Dart isolate only.
 int gfpa_riff_pool_load_noise_bank(const char* path);
 
+/// Loads the recorded notes of the nylon SoundFont at [path] for every
+/// guitar's classical HD mode. Returns how many notes were found, 0 when it
+/// has none or cannot be read. Dart isolate only.
+int gfpa_riff_pool_load_classical_bank(const char* path);
+
 /// The stream's live sample rate, 0 before one opens (gfpa_dsp.cpp).
 float gfpa_stream_sample_rate();
 

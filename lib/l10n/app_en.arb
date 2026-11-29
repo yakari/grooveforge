@@ -2983,6 +2983,7 @@
   "soundLibraryDownload": "Download",
   "soundLibraryInstalled": "Installed",
   "soundLibraryNotNow": "Not now",
+  "riffHdNeedsNylonPack": "HD plays the notes recorded on a real Spanish classical guitar. Download the pack to use it; until then Riff keeps its modelled strings.",
   "riffHdNeedsPack": "HD plays the notes recorded on a real Yamaha FG460s guitar. Download the pack to use it; until then Riff keeps its modelled strings.",
   "soundLibraryNetworkError": "The download failed. Check your connection and try again.",
   "soundLibraryCorrupted": "The downloaded file was damaged and has been deleted. Try again.",

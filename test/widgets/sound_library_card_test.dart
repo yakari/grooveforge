@@ -1,6 +1,7 @@
 // The sound library card: a pack the player already has, downloaded or
 // imported by hand under its original name, shows as installed; any other
-// offers its Download button, with its author and licence.
+// offers its Download button, with its author and licence. Every pack of
+// the library is listed.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +28,8 @@ void main() {
     final engine = AudioEngine();
     await _pump(tester, engine);
     expect(find.text(kFg460sFolkGuitar.title), findsOneWidget);
-    expect(find.text('Download'), findsOneWidget);
+    expect(find.text(kFreePatsClassicalGuitar.title), findsOneWidget);
+    expect(find.text('Download'), findsNWidgets(kSoundLibrary.length));
     expect(find.textContaining(kFg460sFolkGuitar.author), findsOneWidget);
     expect(find.textContaining('CC BY 4.0'), findsOneWidget);
   });
@@ -37,6 +39,6 @@ void main() {
     engine.loadedSoundfonts.add('/data/soundfonts/Studio FG460s II Pro Guitar Pack.sf2');
     await _pump(tester, engine);
     expect(find.text('Installed'), findsOneWidget);
-    expect(find.text('Download'), findsNothing);
+    expect(find.text('Download'), findsNWidgets(kSoundLibrary.length - 1));
   });
 }

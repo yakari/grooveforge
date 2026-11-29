@@ -95,8 +95,30 @@ const SoundLibraryItem kFg460sFolkGuitar = SoundLibraryItem(
       '247-studio-fg460s-ii-pro-guitar-pack',
 );
 
+/// A Spanish classical guitar recorded note by note (one velocity layer),
+/// which Riff's classical guitar plays in HD mode.
+///
+/// From the FreePats project, CC0 (public domain); hosted unmodified, as the
+/// .sf2 taken out of its .7z archive.
+const SoundLibraryItem kFreePatsClassicalGuitar = SoundLibraryItem(
+  id: 'freepats-classical',
+  title: 'FreePats Spanish classical guitar',
+  fileName: 'SpanishClassicalGuitar-20190618.sf2',
+  url: 'https://github.com/yakari/grooveforge/releases/download/'
+      'sounds-freepats-classical-v1/SpanishClassicalGuitar-20190618.sf2',
+  sha256: '0d4c08ea8c1c8924b3829084b0c8778f6d6b906f331e44fde51bc159f76b03b9',
+  sizeBytes: 19822546,
+  author: 'Roberto (FreePats project)',
+  licenseName: 'CC0 1.0',
+  licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+  sourceUrl: 'https://freepats.zenvoid.org/Guitar/acoustic-guitar.html',
+);
+
 /// Every pack the sound library offers, in display order.
-const List<SoundLibraryItem> kSoundLibrary = [kFg460sFolkGuitar];
+const List<SoundLibraryItem> kSoundLibrary = [
+  kFg460sFolkGuitar,
+  kFreePatsClassicalGuitar,
+];
 
 /// Why a download failed, so the card can say what to do about it.
 enum SoundLibraryFailure {

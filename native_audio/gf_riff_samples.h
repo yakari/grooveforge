@@ -15,6 +15,11 @@
 //     velocity layers of its "FG460s Pure Gtr" preset). About 27 MB, kept
 //     as 16-bit samples.
 //
+// A soundfont without those instruments, such as the FreePats Spanish
+// Classical Guitar (CC0), gives its notes from its first instrument instead:
+// one velocity layer, zones that may span several keys, recordings that may
+// not loop (they then ring to their end).
+//
 // gf_riff_noise_bank_load reads only those samples out of the file. The bank
 // is then handed to every guitar (gf_riff_set_noise_bank) and read, never
 // written, by the audio thread.
@@ -47,6 +52,8 @@ typedef struct {
 /// One recorded note, mono, 16-bit as in the file.
 typedef struct {
     int16_t* data;   ///< Samples, NULL when the key has no recording.
+    int   owns;      ///< Whether this key frees [data]: a zone spanning several
+                     ///< keys shares one recording between them.
     int   len;       ///< Length in samples.
     int   loop_start, loop_end;  ///< Sustain loop, in samples; none when equal.
     float rate;      ///< Recording sample rate, Hz.

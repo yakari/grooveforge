@@ -2026,6 +2026,73 @@ static int write_noise_sf2(const char* path) {
     return ok;
 }
 
+/// Writes a nylon soundfont shaped like the FreePats one to [path]: a single
+/// instrument, "Classical guitar", whose one zone spans keys 55-59 (G3-B3)
+/// with an unlooped 1 s note at A3 (the 220.5 Hz tone, tuned 4 cents down).
+static int write_nylon_sf2(const char* path) {
+    static uint8_t smpl[2 * (HD_TEST_LEN + 46)];
+    size_t sl = 0;
+    for (int i = 0; i < HD_TEST_LEN + 46; ++i) {
+        const float ph = 2.0f * (float)M_PI * (float)i / 200.0f;
+        const int16_t v = i < HD_TEST_LEN ? (int16_t)(12000.0f * sinf(ph)) : 0;
+        put_u16(smpl, &sl, (uint16_t)v);
+    }
+    static uint8_t shdr[2 * 46], inst[2 * 22], ibag[2 * 4], igen[4 * 4];
+    size_t hl = 0, il = 0, bl = 0, gl = 0;
+    for (int k = 0; k < 2; ++k) {
+        put_name(shdr, &hl, k == 0 ? "A3" : "EOS");
+        const uint32_t en = k == 0 ? HD_TEST_LEN : 0;
+        put_u32(shdr, &hl, 0);
+        put_u32(shdr, &hl, en);
+        put_u32(shdr, &hl, 0);       // loop points over the whole note, as
+        put_u32(shdr, &hl, en);      // FreePats has them: the zone ignores them
+        put_u32(shdr, &hl, 44100);
+        const uint8_t pitch[2] = {57, 0};
+        put(shdr, &hl, pitch, 2);
+        put_u16(shdr, &hl, 0);
+        put_u16(shdr, &hl, 1);
+    }
+    put_name(inst, &il, "Classical guitar");
+    put_u16(inst, &il, 0);
+    put_name(inst, &il, "EOI");
+    put_u16(inst, &il, 1);
+    put_u16(ibag, &bl, 0); put_u16(ibag, &bl, 0);
+    put_u16(ibag, &bl, 4); put_u16(ibag, &bl, 0);
+    put_u16(igen, &gl, 43); put_u16(igen, &gl, (uint16_t)(55 | (59 << 8)));
+    put_u16(igen, &gl, 58); put_u16(igen, &gl, 57);
+    put_u16(igen, &gl, 52); put_u16(igen, &gl, (uint16_t)(int16_t)-4);
+    put_u16(igen, &gl, 53); put_u16(igen, &gl, 0);
+
+    static uint8_t sdta[sizeof smpl + 16], pdta[sizeof shdr + sizeof inst + sizeof ibag + sizeof igen + 64];
+    size_t dl = 0, pl = 0;
+    put(sdta, &dl, "sdta", 4);
+    put_chunk(sdta, &dl, "smpl", smpl, sl);
+    put(pdta, &pl, "pdta", 4);
+    put_chunk(pdta, &pl, "inst", inst, il);
+    put_chunk(pdta, &pl, "ibag", ibag, bl);
+    put_chunk(pdta, &pl, "igen", igen, gl);
+    put_chunk(pdta, &pl, "shdr", shdr, hl);
+    FILE* f = fopen(path, "wb");
+    if (!f) return 0;
+    uint8_t head[12];
+    size_t n = 0;
+    put(head, &n, "RIFF", 4);
+    put_u32(head, &n, (uint32_t)(4 + 8 + dl + 8 + pl));
+    put(head, &n, "sfbk", 4);
+    int ok = fwrite(head, 1, n, f) == n;
+    uint8_t lh[8];
+    size_t m = 0;
+    put(lh, &m, "LIST", 4);
+    put_u32(lh, &m, (uint32_t)dl);
+    ok = ok && fwrite(lh, 1, 8, f) == 8 && fwrite(sdta, 1, dl, f) == dl;
+    m = 0;
+    put(lh, &m, "LIST", 4);
+    put_u32(lh, &m, (uint32_t)pl);
+    ok = ok && fwrite(lh, 1, 8, f) == 8 && fwrite(pdta, 1, pl, f) == pl;
+    fclose(f);
+    return ok;
+}
+
 /// A guitar with [bank], Noise samples [on], every noise at full, and the
 /// strings silenced (Noises only) so only noises are heard.
 static gf_riff* noise_guitar(const gf_riff_noise_bank* bank, int on) {
@@ -2199,6 +2266,33 @@ static void test_hd(const gf_riff_noise_bank* bank) {
     free(xb);
     gf_riff_destroy(e0);
     gf_riff_destroy(e1);
+
+    // The classical guitar plays a nylon soundfont shaped like FreePats'.
+    const char* path = "gf_riff_smoke_nylon.sf2";
+    gf_riff_noise_bank* nylon = write_nylon_sf2(path) ? gf_riff_noise_bank_load(path) : NULL;
+    remove(path);
+    const int shaped = nylon && nylon->n_notes == 1 && nylon->notes[0][55].data
+                    && nylon->notes[0][59].data == nylon->notes[0][57].data
+                    && nylon->notes[0][57].loop_end == nylon->notes[0][57].loop_start;
+    snprintf(d, sizeof d, "%d recording(s); keys 55-59 share it, no loop: %s",
+             nylon ? nylon->n_notes : -1, shaped ? "yes" : "no");
+    report("a one-instrument soundfont gives its zones as notes", shaped, d);
+    if (!nylon) return;
+    gf_riff* c = hd_guitar(NULL, GF_RIFF_GUITAR_CLASSICAL, 1);
+    gf_riff_set_classical_bank(c, nylon);
+    gf_riff_note_on(c, 59, 90);
+    x = render(c, SR / 2);
+    const double b3c = crossing_hz(x + SR / 10, SR / 4);
+    const int sounding = gf_riff_debug_hd_voices(c);
+    free(x);
+    free(render(c, SR));   // held past the recording's end: it rings out
+    snprintf(d, sizeof d, "B3 %.2f Hz (246.94), %d sounding; 1.5 s in, %d",
+             b3c, sounding, gf_riff_debug_hd_voices(c));
+    report("the classical guitar plays it in HD, and an unlooped note ends",
+           sounding == 1 && fabs(1200.0 * log2(b3c / 246.94)) < 2.0
+           && gf_riff_debug_hd_voices(c) == 0, d);
+    gf_riff_destroy(c);
+    gf_riff_noise_bank_free(nylon);
 }
 
 static void test_recorded_noises(void) {

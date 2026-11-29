@@ -9194,6 +9194,12 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get soundLibraryNotNow;
 
+  /// No description provided for @riffHdNeedsNylonPack.
+  ///
+  /// In en, this message translates to:
+  /// **'HD plays the notes recorded on a real Spanish classical guitar. Download the pack to use it; until then Riff keeps its modelled strings.'**
+  String get riffHdNeedsNylonPack;
+
   /// No description provided for @riffHdNeedsPack.
   ///
   /// In en, this message translates to:

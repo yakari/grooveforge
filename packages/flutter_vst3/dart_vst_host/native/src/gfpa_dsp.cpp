@@ -1641,4 +1641,8 @@ int32_t gfpa_riff_load_noise_bank(const char* sf2Path) {
     return gfpa_riff_pool_load_noise_bank(sf2Path);
 }
 
+int32_t gfpa_riff_load_classical_bank(const char* sf2Path) {
+    return gfpa_riff_pool_load_classical_bank(sf2Path);
+}
+
 } // extern "C"

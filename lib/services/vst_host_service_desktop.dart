@@ -1192,6 +1192,16 @@ class VstHostService {
     return _host?.riffLoadNoiseBank(sf2Path) ?? 0;
   }
 
+  /// Loads the recorded notes of the nylon SoundFont at [sf2Path] for every
+  /// Riff's classical guitar in HD mode. Returns how many notes were found
+  /// (0: none, or the native library is not up yet).
+  int riffLoadClassicalBank(String sf2Path) {
+    if (Platform.isAndroid) {
+      return GfpaAndroidBindings.instance.gfpaRiffLoadClassicalBank(sf2Path);
+    }
+    return _host?.riffLoadClassicalBank(sf2Path) ?? 0;
+  }
+
   /// Picks [note] at [velocity] on the Riff guitar in [slotId].
   void riffNoteOn(String slotId, int note, int velocity) {
     final handle = _gfpaHandles[slotId];

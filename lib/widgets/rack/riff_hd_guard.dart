@@ -8,10 +8,11 @@ import '../../services/audio_engine.dart';
 import '../../services/sound_library.dart';
 import '../sound_library_card.dart';
 
-/// Watches a Riff slot's HD switch: turned on while the FG460s pack is not
-/// installed, it offers the pack for download in a dialog. Closed without
-/// downloading, HD is switched back off, so the panel never shows a switch
-/// that does nothing.
+/// Watches a Riff slot's HD switch and guitar: HD on with a guitar whose
+/// pack is not installed (the FG460s for the folk, the FreePats nylon for
+/// the classical), it offers that pack for download in a dialog. Closed
+/// without downloading, HD is switched back off, so the panel never shows
+/// a switch that does nothing.
 ///
 /// Native platforms only: the web build has no sound library.
 class RiffHdGuard extends StatefulWidget {
@@ -23,10 +24,10 @@ class RiffHdGuard extends StatefulWidget {
     required this.child,
   });
 
-  /// The slot's live plugin, whose HD parameter is read and reset.
+  /// The slot's live plugin, whose HD and guitar parameters are read.
   final GFPlugin plugin;
 
-  /// Riff's descriptor, to find the HD parameter's id.
+  /// Riff's descriptor, to find those parameters.
   final GFPluginDescriptor descriptor;
 
   /// Bumped on every parameter change of the slot.
@@ -40,8 +41,8 @@ class RiffHdGuard extends StatefulWidget {
 }
 
 class _RiffHdGuardState extends State<RiffHdGuard> {
-  /// Whether HD was on at the last parameter change.
-  bool _wasOn = false;
+  /// The pack HD needed at the last parameter change, or null.
+  SoundLibraryItem? _wanted;
 
   /// Whether the dialog is open: a second change must not open another.
   bool _asking = false;
@@ -49,7 +50,7 @@ class _RiffHdGuardState extends State<RiffHdGuard> {
   @override
   void initState() {
     super.initState();
-    _wasOn = _hdOn();
+    _wanted = _packWanted();
     widget.paramNotifier.addListener(_onParamChanged);
   }
 
@@ -59,7 +60,7 @@ class _RiffHdGuardState extends State<RiffHdGuard> {
     if (old.paramNotifier != widget.paramNotifier) {
       old.paramNotifier.removeListener(_onParamChanged);
       widget.paramNotifier.addListener(_onParamChanged);
-      _wasOn = _hdOn();
+      _wanted = _packWanted();
     }
   }
 
@@ -69,44 +70,58 @@ class _RiffHdGuardState extends State<RiffHdGuard> {
     super.dispose();
   }
 
-  /// Id of the HD parameter, or null for a descriptor without one.
-  int? get _hdParamId {
+  /// The descriptor's parameter [id], or null.
+  GFDescriptorParameter? _param(String id) {
     for (final p in widget.descriptor.parameters) {
-      if (p.id == 'hd') return p.paramId;
+      if (p.id == id) return p;
     }
     return null;
   }
 
-  bool _hdOn() {
-    final id = _hdParamId;
-    return id != null && widget.plugin.getParameter(id) >= 0.5;
+  /// The parameter [id]'s value in its own units (the guitar: 0 electric,
+  /// 1 folk, 2 classical), or null without it.
+  double? _value(String id) {
+    final p = _param(id);
+    if (p == null) return null;
+    return p.min + widget.plugin.getParameter(p.paramId) * (p.max - p.min);
   }
 
-  /// Opens the dialog when HD has just been switched on without the pack.
+  /// The pack HD plays from now, or null when HD is off or on the electric.
+  SoundLibraryItem? _packWanted() {
+    if ((_value('hd') ?? 0) < 0.5) return null;
+    return switch ((_value('guitar') ?? 0).round()) {
+      1 => kFg460sFolkGuitar,
+      2 => kFreePatsClassicalGuitar,
+      _ => null,
+    };
+  }
+
+  /// Opens the dialog when HD starts needing a pack that is not installed:
+  /// switched on, or moved to the other acoustic guitar.
   void _onParamChanged() {
-    final on = _hdOn();
-    final turnedOn = on && !_wasOn;
-    _wasOn = on;
-    if (!turnedOn || _asking || kIsWeb) return;
+    final wanted = _packWanted();
+    final changed = wanted != _wanted;
+    _wanted = wanted;
+    if (wanted == null || !changed || _asking || kIsWeb) return;
     final engine = context.read<AudioEngine>();
-    if (kFg460sFolkGuitar.isInstalledIn(engine.loadedSoundfonts)) return;
-    _askForPack();
+    if (wanted.isInstalledIn(engine.loadedSoundfonts)) return;
+    _askForPack(wanted);
   }
 
-  Future<void> _askForPack() async {
+  Future<void> _askForPack(SoundLibraryItem pack) async {
     _asking = true;
-    final message = AppLocalizations.of(context)!.riffHdNeedsPack;
-    final installed = await showSoundLibraryDialog(
-      context,
-      kFg460sFolkGuitar,
-      message,
-    );
+    final loc = AppLocalizations.of(context)!;
+    final message =
+        pack == kFreePatsClassicalGuitar
+            ? loc.riffHdNeedsNylonPack
+            : loc.riffHdNeedsPack;
+    final installed = await showSoundLibraryDialog(context, pack, message);
     _asking = false;
     if (installed || !mounted) return;
-    final id = _hdParamId;
-    if (id == null) return;
-    widget.plugin.setParameter(id, 0.0);
-    _wasOn = false;
+    final hd = _param('hd');
+    if (hd == null) return;
+    widget.plugin.setParameter(hd.paramId, 0.0);
+    _wanted = null;
     widget.paramNotifier.value++;
   }
 

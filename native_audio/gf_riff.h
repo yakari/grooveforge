@@ -165,9 +165,10 @@ typedef struct {
                          ///< recorded in the noise bank (gf_riff_set_noise_bank)
                          ///< instead of synthesizing them. Without a bank the
                          ///< synthesized ones play.
-    int   hd;           ///< 1 = folk guitar only: the strings are the
-                        ///< recorded notes of the loaded soundfont
-                        ///< (gf_riff_set_noise_bank), played by Riff's own
+    int   hd;           ///< 1 = acoustic guitars: the strings are the
+                        ///< recorded notes of the loaded soundfont (folk:
+                        ///< gf_riff_set_noise_bank; classical:
+                        ///< gf_riff_set_classical_bank), played by Riff's own
                         ///< hands: one per string, following bends, slides,
                         ///< hammer-ons, palm mute and damping. The modelled
                         ///< strings then carry only their noises. Without
@@ -241,6 +242,11 @@ void gf_riff_vibrato(gf_riff* r, float depth);
 /// NULL for none. The bank is only read, never freed, by the guitar: it must
 /// outlive it. Cheap: call it before every block from the audio thread.
 void gf_riff_set_noise_bank(gf_riff* r, const gf_riff_noise_bank* bank);
+
+/// Hands the guitar the recorded notes its classical guitar plays in HD
+/// mode (a nylon soundfont read by gf_riff_noise_bank_load), or NULL. The
+/// folk guitar's come from the noise bank. Same lifetime rule and cost.
+void gf_riff_set_classical_bank(gf_riff* r, const gf_riff_noise_bank* bank);
 
 /// Renders [n] mono samples into [out], replacing its content.
 void gf_riff_process(gf_riff* r, float* out, int n);

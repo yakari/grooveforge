@@ -71,6 +71,9 @@ class GfpaAndroidBindings {
   int gfpaRiffLoadNoiseBank(String sf2Path) => 0;
 
   /// Not supported on web — Riff is native only.
+  int gfpaRiffLoadClassicalBank(String sf2Path) => 0;
+
+  /// Not supported on web — Riff is native only.
   void gfpaRiffNoteOn(int handle, int note, int velocity) {}
 
   /// Not supported on web — Riff is native only.

@@ -267,6 +267,18 @@ class VstHost {
     }
   }
 
+  /// Loads the recorded notes of the nylon SoundFont at [sf2Path] for every
+  /// Riff's classical guitar in HD mode. Returns how many notes were found,
+  /// 0 when it has none.
+  int riffLoadClassicalBank(String sf2Path) {
+    final p = sf2Path.toNativeUtf8();
+    try {
+      return _b.gfpaRiffLoadClassicalBank(p);
+    } finally {
+      malloc.free(p);
+    }
+  }
+
   /// Picks [note] at [velocity] on a Riff guitar DSP instance. The event is
   /// queued for the audio thread's next block; the call returns at once.
   void riffNoteOn(Pointer<Void> dspHandle, int note, int velocity) =>

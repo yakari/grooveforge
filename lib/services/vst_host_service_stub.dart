@@ -112,6 +112,9 @@ class VstHostService {
   int riffLoadNoiseBank(String sf2Path) => 0;
 
   /// Not supported on web — Riff is native only.
+  int riffLoadClassicalBank(String sf2Path) => 0;
+
+  /// Not supported on web — Riff is native only.
   void riffNoteOn(String slotId, int note, int velocity) {}
 
   /// Not supported on web — Riff is native only.

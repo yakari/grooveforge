@@ -245,7 +245,12 @@ The app can also download, from its Preferences, the
 by Mitrofanis George Gemitros, a Yamaha FG460s acoustic guitar, under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is hosted
 unmodified as a file of this repository's `sounds-fg460s-v1` release and is
-not part of the app itself.
+not part of the app itself. Likewise the
+[FreePats Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html)
+by Roberto for the FreePats project, dedicated to the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), hosted
+unmodified (the `.sf2` out of its `.7z` archive) in the
+`sounds-freepats-classical-v1` release.
 
 Other parts and their licenses:
 

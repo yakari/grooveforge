@@ -478,11 +478,33 @@ static const body_eq_band k_eq_folk[] = {
 /// Overall level of the folk voicing EQ, from the same fit.
 #define FOLK_EQ_GAIN_DB -0.9
 
+/// The FreePats classical guitar's voice, fitted the same way (the
+/// corpus's long-term spectrum against the soundfont rendered dry, played
+/// with the fingers: soft attack, little pick noise), within 4 dB from 80 Hz
+/// to 16 kHz. The shelves bring back the nylon's air and the warmth under
+/// 150 Hz; the peaks lift the body's ring near 450 and 760 Hz and take the
+/// box out around 1.1, 2.4 and 5 kHz.
+static const body_eq_band k_eq_classical[] = {
+    {0,   261.2f,   -4.8f,  2.05f},
+    {0,   455.7f,  +12.1f,  2.12f},
+    {0,   760.1f,   +6.0f,  6.00f},
+    {0,  1079.7f,   -6.1f,  0.53f},
+    {0,  2406.7f,  -10.3f,  4.57f},
+    {0,  1417.6f,   -4.7f,  1.09f},
+    {0,  5141.5f,   -9.5f,  1.73f},
+    {2,    60.0f,  +12.0f,  0.00f},
+    {1,  3590.5f,   +9.6f,  0.00f},
+};
+
+/// Overall level of the classical voicing EQ, from the same fit.
+#define CLASSICAL_EQ_GAIN_DB 3.3
+
 /// Where the top stops radiating, Hz, at the tone knob's default: a folk
 /// guitar's top is stiff and bright (the FG460s keeps its harmonics up to
-/// 12 kHz and more), a classical's soft.
+/// 12 kHz and more); a classical's is softer, though the FreePats nylon
+/// still carries air to 8 kHz.
 #define TOP_HZ_FOLK 16000.0
-#define TOP_HZ_CLASSICAL 1300.0
+#define TOP_HZ_CLASSICAL 8000.0
 
 /// What each guitar's strings are, against an electric's (see
 /// guitar_strings): stiffness (inharmonicity), how long the fundamental and
@@ -534,6 +556,24 @@ static const string_loss k_loss_folk[GF_RIFF_STRINGS] = {
     {2000, {5.7, 5.7, 12, 17, 23, 28, 40}, 0.38},       // e, plain
 };
 
+/// The FreePats Spanish Classical Guitar (CC0), measured the same way: one
+/// velocity layer, notes pooled on the string Riff plays them on. Nylon
+/// trebles lose more than steel ones low down and less above 2 kHz than
+/// the wound basses; every string dies faster than on the folk guitar.
+/// Stiffness from the same notes (open-string B 1.9e-5, 2.7e-5, 9.5e-5,
+/// 6.2e-5, 5.0e-5, 4.1e-5: the thick nylon trebles are stiffer than their
+/// pitch suggests). The wound basses' losses climb steeply above 1 kHz: a
+/// shelf corner high up (5-8 kHz) follows that best; then each curve was
+/// nudged until Riff, measured the same way, landed on the recording.
+static const string_loss k_loss_classical[GF_RIFF_STRINGS] = {
+    {5000, {7.0, 9.0, 13, 24, 62, 115, 190}, 0.55},     // E, wound
+    {5000, {6.0, 8.0, 12, 23, 70, 140, 220}, 1.36},     // A, wound
+    {8000, {10, 11, 12, 19, 53, 145, 230}, 8.9},        // D, wound
+    {20000, {27, 28, 27, 30, 47, 115, 185}, 8.4},       // G, nylon
+    {8000, {17, 18, 21, 28, 46, 95, 155}, 7.85},        // B, nylon
+    {5000, {32, 33, 35, 43, 55, 92, 150}, 6.6},         // e, nylon
+};
+
 typedef struct {
     double inharm, t60, t60_high, bright;
     float tension;
@@ -574,21 +614,33 @@ typedef struct {
     /// How the pick's brightness follows velocity (see pick_brightness):
     /// 0 for the older linear rule, else the power of the folk curve.
     double vel_bright_pow;
+    /// How much of the pick's slip click (SLIP_MAX) this guitar keeps, and
+    /// where its attack scrape sits against a pick's (see start_scrape). A
+    /// classical guitar is played with the fingers: flesh and nail let go
+    /// of the string without a pick's snap, and brush it lower and softer.
+    float slip_share, scrape_hz;
 } string_set;
 
 static const string_set k_strings[GF_RIFF_GUITAR_COUNT] = {
     // Electric: a light 10-46 set, losing little to a solid body.
-    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f, 1.0f, NULL, 0.6, 0.25, 0.0015, 0.3f, 0, 1.0, 1.0, 0.0},
+    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f, 1.0f, NULL, 0.6, 0.25, 0.0015, 0.3f, 0, 1.0, 1.0, 0.0, 1.0f, 1.0f},
     // Folk: a 12-53 bronze set, wound up to the G, heavier and stiffer. The
     // body drinks energy a solid body would keep, but the heavier strings
     // carry more: they ring about as long.
     // Its planes measured on the FG460s like its decay: harmonics beat at
     // 1 to 2 Hz whatever their rank, each to its own depth, and the second
     // plane dies only a little sooner (a note fades almost in one slope).
-    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f, 0.47f, k_loss_folk, 0.85, 0.35, 0.0002, 0.15f, 1, 0.85, 0.55, 1.05},
+    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f, 0.47f, k_loss_folk, 0.85, 0.35, 0.0002, 0.15f, 1, 0.85, 0.55, 1.05, 1.0f, 1.0f},
     // Classical: nylon trebles and nylon-cored basses, much less stiff, low
     // tension (a hard pluck glides further), and the highs die fast.
-    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f, 1.0f, NULL, 0.6, 0.25, 0.0015, 0.3f, 0, 1.0, 1.0, 0.0},
+    // Its decay and stiffness measured on the FreePats nylon guitar
+    // (k_loss_classical), its planes as the folk guitar's to start with.
+    // Played with the fingers: a tenth of a pick's slip click and a scrape
+    // pitched 0.55 times lower. Its attack's highs (the 25 ms after each
+    // note above 3 kHz) were 2.6 dB over the FreePats's at the default Pick
+    // noise, with a pick's snap on every note; now 2.5 dB under, a soft tick.
+    {0.3, 1.0, 0.5, 0.55, 1.5f, 3, 0.5f, 1.0f, k_loss_classical, 0.85, 0.35, 0.0002, 0.15f, 1, 1.0, 1.0, 0.0,
+     0.1f, 0.55f},
 };
 
 /// One body: its modes' resonators, fed by one input.
@@ -755,6 +807,7 @@ struct gf_riff {
 
     // Recorded noises (see SMP_VOICES).
     const gf_riff_noise_bank* bank;
+    const gf_riff_noise_bank* nylon;   ///< The classical guitar's HD notes.
     smp_voice smp[SMP_VOICES];
     float  smp_buf[CHUNK]; ///< This chunk's recordings, output amplitude.
     // The slide control's recording, scrubbed at the finger's speed.
@@ -828,7 +881,7 @@ static int samples_on(const gf_riff* r) { return r->p.noise_samples && r->bank !
 
 // ── HD mode: the soundfont's recorded notes as the strings ──────────────────
 //
-// With HD on, the folk guitar's strings are the soundfont's recordings
+// With HD on, an acoustic guitar's strings are a soundfont's recordings
 // (gf_riff_note): each string plays the note it was assigned, picked from
 // the velocity layer the soundfont would use, at the gain FluidSynth would
 // give it, so it sounds as the soundfont does from a keyboard. Riff keeps
@@ -839,22 +892,33 @@ static int samples_on(const gf_riff* r) { return r->p.noise_samples && r->bank !
 // mute, dead notes). The modelled strings carry on underneath, silent, for
 // the noises they make.
 
-/// Whether HD mode plays: switched on, folk guitar, and recordings loaded.
-static int hd_on(const gf_riff* r) {
-    return r->p.hd && r->p.guitar == GF_RIFF_GUITAR_FOLK && r->bank != NULL && r->bank->n_notes > 0;
+/// The recorded notes the selected guitar plays in HD mode, or NULL: the
+/// folk guitar's from the noise bank (the FG460s), the classical's from its
+/// own (a nylon soundfont); the electric has none.
+static const gf_riff_noise_bank* hd_bank(const gf_riff* r) {
+    const gf_riff_noise_bank* b = r->p.guitar == GF_RIFF_GUITAR_FOLK ? r->bank
+                                : r->p.guitar == GF_RIFF_GUITAR_CLASSICAL ? r->nylon : NULL;
+    return b != NULL && b->n_notes > 0 ? b : NULL;
 }
 
-/// Gain of the recordings, set so a strum in HD mode plays at about the
-/// modelled folk guitar's level.
-#define HD_GAIN 0.35f
+/// Whether HD mode plays: switched on, and the guitar has recordings.
+static int hd_on(const gf_riff* r) { return r->p.hd && hd_bank(r) != NULL; }
+
+/// Gain of the recordings, folk (FG460s) and classical (FreePats), set so a
+/// strum in HD mode plays at about the modelled guitar's level.
+#define HD_GAIN_FOLK 0.35f
+#define HD_GAIN_CLASSICAL 0.245f
 
 /// How fast a re-picked string's old note fades under the new one.
 #define HD_SWAP_SEC 0.005
 
-/// Decay the soundfont adds to its recordings while a key is held: its
-/// volume envelope falls 100 dB in 25 s (a decay of 5573 timecents). At the
-/// Sustain control's default; Sustain stretches or shortens it.
-#define HD_DECAY_DB 4.0
+/// Decay the soundfont adds to its recordings while a key is held, dB/s, at
+/// the Sustain control's default; Sustain stretches or shortens it. The
+/// FG460s's volume envelope falls 100 dB in 25 s (a decay of 5573
+/// timecents); the FreePats sets none, its recordings ring out on their
+/// own, and a little is kept so that Sustain still shortens them.
+#define HD_DECAY_DB_FOLK 4.0
+#define HD_DECAY_DB_CLASSICAL 0.5
 
 /// Below this amplitude a recorded note stops.
 #define HD_SILENT 1e-4f
@@ -894,7 +958,7 @@ static const gf_riff_note* hd_note(const gf_riff_noise_bank* b, int note, int ve
 static void hd_start(gf_riff* r, rstring* s, float vel) {
     if (!hd_on(r)) return;
     const int velocity = (int)lrintf(clampf(vel, 0.0f, 1.0f) * 127.0f);
-    const gf_riff_note* smp = hd_note(r->bank, s->note, velocity < 1 ? 1 : velocity);
+    const gf_riff_note* smp = hd_note(hd_bank(r), s->note, velocity < 1 ? 1 : velocity);
     if (!smp) return;
     if (s->hd.smp) s->hd_old = s->hd;
     s->hd.smp = smp;
@@ -902,7 +966,8 @@ static void hd_start(gf_riff* r, rstring* s, float vel) {
     s->hd.ratio = 0.0f;   // set on the first chunk
     s->hd.lp = 0.0f;
     // FluidSynth's default velocity curve: 40 dB over the key's travel.
-    s->hd.gain = HD_GAIN * vel * vel;
+    const float gain = r->p.guitar == GF_RIFF_GUITAR_CLASSICAL ? HD_GAIN_CLASSICAL : HD_GAIN_FOLK;
+    s->hd.gain = gain * vel * vel;
 }
 
 
@@ -1215,7 +1280,8 @@ static int choose_string(const gf_riff* r, int note) {
 /// control, more of it for a hard pick (Attack).
 static float pick_slip(const gf_riff* r) {
     const float amount = clampf(r->p.pick_noise, 0.0f, 1.0f);
-    return SLIP_MAX * amount * (0.4f + 0.6f * clampf(r->p.attack, 0.0f, 1.0f));
+    return SLIP_MAX * guitar_strings(r)->slip_share * amount
+         * (0.4f + 0.6f * clampf(r->p.attack, 0.0f, 1.0f));
 }
 
 /// Starts the tick of a finger lifting off string [s], fretted: a short,
@@ -1494,8 +1560,8 @@ static void start_scrape(gf_riff* r, rstring* s) {
     // harder pick moves faster; each pick lands a little differently); on a
     // plain string, the middle of the band the pickups pass.
     const float u = 0.5f * (noise(r) + 1.0f);
-    double f = wound ? (1500.0 + 2500.0 * s->vel) * (0.85 + 0.3 * u)
-                     : 3500.0 * (0.85 + 0.3 * u);
+    double f = (wound ? (1500.0 + 2500.0 * s->vel) * (0.85 + 0.3 * u)
+                      : 3500.0 * (0.85 + 0.3 * u)) * guitar_strings(r)->scrape_hz;
     if (f > 0.4 * r->rate) f = 0.4 * r->rate;
     const double q = wound ? 3.0 : 0.8;   // a whine, or a broad tick
     const double w0 = 2.0 * M_PI * f / r->rate;
@@ -2594,7 +2660,9 @@ static float hd_read(const gf_riff_note* smp, double pos) {
 /// decay stretched by Sustain, or the damping of a lifted finger, a dead
 /// note or palm mute (the modelled string's times, see update_loss).
 static float hd_decay_step(const gf_riff* r, const rstring* s) {
-    double t60 = 60.0 / HD_DECAY_DB * pow(10.0, (double)r->p.sustain - LOSS_SUSTAIN_REF);
+    const double db = r->p.guitar == GF_RIFF_GUITAR_CLASSICAL ? HD_DECAY_DB_CLASSICAL
+                                                              : HD_DECAY_DB_FOLK;
+    double t60 = 60.0 / db * pow(10.0, (double)r->p.sustain - LOSS_SUSTAIN_REF);
     t60 *= pedal_stretch(r, s);
     t60 = log_blend(t60, PALM_T60, pow(r->pm, 0.7));
     if (s->released) t60 = fmin(t60, RELEASE_T60);
@@ -2755,14 +2823,17 @@ static void update_rate(gf_riff* r) {
     tune_body(r, &r->body[1], k_body_classical,
               (int)(sizeof(k_body_classical) / sizeof(k_body_classical[0])));
     tune_eq(r, &r->body[0], k_eq_folk, (int)(sizeof(k_eq_folk) / sizeof(k_eq_folk[0])));
-    // The make-up gain rides on the first band's feed-forward taps.
-    if (r->body[0].n_eq > 0) {
-        const float g = (float)pow(10.0, FOLK_EQ_GAIN_DB / 20.0);
-        r->body[0].eq_b0[0] *= g;
-        r->body[0].eq_b1[0] *= g;
-        r->body[0].eq_b2[0] *= g;
+    tune_eq(r, &r->body[1], k_eq_classical,
+            (int)(sizeof(k_eq_classical) / sizeof(k_eq_classical[0])));
+    // The make-up gains ride on the first band's feed-forward taps.
+    const double eq_gain_db[2] = {FOLK_EQ_GAIN_DB, CLASSICAL_EQ_GAIN_DB};
+    for (int g = 0; g < 2; ++g) {
+        if (r->body[g].n_eq == 0) continue;
+        const float k = (float)pow(10.0, eq_gain_db[g] / 20.0);
+        r->body[g].eq_b0[0] *= k;
+        r->body[g].eq_b1[0] *= k;
+        r->body[g].eq_b2[0] *= k;
     }
-    r->body[1].n_eq = 0;
     r->res_tone = -1.0f;   // recompute the resonance
 }
 
@@ -2913,6 +2984,16 @@ void gf_riff_set_noise_bank(gf_riff* r, const gf_riff_noise_bank* bank) {
         memset(&r->s[i].hd_old, 0, sizeof(hd_voice));
     }
     r->bank = bank;
+}
+
+void gf_riff_set_classical_bank(gf_riff* r, const gf_riff_noise_bank* bank) {
+    if (!r || r->nylon == bank) return;
+    // Notes of the previous bank stop: it may be about to go away.
+    for (int i = 0; i < GF_RIFF_STRINGS; ++i) {
+        memset(&r->s[i].hd, 0, sizeof(hd_voice));
+        memset(&r->s[i].hd_old, 0, sizeof(hd_voice));
+    }
+    r->nylon = bank;
 }
 
 int gf_riff_debug_hd_voices(const gf_riff* r) {

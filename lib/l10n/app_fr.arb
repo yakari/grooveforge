@@ -1951,6 +1951,7 @@
   "soundLibraryDownload": "Télécharger",
   "soundLibraryInstalled": "Installée",
   "soundLibraryNotNow": "Plus tard",
+  "riffHdNeedsNylonPack": "HD joue les notes enregistrées sur une vraie guitare classique espagnole. Téléchargez le pack pour l'utiliser ; en attendant, Riff garde ses cordes modélisées.",
   "riffHdNeedsPack": "HD joue les notes enregistrées sur une vraie guitare Yamaha FG460s. Téléchargez le pack pour l'utiliser ; en attendant, Riff garde ses cordes modélisées.",
   "soundLibraryNetworkError": "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",
   "soundLibraryCorrupted": "Le fichier téléchargé était abîmé et a été supprimé. Réessayez.",

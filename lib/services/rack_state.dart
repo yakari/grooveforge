@@ -3126,10 +3126,26 @@ class RackState extends ChangeNotifier {
   /// load that finds nothing (the native side not up yet) is tried again on
   /// the next of those.
   void _loadRiffNoiseBank() {
+    _loadRiffClassicalBank();
     final path = kFg460sFolkGuitar.installedPathIn(_engine.loadedSoundfonts);
     if (path == null || path == _riffNoiseBankPath) return;
     if (VstHostService.instance.riffLoadNoiseBank(path) > 0) {
       _riffNoiseBankPath = path;
+    }
+  }
+
+  /// Soundfont whose notes the Riff guitars play as classical HD, once loaded.
+  String? _riffClassicalBankPath;
+
+  /// Hands every Riff guitar the FreePats nylon guitar's notes for its
+  /// classical HD mode, when the pack is among the loaded soundfonts. Same
+  /// triggers and retry as [_loadRiffNoiseBank].
+  void _loadRiffClassicalBank() {
+    final path =
+        kFreePatsClassicalGuitar.installedPathIn(_engine.loadedSoundfonts);
+    if (path == null || path == _riffClassicalBankPath) return;
+    if (VstHostService.instance.riffLoadClassicalBank(path) > 0) {
+      _riffClassicalBankPath = path;
     }
   }
 

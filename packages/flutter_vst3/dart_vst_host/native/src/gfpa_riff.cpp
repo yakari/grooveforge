@@ -73,6 +73,10 @@ std::mutex g_poolMutex;   ///< Serialises acquire/release (Dart isolate only).
 /// megabytes, replaced at most when the player swaps soundfonts.
 std::atomic<const gf_riff_noise_bank*> g_noiseBank{nullptr};
 
+/// The classical guitar's recorded notes for HD mode (a nylon soundfont), or
+/// null. Same publication and lifetime as g_noiseBank; about 20 MB.
+std::atomic<const gf_riff_noise_bank*> g_nylonBank{nullptr};
+
 bool validSlot(int slot) { return slot >= 0 && slot < kRiffSlots; }
 
 /// Queues [ev] for slot [s]; dropped when the ring is full (the audio thread
@@ -145,6 +149,7 @@ void pushParams(RiffSlot& s) {
     p.hd = s.hd.load(std::memory_order_relaxed);
     gf_riff_set_params(s.riff, &p);
     gf_riff_set_noise_bank(s.riff, g_noiseBank.load(std::memory_order_acquire));
+    gf_riff_set_classical_bank(s.riff, g_nylonBank.load(std::memory_order_acquire));
 }
 
 /// Audio thread: a freshly acquired slot starts silent, without the events
@@ -340,5 +345,17 @@ int gfpa_riff_pool_load_noise_bank(const char* path) {
     gf_riff_noise_bank* bank = gf_riff_noise_bank_load(path);
     if (!bank) return 0;
     g_noiseBank.store(bank, std::memory_order_release);
-    return bank->n_slides + bank->n_lifts + bank->n_picks;
+    return bank->n_slides + bank->n_lifts + bank->n_picks + bank->n_notes;
+}
+
+int gfpa_riff_pool_load_classical_bank(const char* path) {
+    // As gfpa_riff_pool_load_noise_bank: the Dart isolate reads the file,
+    // and a replaced bank stays allocated.
+    gf_riff_noise_bank* bank = gf_riff_noise_bank_load(path);
+    if (!bank || bank->n_notes == 0) {
+        gf_riff_noise_bank_free(bank);
+        return 0;
+    }
+    g_nylonBank.store(bank, std::memory_order_release);
+    return bank->n_notes;
 }

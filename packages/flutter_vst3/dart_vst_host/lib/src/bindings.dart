@@ -304,6 +304,15 @@ class NativeBindings {
           int Function(Pointer<Utf8>)
       >('gfpa_riff_load_noise_bank');
 
+  /// Riff guitar: load the recorded notes of a nylon SoundFont for the
+  /// classical guitar's HD mode (gfpa_riff_load_classical_bank). Returns how
+  /// many notes were found.
+  late final int Function(Pointer<Utf8>) gfpaRiffLoadClassicalBank =
+      lib.lookupFunction<
+          Int32 Function(Pointer<Utf8>),
+          int Function(Pointer<Utf8>)
+      >('gfpa_riff_load_classical_bank');
+
   /// Riff guitar: pick a note (gfpa_riff_note_on). Queued for the audio
   /// thread; a no-op on a handle that is not a Riff.
   late final void Function(Pointer<Void>, int, int) gfpaRiffNoteOn =
