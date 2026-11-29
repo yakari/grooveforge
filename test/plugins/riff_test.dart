@@ -16,7 +16,11 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/constants/soundfont_sentinels.dart';
+import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
+import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
+import 'package:grooveforge/models/looper_plugin_instance.dart';
+import 'package:grooveforge/models/plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/cc_mapping_service.dart';
@@ -95,6 +99,7 @@ void main() {
         20: 'slide_auto',
         21: 'guitar',
         22: 'body',
+        23: 'noises_only',
       });
     });
 
@@ -413,6 +418,47 @@ void main() {
       engine.setPitchBend(channel: 5, value: 8192);
       engine.setControlChange(channel: 5, controller: 1, value: 64);
       expect(sink.events, isEmpty);
+    });
+
+    // The Vortex sends on one channel only: a keyboard playing a guitar
+    // soundfont there must also drive Riff, in Noises only, on another one.
+    test('a soundfont keyboard drives Riff on another channel through its cable',
+        () async {
+      final engine = AudioEngine();
+      final sink = _RecordingSink();
+      final graph = AudioGraph();
+      final rack = RackState(engine, TransportEngine(), graph);
+      engine.riffSink = sink;
+      final keyboard = GrooveForgeKeyboardPlugin(
+          id: 'kb', midiChannel: 1, soundfontPath: 'guitar.sf2');
+      final riff =
+          GFpaPluginInstance(id: 'riff', pluginId: kRiffPluginId, midiChannel: 2);
+      final twin = GrooveForgeKeyboardPlugin(
+          id: 'twin', midiChannel: 1, soundfontPath: 'guitar.sf2');
+      final looper = LooperPluginInstance(id: 'loop');
+      for (final p in <PluginInstance>[keyboard, riff, twin, looper]) {
+        rack.addPlugin(p);
+      }
+      for (final to in ['riff', 'twin', 'loop']) {
+        graph.connect('kb', AudioPortId.midiOut, to, AudioPortId.midiIn);
+      }
+      await Future<void>.delayed(Duration.zero);
+
+      // The looper is fed apart; the twin on the keyboard's own channel
+      // already plays what that channel plays.
+      expect(rack.cabledInstruments(keyboard).map((p) => p.id), ['riff', 'twin']);
+      expect(
+        rack.cabledInstruments(keyboard, otherChannelsOnly: true).map((p) => p.id),
+        ['riff'],
+      );
+
+      // Played on the instrument's channel, the note reaches the guitar.
+      for (final target in rack.cabledInstruments(keyboard, otherChannelsOnly: true)) {
+        engine.playNote(channel: target.midiChannel - 1, key: 52, velocity: 90);
+      }
+      expect(sink.events, ['on 1 52 90']);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      rack.dispose();
     });
 
     test('adding a Riff slot puts its channel in Riff mode', () async {

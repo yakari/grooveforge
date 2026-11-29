@@ -250,17 +250,18 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 #define SLIDE_DELAY_MAX_SEC 0.040f
 #define SLIDE_LEN_MIN_SEC 0.080f
 #define SLIDE_LEN_MAX_SEC 0.220f
-#define SLIDE_HZ_MIN 800.0f
-#define SLIDE_HZ_MAX 2400.0f
+#define SLIDE_HZ_MIN 920.0f
+#define SLIDE_HZ_MAX 2760.0f
 
 /// Squeak at full Finger noise and full speed, in output amplitude units.
-#define SQUEAK_LEVEL 0.3f
+/// 0.3 was a little loud by ear.
+#define SQUEAK_LEVEL 0.21f
 
 /// The squeak's sound: the fingertip knocks on each turn of the winding
 /// wire, a click per ridge, at a rate set by the hand's speed; the string
 /// and the winding ring around SLIDE_BODY_HZ; the skin adds a hiss of
 /// SLIDE_SKIN of the clicks' level. A train of knocks, not a whistle.
-#define SLIDE_BODY_HZ 2200.0
+#define SLIDE_BODY_HZ 2500.0
 #define SLIDE_BODY_Q 1.1
 #define SLIDE_SKIN 0.35f
 /// Click level spread, so no two ridges knock alike.
@@ -270,8 +271,9 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 /// second. Measured on an Alesis Vortex ribbon (short, about a hand's
 /// width): a normal gesture covers it in 250-370 ms (3-4 lengths a second,
 /// ridges at about 1.6 kHz), a flick in 120 ms (8, capped at 3.2 kHz).
-/// Tuned by ear: 800 Hz sounded like radio interference, 250 too dull.
-#define SLIDE_HZ_PER_SPEED 450.0f
+/// Tuned by ear: 800 Hz sounded like radio interference, 250 too dull,
+/// 450 a little low.
+#define SLIDE_HZ_PER_SPEED 520.0f
 #define SLIDE_CTL_HZ_MIN 200.0f
 #define SLIDE_CTL_HZ_MAX 3200.0f
 
@@ -322,7 +324,11 @@ static const double k_inharm[GF_RIFF_STRINGS] = {1.1e-4, 6.5e-5, 4.5e-5, 3.0e-5,
 
 /// Scrape at full Pick noise and velocity: the pick's edge rubbing along the
 /// string before it lets go. Heard by the pickups, not fed into the loop.
-#define SCRAPE_LEVEL 1.0f
+/// Set against a recorded folk guitar (Studio FG460s): at the default Pick
+/// noise, the energy above 3 kHz in the 25 ms after each note matches the
+/// recording's (-17 dB of the whole). At 1.0 it stood 5.6 dB above, a hiss
+/// on every note.
+#define SCRAPE_LEVEL 0.15f
 
 /// Strings 0 to wound-1 are wound (E, A, D on an electric set, up to the G
 /// on a folk guitar's; see k_strings). The pick edge running across the winding ridges gives their scrape a pitch,
@@ -419,18 +425,23 @@ typedef struct {
     /// one of its modes than between them, and feedback holds a harmonic:
     /// half the electric's level keeps the loudest case below full scale.
     float feedback;
+    /// Level of the noises the strings carry (pick, rattle, fret buzz,
+    /// finger ticks). A bare bridge passes the scrape's highs the electric's
+    /// coil rounds off: on the folk guitar they came out 6.6 dB louder than
+    /// on the electric at the same setting.
+    float noises;
 } string_set;
 
 static const string_set k_strings[GF_RIFF_GUITAR_COUNT] = {
     // Electric: a light 10-46 set, losing little to a solid body.
-    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f},
+    {1.0, 1.0, 1.0, 1.0, 1.0f, 3, 1.0f, 1.0f},
     // Folk: a 12-53 bronze set, wound up to the G, heavier and stiffer. The
     // body drinks energy a solid body would keep, but the heavier strings
     // carry more: they ring about as long.
-    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f},
+    {1.6, 1.0, 1.0, 1.0, 1.0f, 4, 0.5f, 0.47f},
     // Classical: nylon trebles and nylon-cored basses, much less stiff, low
     // tension (a hard pluck glides further), and the highs die fast.
-    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f},
+    {0.3, 0.8, 0.5, 0.55, 1.5f, 3, 0.5f, 1.0f},
 };
 
 /// One body: its modes' resonators, fed by one input.
@@ -592,6 +603,7 @@ struct gf_riff {
     /// one is 1 except while the selector moves, when they cross-fade.
     float guitar_w[GF_RIFF_GUITAR_COUNT];
     float body_k;          ///< Body control, 0-1.
+    float strings_w;       ///< 1 = the strings heard, 0 = only their noises.
 
     // Acoustic bodies: folk and classical, and the top's radiation (a
     // one-pole low-pass on the bridge force, per body).
@@ -985,10 +997,11 @@ static void slide_chunk(gf_riff* r, float* out, float* ac, int n) {
     const float nyq = 0.4f * r->rate;
     const float norm = 0.5f / r->sl_b0;
     // An acoustic guitar's top hears the squeak at the bridge too, but its
-    // bridge force is scaled up to the pickups' level by BRIDGE_GAIN: the
-    // squeak goes in scaled down by as much.
+    // bridge force is scaled up to the pickups' level by BRIDGE_GAIN and
+    // down by Body's level compensation: the squeak goes in scaled the other
+    // way, so it comes out as loud as on the electric.
     const float we = r->guitar_w[GF_RIFF_GUITAR_ELECTRIC];
-    const float wa = (1.0f - we) / BRIDGE_GAIN;
+    const float wa = (1.0f - we) * (1.0f + BODY_LOUDNESS * r->body_k) / BRIDGE_GAIN;
     for (int i = 0; i < n; ++i) {
         float a_auto, hz_auto, a_ctl, hz_ctl;
         auto_slide_sample(r, &a_auto, &hz_auto);
@@ -1558,6 +1571,10 @@ static void chase_controls(gf_riff* r) {
         r->guitar_w[g] = w;
     }
     r->body_k += (clampf(r->p.body, 0.0f, 1.0f) - r->body_k) * k;
+    const float strings = r->p.noises_only ? 0.0f : 1.0f;
+    r->strings_w += (strings - r->strings_w) * k;
+    // Snaps from -60 dB: Noises only must leave no trace of the strings.
+    if (fabsf(strings - r->strings_w) < 1e-3f) r->strings_w = strings;
 }
 
 // ── Per-sample processing ───────────────────────────────────────────────────
@@ -1807,8 +1824,12 @@ static void string_chunk(gf_riff* r, rstring* s, float* out, float* ac, int n, d
             h += plane_tick(s, p, s->d[p], exc);
         }
         s->fb_prev = h;
-        s->hist[s->w] = h + scrape_tick(r, s) + rattle_tick(r, s) + ping_tick(r, s)
-                      + lift_tick(r, s);
+        // With Noises only the string still rings, for the noises that
+        // follow it (the buzz's pings, the rattle), but the pickups and the
+        // bridge hear only the noises.
+        const float noises = scrape_tick(r, s) + rattle_tick(r, s) + ping_tick(r, s)
+                           + lift_tick(r, s);
+        s->hist[s->w] = h * r->strings_w + noises * guitar_strings(r)->noises;
         s->w = (s->w + 1) & MASK;
         s->env += (h * h - s->env) * k_env;
         if (electric) out[i] += pickup_tick(r, s);
@@ -2003,6 +2024,7 @@ void gf_riff_default_params(gf_riff_params* out) {
     out->slide_auto = 1;
     out->guitar = GF_RIFF_GUITAR_ELECTRIC;
     out->body = 0.6f;
+    out->noises_only = 0;
 }
 
 void gf_riff_set_params(gf_riff* r, const gf_riff_params* p) {
@@ -2111,6 +2133,7 @@ static void snap_controls(gf_riff* r) {
     r->buzz = clampf(r->p.fret_buzz, 0.0f, 1.0f);
     for (int g = 0; g < GF_RIFF_GUITAR_COUNT; ++g) r->guitar_w[g] = g == r->p.guitar ? 1.0f : 0.0f;
     r->body_k = clampf(r->p.body, 0.0f, 1.0f);
+    r->strings_w = r->p.noises_only ? 0.0f : 1.0f;
     const gf_riff_pickup pk = (gf_riff_pickup)r->p.pickup;
     for (int i = 0; i < 3; ++i) r->pick_w[i] = 0.0f;
     if (pk == GF_RIFF_PICKUP_NECK) r->pick_w[0] = 1.0f;

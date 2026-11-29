@@ -116,6 +116,11 @@ class _RackScreenState extends State<RackScreen> {
   /// call (and no List allocation) on the hot path.
   final Map<String, List<String>> _looperTargets = {};
 
+  /// Keyboard slots playing their own soundfont that have an instrument on
+  /// another channel cabled to their MIDI OUT: only these forward the notes
+  /// they receive (see [_routeExternalMidiFromSynthSlot]).
+  final Set<String> _synthCableSources = {};
+
   /// Maps each looper slot ID to the target [PluginInstance]s wired to its
   /// MIDI OUT jack. Updated by [_rebuildRoutingCache] and consumed by
   /// [_handleLooperPlayback] so playback dispatch is also allocation-free.
@@ -540,6 +545,7 @@ class _RackScreenState extends State<RackScreen> {
   void _rebuildRoutingCache() {
     _routingCache.clear();
     _looperTargets.clear();
+    _synthCableSources.clear();
     _looperPlaybackTargets.clear();
 
     final plugins = _rackState.plugins;
@@ -588,6 +594,15 @@ class _RackScreenState extends State<RackScreen> {
         if (_audioGraph.hasMidiOutTo(p.id, dest.id)) targets.add(dest);
       }
       if (targets.isNotEmpty) _looperPlaybackTargets[p.id] = targets;
+    }
+
+    // ── Soundfont keyboards forwarding to instruments on other channels ──────
+    for (final routing in _routingCache.values) {
+      for (final src in routing.synthSlots) {
+        if (_rackState.cabledInstruments(src, otherChannelsOnly: true).isNotEmpty) {
+          _synthCableSources.add(src.id);
+        }
+      }
     }
   }
 
@@ -737,7 +752,9 @@ class _RackScreenState extends State<RackScreen> {
         );
       }
 
-      // ── GrooveForge Keyboard (with synth) looper feed ─────────────────────
+      // ── GrooveForge Keyboard (with synth): loopers and cabled instruments ─
+      // FluidSynth plays the note on the keyboard's channel (this returns
+      // false for it below); the MIDI OUT cables carry it on to the rest.
       for (final gfk in gfkSynthSlots) {
         final gfkCh = (gfk.midiChannel - 1).clamp(0, 15);
         _feedMidiToLoopers(
@@ -745,6 +762,13 @@ class _RackScreenState extends State<RackScreen> {
           note,
           velocity,
           gfk.id,
+        );
+        if (!_synthCableSources.contains(gfk.id)) continue;
+        _routeExternalMidiFromSynthSlot(
+          source: gfk,
+          note: note,
+          velocity: velocity,
+          isNoteOn: isNoteOn,
         );
       }
     } else if (_isExpressionCommand(command) && packet.data.length >= 2) {
@@ -759,6 +783,20 @@ class _RackScreenState extends State<RackScreen> {
           audioGraph: _audioGraph,
           vstSvc: _vstSvc,
           rack: _rackState,
+        );
+      }
+      for (final src in gfkSynthSlots) {
+        if (!_synthCableSources.contains(src.id)) continue;
+        _routeExpressionThroughPatchMidiSource(
+          source: src,
+          command: command,
+          data1: packet.data[1],
+          data2: packet.data.length >= 3 ? packet.data[2] : 0,
+          engine: _engine,
+          audioGraph: _audioGraph,
+          vstSvc: _vstSvc,
+          rack: _rackState,
+          skipOwnChannel: true,
         );
       }
       // VST3 slots receive expression directly (they replace FluidSynth).
@@ -839,8 +877,10 @@ class _RackScreenState extends State<RackScreen> {
     }
   }
 
-  /// Forwards expression from a MIDI-controller-only source slot through its
-  /// MIDI OUT cables (same graph path as on-screen keys).
+  /// Forwards expression from a keyboard slot through its MIDI OUT cables
+  /// (same graph path as on-screen keys). [skipOwnChannel] leaves out
+  /// instruments on the source's channel, for a slot whose own soundfont
+  /// already took the event there.
   void _routeExpressionThroughPatchMidiSource({
     required PluginInstance source,
     required int command,
@@ -850,16 +890,12 @@ class _RackScreenState extends State<RackScreen> {
     required AudioGraph audioGraph,
     required VstHostService vstSvc,
     required RackState rack,
+    bool skipOwnChannel = false,
   }) {
-    final cables = audioGraph
-        .connectionsFrom(source.id)
-        .where((c) => c.fromPort == AudioPortId.midiOut);
-    for (final cable in cables) {
-      final target =
-          rack.plugins.where((p) => p.id == cable.toSlotId).firstOrNull;
-      // MIDI FX, effects and loopers take the event in their own way; only
-      // instruments play it on their channel.
-      if (target == null || !rack.playsMidiNotes(target)) continue;
+    // MIDI FX, effects and loopers take the event in their own way; only
+    // instruments play it on their channel.
+    for (final target
+        in rack.cabledInstruments(source, otherChannelsOnly: skipOwnChannel)) {
       if (target is Vst3PluginInstance) {
         _routeExpressionToVst3Slots(
           command: command,
@@ -909,29 +945,74 @@ class _RackScreenState extends State<RackScreen> {
       source.id,
     );
 
-    final cables = audioGraph
-        .connectionsFrom(source.id)
-        .where((c) => c.fromPort == AudioPortId.midiOut);
-    for (final cable in cables) {
-      final target =
-          rack.plugins.where((p) => p.id == cable.toSlotId).firstOrNull;
-      // MIDI FX, effects and loopers take the event in their own way; only
-      // instruments play it on their channel.
-      if (target == null || !rack.playsMidiNotes(target)) continue;
+    _playNoteDownMidiCables(
+      source: source,
+      note: snapped,
+      velocity: velocity,
+      isNoteOn: isNoteOn,
+      engine: engine,
+      audioGraph: audioGraph,
+      vstSvc: vstSvc,
+      rack: rack,
+    );
+  }
+
+  /// Routes one external MIDI note through a keyboard slot that plays its own
+  /// soundfont: the soundfont already plays it on the keyboard's channel, and
+  /// every instrument cabled to its MIDI OUT on another channel plays it too
+  /// (a guitar soundfont with Riff in Noises only, from a controller that
+  /// sends on one channel only).
+  void _routeExternalMidiFromSynthSlot({
+    required PluginInstance source,
+    required int note,
+    required int velocity,
+    required bool isNoteOn,
+  }) {
+    final srcCh = (source.midiChannel - 1).clamp(0, 15);
+    _playNoteDownMidiCables(
+      source: source,
+      note: _engine.snapNoteForChannel(srcCh, note),
+      velocity: velocity,
+      isNoteOn: isNoteOn,
+      engine: _engine,
+      audioGraph: _audioGraph,
+      vstSvc: _vstSvc,
+      rack: _rackState,
+      skipOwnChannel: true,
+    );
+  }
+
+  /// Plays [note] on every instrument cabled to [source]'s MIDI OUT. MIDI FX,
+  /// effects and loopers take the event in their own way and are skipped.
+  /// With [skipOwnChannel], so are instruments on [source]'s own channel:
+  /// they already receive what that channel plays, and would sound twice.
+  void _playNoteDownMidiCables({
+    required PluginInstance source,
+    required int note,
+    required int velocity,
+    required bool isNoteOn,
+    required AudioEngine engine,
+    required AudioGraph audioGraph,
+    required VstHostService vstSvc,
+    required RackState rack,
+    bool skipOwnChannel = false,
+  }) {
+    for (final target
+        in rack.cabledInstruments(source, otherChannelsOnly: skipOwnChannel)) {
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (isNoteOn) {
         if (target is Vst3PluginInstance) {
-          vstSvc.noteOn(target.id, 0, snapped, velocity / 127.0);
-          engine.noteOnUiOnly(channel: targetCh, key: snapped);
+          vstSvc.noteOn(target.id, 0, note, velocity / 127.0);
+          engine.noteOnUiOnly(channel: targetCh, key: note);
         } else {
-          engine.playNote(channel: targetCh, key: snapped, velocity: velocity);
+          engine.playNote(channel: targetCh, key: note, velocity: velocity);
         }
       } else {
         if (target is Vst3PluginInstance) {
-          vstSvc.noteOff(target.id, 0, snapped);
-          engine.noteOffUiOnly(channel: targetCh, key: snapped);
+          vstSvc.noteOff(target.id, 0, note);
+          engine.noteOffUiOnly(channel: targetCh, key: note);
         } else {
-          engine.stopNote(channel: targetCh, key: snapped);
+          engine.stopNote(channel: targetCh, key: note);
         }
       }
     }

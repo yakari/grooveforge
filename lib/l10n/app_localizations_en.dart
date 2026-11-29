@@ -1871,7 +1871,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRiffBody =>
-      'Riff is a guitar modelled string by string: an electric, or with Guitar on Folk or Classical, an acoustic with steel or nylon strings, which sounds right without an amp. Body sets how much of its wooden body you hear. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring. Buzz makes the strings slap the frets, like a guitar with a low action: a little buzzes only hard notes, more reaches every note. Fingers sets the fretting hand\'s noises: the squeak of fingers sliding along the wound strings as the hand moves, and the tick of a finger lifting off. With Slide auto, the hand squeaks now and then once you let go of every key after a held note; map Slide to a ribbon or a slider and the squeak follows your finger, up or down, louder the faster it moves.\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone, the guitar and the pickup selectors change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.';
+      'Riff is a guitar modelled string by string: an electric, or with Guitar on Folk or Classical, an acoustic with steel or nylon strings, which sounds right without an amp. Body sets how much of its wooden body you hear. It has no keys: cable a keyboard\'s MIDI OUT into its MIDI IN, or play it from a controller on its MIDI channel.\nClose notes go to separate strings, so they ring together. With Legato on, a note close to the previous one hammers on or pulls off on the same string, as long as the previous key is still down; let go first and the next note is picked. Overlap does the same only when you press a key before letting go of the last one. Pick noise sets how much of the pick you hear on picked notes (its click, its scrape along the string); slurred notes have none, which is what sets them apart, even through a distorted amp. Fret mute turns every note into a dead note, the short \"chk\" of funk rhythm guitar (put it on a pad); with Ghosts above 0, keys played softer than that velocity are dead notes and harder ones ring. Buzz makes the strings slap the frets, like a guitar with a low action: a little buzzes only hard notes, more reaches every note. Fingers sets the fretting hand\'s noises: the squeak of fingers sliding along the wound strings as the hand moves, and the tick of a finger lifting off. With Slide auto, the hand squeaks now and then once you let go of every key after a held note; map Slide to a ribbon or a slider and the squeak follows your finger, up or down, louder the faster it moves. Noises only silences the strings and keeps their noises: give a keyboard a guitar soundfont and cable its MIDI OUT into Riff, set to another channel, and the sampled guitar gets the buzz and the fingers (turn Pick down: the samples have their own).\nThe pitch wheel bends, the mod wheel adds vibrato, the sustain pedal lets strings ring. Feedback makes held strings bloom into a harmonic, like in front of an amp.\nPalm mute, Pick position, Tone, the guitar and the pickup selectors change strings that are already ringing: map them to a pedal or a knob with Learn and play them like a guitarist\'s hands. For crunch and distortion, cable Riff into the Amp.';
 
   @override
   String get guideAmpTitle => 'Amp and cabinet IRs';
@@ -4250,6 +4250,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ccParamBody => 'Body';
 
   @override
+  String get ccParamNoisesOnly => 'Noises only on/off';
+
+  @override
   String get ccParamOverlapLegato => 'Overlap legato on/off';
 
   @override
@@ -4905,6 +4908,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gfpaRiffBody => 'Body';
+
+  @override
+  String get gfpaRiffNoisesOnly => 'Noises only';
 
   @override
   String get gfpaRiffOverlap => 'Overlap';

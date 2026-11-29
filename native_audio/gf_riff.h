@@ -157,6 +157,10 @@ typedef struct {
                         ///< body is heard. 0 = the bridge alone, thin and
                         ///< bright like an under-saddle pickup; 1 = a full,
                         ///< booming body, as from a microphone close to it.
+    int   noises_only;  ///< 1 = the strings are still played, but only their
+                        ///< noises are heard (pick, rattle, fret buzz, finger
+                        ///< squeaks and ticks): a layer over a sampled guitar
+                        ///< played from the same notes.
 } gf_riff_params;
 
 typedef struct gf_riff gf_riff;

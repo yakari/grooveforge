@@ -35,6 +35,9 @@
 //      loudness and in tune, nylon is darker than steel, Body brings out the
 //      box's low resonances, and switching guitar on ringing strings never
 //      clicks.
+//   6c. **Noises only.** The strings fall silent and their noises remain:
+//      nothing at all with every noise control at 0, a pick at the attack,
+//      fret buzz for as long as the string swings wide.
 //   7. **Robustness and cost**: random playing with every control at its
 //      extremes stays finite and bounded; six ringing strings are cheap.
 //
@@ -1054,6 +1057,60 @@ static void test_acoustic(void) {
     report("switching guitar on a ringing string does not click", click < 2.0, d);
 }
 
+// ── 6c. Noises only ─────────────────────────────────────────────────────────
+
+/// RMS, dB, of a hard E chord on the folk guitar over [from, to] seconds,
+/// with Noises only set to [only], Pick noise, Finger noise and Fret buzz as
+/// given.
+static double noises_db(int only, float pick, float finger, float buzz, double from, double to) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.guitar = GF_RIFF_GUITAR_FOLK;
+    p.noises_only = only;
+    p.pick_noise = pick;
+    p.finger_noise = finger;
+    p.fret_buzz = buzz;
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_set_params(r, &p);
+    free(render(r, SR / 4));    // let the switch settle (it fades over ~20 ms)
+    static const int open_chord[] = {40, 47, 52, 56, 59, 64};
+    for (int i = 0; i < 6; ++i) gf_riff_note_on(r, open_chord[i], 120);
+    float* x = render(r, (int)(to * SR));
+    const int a = (int)(from * SR);
+    const double l = db(rms(x + a, (int)(to * SR) - a));
+    free(x);
+    gf_riff_destroy(r);
+    return l;
+}
+
+static void noises_on(gf_riff* r, int k) {
+    gf_riff_params p;
+    gf_riff_default_params(&p);
+    p.noises_only = k >= 10;
+    gf_riff_set_params(r, &p);
+}
+
+static void test_noises_only(void) {
+    printf("\n6c. Noises only\n");
+    char d[160];
+    const double full = noises_db(0, 0.5f, 0.3f, 0.0f, 0.0, 0.05);
+    const double none = noises_db(1, 0.0f, 0.0f, 0.0f, 0.0, 0.5);
+    snprintf(d, sizeof d, "%.1f dB against %.1f dB with the strings", none, full);
+    report("with every noise at 0 nothing is heard", none < full - 80.0, d);
+    const double pick = noises_db(1, 1.0f, 0.0f, 0.0f, 0.0, 0.05);
+    const double tail = noises_db(1, 1.0f, 0.0f, 0.0f, 0.2, 0.5);
+    snprintf(d, sizeof d, "attack %.1f dB, 0.2-0.5 s %.1f dB, strings %.1f dB", pick, tail, full);
+    report("the pick is heard at the attack, below the strings, then stops",
+           pick > full - 40.0 && pick < full && tail < pick - 30.0, d);
+    const double quiet = noises_db(1, 0.0f, 0.0f, 0.0f, 0.05, 0.4);
+    const double buzz = noises_db(1, 0.0f, 0.0f, 0.8f, 0.05, 0.4);
+    snprintf(d, sizeof d, "0.05-0.4 s: %.1f dB with Fret buzz, %.1f dB without", buzz, quiet);
+    report("fret buzz goes on while the strings swing wide", buzz > quiet + 40.0, d);
+    const double click = click_ratio(noises_on);
+    snprintf(d, sizeof d, "largest step %.2fx the note's own", click);
+    report("switching to noises only does not click", click < 1.0, d);
+}
+
 // ── 7. Robustness and cost ──────────────────────────────────────────────────
 
 /// Peak of [secs] seconds of random playing at [rate] from [seed]: random
@@ -1091,6 +1148,7 @@ static double random_play_peak(double rate, unsigned seed, int secs, int feedbac
             p.slide_auto = rand() % 2;
             p.guitar = rand() % GF_RIFF_GUITAR_COUNT;
             p.body = (float)(rand() % 2);
+            p.noises_only = rand() % 4 == 0;
             gf_riff_set_params(r, &p);
             gf_riff_pitch_bend(r, (float)(rand() % 3) - 1.0f);
             gf_riff_vibrato(r, (float)(rand() % 2));
@@ -1271,9 +1329,10 @@ static void test_pick_noise(void) {
     const double gap = pick - slurred, gap0 = pick0 - slurred0;
     snprintf(d, sizeof d, "jump above 2 kHz, pick minus hammer-on: %+.1f dB (Pick noise 50%%), "
              "%+.1f dB (off)", gap, gap0);
-    // Measured when written: +8.4 dB at 50 %, +4.2 dB off (the burst alone
-    // is a little brighter than a finger's).
-    report("a picked note has a click a hammer-on does not", gap > 6.0 && gap > gap0 + 3.0, d);
+    // Measured: +6.9 dB at 50 %, +4.2 dB off (the burst alone is a little
+    // brighter than a finger's). The scrape was 6.6 times louder when this
+    // was written (+8.4 dB); a recorded guitar's attack set it lower.
+    report("a picked note has a click a hammer-on does not", gap > 6.0 && gap > gap0 + 2.0, d);
 
     // The first note is picked the same way both times, then Pick noise
     // moves before the hammer-on: a slur that took any of it would differ.
@@ -1573,7 +1632,7 @@ static double lift_added(int a) {
     return e > 0.0 ? 10.0 * log10(e / n) : -300.0;
 }
 
-#define SLIDE_PHRASES 12
+#define SLIDE_PHRASES 24
 
 /// Plays [note] SLIDE_PHRASES times, held [hold] s then let go for [gap] s,
 /// with Slide auto on and off at full Finger noise, and stores in [added]
@@ -1712,12 +1771,12 @@ static void test_finger_noise(void) {
     snprintf(d, sizeof d, "G2 on the low E held 0.4 s, let go: %d of %d gaps squeak, "
              "%.1f to %.1f dB", held, SLIDE_PHRASES, lo, hi);
     report("letting go of a held fretted note squeaks now and then",
-           held >= 3 && held <= 9 && hi - lo > 3.0, d);
+           held >= 6 && held <= 18 && hi - lo > 3.0, d);
 
     // Staccato: the hand stays put.
     const int stab = slide_gaps(43, 0.04, 0.6, added);
     snprintf(d, sizeof d, "G2 held 40 ms: %d of %d gaps squeak", stab, SLIDE_PHRASES);
-    report("staccato notes rarely squeak", stab <= 3, d);
+    report("staccato notes rarely squeak", stab <= 6, d);
 
     // No finger on a wound string: nothing to squeak.
     const int open = slide_gaps(40, 0.4, 0.35, added);
@@ -1791,7 +1850,7 @@ static void test_finger_noise(void) {
         const int nf = steady_sweep(st, 10, 110, 250);
         float* fast = slide_replay_probe(st, nf, 1.0f, SR, &hf, SR * 12 / 100, SR * 24 / 100);
         // 100/127 of the control in 0.6 s and in 0.25 s, at SLIDE_HZ_PER_SPEED.
-        const double ws = 450.0 * (100.0 / 127.0) / 0.6, wf = 450.0 * (100.0 / 127.0) / 0.25;
+        const double ws = 520.0 * (100.0 / 127.0) / 0.6, wf = 520.0 * (100.0 / 127.0) / 0.25;
         snprintf(d, sizeof d, "sweep in 600 ms: ridges at %.0f Hz (want %.0f); in 250 ms: "
                  "%.0f Hz (want %.0f)", hs, ws, hf, wf);
         report("the ridge rate follows the slide's speed",
@@ -1837,6 +1896,7 @@ int main(void) {
     test_release();
     test_pickups();
     test_acoustic();
+    test_noises_only();
     test_robustness();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");

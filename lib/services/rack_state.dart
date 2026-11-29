@@ -21,6 +21,7 @@ import '../plugins/gf_vocoder_plugin.dart';
 import '../plugins/gf_xen_plugin.dart';
 import 'audio_engine.dart';
 import 'audio_input_ffi.dart';
+import '../models/audio_port_id.dart';
 import 'audio_graph.dart';
 import 'cc_mapping_service.dart';
 import 'cc_param_registry.dart';
@@ -3119,6 +3120,29 @@ class RackState extends ChangeNotifier {
   /// Loopers record MIDI rather than play it, and are fed separately.
   bool playsMidiNotes(PluginInstance target) =>
       target.midiChannel > 0 && target is! LooperPluginInstance;
+
+  /// The instruments that play what [source] sends down its MIDI OUT cables
+  /// ([playsMidiNotes]).
+  ///
+  /// With [otherChannelsOnly], those on [source]'s own channel are left out:
+  /// a keyboard playing its own soundfont already plays its channel, and an
+  /// instrument there would hear each note twice. That is what lets a
+  /// keyboard with a guitar soundfont also drive Riff, in Noises only, on
+  /// another channel, from a controller that sends on one channel only.
+  List<PluginInstance> cabledInstruments(
+    PluginInstance source, {
+    bool otherChannelsOnly = false,
+  }) {
+    final out = <PluginInstance>[];
+    for (final cable in _audioGraph.connectionsFrom(source.id)) {
+      if (cable.fromPort != AudioPortId.midiOut) continue;
+      final target = _plugins.where((p) => p.id == cable.toSlotId).firstOrNull;
+      if (target == null || !playsMidiNotes(target)) continue;
+      if (otherChannelsOnly && target.midiChannel == source.midiChannel) continue;
+      out.add(target);
+    }
+    return out;
+  }
 
   /// `true` when at least one MIDI FX plugin is currently registered.
   ///

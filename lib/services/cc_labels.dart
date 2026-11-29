@@ -95,6 +95,7 @@ String ccParamLabel(AppLocalizations l10n, CcParamEntry entry) {
     'Pickup type' => l10n.ccParamPickupType,
     'Guitar' => l10n.ccParamGuitar,
     'Body' => l10n.ccParamBody,
+    'Noises only on/off' => l10n.ccParamNoisesOnly,
     'Pickup' => l10n.ccParamPickup,
     'Pick position' => l10n.ccParamPickPosition,
     'Pedal sustain' => l10n.ccParamPedalSustain,

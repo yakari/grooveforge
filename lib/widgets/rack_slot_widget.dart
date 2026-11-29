@@ -1041,6 +1041,7 @@ class _PianoBody extends StatelessWidget {
       // and passing those to playNote would add stale pitches to activeNotes.
       final midiEvents = _applyMidiChain(context, note, velocity);
       for (final e in midiEvents) {
+        _forwardToOtherChannels(context, e);
         if (e.isNoteOn) {
           engine.playNote(channel: channelIndex, key: e.data1, velocity: e.data2);
         } else if (e.isNoteOff) {
@@ -1077,6 +1078,7 @@ class _PianoBody extends StatelessWidget {
       // in the same batch, and passing those to stopNote would prematurely erase
       // pitches from activeNotes that the arp is still supposed to be playing.
       for (final e in _applyMidiChain(context, note, 0)) {
+        _forwardToOtherChannels(context, e);
         if (e.isNoteOff) {
           engine.stopNote(channel: channelIndex, key: e.data1);
         } else if (e.isNoteOn) {
@@ -1146,6 +1148,18 @@ class _PianoBody extends StatelessWidget {
     }
   }
 
+  /// Sends one event from a keyboard that plays its own soundfont down its
+  /// MIDI OUT cables, to the instruments on other channels: the soundfont
+  /// plays it here, and a guitar soundfont can drive Riff in Noises only.
+  /// Instruments on this keyboard's channel already have it; loopers are fed
+  /// by [_feedConnectedLoopers].
+  void _forwardToOtherChannels(BuildContext context, TimestampedMidiEvent e) {
+    final rack = context.read<RackState>();
+    for (final target in rack.cabledInstruments(plugin, otherChannelsOnly: true)) {
+      _sendEventToTarget(context, target, e);
+    }
+  }
+
   /// Plays [e] on one instrument [target] reached by a MIDI cable.
   void _sendEventToTarget(
     BuildContext context,
@@ -1193,12 +1207,9 @@ class _PianoBody extends StatelessWidget {
   /// Feeds a note event only to [LooperPluginInstance] targets connected to
   /// this slot's MIDI OUT jack.
   ///
-  /// Unlike [_dispatchMidiNoteOn]/[_dispatchMidiNoteOff] (which route to ALL
-  /// downstream targets), this method intentionally skips non-looper targets
-  /// to avoid double-playing instruments that are already driven by FluidSynth.
-  ///
-  /// Called for GFK and other non-VP, non-VST3 slots so that on-screen key
-  /// presses are recorded by any connected looper without disturbing audio.
+  /// Instruments are reached by [_forwardToOtherChannels]; this covers the
+  /// loopers, so on-screen key presses of a keyboard playing its own
+  /// soundfont are recorded too.
   void _feedConnectedLoopers(
     BuildContext context,
     int note,
@@ -1250,6 +1261,7 @@ class _PianoBody extends StatelessWidget {
       context.read<VstHostService>().pitchBend(plugin.id, 0, rawValue);
     } else {
       engine.setPitchBend(channel: channelIndex, value: rawValue);
+      _dispatchMidiPitchBend(context, rawValue, skipOwnChannel: true);
     }
   }
 
@@ -1273,27 +1285,30 @@ class _PianoBody extends StatelessWidget {
     } else {
       engine.setControlChange(
           channel: channelIndex, controller: effectiveCc, value: value);
+      _dispatchMidiCC(context, effectiveCc, value, skipOwnChannel: true);
     }
   }
 
   /// Forwards a pitch-bend value through every instrument wired to this MIDI
-  /// source's MIDI OUT.
-  void _dispatchMidiPitchBend(BuildContext context, int rawValue) {
+  /// source's MIDI OUT. [skipOwnChannel] leaves out the instruments on this
+  /// keyboard's channel, for a keyboard whose soundfont already took it.
+  void _dispatchMidiPitchBend(BuildContext context, int rawValue,
+      {bool skipOwnChannel = false}) {
     final rack = context.read<RackState>();
-    for (final cable in _midiOutCables(context)) {
-      final target = _findPlugin(context, cable.toSlotId);
-      if (target == null || !rack.playsMidiNotes(target)) continue;
+    for (final target
+        in rack.cabledInstruments(plugin, otherChannelsOnly: skipOwnChannel)) {
       _sendPitchBendToTarget(context, target, rawValue);
     }
   }
 
-  /// Forwards CC through every slot wired to this MIDI source's MIDI OUT.
-  void _dispatchMidiCC(BuildContext context, int cc, int value) {
+  /// Forwards CC through every slot wired to this MIDI source's MIDI OUT,
+  /// leaving out those on this keyboard's channel with [skipOwnChannel].
+  void _dispatchMidiCC(BuildContext context, int cc, int value,
+      {bool skipOwnChannel = false}) {
     final vstSvc = context.read<VstHostService>();
     final rack = context.read<RackState>();
-    for (final cable in _midiOutCables(context)) {
-      final target = _findPlugin(context, cable.toSlotId);
-      if (target == null || !rack.playsMidiNotes(target)) continue;
+    for (final target
+        in rack.cabledInstruments(plugin, otherChannelsOnly: skipOwnChannel)) {
       if (target is Vst3PluginInstance) {
         vstSvc.controlChange(target.id, 0, cc, value);
       } else {

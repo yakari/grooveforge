@@ -244,6 +244,12 @@ class CcParamRegistry {
       defaultMode: CcParamMode.cycle,
       cycleCount: 4,
     ),
+    CcParamEntry(
+      paramKey: 'noises_only',
+      displayName: 'Noises only on/off',
+      gfpaParamId: 23,
+      defaultMode: CcParamMode.toggle,
+    ),
     // Electric, folk or classical: a footswitch flips between them mid-song.
     CcParamEntry(
       paramKey: 'guitar',
