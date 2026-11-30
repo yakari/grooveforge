@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [3.9.1] - 2026-11-30
 
 ### Ajouté
 - Vue de câblage : dans la barre d'un câble sélectionné, touchez le nom d'un des deux bouts pour le brancher sur un autre module, choisi dans une liste.

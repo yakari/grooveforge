@@ -1,0 +1,5 @@
+Added
+- Patch view: tap either end of a selected cable to plug it into another module
+
+Changed
+- Patch view: hold an output to pull out its last cable, or any free socket to pull a new one

@@ -1,0 +1,5 @@
+Ajouté
+- Vue de câblage : touchez un bout du câble sélectionné pour le brancher sur un autre module
+
+Modifié
+- Vue de câblage : maintenez une sortie pour en arracher le dernier câble, ou une prise libre pour en tirer un nouveau
