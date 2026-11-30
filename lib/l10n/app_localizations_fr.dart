@@ -472,14 +472,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchDrawBody =>
-      'Appuyez longuement sur une prise de sortie et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur.';
+      'Appuyez longuement sur une prise libre et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur. Vous pouvez partir de l\'un ou l\'autre bout : de l\'entrée, pour ajouter un deuxième câble à une sortie déjà prise.';
 
   @override
-  String get guidePatchDisconnectTitle => 'Retirer un câble';
+  String get guidePatchDisconnectTitle => 'Déplacer ou retirer un câble';
 
   @override
   String get guidePatchDisconnectBody =>
-      'Touchez un câble n\'importe où, puis le bouton de débranchement au-dessus de votre doigt. Ou maintenez la prise d\'entrée où il arrive : le câble vient au bout du doigt ; lâchez-le sur une autre prise pour le déplacer, ailleurs pour le retirer. Supprimer un module retire aussi ses câbles.';
+      'Touchez un câble n\'importe où : il s\'illumine et une barre apparaît au-dessus de votre doigt. Son bouton de débranchement retire le câble. Touchez le nom de l\'un des deux bouts pour le brancher sur un autre module, choisi dans une liste.\nOu maintenez une prise où le câble est branché, entrée ou sortie : le câble vient au bout du doigt, toujours branché à l\'autre bout. Lâchez-le sur une autre prise pour le déplacer, ailleurs pour le retirer. Si plusieurs câbles partent d\'une même prise, le dernier branché sort en premier. Supprimer un module retire aussi ses câbles.';
 
   @override
   String get guidePatchDataTitle => 'Câbles de gamme et d\'accordage';
@@ -1027,6 +1027,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get disconnectCable => 'Déconnecter';
+
+  @override
+  String get patchCableEndTooltip => 'Brancher ce bout sur une autre prise';
+
+  @override
+  String get patchCableMoveStartTitle => 'Prendre le signal de';
+
+  @override
+  String get patchCableMoveEndTitle => 'Envoyer le signal vers';
+
+  @override
+  String get patchCableJackCurrent => 'branché ici';
+
+  @override
+  String get patchCableJackTaken => 'déjà relié';
+
+  @override
+  String get patchCableJackLoop => 'ferait une boucle';
+
+  @override
+  String get patchCableNoOtherJack =>
+      'Aucune autre prise du rack n\'accepte ce câble.';
 
   @override
   String get cableColour => 'Couleur du câble';

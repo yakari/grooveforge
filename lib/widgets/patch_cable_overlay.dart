@@ -11,8 +11,9 @@ import '../models/plugin_instance.dart';
 import '../services/audio_graph.dart';
 import '../services/patch_drag_controller.dart';
 import '../services/rack_state.dart';
+import 'patch_cable_edits.dart';
+import 'patch_cable_end_picker.dart';
 import 'patch_cable_routing.dart';
-import 'rack/gfpa_label.dart';
 
 // ── Public overlay widgets ────────────────────────────────────────────────────
 
@@ -310,11 +311,13 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
   }
 
   /// The pill above the tap: which cable this is, and a disconnect button.
+  /// Each end of the cable, module and jack, is a button of its own that
+  /// offers the other jacks it could be plugged into.
   Widget _buildPill(BuildContext context, PatchCable cable, Offset anchor) {
     final l10n = AppLocalizations.of(context)!;
     final box = _getOverlayBox();
     final width = box?.size.width ?? 400;
-    const pillWidth = 280.0;
+    final pillWidth = (width - 16).clamp(200.0, 340.0);
     final left = (anchor.dx - pillWidth / 2).clamp(8.0, width - pillWidth - 8);
     final top = (anchor.dy - 64).clamp(8.0, double.infinity);
     return Positioned(
@@ -330,17 +333,15 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
           side: BorderSide(color: cable.color, width: 1.5),
         ),
         child: Padding(
-          padding: const EdgeInsets.only(left: 14),
+          padding: const EdgeInsets.only(left: 6),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  _cableLabel(l10n, cable),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.white70),
-                ),
+              Expanded(child: _pillEnd(context, l10n, cable, moveStart: true)),
+              const Text(
+                '→',
+                style: TextStyle(fontSize: 12, color: Colors.white54),
               ),
+              Expanded(child: _pillEnd(context, l10n, cable, moveStart: false)),
               IconButton(
                 icon: const Icon(Icons.link_off, color: Colors.white),
                 tooltip: l10n.disconnectCable,
@@ -356,17 +357,78 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
     );
   }
 
-  /// "Keyboard · MIDI OUT → Riff · MIDI IN".
-  String _cableLabel(AppLocalizations l10n, PatchCable cable) {
-    String end(String slotId, AudioPortId port) {
-      final plugin =
-          widget.rack.plugins.where((p) => p.id == slotId).firstOrNull;
-      final name = plugin == null ? slotId : gfpaSlotHeaderName(l10n, plugin);
-      return '$name · ${port.localizedLabel(l10n)}';
-    }
+  /// One end of the cable in the pill, "Riff · MIDI IN": a tap offers to
+  /// plug it elsewhere ([moveStart] for the output end).
+  Widget _pillEnd(
+    BuildContext context,
+    AppLocalizations l10n,
+    PatchCable cable, {
+    required bool moveStart,
+  }) {
+    final slotId = moveStart ? cable.fromSlotId : cable.toSlotId;
+    final port = moveStart ? cable.fromPort : cable.toPort;
+    return Tooltip(
+      message: l10n.patchCableEndTooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _moveEnd(context, cable, moveStart: moveStart),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Text(
+            '${patchModuleName(l10n, widget.rack, slotId)}'
+            ' · ${port.localizedLabel(l10n)}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.white,
+              decoration: TextDecoration.underline,
+              decorationColor: Colors.white38,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-    return '${end(cable.fromSlotId, cable.fromPort)} → '
-        '${end(cable.toSlotId, cable.toPort)}';
+  /// Asks where to plug one end of [cable] instead, and moves it there.
+  /// The moved cable stays selected, so the user sees where it went; a
+  /// refused move leaves the cable where it was and says why.
+  Future<void> _moveEnd(
+    BuildContext context,
+    PatchCable cable, {
+    required bool moveStart,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final jack = await showPatchCableEndPicker(
+      context,
+      graph: widget.graph,
+      rack: widget.rack,
+      cable: cable,
+      moveStart: moveStart,
+    );
+    if (jack == null || !mounted) return;
+    final from =
+        moveStart ? jack : (slotId: cable.fromSlotId, port: cable.fromPort);
+    final to = moveStart ? (slotId: cable.toSlotId, port: cable.toPort) : jack;
+    final refusal = reroutePatchCable(
+      widget.graph,
+      widget.rack,
+      cable,
+      fromSlotId: from.slotId,
+      fromPort: from.port,
+      toSlotId: to.slotId,
+      toPort: to.port,
+    );
+    if (refusal != null) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(patchRefusalText(l10n, widget.rack, refusal))),
+      );
+      return;
+    }
+    final id = '${from.slotId}:${from.port.name}>${to.slotId}:${to.port.name}';
+    setState(() => _selected.value = id);
   }
 }
 
@@ -722,7 +784,7 @@ class _DragCablePainter extends CustomPainter {
     if (!controller.isDragging || controller.pointerPosition == null) return;
 
     final fromKey =
-        jackKeys['${controller.fromSlotId}:${controller.fromPort!.name}'];
+        jackKeys['${controller.anchorSlotId}:${controller.anchorPort!.name}'];
     if (fromKey == null) return;
 
     final overlayBox = overlayBoxGetter();
@@ -745,14 +807,14 @@ class _DragCablePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = controller.fromPort!.color.withValues(alpha: 0.75)
+        ..color = controller.anchorPort!.color.withValues(alpha: 0.75)
         ..strokeWidth = 3
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
     );
 
     // Plug tip on the source jack only (free end trails the pointer).
-    _drawPlug(canvas, p0, controller.fromPort!.color);
+    _drawPlug(canvas, p0, controller.anchorPort!.color);
   }
 
   @override

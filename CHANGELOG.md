@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Added
+- Patch view: in a selected cable's bar, tap either end's name to plug that end into another module, picked from a list.
+
+### Changed
+- Patch view: holding an output pulls its last cable out, as an input does. Holding a free socket, input or output, pulls a new cable from it.
+
 ## [3.9.0] - 2026-11-29
 
 ### Added

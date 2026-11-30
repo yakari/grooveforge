@@ -5,6 +5,14 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Ajouté
+- Vue de câblage : dans la barre d'un câble sélectionné, touchez le nom d'un des deux bouts pour le brancher sur un autre module, choisi dans une liste.
+
+### Modifié
+- Vue de câblage : maintenir une sortie en arrache le dernier câble, comme pour une entrée. Maintenir une prise libre, entrée ou sortie, en tire un nouveau câble.
+
 ## [3.9.0] - 2026-11-29
 
 ### Ajouté

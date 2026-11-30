@@ -8,11 +8,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
     show GFTransportContext, TimestampedMidiEvent;
 
-import '../audio/routing_plan_builder.dart' show wouldCauseSharedStatefulEffect;
 import '../l10n/app_localizations.dart';
 import '../models/engine_toast.dart';
 import '../models/audio_port_id.dart';
-import '../models/gfpa_plugin_instance.dart';
 import '../constants/soundfont_sentinels.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/looper_plugin_instance.dart';
@@ -34,6 +32,7 @@ import '../services/vst_host_service.dart';
 import '../services/transport_engine.dart';
 import '../widgets/audio_latency_indicator.dart';
 import '../widgets/add_plugin_sheet.dart';
+import '../widgets/patch_cable_edits.dart';
 import '../widgets/patch_cable_overlay.dart';
 import '../widgets/rack/gfpa_jam_mode_slot_ui.dart';
 import '../widgets/rack/looper_slot_ui.dart';
@@ -89,6 +88,7 @@ class _RackScreenState extends State<RackScreen> {
   void Function()? _toastListener;
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<MidiDevice>? _newDeviceSubscription;
+
   /// The open project's file name, shown as the title; null until the
   /// project is opened from or saved to a file.
   String? _projectName;
@@ -599,7 +599,9 @@ class _RackScreenState extends State<RackScreen> {
     // ── Soundfont keyboards forwarding to instruments on other channels ──────
     for (final routing in _routingCache.values) {
       for (final src in routing.synthSlots) {
-        if (_rackState.cabledInstruments(src, otherChannelsOnly: true).isNotEmpty) {
+        if (_rackState
+            .cabledInstruments(src, otherChannelsOnly: true)
+            .isNotEmpty) {
           _synthCableSources.add(src.id);
         }
       }
@@ -894,8 +896,10 @@ class _RackScreenState extends State<RackScreen> {
   }) {
     // MIDI FX, effects and loopers take the event in their own way; only
     // instruments play it on their channel.
-    for (final target
-        in rack.cabledInstruments(source, otherChannelsOnly: skipOwnChannel)) {
+    for (final target in rack.cabledInstruments(
+      source,
+      otherChannelsOnly: skipOwnChannel,
+    )) {
       if (target is Vst3PluginInstance) {
         _routeExpressionToVst3Slots(
           command: command,
@@ -997,8 +1001,10 @@ class _RackScreenState extends State<RackScreen> {
     required RackState rack,
     bool skipOwnChannel = false,
   }) {
-    for (final target
-        in rack.cabledInstruments(source, otherChannelsOnly: skipOwnChannel)) {
+    for (final target in rack.cabledInstruments(
+      source,
+      otherChannelsOnly: skipOwnChannel,
+    )) {
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (isNoteOn) {
         if (target is Vst3PluginInstance) {
@@ -1118,7 +1124,8 @@ class _RackScreenState extends State<RackScreen> {
       );
     } on NotAProjectException {
       messenger.showSnackBar(
-          SnackBar(content: Text(l10n.rackProjectNotAProject)));
+        SnackBar(content: Text(l10n.rackProjectNotAProject)),
+      );
       return;
     }
     if (name != null && mounted) {
@@ -1135,20 +1142,21 @@ class _RackScreenState extends State<RackScreen> {
     if (name == null) return _saveProjectAs();
     final replace = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.fileReplaceTitle(name)),
-        content: Text(l10n.rackSaveProjectBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancelButton),
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(l10n.fileReplaceTitle(name)),
+            content: Text(l10n.rackSaveProjectBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancelButton),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.fileReplaceButton),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.fileReplaceButton),
-          ),
-        ],
-      ),
     );
     if (replace != true || !mounted) return;
     final ok = await service.saveProjectInPlace(
@@ -1159,9 +1167,11 @@ class _RackScreenState extends State<RackScreen> {
       context.read<LooperEngine>(),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:
-            Text(ok ? l10n.rackProjectSaved : l10n.rackProjectSaveFailed)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.rackProjectSaved : l10n.rackProjectSaveFailed),
+      ),
+    );
   }
 
   Future<void> _saveProjectAs() async {
@@ -1514,25 +1524,21 @@ class _RackScreenState extends State<RackScreen> {
 
   // ─── Drag drop ──────────────────────────────────────────────────────────────
 
-  /// `"$slotId:${portId.name}"` — to find a jack whose render box contains
-  /// [globalPos]. If found and compatible with the drag source port, creates
-  /// the appropriate connection (MIDI/Audio → AudioGraph, Data → RackState).
+  /// Ends a cable drag at [globalPos]: looks through the jack keys
+  /// (`"$slotId:${portId.name}"`) for a jack whose render box contains the
+  /// drop and that takes the cable's free end, and plugs the cable there.
+  /// A refused cable is explained in a SnackBar.
   void _handleDragEnd(Offset globalPos) {
     _stopAutoScroll();
     final dragCtrl = context.read<PatchDragController>();
     if (!dragCtrl.isDragging) return;
 
-    final fromSlotId = dragCtrl.fromSlotId!;
-    final fromPort = dragCtrl.fromPort!;
     final rack = context.read<RackState>();
     final graph = context.read<AudioGraph>();
     final l10n = AppLocalizations.of(context)!;
 
-    // _jackKeys is Map<String, GlobalKey> where the String key encodes the
-    // jack identity as "$slotId:${portId.name}".
     for (final entry in _jackKeys.entries) {
-      final jackRenderObject = entry.value.currentContext?.findRenderObject();
-      final box = jackRenderObject as RenderBox?;
+      final box = entry.value.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) continue;
 
       // Check if the pointer landed near this jack circle.
@@ -1540,166 +1546,55 @@ class _RackScreenState extends State<RackScreen> {
       final jackRect = box.localToGlobal(Offset.zero) & box.size;
       if (!jackRect.inflate(20).contains(globalPos)) continue;
 
-      // Decode toSlotId and toPort from the map key string.
-      // Key format: "$slotId:${portId.name}"
-      final colonIdx = entry.key.lastIndexOf(':');
-      if (colonIdx == -1) continue;
-      final toSlotId = entry.key.substring(0, colonIdx);
-      final portName = entry.key.substring(colonIdx + 1);
+      final jack = _decodeJackKey(entry.key);
+      // An unknown or incompatible jack: keep looking — the drop may also
+      // overlap a compatible neighbour in the Wrap layout.
+      if (jack == null || !dragCtrl.accepts(jack.port)) continue;
 
-      AudioPortId toPort;
-      try {
-        toPort = AudioPortId.values.byName(portName);
-      } catch (_) {
-        continue;
-      }
-
-      // Port is incompatible: skip this jack and keep looking — the drop
-      // position may overlap another (compatible) jack in the Wrap layout.
-      if (!fromPort.compatibleWith(toPort)) continue;
-
-      // Route to the appropriate service based on port family.
-      if (fromPort.isDataPort) {
-        _connectDataCable(fromSlotId, fromPort, toSlotId, toPort, rack);
-      } else {
-        _connectAudioMidiCable(
-          fromSlotId,
-          fromPort,
-          toSlotId,
-          toPort,
-          graph,
-          rack,
-          l10n,
-        );
-      }
+      final ends = dragCtrl.endsWith(jack.slotId, jack.port);
+      final refusal = connectPatchCable(
+        graph,
+        rack,
+        fromSlotId: ends.fromSlotId,
+        fromPort: ends.fromPort,
+        toSlotId: ends.toSlotId,
+        toPort: ends.toPort,
+      );
+      if (refusal != null) _showPatchRefusal(l10n, rack, refusal);
       break;
     }
 
     dragCtrl.endDrag();
   }
 
-  /// Creates a MIDI or Audio cable by calling [AudioGraph.connect].
-  ///
-  /// Before committing the cable, runs the Phase H drag-time validator
-  /// `wouldCauseSharedStatefulEffect` to reject topologies that would
-  /// make the plan builder drop the cable at sync time (e.g. two
-  /// divergent signal paths merging on the same stateful effect). The
-  /// rejection is shown as a SnackBar that names the effect slot, so
-  /// the user can see exactly which effect is over-subscribed.
-  void _connectAudioMidiCable(
-    String fromSlotId,
-    AudioPortId fromPort,
-    String toSlotId,
-    AudioPortId toPort,
-    AudioGraph graph,
-    RackState rack,
+  /// Splits a jack key `"$slotId:${portId.name}"` into its slot and port,
+  /// or null when the port name is unknown.
+  ({String slotId, AudioPortId port})? _decodeJackKey(String key) {
+    final colonIdx = key.lastIndexOf(':');
+    if (colonIdx == -1) return null;
+    final port =
+        AudioPortId.values
+            .where((p) => p.name == key.substring(colonIdx + 1))
+            .firstOrNull;
+    if (port == null) return null;
+    return (slotId: key.substring(0, colonIdx), port: port);
+  }
+
+  /// Tells the user why a cable was not plugged in.
+  void _showPatchRefusal(
     AppLocalizations l10n,
-  ) {
-    // Phase H drag-time block: only run on audio cables (MIDI cables
-    // are never routed through the effect-chain builder). The
-    // validator reuses the plan builder's dedup pass, so if it
-    // returns a non-null effect slot ID the cable would have been
-    // dropped at sync time anyway.
-    if (!fromPort.isDataPort &&
-        !_isMidiPort(fromPort) &&
-        !_isMidiPort(toPort)) {
-      final conflictingEffectId = wouldCauseSharedStatefulEffect(
-        plugins: rack.plugins,
-        graph: graph,
-        fromSlotId: fromSlotId,
-        fromPort: fromPort,
-        toSlotId: toSlotId,
-        toPort: toPort,
-      );
-      if (conflictingEffectId != null) {
-        final effectName =
-            _displayNameFor(rack, conflictingEffectId) ?? conflictingEffectId;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.connectionSharedEffectError(effectName)),
-            duration: const Duration(seconds: 5),
-          ),
-        );
-        return;
-      }
-    }
-
-    try {
-      graph.connect(fromSlotId, fromPort, toSlotId, toPort);
-    } on ArgumentError catch (e) {
-      if (!mounted) return;
-      final msg = e.message as String;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg.contains('ycle') ? l10n.connectionCycleError : msg),
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    }
-  }
-
-  /// True when [port] is a MIDI port. The Phase H drag-time validator
-  /// only cares about audio cables.
-  bool _isMidiPort(AudioPortId port) =>
-      port == AudioPortId.midiIn || port == AudioPortId.midiOut;
-
-  /// Returns the display name of [slotId] from the current rack, or
-  /// null if no slot with that ID is present. Used to show the user a
-  /// friendly effect name in the "shared effect" SnackBar instead of
-  /// the internal slot-id hash.
-  String? _displayNameFor(RackState rack, String slotId) {
-    for (final p in rack.plugins) {
-      if (p.id == slotId) return p.shownName;
-    }
-    return null;
-  }
-
-  /// Routes a data cable drop to the appropriate [RackState] mutation.
-  ///
-  /// Data cables mirror the existing [GFpaPluginInstance.masterSlotId],
-  /// [GFpaPluginInstance.targetSlotIds] and
-  /// [GFpaPluginInstance.tuningTargetSlotIds] fields, keeping the patch view
-  /// and the module dropdowns in sync.
-  ///
-  /// Jam Mode and Xen share the `chordIn` and `scaleOut` jacks, so the source
-  /// slot's plugin decides which module's mutation runs.
-  void _connectDataCable(
-    String fromSlotId,
-    AudioPortId fromPort,
-    String toSlotId,
-    AudioPortId toPort,
     RackState rack,
+    PatchRefusal refusal,
   ) {
-    if (fromPort == AudioPortId.chordOut && toPort == AudioPortId.chordIn) {
-      // Chord cable: name the keyboard that drives the receiving module's
-      // harmony — the Jam master, the tonic source of a Xen slot, or the
-      // chord an Audio Harmonizer voices itself on.
-      rack.setJamModeMaster(toSlotId, fromSlotId);
-      rack.setXenMaster(toSlotId, fromSlotId);
-      rack.setChordSource(toSlotId, fromSlotId);
-    } else if (fromPort == AudioPortId.scaleOut &&
-        toPort == AudioPortId.scaleIn) {
-      // Scale cable: lock this keyboard to the source module's scale.
-      if (_isXenSlot(rack, fromSlotId)) {
-        rack.addXenTarget(fromSlotId, toSlotId);
-      } else {
-        rack.addJamModeTarget(fromSlotId, toSlotId);
-      }
-    } else if (fromPort == AudioPortId.tuningOut &&
-        toPort == AudioPortId.tuningIn) {
-      // Tuning cable: retune this instrument's keys to the scale's own
-      // intonation. Independent of the scale cable above by design.
-      rack.addXenTuningTarget(fromSlotId, toSlotId);
-    }
-  }
-
-  /// True when [slotId] holds a Xen module.
-  bool _isXenSlot(RackState rack, String slotId) {
-    for (final p in rack.plugins) {
-      if (p.id != slotId) continue;
-      return p is GFpaPluginInstance && p.pluginId == 'com.grooveforge.xen';
-    }
-    return false;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(patchRefusalText(l10n, rack, refusal)),
+        duration: Duration(
+          seconds: refusal is PatchSharedEffectRefusal ? 5 : 3,
+        ),
+      ),
+    );
   }
 
   // ─── Build ───────────────────────────────────────────────────────────────────
@@ -2154,10 +2049,12 @@ class _RackList extends StatelessWidget {
                 backSlotKeys: backSlotKeys,
                 jackKeys: jackKeys,
                 onFlipToFront: onFlipToFront,
-                foldAllWhileDragging: () => context
-                    .read<AudioEngine>()
-                    .collapseRackWhileDragging
-                    .value,
+                foldAllWhileDragging:
+                    () =>
+                        context
+                            .read<AudioEngine>()
+                            .collapseRackWhileDragging
+                            .value,
               );
             }
 

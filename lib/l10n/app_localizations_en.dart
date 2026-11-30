@@ -470,14 +470,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchDrawBody =>
-      'Long-press an output socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour.';
+      'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. You can start from either end: from the input, to add a second cable to an output that already has one.';
 
   @override
-  String get guidePatchDisconnectTitle => 'Removing a cable';
+  String get guidePatchDisconnectTitle => 'Moving or removing a cable';
 
   @override
   String get guidePatchDisconnectBody =>
-      'Tap a cable anywhere, then the unplug button above your finger. Or hold the input socket it goes into: the cable comes out on your finger; drop it on another socket to move it, anywhere else to remove it. Removing a module removes its cables too.';
+      'Tap a cable anywhere: it lights up and a bar appears above your finger. Its unplug button removes the cable. Tap the name of either end to plug that end into another module, picked from a list.\nOr hold a socket the cable is plugged into, input or output: the cable comes out on your finger, still plugged in at its other end. Drop it on another socket to move it, anywhere else to remove it. With several cables in a socket, the last one plugged comes out first. Removing a module removes its cables too.';
 
   @override
   String get guidePatchDataTitle => 'Scale and tuning cables';
@@ -1023,6 +1023,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disconnectCable => 'Disconnect';
+
+  @override
+  String get patchCableEndTooltip => 'Plug this end into another jack';
+
+  @override
+  String get patchCableMoveStartTitle => 'Take the signal from';
+
+  @override
+  String get patchCableMoveEndTitle => 'Send the signal to';
+
+  @override
+  String get patchCableJackCurrent => 'plugged here';
+
+  @override
+  String get patchCableJackTaken => 'already cabled';
+
+  @override
+  String get patchCableJackLoop => 'would make a loop';
+
+  @override
+  String get patchCableNoOtherJack =>
+      'No other jack in the rack takes this cable.';
 
   @override
   String get cableColour => 'Cable colour';

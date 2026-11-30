@@ -1,6 +1,6 @@
 // Tests for working with cables in the patch view: routed in lanes beside
 // the panels, selected by a tap anywhere on them, focused by module, and
-// unplugged by holding the input they go into.
+// unplugged by holding either jack they go into, and moved from the pill.
 //
 // Driven through the real back panels, cable overlay, AudioGraph and
 // RackState. The rack screen hands taps to the overlay (handleTap), so the
@@ -20,6 +20,8 @@ import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/patch_drag_controller.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge/widgets/patch_cable_edits.dart';
+import 'package:grooveforge/widgets/patch_cable_end_picker.dart';
 import 'package:grooveforge/widgets/patch_cable_overlay.dart';
 import 'package:grooveforge/widgets/patch_cable_routing.dart';
 import 'package:grooveforge/widgets/rack/patch_panel_list.dart';
@@ -321,24 +323,136 @@ void main() {
       // from the same output.
       expect(patch.graph.connections.map((c) => c.toSlotId), ['slot-2']);
       expect(patch.drag.isDragging, isTrue);
-      expect(patch.drag.fromSlotId, 'slot-0');
-      expect(patch.drag.fromPort, AudioPortId.midiOut);
+      expect(patch.drag.anchorSlotId, 'slot-0');
+      expect(patch.drag.anchorPort, AudioPortId.midiOut);
 
       await gesture.up();
       await tester.pump();
     });
   });
 
-  testWidgets('holding an empty input does nothing', (tester) async {
+  testWidgets('holding an empty input pulls a new cable out of it',
+      (tester) async {
     await withPatch(tester, (patch) async {
       indexJacks(tester);
       final input = _jack('slot-0', AudioPortId.midiIn);
       final gesture = await tester.startGesture(tester.getCenter(input));
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-      expect(patch.drag.isDragging, isFalse);
+
+      // The cable hangs from the input: only an output can take its end.
+      expect(patch.drag.anchorSlotId, 'slot-0');
+      expect(patch.drag.anchorPort, AudioPortId.midiIn);
+      expect(patch.drag.accepts(AudioPortId.midiOut), isTrue);
+      expect(patch.drag.accepts(AudioPortId.midiIn), isFalse);
       expect(patch.graph.connections, hasLength(2));
+
+      // Its end would go to slot-2's MIDI OUT: a cable from slot-2 into
+      // slot-0. slot-0 already feeds slot-2, so that is a loop, refused.
+      final ends = patch.drag.endsWith('slot-2', AudioPortId.midiOut);
+      expect(ends.fromSlotId, 'slot-2');
+      expect(ends.toSlotId, 'slot-0');
+      expect(_plug(patch, ends), isA<PatchCycleRefusal>());
+      expect(patch.graph.connections, hasLength(2));
+
       await gesture.up();
       await tester.pump();
     });
   });
+
+  testWidgets('holding an output pulls its last cable out, still in the input',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      final output = _jack('slot-0', AudioPortId.midiOut);
+      final gesture = await tester.startGesture(tester.getCenter(output));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+
+      // The last cable patched (into slot-2) comes out of the output and
+      // now hangs from slot-2's input; the first one stays.
+      expect(patch.graph.connections.map((c) => c.toSlotId), ['slot-1']);
+      expect(patch.drag.anchorSlotId, 'slot-2');
+      expect(patch.drag.anchorPort, AudioPortId.midiIn);
+
+      // Its free end plugs into another output: slot-1's.
+      final ends = patch.drag.endsWith('slot-1', AudioPortId.midiOut);
+      expect(_plug(patch, ends), isNull);
+      expect(patch.graph.connections.map((c) => c.id), [
+        'slot-0:midiOut>slot-1:midiIn',
+        'slot-1:midiOut>slot-2:midiIn',
+      ]);
+
+      await gesture.up();
+      await tester.pump();
+    });
+  });
+
+  testWidgets('the pill moves the start of a cable to the jack picked',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      patch.overlayState.handleTap(_onCableInto(tester, patch, 'slot-1'));
+      await tester.pump();
+
+      // The start of the cable, "… · MIDI OUT", is a button of its own.
+      await tester.tap(find.byTooltip('Plug this end into another jack').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Take the signal from'), findsOneWidget);
+      expect(find.textContaining('plugged here'), findsOneWidget);
+
+      // slot-2 is the only other module with a MIDI OUT for slot-1.
+      final free = find.byWidgetPredicate((w) => w is ListTile && w.enabled);
+      expect(free, findsOneWidget);
+      await tester.tap(free);
+      await tester.pumpAndSettle();
+
+      expect(patch.graph.connections.map((c) => c.id), unorderedEquals([
+        'slot-2:midiOut>slot-1:midiIn',
+        'slot-0:midiOut>slot-2:midiIn',
+      ]));
+      // The moved cable stays selected, so the user sees where it went.
+      expect(patch.overlayState.selectedCableId,
+          'slot-2:midiOut>slot-1:midiIn');
+    });
+  });
+
+  testWidgets('a move that would make a loop is greyed, and refused',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      // slot-1 now feeds slot-2: taking slot-1's input from slot-2 would
+      // send the notes round in a circle.
+      patch.graph.connect(
+          'slot-1', AudioPortId.midiOut, 'slot-2', AudioPortId.midiIn);
+      final cable = allPatchCables(patch.graph, patch.rack.plugins)
+          .firstWhere((c) => c.id == 'slot-0:midiOut>slot-1:midiIn');
+
+      final choices = patchCableEndChoices(
+          patch.graph, patch.rack, cable,
+          moveStart: true);
+      final statuses = {for (final c in choices) c.$1.slotId: c.$2};
+      expect(statuses, {
+        'slot-0': PatchJackStatus.current,
+        'slot-2': PatchJackStatus.loop,
+      });
+
+      // Forced anyway, the move is refused and the cable stays put.
+      final refusal = reroutePatchCable(patch.graph, patch.rack, cable,
+          fromSlotId: 'slot-2',
+          fromPort: AudioPortId.midiOut,
+          toSlotId: 'slot-1',
+          toPort: AudioPortId.midiIn);
+      expect(refusal, isA<PatchCycleRefusal>());
+      expect(patch.graph.connections.map((c) => c.id),
+          contains('slot-0:midiOut>slot-1:midiIn'));
+      expect(patch.graph.connections, hasLength(3));
+    });
+  });
 }
+
+/// Plugs the cable [ends] the way the rack screen does on a drop.
+PatchRefusal? _plug(PatchHarness patch, PatchCableEnds ends) =>
+    connectPatchCable(patch.graph, patch.rack,
+        fromSlotId: ends.fromSlotId,
+        fromPort: ends.fromPort,
+        toSlotId: ends.toSlotId,
+        toPort: ends.toPort);
+

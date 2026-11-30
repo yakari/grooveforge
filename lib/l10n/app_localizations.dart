@@ -929,19 +929,19 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchDrawBody.
   ///
   /// In en, this message translates to:
-  /// **'Long-press an output socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour.'**
+  /// **'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. You can start from either end: from the input, to add a second cable to an output that already has one.'**
   String get guidePatchDrawBody;
 
   /// No description provided for @guidePatchDisconnectTitle.
   ///
   /// In en, this message translates to:
-  /// **'Removing a cable'**
+  /// **'Moving or removing a cable'**
   String get guidePatchDisconnectTitle;
 
   /// No description provided for @guidePatchDisconnectBody.
   ///
   /// In en, this message translates to:
-  /// **'Tap a cable anywhere, then the unplug button above your finger. Or hold the input socket it goes into: the cable comes out on your finger; drop it on another socket to move it, anywhere else to remove it. Removing a module removes its cables too.'**
+  /// **'Tap a cable anywhere: it lights up and a bar appears above your finger. Its unplug button removes the cable. Tap the name of either end to plug that end into another module, picked from a list.\nOr hold a socket the cable is plugged into, input or output: the cable comes out on your finger, still plugged in at its other end. Drop it on another socket to move it, anywhere else to remove it. With several cables in a socket, the last one plugged comes out first. Removing a module removes its cables too.'**
   String get guidePatchDisconnectBody;
 
   /// No description provided for @guidePatchDataTitle.
@@ -1873,6 +1873,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnect'**
   String get disconnectCable;
+
+  /// No description provided for @patchCableEndTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Plug this end into another jack'**
+  String get patchCableEndTooltip;
+
+  /// No description provided for @patchCableMoveStartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the signal from'**
+  String get patchCableMoveStartTitle;
+
+  /// No description provided for @patchCableMoveEndTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the signal to'**
+  String get patchCableMoveEndTitle;
+
+  /// No description provided for @patchCableJackCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'plugged here'**
+  String get patchCableJackCurrent;
+
+  /// No description provided for @patchCableJackTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'already cabled'**
+  String get patchCableJackTaken;
+
+  /// No description provided for @patchCableJackLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'would make a loop'**
+  String get patchCableJackLoop;
+
+  /// No description provided for @patchCableNoOtherJack.
+  ///
+  /// In en, this message translates to:
+  /// **'No other jack in the rack takes this cable.'**
+  String get patchCableNoOtherJack;
 
   /// No description provided for @cableColour.
   ///

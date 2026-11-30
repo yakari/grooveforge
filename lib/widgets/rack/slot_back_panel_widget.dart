@@ -65,7 +65,9 @@ class SlotBackPanelWidget extends StatelessWidget {
 
   // ── Port layout per plugin type ──────────────────────────────────────────
 
-  List<AudioPortId> _portsFor(PluginInstance plugin) {
+  /// The jacks on the back of [plugin], inputs and outputs, as the patch
+  /// view draws them. Also lists where a cable's end can be moved to.
+  static List<AudioPortId> portsFor(PluginInstance plugin) {
     if (plugin is AudioLooperPluginInstance) {
       // The audio looper accepts stereo audio IN (from cabled instruments).
       // No audio OUT — playback goes directly to the master mix in C++.
@@ -234,7 +236,7 @@ class SlotBackPanelWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final ports = _portsFor(plugin);
+    final ports = portsFor(plugin);
     // One fold per module, shared with its front panel.
     final ownFold = context.select<RackState, bool>(
       (r) => r.isCollapsed(plugin.id),
@@ -704,10 +706,7 @@ class _JackWidgetState extends State<_JackWidget>
     final isConnected = _isConnected(graph);
     final isDragActive = dragCtrl.isDragging;
 
-    final isCompatible =
-        isDragActive &&
-        widget.port.isInput &&
-        dragCtrl.fromPort!.compatibleWith(widget.port);
+    final isCompatible = isDragActive && dragCtrl.accepts(widget.port);
 
     // Start/stop the pulse animation for compatible input jacks during drag.
     if (isCompatible && !_pulseCtrl.isAnimating) {
@@ -717,7 +716,11 @@ class _JackWidgetState extends State<_JackWidget>
       _pulseCtrl.value = 0;
     }
 
-    final isDimmed = isDragActive && !isCompatible && !widget.port.isOutput;
+    // Jacks of the kind the free end could go to fade when it cannot;
+    // those of the anchor's own kind are left alone.
+    final onTargetSide =
+        isDragActive && widget.port.isOutput != dragCtrl.anchorPort!.isOutput;
+    final isDimmed = onTargetSide && !isCompatible;
 
     final compact = widget.compact;
     final circle = compact ? 18.0 : 24.0;
@@ -725,12 +728,9 @@ class _JackWidgetState extends State<_JackWidget>
       // The whole padded area answers, not just the circle: a folded jack
       // is small to look at but not to touch.
       behavior: HitTestBehavior.opaque,
-      // A hold on an output starts a new cable; on an input it unplugs the
-      // cable already there and hands its free end to the finger.
-      onLongPressStart:
-          widget.port.isOutput
-              ? (details) => _startDrag(context, details.globalPosition)
-              : (details) => _unplug(context, details.globalPosition),
+      // A hold on a jack with a cable unplugs it and hands its free end to
+      // the finger; on a free jack it pulls out a new cable.
+      onLongPressStart: (details) => _hold(context, details.globalPosition),
       child: Opacity(
         opacity: isDimmed ? 0.3 : 1.0,
         child: Padding(
@@ -794,7 +794,10 @@ class _JackWidgetState extends State<_JackWidget>
         .any((c) => c.toPort == widget.port);
   }
 
-  void _startDrag(BuildContext context, Offset globalPosition) {
+  /// A hold on this jack: unplugs its last cable if it has one, or pulls a
+  /// new cable out of it.
+  void _hold(BuildContext context, Offset globalPosition) {
+    if (_unplug(context, globalPosition)) return;
     context.read<PatchDragController>().startDrag(
       widget.slotId,
       widget.port,
@@ -802,31 +805,36 @@ class _JackWidgetState extends State<_JackWidget>
     );
   }
 
-  /// Pulls the cable out of this input, as on a hardware rack: the cable is
-  /// removed and its free end follows the finger from its source jack.
-  /// Dropped on a compatible jack it plugs in there (the same one puts it
-  /// back); dropped anywhere else it is gone.
+  /// Pulls the cable out of this jack, as on a hardware rack: the cable is
+  /// removed and its free end follows the finger, still hanging from the
+  /// jack at its other end. Dropped on a compatible jack it plugs in there
+  /// (the same one puts it back); dropped anywhere else it is gone.
   ///
-  /// With several cables in one input, the last one patched comes out
-  /// first.
-  void _unplug(BuildContext context, Offset globalPosition) {
+  /// With several cables in one jack, the last one patched comes out first.
+  /// Returns false when the jack has no cable.
+  bool _unplug(BuildContext context, Offset globalPosition) {
     final graph = context.read<AudioGraph>();
     final rack = context.read<RackState>();
     final cable =
-        allPatchCables(graph, rack.plugins)
-            .where(
-              (c) => c.toSlotId == widget.slotId && c.toPort == widget.port,
-            )
-            .lastOrNull;
-    if (cable == null) return;
+        allPatchCables(graph, rack.plugins).where(_plugsHere).lastOrNull;
+    if (cable == null) return false;
     HapticFeedback.mediumImpact();
     disconnectPatchCable(graph, rack, cable.id);
+    // The cable now hangs from its other end.
+    final fromOutput = widget.port.isInput;
     context.read<PatchDragController>().startDrag(
-      cable.fromSlotId,
-      cable.fromPort,
+      fromOutput ? cable.fromSlotId : cable.toSlotId,
+      fromOutput ? cable.fromPort : cable.toPort,
       globalPosition,
     );
+    return true;
   }
+
+  /// Whether [cable] is plugged into this very jack.
+  bool _plugsHere(PatchCable cable) =>
+      widget.port.isInput
+          ? cable.toSlotId == widget.slotId && cable.toPort == widget.port
+          : cable.fromSlotId == widget.slotId && cable.fromPort == widget.port;
 }
 
 // ── Jack circle painter ───────────────────────────────────────────────────────
