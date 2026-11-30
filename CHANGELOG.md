@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Changed
+- MIDI Looper: no more cables. It hears every instrument, after its MIDI FX, and gives each instrument you play its own track, replayed on that instrument. A **Rec** menu records one instrument only.
+- MIDI Looper: tap a track's instrument name to replay it on another instrument.
+- MIDI Looper: it always sits at the top of the rack. Its back panel shows what it listens to, each track's instrument and MIDI FX, and why nothing records.
+- MIDI Looper: its compact controls show up below the transport on their own once you scroll past it; the "Pin below transport" switch is gone.
+- Old projects open with their looper tracks on the instrument they played on, and the looper cables removed.
+
+### Fixed
+- MIDI Looper: loops played through the Harmonizer or Arpeggiator now replay with them.
+- MIDI Looper: VST3, Riff, vocoder, stylophone, theremin and arpeggiator notes are now recorded.
+- MIDI Looper: the looper CC button could act on a deleted looper.
+
 ## [3.9.1] - 2026-11-30
 
 ### Added

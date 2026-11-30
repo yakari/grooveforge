@@ -401,6 +401,8 @@ class _SlotHeader extends StatelessWidget {
               slotId: plugin.id,
               onTap: toggleFold,
               folded: collapsed,
+              // The MIDI Looper stays at the top of the rack.
+              movable: plugin is! LooperPluginInstance,
             ),
             const SizedBox(width: 2),
 
@@ -1028,11 +1030,9 @@ class _PianoBody extends StatelessWidget {
         _dispatchMidiEvent(context, e);
       }
     } else if (plugin is Vst3PluginInstance) {
-      // VST3 audio goes to VstHostService; engine only tracks UI state.
-      context
-          .read<VstHostService>()
-          .noteOn(plugin.id, 0, note, velocity / 127.0);
-      engine.noteOnUiOnly(channel: channelIndex, key: note);
+      // VST3 audio goes to VstHostService; RackState also updates the keys
+      // and reports the note to the looper.
+      context.read<RackState>().vst3NoteOn(plugin.id, note, velocity);
     } else {
       // Route through any MIDI FX connected via patch cable (e.g. harmonizer)
       // before playing. Harmony notes are played on the same channel.
@@ -1056,9 +1056,6 @@ class _PianoBody extends StatelessWidget {
           engine.setPitchBend(channel: channelIndex, value: e.pitchBendValue);
         }
       }
-      // Also feed any loopers connected to this slot's MIDI OUT so
-      // on-screen keys are captured by the looper (e.g. GFK → Looper cable).
-      _feedConnectedLoopers(context, note, velocity, isNoteOn: true);
     }
   }
 
@@ -1070,8 +1067,7 @@ class _PianoBody extends StatelessWidget {
         _dispatchMidiEvent(context, e);
       }
     } else if (plugin is Vst3PluginInstance) {
-      context.read<VstHostService>().noteOff(plugin.id, 0, note);
-      engine.noteOffUiOnly(channel: channelIndex, key: note);
+      context.read<RackState>().vst3NoteOff(plugin.id, note);
     } else {
       // Symmetric note-off for every voice the MIDI FX added at note-on time.
       // Only note-off events trigger stopNote — tick() can return step note-ons
@@ -1094,9 +1090,6 @@ class _PianoBody extends StatelessWidget {
           engine.setPitchBend(channel: channelIndex, value: e.pitchBendValue);
         }
       }
-      // Mirror the note-on looper feed for note-off so held notes are
-      // properly terminated in the recorded loop.
-      _feedConnectedLoopers(context, note, 0, isNoteOn: false);
     }
   }
 
@@ -1122,27 +1115,18 @@ class _PianoBody extends StatelessWidget {
   /// Sends one event from a MIDI-only keyboard down its MIDI OUT cables.
   ///
   /// Each connected target is handled according to its type:
-  /// - [LooperPluginInstance] → [LooperEngine.feedMidiEvent] (records it);
-  /// - VST3 → [VstHostService], plus [AudioEngine.noteOnUiOnly] for the keys;
+  /// - VST3 → [RackState.vst3NoteOn] (sound, keys and looper);
   /// - other instruments (GFK, Vocoder, …) → [AudioEngine] on their channel.
+  ///
+  /// The MIDI Looper records the targets, which are the ones that sound.
   ///
   /// MIDI FX and audio effects are skipped: they already took the note, and
   /// have no channel to play it on ([RackState.playsMidiNotes]).
   void _dispatchMidiEvent(BuildContext context, TimestampedMidiEvent e) {
     final rack = context.read<RackState>();
-    // Keep the type nibble from the FX, but stamp this keyboard's channel.
-    final status = (e.status & 0xF0) | (channelIndex & 0x0F);
     for (final cable in _midiOutCables(context)) {
       final target = _findPlugin(context, cable.toSlotId);
       if (target == null) continue;
-      if (target is LooperPluginInstance) {
-        if (e.isNoteOn || e.isNoteOff) {
-          context
-              .read<LooperEngine>()
-              .feedMidiEvent(target.id, status, e.data1, e.data2);
-        }
-        continue;
-      }
       if (!rack.playsMidiNotes(target)) continue;
       _sendEventToTarget(context, target, e);
     }
@@ -1151,8 +1135,7 @@ class _PianoBody extends StatelessWidget {
   /// Sends one event from a keyboard that plays its own soundfont down its
   /// MIDI OUT cables, to the instruments on other channels: the soundfont
   /// plays it here, and a guitar soundfont can drive Riff in Noises only.
-  /// Instruments on this keyboard's channel already have it; loopers are fed
-  /// by [_feedConnectedLoopers].
+  /// Instruments on this keyboard's channel already have it.
   void _forwardToOtherChannels(BuildContext context, TimestampedMidiEvent e) {
     final rack = context.read<RackState>();
     for (final target in rack.cabledInstruments(plugin, otherChannelsOnly: true)) {
@@ -1172,13 +1155,11 @@ class _PianoBody extends StatelessWidget {
       return;
     }
     if (target is Vst3PluginInstance) {
-      final vst = context.read<VstHostService>();
+      final rack = context.read<RackState>();
       if (e.isNoteOn) {
-        vst.noteOn(target.id, 0, e.data1, e.data2 / 127.0);
-        engine.noteOnUiOnly(channel: targetCh, key: e.data1);
+        rack.vst3NoteOn(target.id, e.data1, e.data2);
       } else if (e.isNoteOff) {
-        vst.noteOff(target.id, 0, e.data1);
-        engine.noteOffUiOnly(channel: targetCh, key: e.data1);
+        rack.vst3NoteOff(target.id, e.data1);
       }
       return;
     }
@@ -1202,30 +1183,6 @@ class _PianoBody extends StatelessWidget {
     }
     final targetCh = (target.midiChannel - 1).clamp(0, 15);
     engine.setPitchBend(channel: targetCh, value: rawValue);
-  }
-
-  /// Feeds a note event only to [LooperPluginInstance] targets connected to
-  /// this slot's MIDI OUT jack.
-  ///
-  /// Instruments are reached by [_forwardToOtherChannels]; this covers the
-  /// loopers, so on-screen key presses of a keyboard playing its own
-  /// soundfont are recorded too.
-  void _feedConnectedLoopers(
-    BuildContext context,
-    int note,
-    int velocity, {
-    required bool isNoteOn,
-  }) {
-    final looperEngine = context.read<LooperEngine>();
-    final status = isNoteOn
-        ? (0x90 | (channelIndex & 0x0F))
-        : (0x80 | (channelIndex & 0x0F));
-    for (final cable in _midiOutCables(context)) {
-      final target = _findPlugin(context, cable.toSlotId);
-      if (target is LooperPluginInstance) {
-        looperEngine.feedMidiEvent(target.id, status, note, velocity);
-      }
-    }
   }
 
   /// Returns all [AudioGraphConnection]s originating from this slot's

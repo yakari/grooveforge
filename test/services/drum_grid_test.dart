@@ -26,6 +26,8 @@ class _RecordingEngine extends AudioEngine {
     required int channel,
     required int key,
     required int velocity,
+    bool snap = true,
+    bool recordable = true,
   }) =>
       notes.add((
         key: key,
@@ -34,7 +36,12 @@ class _RecordingEngine extends AudioEngine {
       ));
 
   @override
-  void stopNote({required int channel, required int key}) {}
+  void stopNote({
+    required int channel,
+    required int key,
+    bool snap = true,
+    bool recordable = true,
+  }) {}
 }
 
 /// A 4/4 pattern whose groove is [groove] (YAML lines of one variation)

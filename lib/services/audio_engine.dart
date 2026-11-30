@@ -428,6 +428,20 @@ class AudioEngine extends ChangeNotifier {
   /// Arguments: the system action code (1009-1013) and the CC value (0-127).
   void Function(int actionCode, int ccValue)? onLooperSystemAction;
 
+  /// Called for every note a channel actually sounds, with the pitch heard:
+  /// after MIDI FX (the caller already ran them) and after Xen, scale lock
+  /// and Jam Mode snapping. Note-offs report the pitch that was released.
+  ///
+  /// This is where the MIDI Looper listens: [RackState] turns the channel
+  /// into the instrument slot that owns it. Every way of playing an
+  /// instrument (hardware controller, on-screen keys, theremin, stylophone,
+  /// arpeggiator) ends here, so they are all recorded the same way. Calls
+  /// made with `recordable: false` (drums, loop playback) are not reported.
+  ///
+  /// Runs synchronously on the note path: keep the handler allocation-light.
+  void Function(int channel, bool isNoteOn, int key, int velocity)?
+      onNoteVoiced;
+
   /// Callback for audio looper CC actions (1015 = loop button, 1016 = stop).
   void Function(int actionCode, int ccValue)? onAudioLooperSystemAction;
 
@@ -1989,10 +2003,16 @@ class AudioEngine extends ChangeNotifier {
   /// This eliminates the per-note widget-rebuild delay that caused simultaneous
   /// chord notes to sound at different times on both MIDI controllers and the
   /// on-screen keyboard (e.g. when a Harmonizer generates multiple voices).
+  ///
+  /// [snap] false plays [key] as given: loop playback replays pitches that
+  /// were already snapped when they were recorded. [recordable] false keeps
+  /// the note away from [onNoteVoiced] (drums, loop playback).
   void playNote({
     required int channel,
     required int key,
     required int velocity,
+    bool snap = true,
+    bool recordable = true,
   }) {
     final midiControllerOnly = channels[channel].soundfontPath ==
         kMidiControllerOnlySoundfont;
@@ -2024,11 +2044,12 @@ class AudioEngine extends ChangeNotifier {
     // output — double-snapping would shift the note a second time.
     final sfPath = channels[channel].soundfontPath;
     final isNativeOsc = sfPath == stylophoneMode || sfPath == thereminMode;
+    final skipSnap = isNativeOsc || !snap;
     int keyToPlay = key;
-    final xenSnapped = isNativeOsc ? null : _snapKeyToXen(channel, key);
+    final xenSnapped = skipSnap ? null : _snapKeyToXen(channel, key);
     if (xenSnapped != null) {
       keyToPlay = xenSnapped;
-    } else if (!isNativeOsc &&
+    } else if (!skipSnap &&
         channels[channel].isScaleLocked.value &&
         channels[channel].lastChord.value != null) {
       keyToPlay = _snapKeyToScale(
@@ -2036,7 +2057,7 @@ class AudioEngine extends ChangeNotifier {
         channels[channel].lastChord.value!,
         channels[channel].currentScaleType.value,
       );
-    } else if (!isNativeOsc) {
+    } else if (!skipSnap) {
       for (final entry in gfpaJamEntries.value) {
         if (entry.followerCh == channel) {
           keyToPlay = _snapKeyToGfpaJam(key, entry);
@@ -2118,6 +2139,12 @@ class AudioEngine extends ChangeNotifier {
       }
     }
 
+    // Report the pitch actually played to the looper (after the audio call,
+    // so recording never delays the sound).
+    if (recordable && !midiControllerOnly) {
+      onNoteVoiced?.call(channel, true, keyToPlay, velocity);
+    }
+
     // ── UI STATE DEFERRED ──────────────────────────────────────────────────
     // Timer(Duration.zero) goes into the event queue — after any already-queued
     // ReceivePort messages (remaining MIDI bytes for simultaneous chord notes
@@ -2140,9 +2167,18 @@ class AudioEngine extends ChangeNotifier {
   /// Audio (note-off FFI/method-channel call) happens synchronously.
   /// [activeNotes] and chord detection are deferred to the event queue for
   /// the same reason as in [playNote].
-  void stopNote({required int channel, required int key}) {
+  ///
+  /// [snap] false stops [key] as given, without consuming the snap mapping
+  /// of a live note on the same key (loop playback). [recordable] false
+  /// keeps the note-off away from [onNoteVoiced].
+  void stopNote({
+    required int channel,
+    required int key,
+    bool snap = true,
+    bool recordable = true,
+  }) {
     int keyToStop = key;
-    if (channels[channel].activeKeyMappings.containsKey(key)) {
+    if (snap && channels[channel].activeKeyMappings.containsKey(key)) {
       keyToStop = channels[channel].activeKeyMappings.remove(key)!;
     }
 
@@ -2187,6 +2223,10 @@ class AudioEngine extends ChangeNotifier {
           }
         }
       }
+    }
+
+    if (recordable && sfPath != kMidiControllerOnlySoundfont) {
+      onNoteVoiced?.call(channel, false, keyToStop, 0);
     }
 
     // ── UI STATE DEFERRED ──────────────────────────────────────────────────

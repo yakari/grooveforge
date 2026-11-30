@@ -542,7 +542,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideLoopersBody =>
-      'Le Looper MIDI enregistre les notes jouées et les répète en boucle. Le Looper Audio enregistre le son, et permet aussi l\'overdub et la lecture à l\'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d\'abord un instrument ou une Entrée live.';
+      'Le Looper MIDI enregistre les notes jouées et les répète en boucle. Il n\'a pas besoin de câbles : il écoute tous les instruments du rack, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Retournez le rack pour voir ce qu\'il écoute. Le Looper Audio enregistre le son, et permet aussi l\'overdub et la lecture à l\'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d\'abord un instrument ou une Entrée live.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -1313,9 +1313,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String looperTrack(int n) {
     return 'Piste $n';
   }
-
-  @override
-  String get looperPinBelow => 'Épingler sous le transport';
 
   @override
   String get jamModePinBelow => 'Épingler sous le transport';
@@ -5204,4 +5201,109 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get creditsRoleFlutterVst3 => 'hôte VST3 et moteurs audio';
+
+  @override
+  String get looperRecordFilterLabel => 'Rec';
+
+  @override
+  String get looperRecordAll => 'Tous les instruments';
+
+  @override
+  String looperRecordOnly(String name) {
+    return 'Seulement $name';
+  }
+
+  @override
+  String get looperRecordFilterTooltip =>
+      'Les instruments que prend le prochain enregistrement';
+
+  @override
+  String looperInstrumentOnChannel(String name, int channel) {
+    return '$name · canal $channel';
+  }
+
+  @override
+  String get looperTrackPlaysOnTooltip =>
+      'Instrument sur lequel joue cette piste : touchez pour la déplacer';
+
+  @override
+  String get looperNoInstrument => 'Aucun instrument';
+
+  @override
+  String get looperBackRecordsTitle => 'Écoute';
+
+  @override
+  String get looperBackNoInstrument =>
+      'Aucun instrument dans le rack. Ajoutez un clavier ou un autre instrument pour l\'enregistrer.';
+
+  @override
+  String get looperBackTracksTitle => 'Pistes';
+
+  @override
+  String get looperBackNoTracks =>
+      'Aucune piste. Appuyez sur LOOP et jouez : chaque instrument joué a sa propre piste.';
+
+  @override
+  String looperBackTrackLine(int n, String name) {
+    return 'Piste $n → $name';
+  }
+
+  @override
+  String looperBackViaFx(String fx) {
+    return 'via $fx';
+  }
+
+  @override
+  String looperBackOrphan(int n) {
+    return 'Piste $n : son instrument a été supprimé. Choisissez-en un autre sur la face avant.';
+  }
+
+  @override
+  String get looperBackMuted => 'muette';
+
+  @override
+  String get looperBackStateTitle => 'État';
+
+  @override
+  String get looperStateIdle => 'À l\'arrêt.';
+
+  @override
+  String get looperStateIdleWithTracks =>
+      'À l\'arrêt. Appuyez sur LOOP pour jouer les pistes.';
+
+  @override
+  String get looperStateArmed =>
+      'Armé : l\'enregistrement démarre avec le transport.';
+
+  @override
+  String get looperStateWaitingToRecord =>
+      'L\'enregistrement démarre à la prochaine mesure.';
+
+  @override
+  String get looperStateRecording =>
+      'Enregistre tous les instruments que vous jouez.';
+
+  @override
+  String looperStateRecordingOnly(String name) {
+    return 'N\'enregistre que $name.';
+  }
+
+  @override
+  String get looperStateWaitingForBar =>
+      'La lecture démarre à la prochaine mesure.';
+
+  @override
+  String get looperStatePlaying => 'Lecture.';
+
+  @override
+  String get looperStateWaitingForOverdub =>
+      'L\'overdub démarre à la fin de la boucle.';
+
+  @override
+  String get looperStateOverdubbing =>
+      'Overdub : chaque instrument joué ajoute une piste.';
+
+  @override
+  String get looperWarnNothingHeard =>
+      'Rien entendu pour l\'instant : jouez d\'un instrument pour l\'enregistrer.';
 }

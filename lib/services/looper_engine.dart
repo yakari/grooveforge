@@ -92,6 +92,23 @@ class LooperSession {
   /// recording start and is captured.
   double pendingRecordDownbeat;
 
+  /// Notes captured during the current recording pass, one list per source
+  /// instrument (rack slot id).
+  ///
+  /// The looper listens to every instrument at once. When the pass ends,
+  /// each non-empty list becomes its own [LoopTrack] that replays on the
+  /// instrument it came from — two keyboards played together give two
+  /// tracks. Empty outside a recording pass.
+  final Map<String, List<TimestampedMidiEvent>> passBuffers;
+
+  /// Quantize grid locked at the start of the current recording pass, and
+  /// stamped onto every track the pass creates.
+  LoopQuantize passQuantize;
+
+  /// Only instrument recorded by the next passes, or null to record every
+  /// instrument that plays. Persisted with the project.
+  String? recordSourceFilter;
+
   LooperSession()
       : state = LooperState.idle,
         tracks = [],
@@ -99,7 +116,9 @@ class LooperSession {
         prevBeatFloor = 0.0,
         prevPlaybackBeat = 0.0,
         pendingRecordDownbeat = 0.0,
-        quantize = LoopQuantize.off;
+        quantize = LoopQuantize.off,
+        passQuantize = LoopQuantize.off,
+        passBuffers = {};
 
   // ── Derived helpers ────────────────────────────────────────────────────
 
@@ -113,16 +132,19 @@ class LooperSession {
       state == LooperState.waitingForOverdub ||
       state == LooperState.overdubbing;
 
-  /// The track that is currently being written to (recording / overdub pass),
-  /// or null if no recording is in progress.
-  LoopTrack? get activeRecordingTrack =>
-      isRecordingActive ? tracks.lastOrNull : null;
+  /// Whether a track with a known length already exists, i.e. the loop
+  /// length is set and new passes are overdubs.
+  bool get hasCompletedTracks => tracks.any((t) => t.lengthInBeats != null);
+
+  /// Whether the current recording pass has captured any note yet.
+  bool get passHasNotes => passBuffers.values.any((b) => b.isNotEmpty);
 
   // ── JSON ───────────────────────────────────────────────────────────────
 
   Map<String, dynamic> toJson() => {
         'tracks': tracks.map((t) => t.toJson()).toList(),
         'quantize': quantize.name,
+        if (recordSourceFilter != null) 'recordSourceFilter': recordSourceFilter,
         // Volatile fields (state, playheads, recording timestamps) are not
         // persisted — the looper always starts in idle after a project load.
       };
@@ -137,6 +159,7 @@ class LooperSession {
       (q) => q.name == (json['quantize'] as String?),
       orElse: () => LoopQuantize.off,
     );
+    recordSourceFilter = json['recordSourceFilter'] as String?;
   }
 }
 
@@ -179,11 +202,25 @@ class LooperEngine extends ChangeNotifier {
   final Map<String, LooperSession> _sessions = {};
 
   /// Callback invoked when the looper wants to emit a MIDI event during
-  /// playback.  The rack screen registers this to dispatch to connected slots.
+  /// playback. It is wired to [RackState.playOnSlot] so the event plays on
+  /// [LoopTrack.sourceSlotId], the instrument the track was recorded from.
   ///
-  /// Parameters: slotId (source looper slot), status, data1, data2.
-  void Function(String slotId, int status, int data1, int data2)?
+  /// Parameters: the track that fires, status, data1, data2.
+  void Function(LoopTrack track, int status, int data1, int data2)?
       onMidiPlayback;
+
+  /// Wall-clock time (ms since epoch) of the last note-on heard from each
+  /// instrument, recording or not. Drives the activity lights of the
+  /// looper's back panel.
+  final Map<String, int> lastNoteOnMsBySource = {};
+
+  /// Bumped when an instrument that was silent starts playing again, so the
+  /// activity lights can rebuild without a rebuild on every note.
+  final ValueNotifier<int> inputActivity = ValueNotifier(0);
+
+  /// Gap after which an instrument counts as silent again, for
+  /// [inputActivity].
+  static const int activityGapMs = 300;
 
   /// Called whenever persistent recorded data changes — specifically after
   /// [stopRecording] completes a pass and after [clearAll].
@@ -218,7 +255,9 @@ class LooperEngine extends ChangeNotifier {
 
   /// Removes the session for [slotId] and its associated recordings.
   void removeSession(String slotId) {
-    _sessions.remove(slotId);
+    final s = _sessions.remove(slotId);
+    // Release held notes, otherwise they would ring with no way to stop them.
+    if (s != null) _silenceAllTracks(s);
     _updateTicker();
     notifyListeners();
   }
@@ -283,17 +322,10 @@ class LooperEngine extends ChangeNotifier {
     final s = _requireSession(slotId);
     if (!s.isRecordingActive) return;
 
-    final track = s.activeRecordingTrack;
-    if (track != null) {
-      final rawLength = _transport.positionInBeats - s.recordingStartBeat;
-      track.lengthInBeats = _quantiseToBar(rawLength);
-      _sortTrackEvents(track);
-      // If the track has a non-off quantize setting, snap all event offsets
-      // to the nearest grid line now, while we still have the loop length.
-      if (track.quantize != LoopQuantize.off) {
-        _applyQuantization(track);
-      }
-    }
+    // Read before the pass adds its tracks: a first recording anchors
+    // playback to the start of the loop, an overdub does not.
+    final isFirstRecording = !s.hasCompletedTracks;
+    _commitPass(s);
 
     final hasPlayableTracks =
         s.tracks.any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
@@ -305,7 +337,6 @@ class LooperEngine extends ChangeNotifier {
       // phase 0 and notes at the very beginning of the loop are not skipped.
       // For overdubs the loop is already playing, so we stay at the current
       // transport position to keep the phase window continuous.
-      final isFirstRecording = s.tracks.length == 1;
       s.prevPlaybackBeat = isFirstRecording
           ? s.recordingStartBeat
           : _transport.positionInBeats;
@@ -316,6 +347,34 @@ class LooperEngine extends ChangeNotifier {
     // Notify after state is fully settled so that autosave captures the
     // completed track data.
     onDataChanged?.call();
+  }
+
+  /// Turns every non-empty pass buffer of [s] into a new [LoopTrack] that
+  /// replays on the instrument it was recorded from.
+  ///
+  /// All tracks of one pass share the same bar-rounded length. An overdub
+  /// keeps the length of the existing loop so the layers stay aligned.
+  void _commitPass(LooperSession s) {
+    final rawLength = _transport.positionInBeats - s.recordingStartBeat;
+    final existing = s.tracks.where((t) => t.lengthInBeats != null).firstOrNull;
+    final length = existing?.lengthInBeats ?? _quantiseToBar(rawLength);
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    var index = 0;
+    for (final entry in s.passBuffers.entries) {
+      if (entry.value.isEmpty) continue;
+      final track = LoopTrack(
+        id: 'track_${stamp}_${index++}',
+        sourceSlotId: entry.key,
+        lengthInBeats: length,
+        events: List.of(entry.value),
+        quantize: s.passQuantize,
+      );
+      _sortTrackEvents(track);
+      // Snap every event to the chosen grid now that the length is known.
+      if (track.quantize != LoopQuantize.off) _applyQuantization(track);
+      s.tracks.add(track);
+    }
+    s.passBuffers.clear();
   }
 
   /// Convenience toggle: arms/starts a new recording pass, or stops recording.
@@ -449,7 +508,7 @@ class LooperEngine extends ChangeNotifier {
     s.state = LooperState.idle;
     // Release any notes that were held during playback so they do not ring
     // indefinitely after the looper stops.
-    _silenceAllTracks(slotId, s);
+    _silenceAllTracks(s);
     _updateTicker();
     notifyListeners();
   }
@@ -547,7 +606,7 @@ class LooperEngine extends ChangeNotifier {
     final s = _requireSession(slotId);
     if (s.state == LooperState.idle) return;
     s.state = LooperState.idle;
-    _silenceAllTracks(slotId, s);
+    _silenceAllTracks(s);
     _updateTicker();
     notifyListeners();
   }
@@ -575,7 +634,7 @@ class LooperEngine extends ChangeNotifier {
   /// Erases all recorded tracks for [slotId] and resets to idle.
   void clearAll(String slotId) {
     final s = _requireSession(slotId);
-    _silenceAllTracks(slotId, s);
+    _silenceAllTracks(s);
     s.tracks.clear();
     s.state = LooperState.idle;
     _updateTicker();
@@ -585,25 +644,55 @@ class LooperEngine extends ChangeNotifier {
 
   // ── MIDI input ─────────────────────────────────────────────────────────
 
-  /// Feeds an incoming MIDI event to [slotId]'s recording buffer.
+  /// Records one note played by the instrument in rack slot [sourceSlotId].
   ///
-  /// Called by the rack screen for every MIDI event arriving on the cable
-  /// connected to the looper's MIDI IN jack.  Events are ignored when the
-  /// session is not actively recording.
+  /// [RackState.playOnSlot] calls this for every note an instrument plays,
+  /// after its MIDI FX and scale snapping, so a loop sounds exactly like what
+  /// was heard. Notes replayed by the looper itself never come back here,
+  /// which is why the looper needs no cables and cannot feed back.
+  ///
+  /// Notes are kept only while a pass is recording, and only from
+  /// [LooperSession.recordSourceFilter] when one is set.
   ///
   /// When the session is in [LooperState.waitingToRecord], this method also
   /// checks whether the transport has crossed the pending downbeat.  This
   /// eliminates the race condition where a MIDI event arrives between the
   /// actual downbeat and the next 10 ms ticker fire — the event triggers the
   /// recording start and is captured instead of being silently dropped.
-  void feedMidiEvent(String slotId, int status, int data1, int data2) {
-    final s = _sessions[slotId];
-    if (s == null) return;
-
+  void recordFromSource(String sourceSlotId, int status, int data1, int data2) {
     // CC events are handled globally by CcMappingService → onLooperSystemAction
     // (see rack_screen.dart), not recorded into the loop.
     final isCc = (status & 0xF0) == 0xB0;
     if (isCc) return;
+
+    final isNoteOn = (status & 0xF0) == 0x90 && data2 > 0;
+    if (isNoteOn) _markActivity(sourceSlotId);
+
+    for (final s in _sessions.values) {
+      _recordInto(s, sourceSlotId, status, data1, data2);
+    }
+  }
+
+  /// Notes that [sourceSlotId] just played a note, bumping [inputActivity]
+  /// only when the instrument had been silent for [activityGapMs].
+  void _markActivity(String sourceSlotId) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final last = lastNoteOnMsBySource[sourceSlotId];
+    lastNoteOnMsBySource[sourceSlotId] = now;
+    if (last == null || now - last > activityGapMs) inputActivity.value++;
+  }
+
+  /// Appends one event from [sourceSlotId] to the pass buffer of [s], if [s]
+  /// is recording and accepts that instrument.
+  void _recordInto(
+    LooperSession s,
+    String sourceSlotId,
+    int status,
+    int data1,
+    int data2,
+  ) {
+    final filter = s.recordSourceFilter;
+    if (filter != null && filter != sourceSlotId) return;
 
     // If we are waiting for the next bar boundary to start recording, check
     // whether the transport has reached (or is within tolerance of) the target
@@ -613,28 +702,48 @@ class LooperEngine extends ChangeNotifier {
     // snapped to beat offset 0 — they are musically "on the downbeat".
     if (s.state == LooperState.waitingToRecord) {
       final pos = _transport.positionInBeats;
-      if (pos >= s.pendingRecordDownbeat - _kBarBoundaryTolerance) {
-        _activateRecording(s, s.pendingRecordDownbeat);
-      } else {
-        return; // Well before the downbeat — intentionally ignored.
-      }
+      if (pos < s.pendingRecordDownbeat - _kBarBoundaryTolerance) return;
+      _activateRecording(s, s.pendingRecordDownbeat);
     }
 
     if (!s.isRecordingActive) return;
-
-    final track = s.activeRecordingTrack;
-    if (track == null) return;
 
     // Clamp to 0 so that notes arriving in the pre-downbeat tolerance window
     // are placed at the very start of the loop, not at a negative offset.
     final beatOffset =
         (_transport.positionInBeats - s.recordingStartBeat).clamp(0.0, double.infinity);
-    track.events.add(TimestampedMidiEvent(
-      beatOffset: beatOffset,
-      status: status,
-      data1: data1,
-      data2: data2,
-    ));
+    s.passBuffers.putIfAbsent(sourceSlotId, () => []).add(TimestampedMidiEvent(
+          beatOffset: beatOffset,
+          status: status,
+          data1: data1,
+          data2: data2,
+        ));
+  }
+
+  /// Forgets the instrument [sourceSlotId], which left the rack: a session
+  /// told to record only that instrument goes back to recording every one.
+  /// Its tracks stay (silent orphans the user can move to another one).
+  void forgetSource(String sourceSlotId) {
+    lastNoteOnMsBySource.remove(sourceSlotId);
+    var changed = false;
+    for (final s in _sessions.values) {
+      if (s.recordSourceFilter != sourceSlotId) continue;
+      s.recordSourceFilter = null;
+      changed = true;
+    }
+    if (!changed) return;
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Sets which instrument the next recording passes listen to; null records
+  /// every instrument that plays.
+  void setRecordSourceFilter(String slotId, String? sourceSlotId) {
+    final s = _sessions[slotId];
+    if (s == null) return;
+    s.recordSourceFilter = sourceSlotId;
+    notifyListeners();
+    onDataChanged?.call();
   }
 
   // ── Track modifiers ────────────────────────────────────────────────────
@@ -671,6 +780,18 @@ class LooperEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Moves [trackId] to the instrument in rack slot [sourceSlotId]: the
+  /// track replays there from now on (record on a piano, play on a bass).
+  void setTrackSource(String slotId, String trackId, String sourceSlotId) {
+    final track = _findTrack(slotId, trackId);
+    if (track == null) return;
+    // Release the notes held on the old instrument before switching.
+    _silenceTrack(track);
+    track.sourceSlotId = sourceSlotId;
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
   /// Removes [trackId] from [slotId].
   ///
   /// Triggers [onDataChanged] so the project is autosaved — without this,
@@ -678,6 +799,8 @@ class LooperEngine extends ChangeNotifier {
   void removeTrack(String slotId, String trackId) {
     final s = _sessions[slotId];
     if (s == null) return;
+    final track = _findTrack(slotId, trackId);
+    if (track != null) _silenceTrack(track);
     s.tracks.removeWhere((t) => t.id == trackId);
     // If all tracks are gone, reset to idle so the slot behaves like new.
     if (s.tracks.isEmpty) s.state = LooperState.idle;
@@ -761,8 +884,9 @@ class LooperEngine extends ChangeNotifier {
     return s;
   }
 
-  /// Initialises a new recording pass on [session]: creates a fresh [LoopTrack]
-  /// and snaps [recordingStartBeat] to the preceding bar-1 downbeat.
+  /// Initialises a new recording pass on [session]: empties the per-source
+  /// buffers and snaps [recordingStartBeat] to the preceding bar-1 downbeat.
+  /// The tracks themselves are created when the pass ends ([_commitPass]).
   ///
   /// Snapping to the bar boundary (rather than using the exact transport
   /// position) ensures that event offsets are bar-relative from the start.
@@ -772,10 +896,10 @@ class LooperEngine extends ChangeNotifier {
   /// at the correct position within the bar grid — whether it is the first
   /// play, a stop/restart, or a project reload.
   void _beginRecordingPass(LooperSession session) {
-    final trackId = 'track_${DateTime.now().millisecondsSinceEpoch}';
-    // Stamp the slot-level quantize setting onto the new track so that the
-    // snapping grid is locked at recording start and persisted in the project.
-    session.tracks.add(LoopTrack(id: trackId, quantize: session.quantize));
+    // Lock the slot-level quantize setting at recording start; it is stamped
+    // onto every track the pass creates and persisted in the project.
+    session.passBuffers.clear();
+    session.passQuantize = session.quantize;
 
     // Snap to the bar-1 downbeat at or before the current transport position.
     // Transport downbeats are at beats 1, 5, 9, … → floor in bar-space then
@@ -956,7 +1080,7 @@ class LooperEngine extends ChangeNotifier {
           s.state == LooperState.waitingToRecord) {
         // isPlayingActive already covers waitingForOverdub.
         s.state = LooperState.idle;
-        _silenceAllTracks(entry.key, s);
+        _silenceAllTracks(s);
         changed = true;
       }
     }
@@ -986,11 +1110,9 @@ class LooperEngine extends ChangeNotifier {
 
     if (session.isPlayingActive) {
       final slotId = _slotIdFor(session);
-      if (slotId != null) {
-        for (final track in session.tracks) {
-          if (track.muted || track.lengthInBeats == null) continue;
-          _tickTrack(slotId, session, track, currentBeat);
-        }
+      for (final track in session.tracks) {
+        if (track.muted || track.lengthInBeats == null) continue;
+        _tickTrack(session, track, currentBeat);
       }
 
       // Check for loop-boundary transitions.  Must run AFTER _tickTrack so
@@ -1152,7 +1274,6 @@ class LooperEngine extends ChangeNotifier {
   /// silenced before the new iteration's events are fired.  This prevents notes
   /// whose note-off falls beyond the loop boundary from ringing indefinitely.
   void _tickTrack(
-    String slotId,
     LooperSession session,
     LoopTrack track,
     double currentBeat,
@@ -1176,9 +1297,9 @@ class LooperEngine extends ChangeNotifier {
     // phase is near 0.  Silence any notes still held from the previous
     // iteration before the new iteration begins.
     final didWrap = prevLoopPhase > loopPhase;
-    if (didWrap) _silenceTrack(slotId, track);
+    if (didWrap) _silenceTrack(track);
 
-    _fireEventsBetween(slotId, track, prevLoopPhase, loopPhase, loopLen);
+    _fireEventsBetween(track, prevLoopPhase, loopPhase, loopLen);
   }
 
   /// Emits all events whose beat offset falls within (prevPhase, currentPhase].
@@ -1187,23 +1308,23 @@ class LooperEngine extends ChangeNotifier {
   /// just restarted, so events from [prevPhase] → [loopLen] and 0 →
   /// [currentPhase] are both fired.
   void _fireEventsBetween(
-    String slotId,
     LoopTrack track,
     double prevPhase,
     double currentPhase,
     double loopLen,
   ) {
     if (prevPhase <= currentPhase) {
-      _fireEventsInRange(slotId, track, prevPhase, currentPhase);
+      _fireEventsInRange(track, prevPhase, currentPhase);
     } else {
       // Loop wrapped: fire tail then head.
-      _fireEventsInRange(slotId, track, prevPhase, loopLen);
-      _fireEventsInRange(slotId, track, 0.0, currentPhase);
+      _fireEventsInRange(track, prevPhase, loopLen);
+      _fireEventsInRange(track, 0.0, currentPhase);
     }
   }
 
+  /// Emits the events of [track] whose (possibly reversed) offset falls in
+  /// (from, to], scaling note-on velocity by the track volume.
   void _fireEventsInRange(
-    String slotId,
     LoopTrack track,
     double from,
     double to,
@@ -1220,14 +1341,7 @@ class LooperEngine extends ChangeNotifier {
         if (isNoteOn) {
           vel = (vel * track.volumeScale).round().clamp(1, 127);
         }
-        debugPrint(
-          '[Looper] MIDI fire: slotId=$slotId  '
-          'beatOffset=$offset  window=($from,$to]  '
-          'status=0x${event.status.toRadixString(16)}  '
-          'note=${event.data1}  vel=$vel  '
-          'time=${DateTime.now().millisecondsSinceEpoch}',
-        );
-        onMidiPlayback?.call(slotId, event.status, event.data1, vel);
+        onMidiPlayback?.call(track, event.status, event.data1, vel);
         // Track which notes are currently "on" so we can silence them at loop
         // wrap-around or when playback stops.
         _updateActiveNotes(track, event.status, event.data1, vel);
@@ -1253,19 +1367,19 @@ class LooperEngine extends ChangeNotifier {
   ///
   /// Called at loop wrap-around (to prevent notes from bleeding into the next
   /// iteration) and when playback stops (to prevent stuck notes).
-  void _silenceTrack(String slotId, LoopTrack track) {
+  void _silenceTrack(LoopTrack track) {
     for (final key in List<int>.from(track.activePlaybackNotes)) {
       final ch = key >> 7;
       final note = key & 0x7F;
-      onMidiPlayback?.call(slotId, 0x80 | ch, note, 0);
+      onMidiPlayback?.call(track, 0x80 | ch, note, 0);
     }
     track.activePlaybackNotes.clear();
   }
 
   /// Silences all tracks in [session] — convenience wrapper for stop/pause.
-  void _silenceAllTracks(String slotId, LooperSession session) {
+  void _silenceAllTracks(LooperSession session) {
     for (final track in session.tracks) {
-      _silenceTrack(slotId, track);
+      _silenceTrack(track);
     }
   }
 
@@ -1283,6 +1397,7 @@ class LooperEngine extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    inputActivity.dispose();
     super.dispose();
   }
 }

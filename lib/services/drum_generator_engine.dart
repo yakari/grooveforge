@@ -998,6 +998,8 @@ class DrumGeneratorEngine extends ChangeNotifier {
         channel: channel,
         key: hit.note,
         velocity: hit.velocity,
+        // The drums keep their own pattern; the MIDI Looper does not take them.
+        recordable: false,
       );
     }
   }
@@ -1008,7 +1010,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
     while (session._noteOffs.isNotEmpty &&
         session._noteOffs.first.noteOffBeat <= currentBeat) {
       final hit = session._noteOffs.removeAt(0);
-      _engine.stopNote(channel: channel, key: hit.note);
+      _engine.stopNote(channel: channel, key: hit.note, recordable: false);
     }
   }
 
@@ -1130,7 +1132,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
     final channel = session.instance.midiChannel - 1; // 0-indexed
     // GM drum notes range 35–81; send individual note-offs for robustness.
     for (var note = 35; note <= 81; note++) {
-      _engine.stopNote(channel: channel, key: note);
+      _engine.stopNote(channel: channel, key: note, recordable: false);
     }
   }
 

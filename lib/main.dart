@@ -14,6 +14,7 @@ import 'services/drum_pattern_registry.dart';
 import 'services/audio_looper_engine.dart';
 import 'services/live_input_source_engine.dart';
 import 'services/looper_engine.dart';
+import 'services/looper_rack_bridge.dart';
 import 'services/midi_service.dart';
 import 'services/locale_provider.dart';
 import 'services/patch_drag_controller.dart';
@@ -207,11 +208,16 @@ void main() async {
         ),
         ChangeNotifierProxyProvider3<AudioEngine, TransportEngine, AudioGraph,
             RackState>(
-          create: (ctx) => RackState(
-            ctx.read<AudioEngine>(),
-            ctx.read<TransportEngine>(),
-            ctx.read<AudioGraph>(),
-          ),
+          create: (ctx) {
+            final rack = RackState(
+              ctx.read<AudioEngine>(),
+              ctx.read<TransportEngine>(),
+              ctx.read<AudioGraph>(),
+            );
+            // The MIDI Looper hears every instrument and replays on it.
+            connectLooperToRack(rack, ctx.read<LooperEngine>());
+            return rack;
+          },
           update: (ctx, engine, transport, graph, previous) =>
               previous ?? RackState(engine, transport, graph),
         ),

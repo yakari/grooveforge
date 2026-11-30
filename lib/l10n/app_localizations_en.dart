@@ -540,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideLoopersBody =>
-      'The MIDI Looper records the notes you play and loops them. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
+      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -1307,9 +1307,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String looperTrack(int n) {
     return 'Track $n';
   }
-
-  @override
-  String get looperPinBelow => 'Pin below transport';
 
   @override
   String get jamModePinBelow => 'Pin below transport';
@@ -5177,4 +5174,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditsRoleFlutterVst3 => 'VST3 host and audio backends';
+
+  @override
+  String get looperRecordFilterLabel => 'Rec';
+
+  @override
+  String get looperRecordAll => 'Every instrument';
+
+  @override
+  String looperRecordOnly(String name) {
+    return 'Only $name';
+  }
+
+  @override
+  String get looperRecordFilterTooltip =>
+      'Which instruments the next recording takes';
+
+  @override
+  String looperInstrumentOnChannel(String name, int channel) {
+    return '$name · ch $channel';
+  }
+
+  @override
+  String get looperTrackPlaysOnTooltip =>
+      'Instrument this track plays on: tap to move it';
+
+  @override
+  String get looperNoInstrument => 'No instrument';
+
+  @override
+  String get looperBackRecordsTitle => 'Listens to';
+
+  @override
+  String get looperBackNoInstrument =>
+      'No instrument in the rack yet. Add a keyboard or another instrument to record it.';
+
+  @override
+  String get looperBackTracksTitle => 'Tracks';
+
+  @override
+  String get looperBackNoTracks =>
+      'No track yet. Press LOOP and play: each instrument you play gets its own track.';
+
+  @override
+  String looperBackTrackLine(int n, String name) {
+    return 'Track $n → $name';
+  }
+
+  @override
+  String looperBackViaFx(String fx) {
+    return 'via $fx';
+  }
+
+  @override
+  String looperBackOrphan(int n) {
+    return 'Track $n: its instrument was removed. Pick another one on the front panel.';
+  }
+
+  @override
+  String get looperBackMuted => 'muted';
+
+  @override
+  String get looperBackStateTitle => 'State';
+
+  @override
+  String get looperStateIdle => 'Stopped.';
+
+  @override
+  String get looperStateIdleWithTracks =>
+      'Stopped. Press LOOP to play the tracks.';
+
+  @override
+  String get looperStateArmed => 'Armed: recording starts with the transport.';
+
+  @override
+  String get looperStateWaitingToRecord => 'Recording starts on the next bar.';
+
+  @override
+  String get looperStateRecording => 'Recording every instrument you play.';
+
+  @override
+  String looperStateRecordingOnly(String name) {
+    return 'Recording $name only.';
+  }
+
+  @override
+  String get looperStateWaitingForBar => 'Playback starts on the next bar.';
+
+  @override
+  String get looperStatePlaying => 'Playing.';
+
+  @override
+  String get looperStateWaitingForOverdub =>
+      'Overdub starts at the end of the loop.';
+
+  @override
+  String get looperStateOverdubbing =>
+      'Overdubbing: each instrument you play adds a track.';
+
+  @override
+  String get looperWarnNothingHeard =>
+      'Nothing heard yet: play an instrument to record it.';
 }

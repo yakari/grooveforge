@@ -134,6 +134,9 @@ class RackState extends ChangeNotifier {
 
   RackState(this._engine, this._transport, this._audioGraph) {
     _engine.riffSink = _RiffRouter(this);
+    // Every note an instrument sounds is reported here, then handed to the
+    // MIDI Looper under the slot that plays it.
+    _engine.onNoteVoiced = _onEngineNoteVoiced;
     // Riff plays the recorded noises of the FG460s pack once it is loaded.
     _engine.stateNotifier.addListener(_loadRiffNoiseBank);
     _engine.bpmProvider = () => _transport.bpm;
@@ -413,6 +416,7 @@ class RackState extends ChangeNotifier {
         debugPrint('RackState: skipping unknown plugin entry — $e');
       }
     }
+    _keepLooperOnTop();
     // Fix keyboards with null soundfontPath — assign the default soundfont
     // so they aren't silent.  This handles corrupt/old .gf files.
     final defaultSf =
@@ -579,7 +583,13 @@ class RackState extends ChangeNotifier {
   // ─── Mutations ────────────────────────────────────────────────────────────
 
   void addPlugin(PluginInstance plugin) {
-    _plugins.add(plugin);
+    // The MIDI Looper always sits at the top of the rack: it listens to
+    // every instrument below it, and has no cables to follow.
+    if (plugin is LooperPluginInstance) {
+      _plugins.insert(0, plugin);
+    } else {
+      _plugins.add(plugin);
+    }
     if (plugin is GrooveForgeKeyboardPlugin) {
       _applyPluginToEngine(plugin);
       // Ensure this slot has its own dedicated FluidSynth instance on Android.
@@ -667,6 +677,10 @@ class RackState extends ChangeNotifier {
     } else if (removed is LiveInputSourcePluginInstance) {
       NativeInstrumentController.instance.onLiveInputRemoved();
     }
+    // Lets the MIDI Looper drop its session (looper removed) or forget an
+    // instrument it was told to record alone. Tracks of a removed
+    // instrument are kept, silent, until the user gives them another one.
+    if (removed != null) onPluginRemoved?.call(removed);
 
     // Clear references to the removed slot on all dependent plugins.
     // A Xen retuning target has to be unpatched *before* the slot goes: the
@@ -704,10 +718,17 @@ class RackState extends ChangeNotifier {
 
   /// Called by the rack reorder view, in [ReorderableListView]'s
   /// convention: the new index still counts the item in its old place.
+  ///
+  /// The MIDI Looper is pinned to the top: it never moves, and nothing can
+  /// be dropped above it.
   void reorderPlugins(int oldIndex, int newIndex) {
     if (oldIndex < newIndex) newIndex--;
-    final item = _plugins.removeAt(oldIndex);
-    _plugins.insert(newIndex, item);
+    final item = _plugins[oldIndex];
+    if (item is LooperPluginInstance) return;
+    final looperOnTop = _plugins.firstOrNull is LooperPluginInstance;
+    if (looperOnTop && newIndex < 1) newIndex = 1;
+    _plugins.removeAt(oldIndex);
+    _plugins.insert(newIndex.clamp(0, _plugins.length), item);
     notifyListeners();
     _notifyChanged();
   }
@@ -1340,19 +1361,6 @@ class RackState extends ChangeNotifier {
   void toggleJamModePinned(String id) {
     final plugin = _findGfpaById(id);
     if (plugin == null || plugin.pluginId != 'com.grooveforge.jammode') return;
-    plugin.pinned = !plugin.pinned;
-    notifyListeners();
-    _notifyChanged();
-  }
-
-  /// Toggles whether a [LooperPluginInstance] is pinned below the transport bar.
-  void toggleLooperPinned(String id) {
-    final plugin =
-        plugins
-            .whereType<LooperPluginInstance>()
-            .where((p) => p.id == id)
-            .firstOrNull;
-    if (plugin == null) return;
     plugin.pinned = !plugin.pinned;
     notifyListeners();
     _notifyChanged();
@@ -3146,6 +3154,165 @@ class RackState extends ChangeNotifier {
     if (path == null || path == _riffClassicalBankPath) return;
     if (VstHostService.instance.riffLoadClassicalBank(path) > 0) {
       _riffClassicalBankPath = path;
+    }
+  }
+
+  // ─── MIDI Looper bridge ──────────────────────────────────────────────────
+
+  /// Called for every note an instrument plays, with the rack slot that
+  /// plays it, the MIDI status (note-on/off on the slot's channel), the
+  /// pitch heard and the velocity. Wired to [LooperEngine.recordFromSource].
+  void Function(String slotId, int status, int key, int velocity)?
+      onSlotNoteVoiced;
+
+  /// Called when a slot leaves the rack, after its own clean-up. Wired to
+  /// the MIDI Looper in [connectLooperToRack].
+  void Function(PluginInstance removed)? onPluginRemoved;
+
+  /// The rack's MIDI Looper slot id, or null when there is none.
+  String? get looperSlotId =>
+      _plugins.whereType<LooperPluginInstance>().firstOrNull?.id;
+
+  /// Moves the MIDI Looper (if any) to the top of the rack, where it lives.
+  /// Old projects could have it anywhere.
+  void _keepLooperOnTop() {
+    final index = _plugins.indexWhere((p) => p is LooperPluginInstance);
+    if (index <= 0) return;
+    _plugins.insert(0, _plugins.removeAt(index));
+  }
+
+  /// Turns a note voiced on engine [channel] (0-based) into a note of the
+  /// instrument slot that owns that channel, for [onSlotNoteVoiced].
+  void _onEngineNoteVoiced(int channel, bool isNoteOn, int key, int velocity) {
+    final callback = onSlotNoteVoiced;
+    if (callback == null) return;
+    final slot = _loopableSlotOnChannel(channel + 1);
+    if (slot == null) return;
+    final status = (isNoteOn ? 0x90 : 0x80) | (channel & 0x0F);
+    callback(slot.id, status, key, velocity);
+  }
+
+  /// The first instrument on [midiChannel] (1-based) that the engine plays,
+  /// i.e. whose notes the looper records under its name. Plain loop, no
+  /// allocation: it runs for every note.
+  PluginInstance? _loopableSlotOnChannel(int midiChannel) {
+    for (final p in _plugins) {
+      if (p.midiChannel != midiChannel) continue;
+      if (p is Vst3PluginInstance) continue; // reported by [vst3NoteOn]
+      if (isLoopableInstrument(p)) return p;
+    }
+    return null;
+  }
+
+  /// Whether the MIDI Looper can record [p] and replay on it: an instrument
+  /// that sounds notes. Drums keep their own patterns, and a keyboard used
+  /// only as a MIDI controller makes no sound itself (the instruments it
+  /// drives are recorded instead).
+  bool isLoopableInstrument(PluginInstance p) {
+    if (!playsMidiNotes(p)) return false;
+    if (p is DrumGeneratorPluginInstance) return false;
+    if (p is GrooveForgeKeyboardPlugin &&
+        p.soundfontPath == kMidiControllerOnlySoundfont) {
+      return false;
+    }
+    if (p is GFpaPluginInstance && _midiFxInstances.containsKey(p.id)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// The instruments the MIDI Looper can record, in rack order.
+  List<PluginInstance> get loopableInstruments =>
+      _plugins.where(isLoopableInstrument).toList();
+
+  /// The MIDI FX slots that transform what [slotId] plays, in the order
+  /// they run (rack order). Shown on the looper's back panel so the user
+  /// sees that a track was recorded "via Harmonizer".
+  List<GFpaPluginInstance> midiFxFeeding(String slotId) => _plugins
+      .whereType<GFpaPluginInstance>()
+      .where((fx) => _midiFxInstances.containsKey(fx.id))
+      .where((fx) => _isFedBy(fx, {slotId}))
+      .toList();
+
+  /// Plays a note-on on the VST3 instrument [slotId] and reports it to the
+  /// looper, like [AudioEngine.playNote] does for the other instruments.
+  void vst3NoteOn(String slotId, int key, int velocity) {
+    VstHostService.instance.noteOn(slotId, 0, key, velocity / 127.0);
+    final slot = _findById(slotId);
+    if (slot == null) return;
+    final ch = (slot.midiChannel - 1).clamp(0, 15);
+    _engine.noteOnUiOnly(channel: ch, key: key);
+    onSlotNoteVoiced?.call(slotId, 0x90 | ch, key, velocity);
+  }
+
+  /// Note-off counterpart of [vst3NoteOn].
+  void vst3NoteOff(String slotId, int key) {
+    VstHostService.instance.noteOff(slotId, 0, key);
+    final slot = _findById(slotId);
+    if (slot == null) return;
+    final ch = (slot.midiChannel - 1).clamp(0, 15);
+    _engine.noteOffUiOnly(channel: ch, key: key);
+    onSlotNoteVoiced?.call(slotId, 0x80 | ch, key, 0);
+  }
+
+  /// Replays one note of a loop track on the instrument [slotId].
+  ///
+  /// Loops are recorded after MIDI FX and scale snapping, as they were
+  /// heard, so playback skips both: running the Harmonizer again would add
+  /// its voices twice, and an arpeggiator would re-arpeggiate its own notes.
+  /// The note is played on the slot's current channel (not the one stored
+  /// in [status]) and is not reported back to the looper, so a loop never
+  /// records itself.
+  ///
+  /// Does nothing when the slot no longer exists (orphan track).
+  void replayLoopNote(String slotId, int status, int key, int velocity) {
+    final slot = _findById(slotId);
+    if (slot == null) return;
+    final command = status & 0xF0;
+    final isNoteOn = command == 0x90 && velocity > 0;
+    final isNoteOff = command == 0x80 || (command == 0x90 && velocity == 0);
+    if (!isNoteOn && !isNoteOff) return;
+    if (slot is GrooveForgeKeyboardPlugin &&
+        slot.soundfontPath == kMidiControllerOnlySoundfont) {
+      // A silent MIDI-controller keyboard (only from old projects): play on
+      // the instruments it drives.
+      for (final target in cabledInstruments(slot)) {
+        _replayOnInstrument(target, isNoteOn, key, velocity);
+      }
+      return;
+    }
+    _replayOnInstrument(slot, isNoteOn, key, velocity);
+  }
+
+  /// Sounds one replayed loop note on [target], without snapping or
+  /// reporting it to the looper.
+  void _replayOnInstrument(
+    PluginInstance target,
+    bool isNoteOn,
+    int key,
+    int velocity,
+  ) {
+    final ch = (target.midiChannel - 1).clamp(0, 15);
+    if (target is Vst3PluginInstance) {
+      if (isNoteOn) {
+        VstHostService.instance.noteOn(target.id, 0, key, velocity / 127.0);
+        _engine.noteOnUiOnly(channel: ch, key: key);
+      } else {
+        VstHostService.instance.noteOff(target.id, 0, key);
+        _engine.noteOffUiOnly(channel: ch, key: key);
+      }
+      return;
+    }
+    if (isNoteOn) {
+      _engine.playNote(
+        channel: ch,
+        key: key,
+        velocity: velocity,
+        snap: false,
+        recordable: false,
+      );
+    } else {
+      _engine.stopNote(channel: ch, key: key, snap: false, recordable: false);
     }
   }
 

@@ -181,7 +181,13 @@ class RackReorderHandle extends StatefulWidget {
     required this.slotId,
     this.onTap,
     this.folded = false,
+    this.movable = true,
   });
+
+  /// False for a module that stays where it is (the MIDI Looper, always on
+  /// top): a hold does nothing, the handle only folds, and the cursor is
+  /// not a grab hand.
+  final bool movable;
 
   /// Id of the module this handle moves.
   final String slotId;
@@ -214,7 +220,7 @@ class _RackReorderHandleState extends State<RackReorderHandle> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          onLongPressStart: controller == null
+          onLongPressStart: controller == null || !widget.movable
               ? null
               : (details) {
                   final pointer = _pointer;
@@ -223,7 +229,9 @@ class _RackReorderHandleState extends State<RackReorderHandle> {
                       widget.slotId, pointer, details.globalPosition);
                 },
           child: MouseRegion(
-            cursor: SystemMouseCursors.grab,
+            cursor: widget.movable
+                ? SystemMouseCursors.grab
+                : SystemMouseCursors.click,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: AnimatedRotation(

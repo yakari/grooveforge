@@ -13,7 +13,6 @@ import '../models/engine_toast.dart';
 import '../models/audio_port_id.dart';
 import '../constants/soundfont_sentinels.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
-import '../models/looper_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import '../models/vst3_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
@@ -109,22 +108,10 @@ class _RackScreenState extends State<RackScreen> {
   // Hot path: zero allocations — just Map/List reads.
   final Map<int, _ChannelRouting> _routingCache = {};
 
-  /// Maps each instrument slot ID to the looper slot IDs reachable from it
-  /// via a MIDI OUT cable. Computed during [_rebuildRoutingCache].
-  ///
-  /// [_feedMidiToLoopers] reads this directly — no [AudioGraph.connectionsFrom]
-  /// call (and no List allocation) on the hot path.
-  final Map<String, List<String>> _looperTargets = {};
-
   /// Keyboard slots playing their own soundfont that have an instrument on
   /// another channel cabled to their MIDI OUT: only these forward the notes
   /// they receive (see [_routeExternalMidiFromSynthSlot]).
   final Set<String> _synthCableSources = {};
-
-  /// Maps each looper slot ID to the target [PluginInstance]s wired to its
-  /// MIDI OUT jack. Updated by [_rebuildRoutingCache] and consumed by
-  /// [_handleLooperPlayback] so playback dispatch is also allocation-free.
-  final Map<String, List<PluginInstance>> _looperPlaybackTargets = {};
 
   /// Cached [GFTransportContext] for the MIDI FX pipeline.
   ///
@@ -257,15 +244,16 @@ class _RackScreenState extends State<RackScreen> {
 
     _engine.ccMappingService = ccMappingService;
 
-    // Wire looper MIDI playback → dispatch to slots connected via MIDI OUT cable.
-    _looperEngine.onMidiPlayback = _handleLooperPlayback;
+    // Looper recording and playback are wired in main.dart
+    // (connectLooperToRack): the looper has no cables to follow.
 
     // Wire global CC looper actions (1009, 1012) from AudioEngine to LooperEngine.
-    // The looper enforces single-instance, so we always target the first session.
+    // There is at most one looper; target the one in the rack, never a
+    // leftover session.
     //   1009 = unified looper button (record/stop/play/overdub — same as on-screen)
     //   1012 = stop
     _engine.onLooperSystemAction = (int actionCode, int ccValue) {
-      final slotId = _looperEngine.sessions.keys.firstOrNull;
+      final slotId = _rackState.looperSlotId;
       if (slotId == null) return; // no looper slot in rack
       switch (actionCode) {
         case 1009:
@@ -493,7 +481,6 @@ class _RackScreenState extends State<RackScreen> {
     }
     _engine.inputDeviceDisconnected.removeListener(_onInputDeviceDisconnected);
     _transportEngine.removeListener(_onTransportChanged);
-    _looperEngine.onMidiPlayback = null;
     _engine.onLooperSystemAction = null;
     _engine.onSlotParamCc = null;
     _engine.onTransportCc = null;
@@ -538,15 +525,12 @@ class _RackScreenState extends State<RackScreen> {
   /// Called once in [initState] and again whenever [RackState] or [AudioGraph]
   /// fires [notifyListeners] (slot added/removed, cable connected/disconnected).
   ///
-  /// After this method returns, [_routingCache], [_looperTargets], and
-  /// [_looperPlaybackTargets] are fully up-to-date so the MIDI hot path
-  /// ([_routeMidiToVst3Plugins], [_feedMidiToLoopers], [_handleLooperPlayback])
-  /// can serve queries without any heap allocation.
+  /// After this method returns, [_routingCache] and [_synthCableSources] are
+  /// fully up-to-date so the MIDI hot path ([_routeMidiToVst3Plugins]) can
+  /// serve queries without any heap allocation.
   void _rebuildRoutingCache() {
     _routingCache.clear();
-    _looperTargets.clear();
     _synthCableSources.clear();
-    _looperPlaybackTargets.clear();
 
     final plugins = _rackState.plugins;
 
@@ -565,35 +549,6 @@ class _RackScreenState extends State<RackScreen> {
           routing.synthSlots.add(plugin);
         }
       }
-    }
-
-    // ── Looper wiring: instrument slot → looper targets ─────────────────────
-    // For each GFK or MIDI-only slot, find LooperPluginInstance destinations
-    // reachable via a MIDI OUT cable in the audio graph.
-    for (final routing in _routingCache.values) {
-      final srcSlots = [...routing.midiOnlySlots, ...routing.synthSlots];
-      for (final src in srcSlots) {
-        final targets = <String>[];
-        for (final p in plugins) {
-          if (p is LooperPluginInstance &&
-              _audioGraph.hasMidiOutTo(src.id, p.id)) {
-            targets.add(p.id);
-          }
-        }
-        if (targets.isNotEmpty) _looperTargets[src.id] = targets;
-      }
-    }
-
-    // ── Looper playback wiring: looper slot → downstream targets ─────────────
-    // For each LooperPluginInstance, find all slots connected to its MIDI OUT
-    // so [_handleLooperPlayback] can dispatch without scanning connections.
-    for (final p in plugins) {
-      if (p is! LooperPluginInstance) continue;
-      final targets = <PluginInstance>[];
-      for (final dest in plugins) {
-        if (_audioGraph.hasMidiOutTo(p.id, dest.id)) targets.add(dest);
-      }
-      if (targets.isNotEmpty) _looperPlaybackTargets[p.id] = targets;
     }
 
     // ── Soundfont keyboards forwarding to instruments on other channels ──────
@@ -731,12 +686,12 @@ class _RackScreenState extends State<RackScreen> {
       final velocity = packet.data.length >= 3 ? packet.data[2] : 0;
       final isNoteOn = command == 0x90 && velocity > 0;
 
-      // ── Direct VST3 routing ──────────────────────────────────────────────
+      // ── Direct VST3 routing (reported to the looper by RackState) ────────
       for (final plugin in vst3Slots) {
         if (isNoteOn) {
-          _vstSvc.noteOn(plugin.id, 0, note, velocity / 127.0);
+          _rackState.vst3NoteOn(plugin.id, note, velocity);
         } else {
-          _vstSvc.noteOff(plugin.id, 0, note);
+          _rackState.vst3NoteOff(plugin.id, note);
         }
       }
 
@@ -754,17 +709,10 @@ class _RackScreenState extends State<RackScreen> {
         );
       }
 
-      // ── GrooveForge Keyboard (with synth): loopers and cabled instruments ─
+      // ── GrooveForge Keyboard (with synth): cabled instruments ────────────
       // FluidSynth plays the note on the keyboard's channel (this returns
       // false for it below); the MIDI OUT cables carry it on to the rest.
       for (final gfk in gfkSynthSlots) {
-        final gfkCh = (gfk.midiChannel - 1).clamp(0, 15);
-        _feedMidiToLoopers(
-          isNoteOn ? (0x90 | gfkCh) : (0x80 | gfkCh),
-          note,
-          velocity,
-          gfk.id,
-        );
         if (!_synthCableSources.contains(gfk.id)) continue;
         _routeExternalMidiFromSynthSlot(
           source: gfk,
@@ -922,7 +870,8 @@ class _RackScreenState extends State<RackScreen> {
   }
 
   /// Routes one external MIDI note through a MIDI-controller-only slot's
-  /// MIDI OUT cables (scale snap + UI highlights + looper + targets).
+  /// MIDI OUT cables (scale snap + UI highlights + targets). The looper
+  /// records the targets, which are the ones that sound.
   void _routeExternalMidiThroughPatchMidiSource({
     required PluginInstance source,
     required int note,
@@ -941,13 +890,6 @@ class _RackScreenState extends State<RackScreen> {
     } else {
       engine.noteOffUiOnly(channel: srcCh, key: note);
     }
-
-    _feedMidiToLoopers(
-      isNoteOn ? 0x90 | (srcCh & 0x0F) : 0x80 | (srcCh & 0x0F),
-      snapped,
-      velocity,
-      source.id,
-    );
 
     _playNoteDownMidiCables(
       source: source,
@@ -1008,74 +950,17 @@ class _RackScreenState extends State<RackScreen> {
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (isNoteOn) {
         if (target is Vst3PluginInstance) {
-          vstSvc.noteOn(target.id, 0, note, velocity / 127.0);
-          engine.noteOnUiOnly(channel: targetCh, key: note);
+          rack.vst3NoteOn(target.id, note, velocity);
         } else {
           engine.playNote(channel: targetCh, key: note, velocity: velocity);
         }
       } else {
         if (target is Vst3PluginInstance) {
-          vstSvc.noteOff(target.id, 0, note);
-          engine.noteOffUiOnly(channel: targetCh, key: note);
+          rack.vst3NoteOff(target.id, note);
         } else {
           engine.stopNote(channel: targetCh, key: note);
         }
       }
-    }
-  }
-
-  /// Dispatches a MIDI event emitted by the looper during playback to every
-  /// slot connected via the looper slot's MIDI OUT cable.
-  ///
-  /// Called by [LooperEngine.onMidiPlayback] on every replayed event.
-  void _handleLooperPlayback(String slotId, int status, int data1, int data2) {
-    if (!mounted) return;
-
-    final command = status & 0xF0;
-    final isNoteOn = command == 0x90 && data2 > 0;
-    final isNoteOff = command == 0x80 || (command == 0x90 && data2 == 0);
-
-    // Use pre-computed playback targets — no connectionsFrom() + no provider reads.
-    final targets = _looperPlaybackTargets[slotId];
-    if (targets == null) return;
-
-    for (final target in targets) {
-      final targetCh = (target.midiChannel - 1).clamp(0, 15);
-      if (isNoteOn) {
-        if (target is Vst3PluginInstance) {
-          _vstSvc.noteOn(target.id, 0, data1, data2 / 127.0);
-          _engine.noteOnUiOnly(channel: targetCh, key: data1);
-        } else {
-          _engine.playNote(channel: targetCh, key: data1, velocity: data2);
-        }
-      } else if (isNoteOff) {
-        if (target is Vst3PluginInstance) {
-          _vstSvc.noteOff(target.id, 0, data1);
-          _engine.noteOffUiOnly(channel: targetCh, key: data1);
-        } else {
-          _engine.stopNote(channel: targetCh, key: data1);
-        }
-      }
-    }
-  }
-
-  /// Feeds an incoming external MIDI event to any [LooperPluginInstance] whose
-  /// MIDI IN jack is connected (via cable) to the slot that owns [midiChannel].
-  ///
-  /// This enables the pattern: [Hardware controller → Keyboard slot → cable →
-  /// Looper MIDI IN] where the looper records the notes played externally.
-  void _feedMidiToLoopers(
-    int status,
-    int data1,
-    int data2,
-    String sourceSlotId,
-  ) {
-    // Look up pre-computed looper targets for this source slot.
-    // No AudioGraph.connectionsFrom() call and no List allocation on hot path.
-    final targets = _looperTargets[sourceSlotId];
-    if (targets == null) return;
-    for (final targetSlotId in targets) {
-      _looperEngine.feedMidiEvent(targetSlotId, status, data1, data2);
     }
   }
 
@@ -1779,9 +1664,12 @@ class _RackScreenState extends State<RackScreen> {
                       // Compact Jam Mode strip — shown only when at least one
                       // Jam Mode slot has been pinned below the transport bar.
                       const PinnedJamModeBar(),
-                      // Compact looper strip — shown only when at least one
-                      // looper slot has been pinned below the transport bar.
-                      const PinnedLooperBar(),
+                      // Compact looper strip — shows up on its own once the
+                      // looper's front controls are out of view.
+                      PinnedLooperBar(
+                        scrollController: _scrollController,
+                        viewChanges: _isPatchView,
+                      ),
                       Expanded(
                         // ValueListenableBuilder so _RackList and the overlays
                         // rebuild when the patch view is toggled, without

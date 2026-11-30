@@ -103,11 +103,18 @@ class _CountingEngine extends AudioEngine {
     required int channel,
     required int key,
     required int velocity,
+    bool snap = true,
+    bool recordable = true,
   }) =>
       hits++;
 
   @override
-  void stopNote({required int channel, required int key}) {}
+  void stopNote({
+    required int channel,
+    required int key,
+    bool snap = true,
+    bool recordable = true,
+  }) {}
 }
 
 DrumSongForm formOf(List<DrumSongBlock> blocks) =>

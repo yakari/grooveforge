@@ -120,7 +120,8 @@ double speedMultiplier(LoopTrackSpeed speed) => switch (speed) {
 
 // ── Loop track ────────────────────────────────────────────────────────────────
 
-/// A single MIDI recording layer within a [LooperPluginInstance] slot.
+/// A single MIDI recording layer within a [LooperPluginInstance] slot: what
+/// one instrument played during one recording pass.
 ///
 /// Multiple [LoopTrack]s can coexist and play in parallel inside one looper
 /// slot, enabling multi-layer overdubbing.  Each track is independent: it has
@@ -133,6 +134,13 @@ double speedMultiplier(LoopTrackSpeed speed) => switch (speed) {
 class LoopTrack {
   /// Unique identifier for this track within its looper session.
   final String id;
+
+  /// Rack slot id of the instrument this track was recorded from, and the
+  /// one it replays on. The user can move a track to another instrument.
+  ///
+  /// Null, or the id of a slot that no longer exists, makes the track an
+  /// orphan: it is kept but stays silent until it is given an instrument.
+  String? sourceSlotId;
 
   /// Length of the loop in beats, rounded to the nearest bar boundary when
   /// recording ends.  Null while the track is still being recorded.
@@ -175,6 +183,7 @@ class LoopTrack {
 
   LoopTrack({
     required this.id,
+    this.sourceSlotId,
     this.lengthInBeats,
     List<TimestampedMidiEvent>? events,
     this.muted = false,
@@ -202,6 +211,7 @@ class LoopTrack {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (sourceSlotId != null) 'sourceSlotId': sourceSlotId,
         'lengthInBeats': lengthInBeats,
         'events': events.map((e) => e.toJson()).toList(),
         'muted': muted,
@@ -217,6 +227,7 @@ class LoopTrack {
   /// present in project files saved before the chord-detection removal.
   factory LoopTrack.fromJson(Map<String, dynamic> json) => LoopTrack(
         id: json['id'] as String,
+        sourceSlotId: json['sourceSlotId'] as String?,
         lengthInBeats: (json['lengthInBeats'] as num?)?.toDouble(),
         events: (json['events'] as List<dynamic>)
             .map((e) => TimestampedMidiEvent.fromJson(e as Map<String, dynamic>))

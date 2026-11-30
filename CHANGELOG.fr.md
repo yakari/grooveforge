@@ -5,6 +5,20 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Modifié
+- Looper MIDI : plus de câbles. Il entend tous les instruments, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Un menu **Rec** n'enregistre qu'un seul instrument.
+- Looper MIDI : touchez le nom d'instrument d'une piste pour la rejouer sur un autre instrument.
+- Looper MIDI : il est toujours en haut du rack. Son panneau arrière montre ce qu'il écoute, l'instrument et les MIDI FX de chaque piste, et pourquoi rien ne s'enregistre.
+- Looper MIDI : ses commandes compactes apparaissent d'elles-mêmes sous le transport dès qu'on le dépasse en défilant ; l'option « Épingler sous le transport » disparaît.
+- Les anciens projets s'ouvrent avec leurs pistes de looper sur l'instrument qui les jouait, et sans les câbles du looper.
+
+### Corrigé
+- Looper MIDI : les boucles jouées à travers l'Harmoniseur ou l'Arpégiateur sont maintenant rejouées avec eux.
+- Looper MIDI : les notes des VST3, de Riff, du vocodeur, du stylophone, du thérémine et de l'arpégiateur sont maintenant enregistrées.
+- Looper MIDI : le bouton CC du looper pouvait agir sur un looper supprimé.
+
 ## [3.9.1] - 2026-11-30
 
 ### Ajouté

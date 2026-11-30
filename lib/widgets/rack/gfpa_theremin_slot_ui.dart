@@ -7,17 +7,14 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/audio_port_id.dart';
 import '../../models/gfpa_plugin_instance.dart';
-import '../../models/looper_plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart';
 import '../../plugins/gf_theremin_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/audio_graph.dart';
 import '../../services/audio_input_ffi.dart';
-import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/theremin_distance_service.dart';
 import '../../services/transport_engine.dart';
-import '../../services/vst_host_service.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
 // ─── Input mode ───────────────────────────────────────────────────────────────
@@ -453,7 +450,7 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
 
   /// Sends a MIDI note-on to every slot connected to this plugin's MIDI OUT
   /// jack.  Mirrors the routing logic of [_RackSlotWidget._dispatchMidiNoteOn]
-  /// so Looper, VST3, and FluidSynth targets are all handled correctly.
+  /// so VST3 and FluidSynth targets are both handled correctly.
   void _dispatchNoteOn(int note, int velocity) {
     final cables = context
         .read<AudioGraph>()
@@ -462,8 +459,6 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
         .toList();
     if (cables.isEmpty) return;
 
-    final ch = (widget.plugin.midiChannel - 1).clamp(0, 15);
-    final status = 0x90 | (ch & 0x0F);
     final engine = context.read<AudioEngine>();
 
     for (final cable in cables) {
@@ -474,16 +469,12 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
           .firstOrNull;
       if (target == null) continue;
 
-      if (target is LooperPluginInstance) {
-        context.read<LooperEngine>().feedMidiEvent(
-            target.id, status, note, velocity);
-        continue;
-      }
+      // Only instruments play notes; the MIDI Looper hears them itself.
+      if (!context.read<RackState>().playsMidiNotes(target)) continue;
 
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (target is Vst3PluginInstance) {
-        context.read<VstHostService>().noteOn(target.id, 0, note, 1.0);
-        engine.noteOnUiOnly(channel: targetCh, key: note);
+        context.read<RackState>().vst3NoteOn(target.id, note, 127);
       } else {
         engine.playNote(channel: targetCh, key: note, velocity: velocity);
       }
@@ -500,8 +491,6 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
         .toList();
     if (cables.isEmpty) return;
 
-    final ch = (widget.plugin.midiChannel - 1).clamp(0, 15);
-    final status = 0x80 | (ch & 0x0F);
     final engine = context.read<AudioEngine>();
 
     for (final cable in cables) {
@@ -512,15 +501,12 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
           .firstOrNull;
       if (target == null) continue;
 
-      if (target is LooperPluginInstance) {
-        context.read<LooperEngine>().feedMidiEvent(target.id, status, note, 0);
-        continue;
-      }
+      // Only instruments play notes; the MIDI Looper hears them itself.
+      if (!context.read<RackState>().playsMidiNotes(target)) continue;
 
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (target is Vst3PluginInstance) {
-        context.read<VstHostService>().noteOff(target.id, 0, note);
-        engine.noteOffUiOnly(channel: targetCh, key: note);
+        context.read<RackState>().vst3NoteOff(target.id, note);
       } else {
         engine.stopNote(channel: targetCh, key: note);
       }

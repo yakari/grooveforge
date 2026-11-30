@@ -1049,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideLoopersBody.
   ///
   /// In en, this message translates to:
-  /// **'The MIDI Looper records the notes you play and loops them. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
+  /// **'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
   String get guideLoopersBody;
 
   /// No description provided for @guideMidiFxTitle.
@@ -2389,12 +2389,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Track {n}'**
   String looperTrack(int n);
-
-  /// No description provided for @looperPinBelow.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin below transport'**
-  String get looperPinBelow;
 
   /// No description provided for @jamModePinBelow.
   ///
@@ -9325,6 +9319,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'VST3 host and audio backends'**
   String get creditsRoleFlutterVst3;
+
+  /// No description provided for @looperRecordFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rec'**
+  String get looperRecordFilterLabel;
+
+  /// No description provided for @looperRecordAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every instrument'**
+  String get looperRecordAll;
+
+  /// No description provided for @looperRecordOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name}'**
+  String looperRecordOnly(String name);
+
+  /// No description provided for @looperRecordFilterTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Which instruments the next recording takes'**
+  String get looperRecordFilterTooltip;
+
+  /// No description provided for @looperInstrumentOnChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · ch {channel}'**
+  String looperInstrumentOnChannel(String name, int channel);
+
+  /// No description provided for @looperTrackPlaysOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Instrument this track plays on: tap to move it'**
+  String get looperTrackPlaysOnTooltip;
+
+  /// No description provided for @looperNoInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'No instrument'**
+  String get looperNoInstrument;
+
+  /// No description provided for @looperBackRecordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listens to'**
+  String get looperBackRecordsTitle;
+
+  /// No description provided for @looperBackNoInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'No instrument in the rack yet. Add a keyboard or another instrument to record it.'**
+  String get looperBackNoInstrument;
+
+  /// No description provided for @looperBackTracksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get looperBackTracksTitle;
+
+  /// No description provided for @looperBackNoTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'No track yet. Press LOOP and play: each instrument you play gets its own track.'**
+  String get looperBackNoTracks;
+
+  /// No description provided for @looperBackTrackLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {n} → {name}'**
+  String looperBackTrackLine(int n, String name);
+
+  /// No description provided for @looperBackViaFx.
+  ///
+  /// In en, this message translates to:
+  /// **'via {fx}'**
+  String looperBackViaFx(String fx);
+
+  /// No description provided for @looperBackOrphan.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {n}: its instrument was removed. Pick another one on the front panel.'**
+  String looperBackOrphan(int n);
+
+  /// No description provided for @looperBackMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'muted'**
+  String get looperBackMuted;
+
+  /// No description provided for @looperBackStateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get looperBackStateTitle;
+
+  /// No description provided for @looperStateIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped.'**
+  String get looperStateIdle;
+
+  /// No description provided for @looperStateIdleWithTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped. Press LOOP to play the tracks.'**
+  String get looperStateIdleWithTracks;
+
+  /// No description provided for @looperStateArmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Armed: recording starts with the transport.'**
+  String get looperStateArmed;
+
+  /// No description provided for @looperStateWaitingToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording starts on the next bar.'**
+  String get looperStateWaitingToRecord;
+
+  /// No description provided for @looperStateRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording every instrument you play.'**
+  String get looperStateRecording;
+
+  /// No description provided for @looperStateRecordingOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording {name} only.'**
+  String looperStateRecordingOnly(String name);
+
+  /// No description provided for @looperStateWaitingForBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback starts on the next bar.'**
+  String get looperStateWaitingForBar;
+
+  /// No description provided for @looperStatePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing.'**
+  String get looperStatePlaying;
+
+  /// No description provided for @looperStateWaitingForOverdub.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdub starts at the end of the loop.'**
+  String get looperStateWaitingForOverdub;
+
+  /// No description provided for @looperStateOverdubbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdubbing: each instrument you play adds a track.'**
+  String get looperStateOverdubbing;
+
+  /// No description provided for @looperWarnNothingHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing heard yet: play an instrument to record it.'**
+  String get looperWarnNothingHeard;
 }
 
 class _AppLocalizationsDelegate

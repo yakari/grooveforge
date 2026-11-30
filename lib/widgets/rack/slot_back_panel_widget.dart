@@ -20,6 +20,7 @@ import '../../services/rack_state.dart';
 import '../../services/patch_drag_controller.dart';
 import '../patch_cable_overlay.dart';
 import 'gfpa_label.dart';
+import 'looper_back_panel.dart';
 import 'rack_reorder.dart';
 import 'rack_slot_icon.dart';
 
@@ -80,12 +81,10 @@ class SlotBackPanelWidget extends StatelessWidget {
     }
 
     if (plugin is LooperPluginInstance) {
-      // The looper accepts MIDI IN (to record) and emits MIDI OUT (to replay
-      // recorded events to connected instrument / Jam Mode slots).
-      return [
-        AudioPortId.midiIn, // records MIDI from connected source
-        AudioPortId.midiOut, // replays recorded MIDI to connected targets
-      ];
+      // No jacks: the looper listens to every instrument by itself and
+      // replays each track on its own instrument. Its back shows a
+      // diagnostic panel instead ([LooperBackPanel]).
+      return const [];
     }
 
     if (plugin is GrooveForgeKeyboardPlugin) {
@@ -256,6 +255,7 @@ class SlotBackPanelWidget extends StatelessWidget {
             collapsed: !ownFold,
           ),
       icon: rackSlotIconFor(plugin),
+      movable: plugin is! LooperPluginInstance,
       displayName: gfpaSlotHeaderName(l10n, plugin),
       onFlipToFront: onFlipToFront,
       l10n: l10n,
@@ -273,10 +273,12 @@ class SlotBackPanelWidget extends StatelessWidget {
             folded
                 ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
                 : const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child:
-            folded
-                ? _buildFolded(header, ports, l10n)
-                : _buildFull(header, ports, l10n),
+        child: switch ((folded, plugin is LooperPluginInstance)) {
+          // A folded looper has no jacks to keep: its name is enough.
+          (true, true) => header,
+          (true, false) => _buildFolded(header, ports, l10n),
+          (false, _) => _buildFull(header, ports, l10n),
+        },
       ),
     );
   }
@@ -296,7 +298,11 @@ class SlotBackPanelWidget extends StatelessWidget {
         const Divider(height: 1, color: Color(0xFF2A2A44)),
         const SizedBox(height: 10),
         // ── Jacks: inputs on the left, outputs on the right ──────────────
-        _buildSides(ports, plugin, l10n),
+        // (the looper has none: it shows what it listens to instead)
+        if (plugin is LooperPluginInstance)
+          LooperBackPanel(slotId: plugin.id)
+        else
+          _buildSides(ports, plugin, l10n),
       ],
     );
   }
@@ -484,6 +490,10 @@ class _BackPanelHeader extends StatelessWidget {
 
   /// The module's icon, the same as on its front panel.
   final IconData icon;
+
+  /// False for the MIDI Looper, which stays at the top of the rack.
+  final bool movable;
+
   final String displayName;
   final VoidCallback onFlipToFront;
   final AppLocalizations l10n;
@@ -493,6 +503,7 @@ class _BackPanelHeader extends StatelessWidget {
     this.onNameTap,
     this.folded = false,
     this.onFold,
+    this.movable = true,
     required this.slotId,
     required this.icon,
     required this.displayName,
@@ -506,7 +517,12 @@ class _BackPanelHeader extends StatelessWidget {
       children: [
         // As on the front: a tap folds the module, a hold moves it. A folded
         // back panel keeps every jack, smaller, so its cables stay plugged.
-        RackReorderHandle(slotId: slotId, onTap: onFold, folded: folded),
+        RackReorderHandle(
+          slotId: slotId,
+          onTap: onFold,
+          folded: folded,
+          movable: movable,
+        ),
         const SizedBox(width: 2),
         Icon(icon, size: 16, color: Colors.deepPurpleAccent),
         const SizedBox(width: 8),
