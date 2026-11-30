@@ -1,0 +1,15 @@
+name: midi
+description: A Dart binding to ALSA midi using FFI (vendored in GrooveForge, see lib/alsa_midi_device.dart for what changed).
+version: 0.1.0+grooveforge.1
+homepage: https://github.com/maks/dart_midi
+publish_to: none
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+# Supports only Linux
+platforms:
+  linux:
+
+dependencies:
+  ffi: ^2.0.2
+  tuple: ^2.0.0

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: loops played through the Harmonizer or Arpeggiator now replay with them.
 - MIDI Looper: VST3, Riff, vocoder, stylophone, theremin and arpeggiator notes are now recorded.
 - MIDI Looper: the looper CC button could act on a deleted looper.
+- Linux: switching on or plugging in a USB MIDI keyboard while the app runs could freeze it, and a keyboard switched off and on again did not reconnect; it now connects on its own once ready.
 
 ## [3.9.1] - 2026-11-30
 

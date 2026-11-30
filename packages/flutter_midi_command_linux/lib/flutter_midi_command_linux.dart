@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'package:midi/midi.dart';
 import 'dart:typed_data';
+
+import 'package:midi/midi.dart';
 import 'package:flutter_midi_command_platform_interface/flutter_midi_command_platform_interface.dart';
 
 class LinuxMidiDevice extends MidiDevice {
@@ -8,6 +9,9 @@ class LinuxMidiDevice extends MidiDevice {
   int cardId;
   int deviceId;
   final AlsaMidiDevice _device;
+
+  /// The ALSA device this wraps.
+  AlsaMidiDevice get alsaDevice => _device;
 
   LinuxMidiDevice(this._device, this.cardId, this.deviceId, String name,
       String type, this._rxStreamCtrl, bool connected)
@@ -28,8 +32,12 @@ class LinuxMidiDevice extends MidiDevice {
     }
   }
 
+  /// Opens the device and starts forwarding what it sends.
+  ///
+  /// Returns false, without blocking, when the port cannot be opened right
+  /// now (busy, or still being set up just after it was plugged in).
   Future<bool> connect() async {
-    await _device.connect();
+    if (!await _device.connect()) return false;
     connected = true;
 
     // connect up incoming alsa midi data to our rx stream of MidiPackets
@@ -65,6 +73,21 @@ class FlutterMidiCommandLinux extends MidiCommandPlatform {
   FlutterMidiCommandLinux() {
     _setupStream = _setupStreamController.stream;
     _rxStream = _rxStreamController.stream;
+    AlsaMidiDevice.onDeviceDisconnected.listen(_onAlsaDeviceClosed);
+  }
+
+  /// A device closed on its own (unplugged, switched off): forget it, so
+  /// that when it comes back it is listed as not connected and the app
+  /// connects it again.
+  void _onAlsaDeviceClosed(AlsaMidiDevice device) {
+    final id = AlsaMidiDevice.hardwareId(device.cardId, device.deviceId);
+    final linuxDevice = _connectedDevices[id];
+    if (linuxDevice == null || linuxDevice.alsaDevice != device) return;
+    _connectedDevices.remove(id);
+    linuxDevice.connected = false;
+    if (!_setupStreamController.isClosed) {
+      _setupStreamController.add("deviceDisconnected");
+    }
   }
 
   /// The linux implementation of [MidiCommandPlatform]
@@ -122,12 +145,13 @@ class FlutterMidiCommandLinux extends MidiCommandPlatform {
 
     var linuxDevice = device as LinuxMidiDevice;
     final success = await linuxDevice.connect();
-    if (success) {
-      _connectedDevices[device.id] = device;
-      _setupStreamController.add("deviceConnected");
-    } else {
-      // print("failed to connect $linuxDevice");
+    if (!success) {
+      // Report it, so the app neither saves it as the last device nor
+      // shows it as connected; the next poll tries again.
+      throw StateError('MIDI device ${device.name} is busy or not ready');
     }
+    _connectedDevices[device.id] = device;
+    _setupStreamController.add("deviceConnected");
   }
 
   /// Disconnects from the device.

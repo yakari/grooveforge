@@ -219,6 +219,8 @@ class MidiService {
           if (_lastConnectAttemptDevice == device.name && 
               now.difference(_lastConnectAttemptTime!) < const Duration(seconds: 15)) {
             debugPrint('MidiService: Skipping rapid auto-reconnect for ${device.name} (backoff)');
+            // Not "known" yet: a later poll tries again after the backoff.
+            _knownDeviceIds.remove(device.id);
             continue;
           }
 
@@ -232,6 +234,9 @@ class MidiService {
             await connect(device);
           } catch (e) {
             debugPrint('MidiService: Failed to auto-reconnect to ${device.name}: $e');
+            // A device just plugged in may still be busy or not readable;
+            // forget it so the next poll retries once the backoff is over.
+            _knownDeviceIds.remove(device.id);
           }
         } else if (!device.connected && device.type != bleDeviceType) {
           // A device found by a Bluetooth scan is only advertising nearby:

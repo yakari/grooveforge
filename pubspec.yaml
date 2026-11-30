@@ -78,6 +78,10 @@ dependencies:
 dependency_overrides:
   flutter_midi_command_linux:
     path: packages/flutter_midi_command_linux
+  # ALSA MIDI for Linux, vendored: the published 0.1.0 can freeze the app
+  # when a keyboard is plugged in or switched on while it runs.
+  midi:
+    path: packages/midi
 
 dev_dependencies:
   flutter_test:

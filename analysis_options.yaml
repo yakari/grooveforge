@@ -16,6 +16,7 @@ analyzer:
     - packages/flutter_vst3/**
     - packages/flutter_midi_pro/**
     - packages/flutter_midi_command_linux/**
+    - packages/midi/**
     - build/**
     - android/**
     - ios/**
