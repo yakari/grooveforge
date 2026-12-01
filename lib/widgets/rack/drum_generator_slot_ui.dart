@@ -8,14 +8,11 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/drum_pattern_data.dart';
-import '../../models/drum_song_form.dart';
 import '../../services/audio_engine.dart';
 import '../../services/drum_generator_engine.dart';
 import '../../services/drum_pattern_registry.dart';
-import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
-import '../song_form_panel.dart';
-import '../song_form_editor.dart';
+import '../song_form_link.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
@@ -142,7 +139,7 @@ class _WideLayout extends StatelessWidget {
         ),
         _StructureSwitches(plugin: plugin),
         const SizedBox(height: 8),
-        const _SongFormButton(),
+        const SongFormLink(),
         const SizedBox(height: 8),
         // Row 5: load + format guide
         Row(
@@ -192,7 +189,7 @@ class _NarrowLayout extends StatelessWidget {
         _BreakDropdown(plugin: plugin),
         _StructureSwitches(plugin: plugin),
         const SizedBox(height: 8),
-        const _SongFormButton(),
+        const SongFormLink(),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -918,77 +915,6 @@ class _LoadPatternButton extends StatelessWidget {
 // ── Format guide button ───────────────────────────────────────────────────────
 
 /// Button that shows the `.gfdrum` format guide in an AlertDialog.
-/// Opens the project's song form, which the drummer follows. The form now
-/// lives in the transport bar's panel, shared with the looper; this button
-/// keeps it one tap away from the drums, with the song's shape drawn as a
-/// strip of coloured blocks.
-class _SongFormButton extends StatelessWidget {
-  const _SongFormButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final song = context.watch<SongStructure>();
-    final blocks = song.isActive ? song.form.blocks : const <DrumSongBlock>[];
-    return OutlinedButton(
-      onPressed: () => showSongFormPanel(context),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF2A2A3F)),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.view_week_outlined, size: 18),
-          const SizedBox(width: 8),
-          Text(l10n.songFormTitle),
-          const SizedBox(width: 12),
-          Expanded(
-            child: blocks.isEmpty
-                ? Text(
-                    l10n.songFormOff,
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
-                  )
-                : _FormStrip(song: song),
-          ),
-          const Icon(Icons.chevron_right, size: 18),
-        ],
-      ),
-    );
-  }
-}
-
-/// The song's blocks as a thin strip, each as wide as its bar count and in
-/// its kind's colour, so the shape of the song reads at a glance.
-class _FormStrip extends StatelessWidget {
-  /// The song whose blocks are drawn (the ending's length comes from it).
-  final SongStructure song;
-
-  const _FormStrip({required this.song});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 8,
-      child: Row(
-        children: [
-          for (final block in song.form.blocks)
-            Expanded(
-              flex: song.blockBars(block).clamp(1, 64),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 1),
-                decoration: BoxDecoration(
-                  color: blockColor(block.kind),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FormatGuideButton extends StatelessWidget {
   final DrumGeneratorPluginInstance plugin;
 

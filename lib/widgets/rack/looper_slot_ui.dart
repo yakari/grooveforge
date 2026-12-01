@@ -12,6 +12,7 @@ import '../../services/cc_mapping_service.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../song_form_editor.dart' show blockColor;
+import '../song_form_link.dart';
 import 'looper_labels.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -106,6 +107,12 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
               engine: engine,
               l10n: l10n,
             ),
+
+          // ── Song form reminder: tap to open the song-form panel ─────────────
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: SongFormLink(),
+          ),
 
           // ── Track list ──────────────────────────────────────────────────────
           if (session != null && session.tracks.isNotEmpty) ...[
