@@ -4724,11 +4724,11 @@ abstract class AppLocalizations {
   /// **'Dynamic build'**
   String get drumGeneratorDynamicBuild;
 
-  /// No description provided for @drumFormTitle.
+  /// No description provided for @songFormTitle.
   ///
   /// In en, this message translates to:
   /// **'Song form'**
-  String get drumFormTitle;
+  String get songFormTitle;
 
   /// No description provided for @transportSongFormTooltip.
   ///
@@ -4748,263 +4748,263 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get songFormOff;
 
-  /// No description provided for @drumFormOffHint.
+  /// No description provided for @songFormOffHint.
   ///
   /// In en, this message translates to:
   /// **'Without a song form, the drummer plays in phrases and ends each one with a fill.'**
-  String get drumFormOffHint;
+  String get songFormOffHint;
 
-  /// No description provided for @drumFormTemplates.
+  /// No description provided for @songFormTemplates.
   ///
   /// In en, this message translates to:
   /// **'Templates'**
-  String get drumFormTemplates;
+  String get songFormTemplates;
 
-  /// No description provided for @drumFormTemplatesHint.
+  /// No description provided for @songFormTemplatesHint.
   ///
   /// In en, this message translates to:
   /// **'Replaces the current form'**
-  String get drumFormTemplatesHint;
+  String get songFormTemplatesHint;
 
-  /// No description provided for @drumFormTemplatePop.
+  /// No description provided for @songFormTemplatePop.
   ///
   /// In en, this message translates to:
   /// **'Pop: verse, chorus, bridge, ending'**
-  String get drumFormTemplatePop;
+  String get songFormTemplatePop;
 
-  /// No description provided for @drumFormTemplateRock.
+  /// No description provided for @songFormTemplateRock.
   ///
   /// In en, this message translates to:
   /// **'Rock: intro, verse, chorus, ending'**
-  String get drumFormTemplateRock;
+  String get songFormTemplateRock;
 
-  /// No description provided for @drumFormTemplateBlues.
+  /// No description provided for @songFormTemplateBlues.
   ///
   /// In en, this message translates to:
   /// **'Blues: three 12-bar choruses, ending'**
-  String get drumFormTemplateBlues;
+  String get songFormTemplateBlues;
 
-  /// No description provided for @drumFormTemplateJam.
+  /// No description provided for @songFormTemplateJam.
   ///
   /// In en, this message translates to:
   /// **'Jam: one verse that loops'**
-  String get drumFormTemplateJam;
+  String get songFormTemplateJam;
 
-  /// No description provided for @drumFormKindIntro.
+  /// No description provided for @songFormKindIntro.
   ///
   /// In en, this message translates to:
   /// **'Intro'**
-  String get drumFormKindIntro;
+  String get songFormKindIntro;
 
-  /// No description provided for @drumFormKindVerse.
+  /// No description provided for @songFormKindVerse.
   ///
   /// In en, this message translates to:
   /// **'Verse'**
-  String get drumFormKindVerse;
+  String get songFormKindVerse;
 
-  /// No description provided for @drumFormKindChorus.
+  /// No description provided for @songFormKindChorus.
   ///
   /// In en, this message translates to:
   /// **'Chorus'**
-  String get drumFormKindChorus;
+  String get songFormKindChorus;
 
-  /// No description provided for @drumFormKindBridge.
+  /// No description provided for @songFormKindBridge.
   ///
   /// In en, this message translates to:
   /// **'Bridge'**
-  String get drumFormKindBridge;
+  String get songFormKindBridge;
 
-  /// No description provided for @drumFormKindBreak.
+  /// No description provided for @songFormKindBreak.
   ///
   /// In en, this message translates to:
   /// **'Break'**
-  String get drumFormKindBreak;
+  String get songFormKindBreak;
 
-  /// No description provided for @drumFormKindEnding.
+  /// No description provided for @songFormKindEnding.
   ///
   /// In en, this message translates to:
   /// **'Ending'**
-  String get drumFormKindEnding;
+  String get songFormKindEnding;
 
-  /// No description provided for @drumFormAddBlock.
+  /// No description provided for @songFormAddBlock.
   ///
   /// In en, this message translates to:
   /// **'Add a block'**
-  String get drumFormAddBlock;
+  String get songFormAddBlock;
 
-  /// No description provided for @drumFormTagFill.
+  /// No description provided for @songFormTagFill.
   ///
   /// In en, this message translates to:
   /// **'FILL'**
-  String get drumFormTagFill;
+  String get songFormTagFill;
 
-  /// No description provided for @drumFormTagStop.
+  /// No description provided for @songFormTagStop.
   ///
   /// In en, this message translates to:
   /// **'STOP'**
-  String get drumFormTagStop;
+  String get songFormTagStop;
 
-  /// No description provided for @drumFormEventFill.
+  /// No description provided for @songFormEventFill.
   ///
   /// In en, this message translates to:
   /// **'FILL'**
-  String get drumFormEventFill;
+  String get songFormEventFill;
 
-  /// No description provided for @drumFormEventCrash.
+  /// No description provided for @songFormEventCrash.
   ///
   /// In en, this message translates to:
   /// **'CRASH'**
-  String get drumFormEventCrash;
+  String get songFormEventCrash;
 
-  /// No description provided for @drumFormEventBreak.
+  /// No description provided for @songFormEventBreak.
   ///
   /// In en, this message translates to:
   /// **'BREAK'**
-  String get drumFormEventBreak;
+  String get songFormEventBreak;
 
-  /// No description provided for @drumFormEventEnd.
+  /// No description provided for @songFormEventEnd.
   ///
   /// In en, this message translates to:
   /// **'END'**
-  String get drumFormEventEnd;
+  String get songFormEventEnd;
 
-  /// No description provided for @drumFormBlockTitle.
+  /// No description provided for @songFormBlockTitle.
   ///
   /// In en, this message translates to:
   /// **'Block {index}: {kind}'**
-  String drumFormBlockTitle(int index, String kind);
+  String songFormBlockTitle(int index, String kind);
 
-  /// No description provided for @drumFormType.
+  /// No description provided for @songFormType.
   ///
   /// In en, this message translates to:
   /// **'Type'**
-  String get drumFormType;
+  String get songFormType;
 
-  /// No description provided for @drumFormBars.
+  /// No description provided for @songFormBars.
   ///
   /// In en, this message translates to:
   /// **'Bars'**
-  String get drumFormBars;
+  String get songFormBars;
 
-  /// No description provided for @drumFormFillAtEnd.
+  /// No description provided for @songFormFillAtEnd.
   ///
   /// In en, this message translates to:
   /// **'Fill at the end'**
-  String get drumFormFillAtEnd;
+  String get songFormFillAtEnd;
 
-  /// No description provided for @drumFormVariation.
+  /// No description provided for @songFormVariation.
   ///
   /// In en, this message translates to:
   /// **'Groove'**
-  String get drumFormVariation;
+  String get songFormVariation;
 
-  /// No description provided for @drumFormVariationAuto.
+  /// No description provided for @songFormVariationAuto.
   ///
   /// In en, this message translates to:
   /// **'Auto ({name})'**
-  String drumFormVariationAuto(String name);
+  String songFormVariationAuto(String name);
 
-  /// No description provided for @drumFormStopTransport.
+  /// No description provided for @songFormStopTransport.
   ///
   /// In en, this message translates to:
   /// **'Stop the transport'**
-  String get drumFormStopTransport;
+  String get songFormStopTransport;
 
-  /// No description provided for @drumFormStopTransportHint.
+  /// No description provided for @songFormStopTransportHint.
   ///
   /// In en, this message translates to:
   /// **'Also stops the looper and the other modules.'**
-  String get drumFormStopTransportHint;
+  String get songFormStopTransportHint;
 
-  /// No description provided for @drumFormHintIntro.
+  /// No description provided for @songFormHintIntro.
   ///
   /// In en, this message translates to:
   /// **'Plays the lightest groove of the style, with no crash at its start. The count-in, if any, comes before it.'**
-  String get drumFormHintIntro;
+  String get songFormHintIntro;
 
-  /// No description provided for @drumFormHintBreak.
+  /// No description provided for @songFormHintBreak.
   ///
   /// In en, this message translates to:
   /// **'The band drops out: the style\'s break, or one hit on beat 1 then silence. With a fill at the end, its last bar is the drummer\'s pickup.'**
-  String get drumFormHintBreak;
+  String get songFormHintBreak;
 
-  /// No description provided for @drumFormHintEnding.
+  /// No description provided for @songFormHintEnding.
   ///
   /// In en, this message translates to:
   /// **'Plays the style\'s ending, then the drums stop. Always the last block.'**
-  String get drumFormHintEnding;
+  String get songFormHintEnding;
 
-  /// No description provided for @drumFormMoveEarlier.
+  /// No description provided for @songFormMoveEarlier.
   ///
   /// In en, this message translates to:
   /// **'Earlier'**
-  String get drumFormMoveEarlier;
+  String get songFormMoveEarlier;
 
-  /// No description provided for @drumFormMoveLater.
+  /// No description provided for @songFormMoveLater.
   ///
   /// In en, this message translates to:
   /// **'Later'**
-  String get drumFormMoveLater;
+  String get songFormMoveLater;
 
-  /// No description provided for @drumFormDuplicate.
+  /// No description provided for @songFormDuplicate.
   ///
   /// In en, this message translates to:
   /// **'Duplicate'**
-  String get drumFormDuplicate;
+  String get songFormDuplicate;
 
-  /// No description provided for @drumFormDelete.
+  /// No description provided for @songFormDelete.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
-  String get drumFormDelete;
+  String get songFormDelete;
 
-  /// No description provided for @drumFormClose.
+  /// No description provided for @songFormClose.
   ///
   /// In en, this message translates to:
   /// **'Close'**
-  String get drumFormClose;
+  String get songFormClose;
 
-  /// No description provided for @drumFormDragHint.
+  /// No description provided for @songFormDragHint.
   ///
   /// In en, this message translates to:
   /// **'Long-press a block to drag it.'**
-  String get drumFormDragHint;
+  String get songFormDragHint;
 
-  /// No description provided for @drumFormLoops.
+  /// No description provided for @songFormLoops.
   ///
   /// In en, this message translates to:
   /// **'No ending block: the form loops.'**
-  String get drumFormLoops;
+  String get songFormLoops;
 
-  /// No description provided for @drumFormStops.
+  /// No description provided for @songFormStops.
   ///
   /// In en, this message translates to:
   /// **'The form stops after its ending.'**
-  String get drumFormStops;
+  String get songFormStops;
 
-  /// No description provided for @drumFormEmpty.
+  /// No description provided for @songFormEmpty.
   ///
   /// In en, this message translates to:
   /// **'Add a first block with +.'**
-  String get drumFormEmpty;
+  String get songFormEmpty;
 
-  /// No description provided for @drumFormBarCount.
+  /// No description provided for @songFormBarCount.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 bar} other{{count} bars}}'**
-  String drumFormBarCount(int count);
+  String songFormBarCount(int count);
 
-  /// No description provided for @drumFormSummary.
+  /// No description provided for @songFormSummary.
   ///
   /// In en, this message translates to:
   /// **'{blocks, plural, =1{1 block} other{{blocks} blocks}} · {bars, plural, =1{1 bar} other{{bars} bars}} · {duration} at {bpm} BPM'**
-  String drumFormSummary(int blocks, int bars, String duration, int bpm);
+  String songFormSummary(int blocks, int bars, String duration, int bpm);
 
-  /// No description provided for @drumFormPlaying.
+  /// No description provided for @songFormPlaying.
   ///
   /// In en, this message translates to:
   /// **'Block {index}/{count} · {kind} · bar {bar}/{bars}'**
-  String drumFormPlaying(int index, int count, String kind, int bar, int bars);
+  String songFormPlaying(int index, int count, String kind, int bar, int bars);
 
   /// No description provided for @drumGeneratorDefaultSoundfont.
   ///

@@ -15,7 +15,7 @@ import '../../services/drum_pattern_registry.dart';
 import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_panel.dart';
-import 'drum_song_form_editor.dart';
+import '../song_form_editor.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
@@ -941,7 +941,7 @@ class _SongFormButton extends StatelessWidget {
         children: [
           const Icon(Icons.view_week_outlined, size: 18),
           const SizedBox(width: 8),
-          Text(l10n.drumFormTitle),
+          Text(l10n.songFormTitle),
           const SizedBox(width: 12),
           Expanded(
             child: blocks.isEmpty

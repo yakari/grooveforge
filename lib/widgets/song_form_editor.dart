@@ -2,17 +2,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../l10n/app_localizations.dart';
-import '../../models/drum_generator_plugin_instance.dart';
-import '../../models/drum_pattern_data.dart';
-import '../../models/drum_song_form.dart';
-import '../../services/drum_arranger.dart';
-import '../../services/drum_form_arranger.dart';
-import '../../services/drum_generator_engine.dart';
-import '../../services/song_structure.dart';
-import '../../services/transport_engine.dart';
+import '../l10n/app_localizations.dart';
+import '../models/drum_generator_plugin_instance.dart';
+import '../models/drum_pattern_data.dart';
+import '../models/drum_song_form.dart';
+import '../services/drum_arranger.dart';
+import '../services/drum_form_arranger.dart';
+import '../services/drum_generator_engine.dart';
+import '../services/song_structure.dart';
+import '../services/transport_engine.dart';
 
-// ── Design tokens (shared with the drum slot) ─────────────────────────────────
+// ── Design tokens (shared with the rack cards) ────────────────────────────────
 
 const _kBg = Color(0xFF15151F);
 const _kPanel = Color(0xFF1C1C2A);
@@ -45,12 +45,12 @@ Color blockColor(DrumBlockKind kind) => switch (kind) {
 /// The localized name of a block kind.
 String blockKindLabel(AppLocalizations l10n, DrumBlockKind kind) =>
     switch (kind) {
-      DrumBlockKind.intro => l10n.drumFormKindIntro,
-      DrumBlockKind.verse => l10n.drumFormKindVerse,
-      DrumBlockKind.chorus => l10n.drumFormKindChorus,
-      DrumBlockKind.bridge => l10n.drumFormKindBridge,
-      DrumBlockKind.breakdown => l10n.drumFormKindBreak,
-      DrumBlockKind.ending => l10n.drumFormKindEnding,
+      DrumBlockKind.intro => l10n.songFormKindIntro,
+      DrumBlockKind.verse => l10n.songFormKindVerse,
+      DrumBlockKind.chorus => l10n.songFormKindChorus,
+      DrumBlockKind.bridge => l10n.songFormKindBridge,
+      DrumBlockKind.breakdown => l10n.songFormKindBreak,
+      DrumBlockKind.ending => l10n.songFormKindEnding,
     };
 
 // ── Editor ────────────────────────────────────────────────────────────────────
@@ -64,19 +64,19 @@ String blockKindLabel(AppLocalizations l10n, DrumBlockKind kind) =>
 /// to another place. While the transport plays, the block being played is
 /// outlined and its bar meter fills. Only those parts rebuild, and every
 /// element keeps its size, so nothing on screen moves during playback.
-class DrumSongFormEditor extends StatefulWidget {
+class SongFormEditor extends StatefulWidget {
   /// The drum generator whose grooves and play position are shown. When
   /// null, the one leading the song ([DrumGeneratorEngine.leadInstance]);
   /// without drums, the position comes from the song and the transport.
   final DrumGeneratorPluginInstance? plugin;
 
-  const DrumSongFormEditor({super.key, this.plugin});
+  const SongFormEditor({super.key, this.plugin});
 
   @override
-  State<DrumSongFormEditor> createState() => _DrumSongFormEditorState();
+  State<SongFormEditor> createState() => _SongFormEditorState();
 }
 
-class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
+class _SongFormEditorState extends State<SongFormEditor> {
   /// Index of the block whose settings are open, or -1.
   int _selected = -1;
 
@@ -158,7 +158,7 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
         children: [
           _header(l10n),
           if (!_form.enabled)
-            Text(l10n.drumFormOffHint,
+            Text(l10n.songFormOffHint,
                 style: const TextStyle(fontSize: 12, color: _kMuted))
           else
             ..._body(l10n, engine, drums, pattern),
@@ -177,7 +177,7 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
         ),
         const SizedBox(width: 4),
         Expanded(
-          child: Text(l10n.drumFormTitle,
+          child: Text(l10n.songFormTitle,
               style: const TextStyle(
                   fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
         ),
@@ -227,8 +227,8 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
       const SizedBox(height: 2),
       Text(
         _form.blocks.isEmpty
-            ? l10n.drumFormEmpty
-            : (_form.hasEnding ? l10n.drumFormStops : l10n.drumFormLoops),
+            ? l10n.songFormEmpty
+            : (_form.hasEnding ? l10n.songFormStops : l10n.songFormLoops),
         style: const TextStyle(fontSize: 11.5, color: _kMuted),
       ),
     ];
@@ -247,13 +247,13 @@ class _TemplateMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final labels = {
-      DrumSongTemplate.pop: l10n.drumFormTemplatePop,
-      DrumSongTemplate.rock: l10n.drumFormTemplateRock,
-      DrumSongTemplate.blues: l10n.drumFormTemplateBlues,
-      DrumSongTemplate.jam: l10n.drumFormTemplateJam,
+      DrumSongTemplate.pop: l10n.songFormTemplatePop,
+      DrumSongTemplate.rock: l10n.songFormTemplateRock,
+      DrumSongTemplate.blues: l10n.songFormTemplateBlues,
+      DrumSongTemplate.jam: l10n.songFormTemplateJam,
     };
     return PopupMenuButton<DrumSongTemplate>(
-      tooltip: l10n.drumFormTemplatesHint,
+      tooltip: l10n.songFormTemplatesHint,
       color: _kPanel,
       onSelected: onPicked,
       itemBuilder: (_) => [
@@ -264,7 +264,7 @@ class _TemplateMenu extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, color: Colors.white)),
           ),
       ],
-      child: _Pill(label: l10n.drumFormTemplates),
+      child: _Pill(label: l10n.songFormTemplates),
     );
   }
 }
@@ -391,8 +391,8 @@ class _BlockTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final color = blockColor(block.kind);
     final tag = block.kind == DrumBlockKind.ending
-        ? (block.stopTransport ? l10n.drumFormTagStop : null)
-        : (block.fillAtEnd ? l10n.drumFormTagFill : null);
+        ? (block.stopTransport ? l10n.songFormTagStop : null)
+        : (block.fillAtEnd ? l10n.songFormTagFill : null);
     return ValueListenableBuilder<DrumFormPosition?>(
       valueListenable: position,
       builder: (context, pos, _) {
@@ -428,7 +428,7 @@ class _BlockTile extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: Colors.white)),
-                  Text(l10n.drumFormBarCount(bars),
+                  Text(l10n.songFormBarCount(bars),
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.fade,
@@ -513,7 +513,7 @@ class _AddButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return PopupMenuButton<DrumBlockKind>(
-      tooltip: l10n.drumFormAddBlock,
+      tooltip: l10n.songFormAddBlock,
       color: _kPanel,
       onSelected: onAdd,
       itemBuilder: (_) => [
@@ -592,15 +592,15 @@ class _BlockSheet extends StatelessWidget {
           Row(children: [
             Expanded(
               child: Text(
-                l10n.drumFormBlockTitle(index + 1, blockKindLabel(l10n, _block.kind)),
+                l10n.songFormBlockTitle(index + 1, blockKindLabel(l10n, _block.kind)),
                 style: const TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
-            TextButton(onPressed: onClose, child: Text(l10n.drumFormClose)),
+            TextButton(onPressed: onClose, child: Text(l10n.songFormClose)),
           ]),
           if (!isEnding) ...[
-            _label(l10n.drumFormType),
+            _label(l10n.songFormType),
             _kindChips(l10n),
             const SizedBox(height: 8),
           ],
@@ -618,7 +618,7 @@ class _BlockSheet extends StatelessWidget {
           _actions(l10n, isEnding),
           if (!isEnding) ...[
             const SizedBox(height: 6),
-            Text(l10n.drumFormDragHint,
+            Text(l10n.songFormDragHint,
                 style: const TextStyle(fontSize: 11.5, color: _kMuted)),
           ],
         ],
@@ -627,9 +627,9 @@ class _BlockSheet extends StatelessWidget {
   }
 
   String? _hint(AppLocalizations l10n) => switch (_block.kind) {
-        DrumBlockKind.intro => l10n.drumFormHintIntro,
-        DrumBlockKind.breakdown => l10n.drumFormHintBreak,
-        DrumBlockKind.ending => l10n.drumFormHintEnding,
+        DrumBlockKind.intro => l10n.songFormHintIntro,
+        DrumBlockKind.breakdown => l10n.songFormHintBreak,
+        DrumBlockKind.ending => l10n.songFormHintEnding,
         _ => null,
       };
 
@@ -664,14 +664,14 @@ class _BlockSheet extends StatelessWidget {
         : DrumFormArranger.autoVariation(groove, _block.kind);
     return [
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        _label(l10n.drumFormBars),
+        _label(l10n.songFormBars),
         _BarsStepper(
           value: _block.bars,
           onChanged: (v) => _set(_block.copyWith(bars: v)),
         ),
       ]),
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        _label(l10n.drumFormFillAtEnd),
+        _label(l10n.songFormFillAtEnd),
         Switch(
           value: _block.fillAtEnd,
           activeThumbColor: _kAccent,
@@ -682,7 +682,7 @@ class _BlockSheet extends StatelessWidget {
       // bars in order: neither has a groove variation to pick.
       if (auto != null && _block.kind != DrumBlockKind.breakdown)
         Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          _label(l10n.drumFormVariation),
+          _label(l10n.songFormVariation),
           _variationDropdown(l10n, groove!, auto),
         ]),
     ];
@@ -701,7 +701,7 @@ class _BlockSheet extends StatelessWidget {
       style: const TextStyle(color: Colors.white, fontSize: 13),
       underline: Container(height: 1, color: _kBorder),
       items: [
-        DropdownMenuItem(value: null, child: Text(l10n.drumFormVariationAuto(auto))),
+        DropdownMenuItem(value: null, child: Text(l10n.songFormVariationAuto(auto))),
         for (final name in names) DropdownMenuItem(value: name, child: Text(name)),
       ],
       onChanged: (v) => _set(v == null
@@ -712,7 +712,7 @@ class _BlockSheet extends StatelessWidget {
 
   Widget _stopSwitch(AppLocalizations l10n) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      _label(l10n.drumFormStopTransport),
+      _label(l10n.songFormStopTransport),
       Row(mainAxisSize: MainAxisSize.min, children: [
         Switch(
           value: _block.stopTransport,
@@ -721,7 +721,7 @@ class _BlockSheet extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(l10n.drumFormStopTransportHint,
+          child: Text(l10n.songFormStopTransportHint,
               style: const TextStyle(fontSize: 12, color: _kMuted)),
         ),
       ]),
@@ -734,14 +734,14 @@ class _BlockSheet extends StatelessWidget {
     final lastMovable = form.blocks.length - (form.hasEnding ? 2 : 1);
     return Wrap(spacing: 6, runSpacing: 6, children: [
       if (!isEnding) ...[
-        _action(Icons.arrow_back, l10n.drumFormMoveEarlier,
+        _action(Icons.arrow_back, l10n.songFormMoveEarlier,
             index > 0 ? () => onChanged(form.withMoved(index, index - 1), index - 1) : null),
-        _action(Icons.arrow_forward, l10n.drumFormMoveLater,
+        _action(Icons.arrow_forward, l10n.songFormMoveLater,
             index < lastMovable ? () => onChanged(form.withMoved(index, index + 1), index + 1) : null),
-        _action(Icons.copy, l10n.drumFormDuplicate,
+        _action(Icons.copy, l10n.songFormDuplicate,
             () => onChanged(form.withDuplicated(index), index + 1)),
       ],
-      _action(Icons.delete_outline, l10n.drumFormDelete,
+      _action(Icons.delete_outline, l10n.songFormDelete,
           () => onChanged(form.withRemoved(index), -1),
           danger: true),
     ]);
@@ -879,7 +879,7 @@ class _StatusLine extends StatelessWidget {
     final seconds = bpm <= 0 ? 0 : (bars * beatsPerBar * 60 / bpm).round();
     final duration =
         '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-    return l10n.drumFormSummary(form.blocks.length, bars, duration, bpm);
+    return l10n.songFormSummary(form.blocks.length, bars, duration, bpm);
   }
 
   String _playing(AppLocalizations l10n, DrumFormPosition pos) {
@@ -888,7 +888,7 @@ class _StatusLine extends StatelessWidget {
     final bars = pattern == null
         ? block.bars
         : DrumFormArranger.blockBars(block, pattern!);
-    return l10n.drumFormPlaying(pos.block + 1, form.blocks.length,
+    return l10n.songFormPlaying(pos.block + 1, form.blocks.length,
         blockKindLabel(l10n, block.kind), pos.bar + 1, bars);
   }
 
@@ -912,13 +912,13 @@ class _StatusLine extends StatelessWidget {
       seed: 0,
     );
     if (form.blocks[pos.block].kind == DrumBlockKind.ending) {
-      return l10n.drumFormEventEnd;
+      return l10n.songFormEventEnd;
     }
     return switch (plan.section) {
-      'fill' => l10n.drumFormEventFill,
+      'fill' => l10n.songFormEventFill,
       'break' || DrumBarPlan.drop || DrumBarPlan.silence =>
-        l10n.drumFormEventBreak,
-      _ => plan.crash ? l10n.drumFormEventCrash : null,
+        l10n.songFormEventBreak,
+      _ => plan.crash ? l10n.songFormEventCrash : null,
     };
   }
 }

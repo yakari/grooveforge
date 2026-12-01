@@ -2,7 +2,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/drum_song_form.dart';
 import '../../models/plugin_instance.dart';
 import '../../services/looper_engine.dart';
-import 'drum_song_form_editor.dart' show blockKindLabel;
+import '../song_form_editor.dart' show blockKindLabel;
 import 'gfpa_label.dart';
 
 /// Labels the MIDI Looper uses for instruments and its own state, shared by

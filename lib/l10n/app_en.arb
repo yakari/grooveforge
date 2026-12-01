@@ -1447,32 +1447,32 @@
   "drumGeneratorBreakFrequent": "Often",
   "drumGeneratorCrashAfterFill": "Crash after fill",
   "drumGeneratorDynamicBuild": "Dynamic build",
-  "drumFormTitle": "Song form",
+  "songFormTitle": "Song form",
   "transportSongFormTooltip": "Song form: the verses, choruses and other blocks of the song, followed by the drums and the looper",
   "songFormPanelHint": "The shape of the song, shared by the whole project: the drum generators play it, and the MIDI Looper plays each section's loop in its blocks.",
   "songFormOff": "Off",
-  "drumFormOffHint": "Without a song form, the drummer plays in phrases and ends each one with a fill.",
-  "drumFormTemplates": "Templates",
-  "drumFormTemplatesHint": "Replaces the current form",
-  "drumFormTemplatePop": "Pop: verse, chorus, bridge, ending",
-  "drumFormTemplateRock": "Rock: intro, verse, chorus, ending",
-  "drumFormTemplateBlues": "Blues: three 12-bar choruses, ending",
-  "drumFormTemplateJam": "Jam: one verse that loops",
-  "drumFormKindIntro": "Intro",
-  "drumFormKindVerse": "Verse",
-  "drumFormKindChorus": "Chorus",
-  "drumFormKindBridge": "Bridge",
-  "drumFormKindBreak": "Break",
-  "drumFormKindEnding": "Ending",
-  "drumFormAddBlock": "Add a block",
-  "drumFormTagFill": "FILL",
-  "drumFormTagStop": "STOP",
-  "drumFormEventFill": "FILL",
-  "drumFormEventCrash": "CRASH",
-  "drumFormEventBreak": "BREAK",
-  "drumFormEventEnd": "END",
-  "drumFormBlockTitle": "Block {index}: {kind}",
-  "@drumFormBlockTitle": {
+  "songFormOffHint": "Without a song form, the drummer plays in phrases and ends each one with a fill.",
+  "songFormTemplates": "Templates",
+  "songFormTemplatesHint": "Replaces the current form",
+  "songFormTemplatePop": "Pop: verse, chorus, bridge, ending",
+  "songFormTemplateRock": "Rock: intro, verse, chorus, ending",
+  "songFormTemplateBlues": "Blues: three 12-bar choruses, ending",
+  "songFormTemplateJam": "Jam: one verse that loops",
+  "songFormKindIntro": "Intro",
+  "songFormKindVerse": "Verse",
+  "songFormKindChorus": "Chorus",
+  "songFormKindBridge": "Bridge",
+  "songFormKindBreak": "Break",
+  "songFormKindEnding": "Ending",
+  "songFormAddBlock": "Add a block",
+  "songFormTagFill": "FILL",
+  "songFormTagStop": "STOP",
+  "songFormEventFill": "FILL",
+  "songFormEventCrash": "CRASH",
+  "songFormEventBreak": "BREAK",
+  "songFormEventEnd": "END",
+  "songFormBlockTitle": "Block {index}: {kind}",
+  "@songFormBlockTitle": {
     "placeholders": {
       "index": {
         "type": "int",
@@ -1484,12 +1484,12 @@
       }
     }
   },
-  "drumFormType": "Type",
-  "drumFormBars": "Bars",
-  "drumFormFillAtEnd": "Fill at the end",
-  "drumFormVariation": "Groove",
-  "drumFormVariationAuto": "Auto ({name})",
-  "@drumFormVariationAuto": {
+  "songFormType": "Type",
+  "songFormBars": "Bars",
+  "songFormFillAtEnd": "Fill at the end",
+  "songFormVariation": "Groove",
+  "songFormVariationAuto": "Auto ({name})",
+  "@songFormVariationAuto": {
     "placeholders": {
       "name": {
         "type": "String",
@@ -1497,22 +1497,22 @@
       }
     }
   },
-  "drumFormStopTransport": "Stop the transport",
-  "drumFormStopTransportHint": "Also stops the looper and the other modules.",
-  "drumFormHintIntro": "Plays the lightest groove of the style, with no crash at its start. The count-in, if any, comes before it.",
-  "drumFormHintBreak": "The band drops out: the style's break, or one hit on beat 1 then silence. With a fill at the end, its last bar is the drummer's pickup.",
-  "drumFormHintEnding": "Plays the style's ending, then the drums stop. Always the last block.",
-  "drumFormMoveEarlier": "Earlier",
-  "drumFormMoveLater": "Later",
-  "drumFormDuplicate": "Duplicate",
-  "drumFormDelete": "Delete",
-  "drumFormClose": "Close",
-  "drumFormDragHint": "Long-press a block to drag it.",
-  "drumFormLoops": "No ending block: the form loops.",
-  "drumFormStops": "The form stops after its ending.",
-  "drumFormEmpty": "Add a first block with +.",
-  "drumFormBarCount": "{count, plural, =1{1 bar} other{{count} bars}}",
-  "@drumFormBarCount": {
+  "songFormStopTransport": "Stop the transport",
+  "songFormStopTransportHint": "Also stops the looper and the other modules.",
+  "songFormHintIntro": "Plays the lightest groove of the style, with no crash at its start. The count-in, if any, comes before it.",
+  "songFormHintBreak": "The band drops out: the style's break, or one hit on beat 1 then silence. With a fill at the end, its last bar is the drummer's pickup.",
+  "songFormHintEnding": "Plays the style's ending, then the drums stop. Always the last block.",
+  "songFormMoveEarlier": "Earlier",
+  "songFormMoveLater": "Later",
+  "songFormDuplicate": "Duplicate",
+  "songFormDelete": "Delete",
+  "songFormClose": "Close",
+  "songFormDragHint": "Long-press a block to drag it.",
+  "songFormLoops": "No ending block: the form loops.",
+  "songFormStops": "The form stops after its ending.",
+  "songFormEmpty": "Add a first block with +.",
+  "songFormBarCount": "{count, plural, =1{1 bar} other{{count} bars}}",
+  "@songFormBarCount": {
     "placeholders": {
       "count": {
         "type": "int",
@@ -1520,8 +1520,8 @@
       }
     }
   },
-  "drumFormSummary": "{blocks, plural, =1{1 block} other{{blocks} blocks}} · {bars, plural, =1{1 bar} other{{bars} bars}} · {duration} at {bpm} BPM",
-  "@drumFormSummary": {
+  "songFormSummary": "{blocks, plural, =1{1 block} other{{blocks} blocks}} · {bars, plural, =1{1 bar} other{{bars} bars}} · {duration} at {bpm} BPM",
+  "@songFormSummary": {
     "placeholders": {
       "blocks": {
         "type": "int",
@@ -1541,8 +1541,8 @@
       }
     }
   },
-  "drumFormPlaying": "Block {index}/{count} · {kind} · bar {bar}/{bars}",
-  "@drumFormPlaying": {
+  "songFormPlaying": "Block {index}/{count} · {kind} · bar {bar}/{bars}",
+  "@songFormPlaying": {
     "placeholders": {
       "index": {
         "type": "int",

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import 'rack/drum_song_form_editor.dart';
+import 'song_form_editor.dart';
 
 /// Below this width the panel slides up from the bottom of the screen;
 /// above, it opens as a dialog.
@@ -70,13 +70,13 @@ class _SongFormPanelBody extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: Colors.white54),
           ),
           const SizedBox(height: 10),
-          const DrumSongFormEditor(),
+          const SongFormEditor(),
           if (showClose)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(l10n.drumFormClose),
+                child: Text(l10n.songFormClose),
               ),
             ),
         ],

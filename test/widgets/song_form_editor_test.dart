@@ -1,4 +1,4 @@
-// Widget tests for the drum song-form editor.
+// Widget tests for the song-form editor.
 //
 // Two things matter here:
 //   1. Editing goes through the engine: adding a block, applying a template
@@ -20,7 +20,7 @@ import 'package:grooveforge/services/drum_pattern_parser.dart';
 import 'package:grooveforge/services/drum_pattern_registry.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
-import 'package:grooveforge/widgets/rack/drum_song_form_editor.dart';
+import 'package:grooveforge/widgets/song_form_editor.dart';
 
 const _pattern = '''
 name: Test
@@ -87,7 +87,7 @@ Future<void> withEditor(
             child: ListenableBuilder(
               listenable: engine,
               builder: (_, _) =>
-                  DrumSongFormEditor(plugin: withDrums ? plugin : null),
+                  SongFormEditor(plugin: withDrums ? plugin : null),
             ),
           ),
         ),
@@ -183,7 +183,7 @@ void main() {
           width: width,
           form: DrumSongForm.fromTemplate(DrumSongTemplate.pop),
           body: (engine, plugin) async {
-        final card = find.byType(DrumSongFormEditor);
+        final card = find.byType(SongFormEditor);
         final stopped = tester.getSize(card);
         // The engine publishes the play position on this notifier, once a
         // bar; step it through every bar of the song.

@@ -11,7 +11,7 @@ import '../cc_target_labels.dart';
 import '../../services/cc_mapping_service.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
-import 'drum_song_form_editor.dart' show blockColor;
+import '../song_form_editor.dart' show blockColor;
 import 'looper_labels.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────

@@ -2647,7 +2647,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get drumGeneratorDynamicBuild => 'Montée dynamique';
 
   @override
-  String get drumFormTitle => 'Grille du morceau';
+  String get songFormTitle => 'Grille du morceau';
 
   @override
   String get transportSongFormTooltip =>
@@ -2661,137 +2661,137 @@ class AppLocalizationsFr extends AppLocalizations {
   String get songFormOff => 'Désactivée';
 
   @override
-  String get drumFormOffHint =>
+  String get songFormOffHint =>
       'Sans grille, le batteur joue en phrases et termine chacune par un fill.';
 
   @override
-  String get drumFormTemplates => 'Modèles';
+  String get songFormTemplates => 'Modèles';
 
   @override
-  String get drumFormTemplatesHint => 'Remplace la grille actuelle';
+  String get songFormTemplatesHint => 'Remplace la grille actuelle';
 
   @override
-  String get drumFormTemplatePop => 'Pop : couplet, refrain, pont, fin';
+  String get songFormTemplatePop => 'Pop : couplet, refrain, pont, fin';
 
   @override
-  String get drumFormTemplateRock => 'Rock : intro, couplet, refrain, fin';
+  String get songFormTemplateRock => 'Rock : intro, couplet, refrain, fin';
 
   @override
-  String get drumFormTemplateBlues => 'Blues : trois grilles de 12, fin';
+  String get songFormTemplateBlues => 'Blues : trois grilles de 12, fin';
 
   @override
-  String get drumFormTemplateJam => 'Jam : un couplet qui tourne en boucle';
+  String get songFormTemplateJam => 'Jam : un couplet qui tourne en boucle';
 
   @override
-  String get drumFormKindIntro => 'Intro';
+  String get songFormKindIntro => 'Intro';
 
   @override
-  String get drumFormKindVerse => 'Couplet';
+  String get songFormKindVerse => 'Couplet';
 
   @override
-  String get drumFormKindChorus => 'Refrain';
+  String get songFormKindChorus => 'Refrain';
 
   @override
-  String get drumFormKindBridge => 'Pont';
+  String get songFormKindBridge => 'Pont';
 
   @override
-  String get drumFormKindBreak => 'Break';
+  String get songFormKindBreak => 'Break';
 
   @override
-  String get drumFormKindEnding => 'Fin';
+  String get songFormKindEnding => 'Fin';
 
   @override
-  String get drumFormAddBlock => 'Ajouter un bloc';
+  String get songFormAddBlock => 'Ajouter un bloc';
 
   @override
-  String get drumFormTagFill => 'FILL';
+  String get songFormTagFill => 'FILL';
 
   @override
-  String get drumFormTagStop => 'STOP';
+  String get songFormTagStop => 'STOP';
 
   @override
-  String get drumFormEventFill => 'FILL';
+  String get songFormEventFill => 'FILL';
 
   @override
-  String get drumFormEventCrash => 'CRASH';
+  String get songFormEventCrash => 'CRASH';
 
   @override
-  String get drumFormEventBreak => 'BREAK';
+  String get songFormEventBreak => 'BREAK';
 
   @override
-  String get drumFormEventEnd => 'FIN';
+  String get songFormEventEnd => 'FIN';
 
   @override
-  String drumFormBlockTitle(int index, String kind) {
+  String songFormBlockTitle(int index, String kind) {
     return 'Bloc $index : $kind';
   }
 
   @override
-  String get drumFormType => 'Type';
+  String get songFormType => 'Type';
 
   @override
-  String get drumFormBars => 'Mesures';
+  String get songFormBars => 'Mesures';
 
   @override
-  String get drumFormFillAtEnd => 'Fill à la fin';
+  String get songFormFillAtEnd => 'Fill à la fin';
 
   @override
-  String get drumFormVariation => 'Groove';
+  String get songFormVariation => 'Groove';
 
   @override
-  String drumFormVariationAuto(String name) {
+  String songFormVariationAuto(String name) {
     return 'Auto ($name)';
   }
 
   @override
-  String get drumFormStopTransport => 'Arrêter le transport';
+  String get songFormStopTransport => 'Arrêter le transport';
 
   @override
-  String get drumFormStopTransportHint =>
+  String get songFormStopTransportHint =>
       'Arrête aussi le looper et les autres modules.';
 
   @override
-  String get drumFormHintIntro =>
+  String get songFormHintIntro =>
       'Joue le groove le plus léger du style, sans crash au départ. Le décompte, s\'il y en a un, passe avant.';
 
   @override
-  String get drumFormHintBreak =>
+  String get songFormHintBreak =>
       'Le groupe s\'arrête : le break du style, ou un coup sur le 1 puis le silence. Avec un fill à la fin, la dernière mesure sert de levée.';
 
   @override
-  String get drumFormHintEnding =>
+  String get songFormHintEnding =>
       'Joue la fin du style, puis la batterie s\'arrête. Toujours le dernier bloc.';
 
   @override
-  String get drumFormMoveEarlier => 'Avant';
+  String get songFormMoveEarlier => 'Avant';
 
   @override
-  String get drumFormMoveLater => 'Après';
+  String get songFormMoveLater => 'Après';
 
   @override
-  String get drumFormDuplicate => 'Dupliquer';
+  String get songFormDuplicate => 'Dupliquer';
 
   @override
-  String get drumFormDelete => 'Supprimer';
+  String get songFormDelete => 'Supprimer';
 
   @override
-  String get drumFormClose => 'Fermer';
+  String get songFormClose => 'Fermer';
 
   @override
-  String get drumFormDragHint =>
+  String get songFormDragHint =>
       'Un appui long sur un bloc permet de le déplacer.';
 
   @override
-  String get drumFormLoops => 'Sans bloc Fin, la grille tourne en boucle.';
+  String get songFormLoops => 'Sans bloc Fin, la grille tourne en boucle.';
 
   @override
-  String get drumFormStops => 'La grille s\'arrête après le bloc Fin.';
+  String get songFormStops => 'La grille s\'arrête après le bloc Fin.';
 
   @override
-  String get drumFormEmpty => 'Ajoutez un premier bloc avec +.';
+  String get songFormEmpty => 'Ajoutez un premier bloc avec +.';
 
   @override
-  String drumFormBarCount(int count) {
+  String songFormBarCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2802,7 +2802,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String drumFormSummary(int blocks, int bars, String duration, int bpm) {
+  String songFormSummary(int blocks, int bars, String duration, int bpm) {
     String _temp0 = intl.Intl.pluralLogic(
       blocks,
       locale: localeName,
@@ -2819,7 +2819,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String drumFormPlaying(int index, int count, String kind, int bar, int bars) {
+  String songFormPlaying(int index, int count, String kind, int bar, int bars) {
     return 'Bloc $index/$count · $kind · mesure $bar/$bars';
   }
 
