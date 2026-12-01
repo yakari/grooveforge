@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: it always sits at the top of the rack. Its back panel shows what it listens to, each track's instrument and MIDI FX, and why nothing records.
 - MIDI Looper: its compact controls show up below the transport on their own once you scroll past it; the "Pin below transport" switch is gone.
 - Old projects open with their looper tracks on the instrument they played on, and the looper cables removed.
-- Song form: one per project, shared by every drum generator and the looper; old projects keep their first drum generator's form.
+- Song form: one per project, shared by every drum generator and the looper, and edited from a new button in the transport bar (no drum generator needed); old projects keep their first drum generator's form.
 
 ### Fixed
 - MIDI Looper: loops played through the Harmonizer or Arpeggiator now replay with them.

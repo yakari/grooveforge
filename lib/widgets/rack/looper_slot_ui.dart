@@ -683,20 +683,27 @@ class _TrackSourceButton extends StatelessWidget {
               const SizedBox(width: 3),
             ],
             Expanded(
-              child: Text(
-                orphan
-                    ? l10n.looperNoInstrument
-                    : looperInstrumentName(l10n, slot),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: orphan
-                      ? _kArmedColor
-                      : (track.muted ? Colors.white38 : Colors.white70),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    orphan
+                        ? l10n.looperNoInstrument
+                        : looperInstrumentName(l10n, slot),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: orphan
+                          ? _kArmedColor
+                          : (track.muted ? Colors.white38 : Colors.white70),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  _SectionCaption(section: track.section, l10n: l10n),
+                ],
               ),
             ),
           ],
@@ -816,12 +823,37 @@ class _SectionStripe extends StatelessWidget {
           : looperSectionName(l10n, kind),
       child: Container(
         width: 4,
-        height: 18,
+        height: 26,
         decoration: BoxDecoration(
           color: kind == null ? null : blockColor(kind),
           border: kind == null ? Border.all(color: Colors.white38) : null,
           borderRadius: BorderRadius.circular(2),
         ),
+      ),
+    );
+  }
+}
+
+/// The section a loop plays in ("Chorus", "Verse"…), written small under
+/// its instrument in the section's colour, or "Free loop" in grey.
+class _SectionCaption extends StatelessWidget {
+  final DrumBlockKind? section;
+  final AppLocalizations l10n;
+
+  const _SectionCaption({required this.section, required this.l10n});
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = section;
+    return Text(
+      kind == null ? l10n.looperSectionFree : looperSectionName(l10n, kind),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: kind == null ? Colors.white38 : blockColor(kind),
+        fontSize: 9,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
       ),
     );
   }

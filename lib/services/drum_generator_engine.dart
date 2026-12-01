@@ -227,17 +227,34 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// Count-in and ending lengths of the first active drum generator with a
   /// style loaded, for [SongStructure.timing]; null without one.
   ({int countInBars, int endingBars}) _songTiming() {
-    for (final session in _sessions.values) {
-      final pattern = session.patternData;
-      if (!session.instance.isActive || pattern == null) continue;
-      return (
-        countInBars:
-            DrumArranger.introBarCount(session.instance.structureConfig, pattern),
-        endingBars: DrumFormArranger.endingBars(pattern),
-      );
+    final session = _leadSession;
+    final pattern = session?.patternData;
+    if (session == null || pattern == null) {
+      return (countInBars: 0, endingBars: SongStructure.fallbackEndingBars);
     }
-    return (countInBars: 0, endingBars: SongStructure.fallbackEndingBars);
+    return (
+      countInBars:
+          DrumArranger.introBarCount(session.instance.structureConfig, pattern),
+      endingBars: DrumFormArranger.endingBars(pattern),
+    );
   }
+
+  /// The first active drum generator with a style loaded: the one whose
+  /// count-in and ending set the song's timing.
+  DrumGeneratorSession? get _leadSession {
+    for (final session in _sessions.values) {
+      if (session.instance.isActive && session.patternData != null) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  /// The drum generator that leads the song (see [_leadSession]), or the
+  /// first one when none is active, or null without drums. The song-form
+  /// panel shows its grooves and play position.
+  DrumGeneratorPluginInstance? get leadInstance =>
+      (_leadSession ?? _sessions.values.firstOrNull)?.instance;
 
   /// The song form changed: replan the coming bars, heard from the next one.
   void _onSongChanged() {

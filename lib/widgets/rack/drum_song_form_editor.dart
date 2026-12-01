@@ -9,6 +9,7 @@ import '../../models/drum_song_form.dart';
 import '../../services/drum_arranger.dart';
 import '../../services/drum_form_arranger.dart';
 import '../../services/drum_generator_engine.dart';
+import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
 
 // ── Design tokens (shared with the drum slot) ─────────────────────────────────
@@ -54,19 +55,22 @@ String blockKindLabel(AppLocalizations l10n, DrumBlockKind kind) =>
 
 // ── Editor ────────────────────────────────────────────────────────────────────
 
-/// The song-form card of the drum generator slot: a row of coloured blocks
-/// (intro, verse, chorus, bridge, break, ending) that the drummer plays one
-/// after the other.
+/// The song-form card: a row of coloured blocks (intro, verse, chorus,
+/// bridge, break, ending) that make up the project's song. The drummer plays
+/// them one after the other, and the MIDI Looper plays each section's loop
+/// in its blocks. Shown in the song-form panel of the transport bar.
 ///
 /// Tapping a block opens its settings below the row; a long press drags it
 /// to another place. While the transport plays, the block being played is
 /// outlined and its bar meter fills. Only those parts rebuild, and every
 /// element keeps its size, so nothing on screen moves during playback.
 class DrumSongFormEditor extends StatefulWidget {
-  /// The drum slot whose form is edited.
-  final DrumGeneratorPluginInstance plugin;
+  /// The drum generator whose grooves and play position are shown. When
+  /// null, the one leading the song ([DrumGeneratorEngine.leadInstance]);
+  /// without drums, the position comes from the song and the transport.
+  final DrumGeneratorPluginInstance? plugin;
 
-  const DrumSongFormEditor({super.key, required this.plugin});
+  const DrumSongFormEditor({super.key, this.plugin});
 
   @override
   State<DrumSongFormEditor> createState() => _DrumSongFormEditorState();
@@ -76,14 +80,48 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
   /// Index of the block whose settings are open, or -1.
   int _selected = -1;
 
+  /// Play position worked out from the song and the transport, for when no
+  /// drum generator publishes one.
+  final ValueNotifier<DrumFormPosition?> _songPosition = ValueNotifier(null);
+
+  /// The transport followed for [_songPosition].
+  TransportEngine? _transport;
+
   /// The project's song form: shared by every drum generator and the
   /// looper, so editing it here changes it for all of them.
-  DrumSongForm get _form => context.read<DrumGeneratorEngine>().song.form;
+  DrumSongForm get _form => context.read<SongStructure>().form;
 
-  /// Stores [form] through the engine, which reschedules the coming bars
-  /// and saves the project.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final transport = context.read<TransportEngine>();
+    if (identical(transport, _transport)) return;
+    _transport?.beatCount.removeListener(_followTransport);
+    _transport = transport..beatCount.addListener(_followTransport);
+  }
+
+  @override
+  void dispose() {
+    _transport?.beatCount.removeListener(_followTransport);
+    _songPosition.dispose();
+    super.dispose();
+  }
+
+  /// On each beat, looks up the block the song is in.
+  void _followTransport() {
+    final transport = _transport;
+    if (transport == null || !mounted) return;
+    final spot = transport.isPlaying
+        ? context.read<SongStructure>().spotAt(transport.positionInBeats)
+        : null;
+    _songPosition.value =
+        spot == null ? null : DrumFormPosition(spot.block, spot.bar);
+  }
+
+  /// Stores [form] in the project's song: the drums reschedule the coming
+  /// bars, the looper follows, and the project is saved.
   void _apply(DrumSongForm form, {int? select}) {
-    context.read<DrumGeneratorEngine>().setSongForm(form);
+    context.read<SongStructure>().setForm(form);
     setState(() {
       _selected = select ?? _selected;
       if (_selected >= form.blocks.length) _selected = -1;
@@ -103,8 +141,10 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     // Watched: the form is shared, and opening a project replaces it.
+    context.watch<SongStructure>();
     final engine = context.watch<DrumGeneratorEngine>();
-    final pattern = engine.patternFor(widget.plugin.id);
+    final drums = widget.plugin ?? engine.leadInstance;
+    final pattern = drums == null ? null : engine.patternFor(drums.id);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -121,7 +161,7 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
             Text(l10n.drumFormOffHint,
                 style: const TextStyle(fontSize: 12, color: _kMuted))
           else
-            ..._body(l10n, engine, pattern),
+            ..._body(l10n, engine, drums, pattern),
         ],
       ),
     );
@@ -150,9 +190,12 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
   List<Widget> _body(
     AppLocalizations l10n,
     DrumGeneratorEngine engine,
+    DrumGeneratorPluginInstance? drums,
     DrumPatternData? pattern,
   ) {
-    final position = engine.formPositionFor(widget.plugin.id) ?? _noPosition;
+    final position = drums == null
+        ? _songPosition
+        : engine.formPositionFor(drums.id) ?? _noPosition;
     return [
       const SizedBox(height: 6),
       _BlockRow(
@@ -178,7 +221,7 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
       _StatusLine(
         form: _form,
         pattern: pattern,
-        config: widget.plugin.structureConfig,
+        config: drums?.structureConfig,
         position: position,
       ),
       const SizedBox(height: 2),
@@ -772,7 +815,7 @@ class _BarsStepper extends StatelessWidget {
 class _StatusLine extends StatelessWidget {
   final DrumSongForm form;
   final DrumPatternData? pattern;
-  final DrumStructureConfig config;
+  final DrumStructureConfig? config;
   final ValueListenable<DrumFormPosition?> position;
 
   const _StatusLine({
@@ -852,7 +895,10 @@ class _StatusLine extends StatelessWidget {
   /// What the drummer plays in the current bar, when it is not plain groove.
   String? _event(AppLocalizations l10n, DrumFormPosition pos) {
     final p = pattern;
-    if (p == null || pos.block >= form.blocks.length) return null;
+    final config = this.config;
+    if (p == null || config == null || pos.block >= form.blocks.length) {
+      return null;
+    }
     var rel = pos.bar;
     for (var i = 0; i < pos.block; i++) {
       rel += DrumFormArranger.blockBars(form.blocks[i], p);

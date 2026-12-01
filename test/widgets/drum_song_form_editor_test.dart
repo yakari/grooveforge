@@ -18,6 +18,7 @@ import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_generator_engine.dart';
 import 'package:grooveforge/services/drum_pattern_parser.dart';
 import 'package:grooveforge/services/drum_pattern_registry.dart';
+import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/drum_song_form_editor.dart';
 
@@ -50,6 +51,7 @@ Future<void> withEditor(
   WidgetTester tester, {
   required double width,
   required DrumSongForm form,
+  bool withDrums = true,
   required Future<void> Function(
           DrumGeneratorEngine engine, DrumGeneratorPluginInstance plugin)
       body,
@@ -62,7 +64,7 @@ Future<void> withEditor(
     id: 'drums',
     builtinPatternId: 'editor_test',
   );
-  engine.ensureSession('drums', plugin);
+  if (withDrums) engine.ensureSession('drums', plugin);
   engine.setSongForm(form);
 
   tester.view.physicalSize = Size(width, 1400);
@@ -74,6 +76,7 @@ Future<void> withEditor(
       providers: [
         ChangeNotifierProvider<DrumGeneratorEngine>.value(value: engine),
         ChangeNotifierProvider<TransportEngine>.value(value: transport),
+        ChangeNotifierProvider<SongStructure>.value(value: engine.song),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
@@ -83,7 +86,8 @@ Future<void> withEditor(
           body: SingleChildScrollView(
             child: ListenableBuilder(
               listenable: engine,
-              builder: (_, _) => DrumSongFormEditor(plugin: plugin),
+              builder: (_, _) =>
+                  DrumSongFormEditor(plugin: withDrums ? plugin : null),
             ),
           ),
         ),
@@ -150,6 +154,25 @@ void main() {
       await tester.tap(find.byIcon(Icons.remove));
       await tester.pumpAndSettle();
       expect(engine.song.form.blocks.first.bars, 11);
+    });
+  });
+
+  testWidgets('without any drum generator, the song form is still edited',
+      (tester) async {
+    await withEditor(tester,
+        width: 800,
+        withDrums: false,
+        form: const DrumSongForm(),
+        body: (engine, plugin) async {
+      expect(engine.leadInstance, isNull);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(engine.song.isActive, isTrue);
+      await tester.tap(find.text('Templates'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Rock'));
+      await tester.pumpAndSettle();
+      expect(engine.song.form.blocks.first.kind, DrumBlockKind.intro);
     });
   });
 

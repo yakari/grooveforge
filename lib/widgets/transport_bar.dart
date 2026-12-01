@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
+import '../services/song_structure.dart';
 import '../services/transport_engine.dart';
+import 'song_form_panel.dart';
 import '../l10n/app_localizations.dart';
 
 /// Transport bar with play/stop, BPM (tap-to-type, scroll-wheel, ± hold-to-repeat),
@@ -137,6 +139,7 @@ class _TransportBarState extends State<TransportBar>
         const SizedBox(width: 16),
         _timeSigButton(context, transport, l10n),
         const SizedBox(width: 8),
+        _songFormButton(context, l10n),
         _metronomeButton(transport, l10n),
       ],
     );
@@ -178,6 +181,7 @@ class _TransportBarState extends State<TransportBar>
           _tapButton(transport, l10n, compact: true),
           const SizedBox(width: 4),
           _timeSigButton(context, transport, l10n, compact: true),
+          _songFormButton(context, l10n, compact: true),
           _metronomeButton(transport, l10n, compact: true),
         ],
       ),
@@ -410,6 +414,28 @@ class _TransportBarState extends State<TransportBar>
           ),
         ),
       ),
+    );
+  }
+
+  /// Opens the project's song form (see [showSongFormPanel]). Lit when
+  /// the song form is on, so the bar shows whether the project follows one.
+  ///
+  /// [compact] shrinks the icon and removes padding to save horizontal space.
+  Widget _songFormButton(
+    BuildContext context,
+    AppLocalizations l10n, {
+    bool compact = false,
+  }) {
+    final active = context.select<SongStructure, bool>((s) => s.isActive);
+    return IconButton(
+      icon: const Icon(Icons.view_week_outlined),
+      tooltip: l10n.transportSongFormTooltip,
+      color: active ? Colors.orangeAccent : Colors.grey,
+      iconSize: compact ? 18 : 22,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints:
+          compact ? const BoxConstraints(minWidth: 28, minHeight: 28) : null,
+      onPressed: () => showSongFormPanel(context),
     );
   }
 

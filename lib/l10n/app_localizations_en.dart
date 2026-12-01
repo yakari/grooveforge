@@ -533,14 +533,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideDrumGeneratorBody =>
-      'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nSong form lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.';
+      'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
 
   @override
   String get guideLoopersBody =>
-      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form on the drum generator, pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
+      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -2632,6 +2632,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get drumFormTitle => 'Song form';
+
+  @override
+  String get transportSongFormTooltip =>
+      'Song form: the verses, choruses and other blocks of the song, followed by the drums and the looper';
+
+  @override
+  String get songFormPanelHint =>
+      'The shape of the song, shared by the whole project: the drum generators play it, and the MIDI Looper plays each section\'s loop in its blocks.';
+
+  @override
+  String get songFormOff => 'Off';
 
   @override
   String get drumFormOffHint =>

@@ -16,7 +16,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Looper MIDI : il est toujours en haut du rack. Son panneau arrière montre ce qu'il écoute, l'instrument et les MIDI FX de chaque piste, et pourquoi rien ne s'enregistre.
 - Looper MIDI : ses commandes compactes apparaissent d'elles-mêmes sous le transport dès qu'on le dépasse en défilant ; l'option « Épingler sous le transport » disparaît.
 - Les anciens projets s'ouvrent avec leurs pistes de looper sur l'instrument qui les jouait, et sans les câbles du looper.
-- Structure du morceau : une seule par projet, partagée par tous les générateurs de batterie et le looper ; les anciens projets gardent celle de leur premier générateur de batterie.
+- Grille du morceau : une seule par projet, partagée par tous les générateurs de batterie et le looper, et modifiée depuis un nouveau bouton de la barre de transport (plus besoin de générateur de batterie) ; les anciens projets gardent celle de leur premier générateur de batterie.
 
 ### Corrigé
 - Looper MIDI : les boucles jouées à travers l'Harmoniseur ou l'Arpégiateur sont maintenant rejouées avec eux.
