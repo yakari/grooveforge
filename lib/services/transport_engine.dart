@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
@@ -32,6 +33,22 @@ class TransportEngine extends ChangeNotifier {
   Timer? _ticker;
   DateTime? _lastTickTime;
 
+  /// Monotonic clock started on Play, used only by the beat log to show how
+  /// late each beat fires compared with where it should be.
+  final Stopwatch _beatClock = Stopwatch();
+
+  /// When the previous beat fired, in microseconds of [_beatClock].
+  int _lastBeatMicros = 0;
+
+  /// The longest wait between two ticks since the previous beat, in
+  /// microseconds. A tick due every 10 ms that waits much longer means the
+  /// Dart thread was busy (UI rebuild, heavy work), which delays every note
+  /// the generators send.
+  int _maxTickGapMicros = 0;
+
+  /// When the previous tick ran, in microseconds of [_beatClock].
+  int _lastTickMicros = 0;
+
   void _syncToHost() {
     VstHostService.instance.setTransport(
       bpm: _bpm,
@@ -53,6 +70,12 @@ class TransportEngine extends ChangeNotifier {
     _positionInBeats = 0.0;
     _positionInSamples = 0;
     _lastTickTime = DateTime.now();
+    _beatClock
+      ..reset()
+      ..start();
+    _lastBeatMicros = 0;
+    _lastTickMicros = 0;
+    _maxTickGapMicros = 0;
     // Always start on beat 1 (downbeat): fire immediately so the LED pulses
     // and the metronome click sounds the instant play is pressed.
     beatCount.value = 1;
@@ -68,10 +91,14 @@ class TransportEngine extends ChangeNotifier {
     _ticker?.cancel();
     _ticker = null;
     _lastTickTime = null;
+    _beatClock.stop();
   }
 
   void _tick(Timer _) {
     if (!_isPlaying) return;
+    final nowMicros = _beatClock.elapsedMicroseconds;
+    _maxTickGapMicros = max(_maxTickGapMicros, nowMicros - _lastTickMicros);
+    _lastTickMicros = nowMicros;
     final now = DateTime.now();
     if (_lastTickTime == null) {
       _lastTickTime = now;
@@ -93,14 +120,32 @@ class TransportEngine extends ChangeNotifier {
         // so downbeat formula is (b-1) % numerator == 0.
         final isDownbeat = (b - 1) % _timeSigNumerator == 0;
         beatCount.value++;
-        debugPrint('[TRANSPORT] beat $b (pos=${_positionInBeats.toStringAsFixed(1)}) '
-            '${isDownbeat ? "* BAR" : ""}');
+        _logBeat(b, isDownbeat, nowMicros);
         onBeat?.call(isDownbeat);
         onBeatAudioLooper?.call(isDownbeat);
       }
     }
 
     _syncToHost();
+  }
+
+  /// Prints one line per beat with its timing, to tell a steady clock
+  /// from a busy Dart thread:
+  /// - `t`: milliseconds since Play;
+  /// - `late`: how far behind its ideal time the beat fired (beat 1 fires
+  ///   at Play, beat b ideally (b - 1) beats later at the current tempo);
+  /// - `gap`: milliseconds since the previous beat (one beat = 60000 / BPM);
+  /// - `maxTick`: the longest wait between two 10 ms ticks since then.
+  void _logBeat(int b, bool isDownbeat, int nowMicros) {
+    final idealMicros = ((b - 1) * 60e6 / _bpm).round();
+    String ms(int micros) => (micros / 1000).toStringAsFixed(1);
+    debugPrint('[TRANSPORT] beat $b (pos=${_positionInBeats.toStringAsFixed(2)}) '
+        't=${ms(nowMicros)}ms late=${ms(nowMicros - idealMicros)}ms '
+        'gap=${ms(nowMicros - _lastBeatMicros)}ms '
+        'maxTick=${ms(_maxTickGapMicros)}ms'
+        '${isDownbeat ? " * BAR" : ""}');
+    _lastBeatMicros = nowMicros;
+    _maxTickGapMicros = 0;
   }
 
   double get bpm => _bpm;

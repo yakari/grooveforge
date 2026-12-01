@@ -79,9 +79,18 @@ void main() {
       expect(find.textContaining('Ready'), findsOneWidget);
 
       // The controls reach the engine.
+      expect(find.text('Pattern'), findsNothing);
+      await tester.tap(find.text('Arpeggio'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<BassArpPattern>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alberti (1-5-3-5)').last);
+      await tester.pumpAndSettle();
+      expect(bass.arpPattern, BassArpPattern.alberti);
       await tester.tap(find.text('Walking'));
       await tester.pumpAndSettle();
       expect(bass.style, BassStyle.walking);
+      expect(find.text('Pattern'), findsNothing);
       await tester.tap(find.byTooltip('Lower'));
       await tester.pumpAndSettle();
       expect(bass.octave, 1);
@@ -104,6 +113,7 @@ void main() {
       id: 'b',
       targetSlotId: 'riff',
       style: BassStyle.octaves,
+      arpPattern: BassArpPattern.rising,
       octave: 3,
       followKick: true,
       velocity: 80,
@@ -111,9 +121,9 @@ void main() {
     final copy = PluginInstance.fromJson(bass.toJson())
         as BassGeneratorPluginInstance;
     expect(
-      (copy.targetSlotId, copy.style, copy.octave, copy.followKick,
-          copy.velocity, copy.midiChannel),
-      ('riff', BassStyle.octaves, 3, true, 80, 0),
+      (copy.targetSlotId, copy.style, copy.arpPattern, copy.octave,
+          copy.followKick, copy.velocity, copy.midiChannel),
+      ('riff', BassStyle.octaves, BassArpPattern.rising, 3, true, 80, 0),
     );
   });
 }

@@ -540,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideBassGeneratorBody =>
-      'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking or arpeggio. Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.';
+      'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -2580,6 +2580,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bassStyleArpeggio => 'Arpeggio';
+
+  @override
+  String get bassArpPatternLabel => 'Pattern';
+
+  @override
+  String get bassArpUpDown => 'Up and down (1-3-5-7)';
+
+  @override
+  String get bassArpAlberti => 'Alberti (1-5-3-5)';
+
+  @override
+  String get bassArpRolling => 'Rolling (1-5-8-5)';
+
+  @override
+  String get bassArpRising => 'Rising (1-5-8-10)';
 
   @override
   String get bassOctaveLabel => 'Octave';

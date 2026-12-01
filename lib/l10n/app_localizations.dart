@@ -1049,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideBassGeneratorBody.
   ///
   /// In en, this message translates to:
-  /// **'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking or arpeggio. Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.'**
+  /// **'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.'**
   String get guideBassGeneratorBody;
 
   /// No description provided for @guideLoopersTitle.
@@ -4627,6 +4627,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Arpeggio'**
   String get bassStyleArpeggio;
+
+  /// No description provided for @bassArpPatternLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern'**
+  String get bassArpPatternLabel;
+
+  /// No description provided for @bassArpUpDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Up and down (1-3-5-7)'**
+  String get bassArpUpDown;
+
+  /// No description provided for @bassArpAlberti.
+  ///
+  /// In en, this message translates to:
+  /// **'Alberti (1-5-3-5)'**
+  String get bassArpAlberti;
+
+  /// No description provided for @bassArpRolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling (1-5-8-5)'**
+  String get bassArpRolling;
+
+  /// No description provided for @bassArpRising.
+  ///
+  /// In en, this message translates to:
+  /// **'Rising (1-5-8-10)'**
+  String get bassArpRising;
 
   /// No description provided for @bassOctaveLabel.
   ///

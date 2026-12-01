@@ -542,7 +542,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideBassGeneratorBody =>
-      'Joue tout seul une ligne de basse sur les accords écrits dans la grille du morceau (touchez un bloc de la grille pour les écrire). Choisissez l\'instrument sur lequel il joue dans Joue sur, un Riff sur son octave grave par exemple, puis un style : fondamentale, fondamentale et quinte, octaves, walking ou arpège. Suivre la grosse caisse le fait jouer avec la grosse caisse du générateur de batterie. Il se tait là où aucun accord n\'est écrit, et ses notes ne sont pas enregistrées par le Looper MIDI.';
+      'Joue tout seul une ligne de basse sur les accords écrits dans la grille du morceau (touchez un bloc de la grille pour les écrire). Choisissez l\'instrument sur lequel il joue dans Joue sur, un Riff sur son octave grave par exemple, puis un style : fondamentale, fondamentale et quinte, octaves, walking (une ligne jazz qui mène à chaque accord, jamais tout à fait la même) ou arpège (quatre motifs). Suivre la grosse caisse le fait jouer avec la grosse caisse du générateur de batterie. Il se tait là où aucun accord n\'est écrit, et ses notes ne sont pas enregistrées par le Looper MIDI.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -2596,6 +2596,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bassStyleArpeggio => 'Arpège';
+
+  @override
+  String get bassArpPatternLabel => 'Motif';
+
+  @override
+  String get bassArpUpDown => 'Montée et descente (1-3-5-7)';
+
+  @override
+  String get bassArpAlberti => 'Alberti (1-5-3-5)';
+
+  @override
+  String get bassArpRolling => 'Roulé (1-5-8-5)';
+
+  @override
+  String get bassArpRising => 'Ouvert (1-5-8-10)';
 
   @override
   String get bassOctaveLabel => 'Octave';

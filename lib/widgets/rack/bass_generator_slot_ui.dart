@@ -31,6 +31,15 @@ String bassStyleLabel(AppLocalizations l10n, BassStyle style) =>
       BassStyle.arpeggio => l10n.bassStyleArpeggio,
     };
 
+/// The localized name of an arpeggio shape.
+String bassArpPatternLabel(AppLocalizations l10n, BassArpPattern pattern) =>
+    switch (pattern) {
+      BassArpPattern.upDown => l10n.bassArpUpDown,
+      BassArpPattern.alberti => l10n.bassArpAlberti,
+      BassArpPattern.rolling => l10n.bassArpRolling,
+      BassArpPattern.rising => l10n.bassArpRising,
+    };
+
 /// Front panel of a Bass Generator slot: on/off, the instrument it plays
 /// on, its style, register, feel and velocity, a reminder of the song form
 /// (whose chords it follows), and a line saying what it plays now or why
@@ -81,6 +90,10 @@ class _BassGeneratorSlotUIState extends State<BassGeneratorSlotUI> {
               _TopRow(plugin: plugin, wide: wide),
               const SizedBox(height: 10),
               _StyleChips(plugin: plugin),
+              if (plugin.style == BassStyle.arpeggio) ...[
+                const SizedBox(height: 8),
+                _ArpPatternDropdown(plugin: plugin),
+              ],
               const SizedBox(height: 10),
               if (wide)
                 Row(
@@ -235,6 +248,47 @@ class _StyleChips extends StatelessWidget {
             showCheckmark: false,
             onSelected: (_) => engine.setStyle(plugin.id, style),
           ),
+      ],
+    );
+  }
+}
+
+/// "Pattern: Up and down (1-3-5-7)": the shape of the Arpeggio style,
+/// shown only while that style is chosen.
+class _ArpPatternDropdown extends StatelessWidget {
+  final BassGeneratorPluginInstance plugin;
+
+  const _ArpPatternDropdown({required this.plugin});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      children: [
+        Text(l10n.bassArpPatternLabel,
+            style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DropdownButton<BassArpPattern>(
+            value: plugin.arpPattern,
+            isExpanded: true,
+            dropdownColor: _kPanel,
+            style: const TextStyle(fontSize: 13, color: Colors.white),
+            underline: Container(height: 1, color: _kBorder),
+            items: [
+              for (final p in BassArpPattern.values)
+                DropdownMenuItem(
+                  value: p,
+                  child: Text(bassArpPatternLabel(l10n, p),
+                      overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (p) {
+              if (p == null) return;
+              context.read<BassGeneratorEngine>().setArpPattern(plugin.id, p);
+            },
+          ),
+        ),
       ],
     );
   }

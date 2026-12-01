@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -50,6 +51,15 @@ class BassGeneratorSession {
 
   /// Notes playing, waiting for their end.
   final List<_Sounding> _sounding = [];
+
+  /// The last note planned in each bar, so the next bar's line goes on
+  /// from it.
+  final Map<int, int> _lastNoteOfBar = {};
+
+  /// Seed of this play's small choices (the walking bass's line). Drawn
+  /// again each time the transport starts, so two plays differ, while a
+  /// bar planned twice in one play does not change.
+  int seed = Random().nextInt(0x7fffffff);
 
   /// Constructs a session for [instance].
   BassGeneratorSession(this.instance);
@@ -134,6 +144,10 @@ class BassGeneratorEngine extends ChangeNotifier {
   void setStyle(String slotId, BassStyle style) =>
       _change(slotId, (i) => i.style = style);
 
+  /// Sets the shape of slot [slotId]'s Arpeggio style.
+  void setArpPattern(String slotId, BassArpPattern pattern) =>
+      _change(slotId, (i) => i.arpPattern = pattern);
+
   /// Sets slot [slotId]'s register (see [BassGeneratorPluginInstance.octave]).
   void setOctave(String slotId, int octave) => _change(
         slotId,
@@ -176,6 +190,7 @@ class BassGeneratorEngine extends ChangeNotifier {
     if (!_wasPlaying && playing) {
       for (final session in _sessions.values) {
         _silence(session);
+        session.seed = Random().nextInt(0x7fffffff);
       }
       _startTicker();
     }
@@ -234,7 +249,7 @@ class BassGeneratorEngine extends ChangeNotifier {
       // unless the bar has already begun.
       if (kicks == _notYet && now < start) continue;
       session._plannedBars.add(b);
-      _plan(session, start, kicks == _notYet ? null : kicks);
+      _plan(session, b, kicks == _notYet ? null : kicks);
     }
   }
 
@@ -253,8 +268,9 @@ class BassGeneratorEngine extends ChangeNotifier {
     return [for (final b in beats) b - start];
   }
 
-  /// Writes the notes of the bar starting at [start].
-  void _plan(BassGeneratorSession session, double start, List<double>? kicks) {
+  /// Writes the notes of bar [bar].
+  void _plan(BassGeneratorSession session, int bar, List<double>? kicks) {
+    final start = _barStart(bar);
     final barBeats = song.barBeats;
     final beats = barBeats.ceil();
     // The chord of each beat, read a hair after the beat so a chord written
@@ -270,7 +286,17 @@ class BassGeneratorEngine extends ChangeNotifier {
       velocity: session.instance.velocity,
       barBeats: barBeats,
       kicks: kicks,
+      arpPattern: session.instance.arpPattern,
+      previousNote: session._lastNoteOfBar[bar - 1],
+      previousChord: song.chordAt(start - 0.01),
+      // One seed per bar of this play.
+      seed: session.seed ^ (bar * 0x9E3779B1),
     );
+    if (notes.isNotEmpty) {
+      session._lastNoteOfBar[bar] =
+          notes.reduce((a, b) => b.start >= a.start ? b : a).note;
+    }
+    session._lastNoteOfBar.removeWhere((b, _) => b < bar - 2);
     for (final n in notes) {
       session._pending.add(
         _Scheduled(start + n.start, start + n.start + n.length, n.note, n.velocity),
@@ -320,6 +346,7 @@ class BassGeneratorEngine extends ChangeNotifier {
     session._sounding.clear();
     session._pending.clear();
     session._plannedBars.clear();
+    session._lastNoteOfBar.clear();
   }
 
   // ── Bar grid ────────────────────────────────────────────────────────────
