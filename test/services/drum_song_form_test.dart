@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_pattern_data.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_arranger.dart';
 import 'package:grooveforge/services/drum_form_arranger.dart';
@@ -364,28 +365,23 @@ void main() {
       expect(form.withDuplicated(form.blocks.length - 1).blocks, form.blocks);
     });
 
-    test('the form is saved with the slot and read back', () {
-      final instance = DrumGeneratorPluginInstance(
-        id: 'drums',
-        songForm: formOf(const [
+    test('the form is saved with the project song and read back', () {
+      final song = SongStructure(TransportEngine())
+        ..setForm(formOf(const [
           DrumSongBlock(kind: DrumBlockKind.intro, bars: 4),
           DrumSongBlock(kind: DrumBlockKind.chorus, bars: 6, variation: 'busy'),
           DrumSongBlock(kind: DrumBlockKind.breakdown, bars: 2, fillAtEnd: false),
           DrumSongBlock(kind: DrumBlockKind.ending, stopTransport: false),
-        ]),
-      );
-      final back = DrumGeneratorPluginInstance.fromJson(instance.toJson())
-          .songForm;
-      expect(back.enabled, isTrue);
-      expect([for (final b in back.blocks) b.toJson()],
-          [for (final b in instance.songForm.blocks) b.toJson()]);
+        ]));
+      final back = SongStructure(TransportEngine())..loadFromJson(song.toJson());
+      expect(back.form.enabled, isTrue);
+      expect([for (final b in back.form.blocks) b.toJson()],
+          [for (final b in song.form.blocks) b.toJson()]);
     });
 
     test('a project from before song forms opens without one', () {
-      final json = DrumGeneratorPluginInstance(id: 'drums').toJson();
-      expect(json.containsKey('songForm'), isFalse);
-      final back = DrumGeneratorPluginInstance.fromJson(json);
-      expect(back.songForm.isActive, isFalse);
+      final song = SongStructure(TransportEngine())..loadFromJson(const {});
+      expect(song.isActive, isFalse);
     });
 
     test('an ending saved in the middle is dropped on load', () {
@@ -439,7 +435,7 @@ void main() {
 
     test('the ending stops the transport, and the editor follows the blocks',
         () async {
-      engine.setSongForm('drums', formOf(const [
+      engine.setSongForm(formOf(const [
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 1, fillAtEnd: false),
         DrumSongBlock(kind: DrumBlockKind.ending),
       ]));
@@ -467,7 +463,7 @@ void main() {
 
     test('with "stop the transport" off, the drums go quiet but the song '
         'goes on', () async {
-      engine.setSongForm('drums', formOf(const [
+      engine.setSongForm(formOf(const [
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 1, fillAtEnd: false),
         DrumSongBlock(kind: DrumBlockKind.ending, stopTransport: false),
       ]));

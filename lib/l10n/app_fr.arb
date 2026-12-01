@@ -271,7 +271,7 @@
   "guideDrumGeneratorTitle": "Générateur de batterie",
   "guideDrumGeneratorBody": "Joue un pattern de batterie au tempo du transport, de la bossa nova au metal. Swing retarde les contretemps. Feeling humain va d'une grille stricte à un batteur qui respire. Le décompte joue quelques coups avant le pattern, et Fill tous les ajoute un fill toutes les quelques mesures.\nGrille du morceau découpe un morceau entier en blocs (intro, couplet, refrain, pont, break, fin). Touchez + pour en ajouter un, touchez un bloc pour le modifier, gardez le doigt appuyé pour le déplacer. Sans bloc Fin, la grille tourne en boucle ; avec, la batterie termine le morceau et arrête le transport.\nLes patterns sont des fichiers .gfdrum : vous pouvez ajouter les vôtres.",
   "guideLoopersTitle": "Loopers",
-  "guideLoopersBody": "Le Looper MIDI enregistre les notes jouées et les répète en boucle. Il n'a pas besoin de câbles : il écoute tous les instruments du rack, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Retournez le rack pour voir ce qu'il écoute. Le Looper Audio enregistre le son, et permet aussi l'overdub et la lecture à l'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d'abord un instrument ou une Entrée live.",
+  "guideLoopersBody": "Le Looper MIDI enregistre les notes jouées et les répète en boucle. Il n'a pas besoin de câbles : il écoute tous les instruments du rack, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Retournez le rack pour voir ce qu'il écoute. Avec une structure de morceau sur le générateur de batterie, choisissez une section à côté de Rec : le looper enregistre en entier le prochain bloc de cette section et le rejoue dans chaque bloc de cette section. Le Looper Audio enregistre le son, et permet aussi l'overdub et la lecture à l'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d'abord un instrument ou une Entrée live.",
   "guideMidiFxTitle": "MIDI FX",
   "guideMidiFxBody": "Les MIDI FX modifient les notes entre le clavier et son son. Harmoniseur ajoute jusqu'à quatre voix à ce que vous jouez ; avec Verrou gamme, elles restent dans la gamme en cours. Chord Expand transforme une note en accord. Arpégiateur joue les notes tenues l'une après l'autre, en rythme. Transposeur décale tout, jusqu'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.",
   "guideMidiTitle": "Brancher un contrôleur",
@@ -1998,5 +1998,16 @@
   "looperStatePlaying": "Lecture.",
   "looperStateWaitingForOverdub": "L'overdub démarre à la fin de la boucle.",
   "looperStateOverdubbing": "Overdub : chaque instrument joué ajoute une piste.",
-  "looperWarnNothingHeard": "Rien entendu pour l'instant : jouez d'un instrument pour l'enregistrer."
+  "looperWarnNothingHeard": "Rien entendu pour l'instant : jouez d'un instrument pour l'enregistrer.",
+  "looperSectionLabel": "Section",
+  "looperSectionFree": "Boucle libre",
+  "looperSectionNext": "Bloc suivant",
+  "looperSectionTooltip": "Ce que le prochain enregistrement crée : une boucle libre que vous démarrez et arrêtez vous-même, ou une section de la structure du morceau, enregistrée en entier et rejouée dans chaque bloc de cette section.",
+  "looperLcdWaitSection": "ATT. {section}",
+  "looperLcdRecSection": "REC {section}",
+  "looperTrackFree": "Boucle libre : joue tout le temps",
+  "looperStateWaitingForSection": "Prochain bloc {section} dans {bars, plural, =0{un instant} =1{1 mesure} other{{bars} mesures}} : il sera enregistré en entier.",
+  "looperStateRecordingSection": "Enregistrement {section} : mesure {bar} sur {bars}.",
+  "looperWarnNoBlockAhead": "Il ne reste plus de bloc de cette section avant la fin du morceau.",
+  "looperBackSection": "dans {section}"
 }

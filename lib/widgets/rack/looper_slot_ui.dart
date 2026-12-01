@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
 import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
@@ -10,6 +11,7 @@ import '../cc_target_labels.dart';
 import '../../services/cc_mapping_service.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
+import 'drum_song_form_editor.dart' show blockColor;
 import 'looper_labels.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -79,17 +81,12 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // ── Transport strip (LOOP / STOP / CLEAR + state LCD + Q chip) ───
-          _TransportStrip(
+          _TransportStrip.of(
+            widget.plugin.id,
+            session,
+            engine,
+            l10n,
             key: looperFrontStripKey,
-            slotId: widget.plugin.id,
-            state: session?.state ?? LooperState.idle,
-            hasContent: session?.tracks
-                    .any((t) =>
-                        t.lengthInBeats != null && t.events.isNotEmpty) ??
-                false,
-            quantize: session?.quantize ?? LoopQuantize.off,
-            engine: engine,
-            l10n: l10n,
           ),
 
           // ── Record filter: every instrument, or just one ────────────────────
@@ -101,12 +98,21 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
               l10n: l10n,
             ),
 
+          // ── Section: free loop, or a section of the song form ──────────────
+          if (session != null && engine.sectionsActive)
+            _SectionRow(
+              slotId: widget.plugin.id,
+              session: session,
+              engine: engine,
+              l10n: l10n,
+            ),
+
           // ── Track list ──────────────────────────────────────────────────────
           if (session != null && session.tracks.isNotEmpty) ...[
             const Divider(height: 1, color: _kBorder),
             _TrackList(
               slotId: widget.plugin.id,
-              tracks: session.tracks,
+              tracks: _inSongOrder(session.tracks),
               engine: engine,
               l10n: l10n,
             ),
@@ -145,6 +151,13 @@ class _TransportStrip extends StatelessWidget {
   /// Slot-level quantize grid: applies to every new recording pass.
   final LoopQuantize quantize;
 
+  /// Whether the next pass records a section of the song form, which
+  /// changes what pressing the button while playing does.
+  final bool sectionMode;
+
+  /// The section a section pass waits for or records, for the LCD.
+  final DrumBlockKind? section;
+
   final LooperEngine engine;
   final AppLocalizations l10n;
 
@@ -156,7 +169,32 @@ class _TransportStrip extends StatelessWidget {
     required this.quantize,
     required this.engine,
     required this.l10n,
+    this.sectionMode = false,
+    this.section,
   });
+
+  /// The strip of [slotId]'s looper, read from its [session].
+  factory _TransportStrip.of(
+    String slotId,
+    LooperSession? session,
+    LooperEngine engine,
+    AppLocalizations l10n, {
+    Key? key,
+  }) {
+    return _TransportStrip(
+      key: key,
+      slotId: slotId,
+      state: session?.state ?? LooperState.idle,
+      hasContent: session?.tracks
+              .any((t) => t.lengthInBeats != null && t.events.isNotEmpty) ??
+          false,
+      quantize: session?.quantize ?? LoopQuantize.off,
+      engine: engine,
+      l10n: l10n,
+      sectionMode: session != null && engine.recordsSections(session),
+      section: session?.passBlock?.kind,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +251,7 @@ class _TransportStrip extends StatelessWidget {
           const Spacer(),
 
           // State LCD badge.
-          _StateLcd(state: state, l10n: l10n),
+          _StateLcd(state: state, section: section, l10n: l10n),
         ],
       ),
     );
@@ -268,13 +306,11 @@ class _TransportStrip extends StatelessWidget {
             true,
             l10n.looperPlay,
           ),
-        // Playing cleanly — press to queue an overdub at next loop end.
-        LooperState.playing => (
-            Icons.layers,
-            _kOdColor,
-            false,
-            l10n.looperOverdub,
-          ),
+        // Playing cleanly. Free mode: press to queue an overdub at the next
+        // loop end. Section mode: press to record the next chosen section.
+        LooperState.playing => sectionMode
+            ? (Icons.fiber_manual_record, _kRecColor, false, l10n.looperRecord)
+            : (Icons.layers, _kOdColor, false, l10n.looperOverdub),
         // Overdub queued, still playing — press to cancel the queue.
         LooperState.waitingForOverdub => (
             Icons.layers,
@@ -286,6 +322,20 @@ class _TransportStrip extends StatelessWidget {
         LooperState.overdubbing => (
             Icons.stop,
             _kOdColor,
+            true,
+            l10n.looperStop,
+          ),
+        // Waiting for the section's next block — press to cancel.
+        LooperState.waitingForSection => (
+            Icons.fiber_manual_record,
+            _kArmedColor,
+            true,
+            l10n.looperRecord,
+          ),
+        // Recording a whole block — ends on its own; press to end it now.
+        LooperState.recordingSection => (
+            Icons.stop,
+            _kRecColor,
             true,
             l10n.looperStop,
           ),
@@ -351,9 +401,13 @@ class _TransportButton extends StatelessWidget {
 /// LCD-style badge showing the current looper state text.
 class _StateLcd extends StatelessWidget {
   final LooperState state;
+
+  /// The section a section pass waits for or records.
+  final DrumBlockKind? section;
+
   final AppLocalizations l10n;
 
-  const _StateLcd({required this.state, required this.l10n});
+  const _StateLcd({required this.state, required this.l10n, this.section});
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +447,15 @@ class _StateLcd extends StatelessWidget {
           (l10n.looperWaitingForOverdub.toUpperCase(), _kOdColor),
         LooperState.overdubbing =>
           (l10n.looperOverdub.toUpperCase(), _kOdColor),
+        LooperState.waitingForSection =>
+          (l10n.looperLcdWaitSection(_sectionUpper(l10n)), _kArmedColor),
+        LooperState.recordingSection =>
+          (l10n.looperLcdRecSection(_sectionUpper(l10n)), _kRecColor),
       };
+
+  /// The section's name in capitals, as LCD text.
+  String _sectionUpper(AppLocalizations l10n) =>
+      looperSectionName(l10n, section).toUpperCase();
 }
 
 // ── Track list ────────────────────────────────────────────────────────────────
@@ -613,6 +675,8 @@ class _TrackSourceButton extends StatelessWidget {
         ],
         child: Row(
           children: [
+            _SectionStripe(section: track.section, l10n: l10n),
+            const SizedBox(width: 5),
             if (orphan) ...[
               const Icon(Icons.warning_amber_rounded,
                   size: 13, color: _kArmedColor),
@@ -643,6 +707,139 @@ class _TrackSourceButton extends StatelessWidget {
 }
 
 /// A compact chip with a label and a drop-down arrow.
+/// "Section: Free loop / Next block / Verse / Chorus… ▾" — picks what the
+/// next recording is: a free loop, or a whole block of a section of the
+/// song form. Shown only when the project has a song form.
+class _SectionRow extends StatelessWidget {
+  final String slotId;
+  final LooperSession session;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  const _SectionRow({
+    required this.slotId,
+    required this.session,
+    required this.engine,
+    required this.l10n,
+  });
+
+  /// Menu value of the free loop and of "next block"; a kind uses its name.
+  static const _free = 'free';
+  static const _next = 'next';
+
+  @override
+  Widget build(BuildContext context) {
+    final kinds = engine.song?.kinds ?? const <DrumBlockKind>[];
+    final label = session.recordFree
+        ? l10n.looperSectionFree
+        : session.recordKind == null
+            ? l10n.looperSectionNext
+            : looperSectionName(l10n, session.recordKind);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(
+        children: [
+          Text(
+            l10n.looperSectionLabel.toUpperCase(),
+            style: const TextStyle(
+              color: _kRecColor,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: PopupMenuButton<String>(
+              tooltip: l10n.looperSectionTooltip,
+              onSelected: _select,
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: _free,
+                  checked: session.recordFree,
+                  child: Text(l10n.looperSectionFree),
+                ),
+                const PopupMenuDivider(),
+                CheckedPopupMenuItem(
+                  value: _next,
+                  checked: !session.recordFree && session.recordKind == null,
+                  child: Text(l10n.looperSectionNext),
+                ),
+                for (final kind in kinds)
+                  CheckedPopupMenuItem(
+                    value: kind.name,
+                    checked: !session.recordFree && session.recordKind == kind,
+                    child: Text(looperSectionName(l10n, kind)),
+                  ),
+              ],
+              child: _DropdownChip(label: label),
+            ),
+          ),
+          if (session.noBlockAhead) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: l10n.looperWarnNoBlockAhead,
+              child: const Icon(Icons.warning_amber_rounded,
+                  size: 14, color: _kArmedColor),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Applies the menu choice [value].
+  void _select(String value) {
+    if (value == _free) {
+      engine.setRecordTarget(slotId, free: true);
+      return;
+    }
+    final kind = DrumBlockKind.values.where((k) => k.name == value).firstOrNull;
+    engine.setRecordTarget(slotId, free: false, kind: kind);
+  }
+}
+
+/// A thin bar in the colour of a loop's section (as in the song-form
+/// card), or a hollow one for a free loop, with the section as tooltip.
+class _SectionStripe extends StatelessWidget {
+  final DrumBlockKind? section;
+  final AppLocalizations l10n;
+
+  const _SectionStripe({required this.section, required this.l10n});
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = section;
+    return Tooltip(
+      message: kind == null
+          ? l10n.looperTrackFree
+          : looperSectionName(l10n, kind),
+      child: Container(
+        width: 4,
+        height: 18,
+        decoration: BoxDecoration(
+          color: kind == null ? null : blockColor(kind),
+          border: kind == null ? Border.all(color: Colors.white38) : null,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
+/// [tracks] in the order of the song: free loops first, then each section
+/// in the order of [DrumBlockKind]; recording order within each.
+List<LoopTrack> _inSongOrder(List<LoopTrack> tracks) {
+  int rank(LoopTrack t) => t.section == null ? -1 : t.section!.index;
+  // List.sort is not stable: the recording index breaks ties.
+  final indexed = [for (var i = 0; i < tracks.length; i++) (i, tracks[i])];
+  indexed.sort((a, b) {
+    final bySection = rank(a.$2).compareTo(rank(b.$2));
+    return bySection != 0 ? bySection : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
+}
+
 class _DropdownChip extends StatelessWidget {
   final String label;
 
@@ -1603,31 +1800,23 @@ class _PinnedLooperRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = engine.session(plugin.id);
-    final state = session?.state ?? LooperState.idle;
-    final hasContent = session?.tracks
-            .any((t) => t.lengthInBeats != null && t.events.isNotEmpty) ??
-        false;
-    final quantize = session?.quantize ?? LoopQuantize.off;
 
     // Reuse the same button-property logic from _TransportStrip.
-    final strip = _TransportStrip(
-      slotId: plugin.id,
-      state: state,
-      hasContent: hasContent,
-      quantize: quantize,
-      engine: engine,
-      l10n: l10n,
-    );
+    final strip = _TransportStrip.of(plugin.id, session, engine, l10n);
+    // The section the song is in, so the looper reads like the song.
+    final spot = engine.currentSpot;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          // Slot name label — identifies which looper this row controls.
+          // Slot name label — or, with a song form, the section playing.
           Text(
-            plugin.shownName,
-            style: const TextStyle(
-              color: _kLcdText,
+            spot == null
+                ? plugin.shownName
+                : looperSectionName(l10n, spot.kind).toUpperCase(),
+            style: TextStyle(
+              color: spot == null ? _kLcdText : blockColor(spot.kind),
               fontSize: 10,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.8,

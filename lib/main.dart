@@ -26,6 +26,7 @@ import 'services/audio_route_service.dart';
 import 'services/rehearsal_library.dart';
 import 'services/rehearsal_discovery.dart';
 import 'services/rehearsal_sync_service.dart';
+import 'services/song_structure.dart';
 import 'services/vst_host_service.dart';
 import 'screens/splash_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -177,9 +178,20 @@ void main() async {
         ChangeNotifierProvider<PatchDragController>(
           create: (_) => PatchDragController(),
         ),
-        // LooperEngine needs TransportEngine for beat-clock access.
+        // The project's song form, shared by the drum generators and the
+        // looper.
+        ChangeNotifierProxyProvider<TransportEngine, SongStructure>(
+          create: (ctx) => SongStructure(ctx.read<TransportEngine>()),
+          update: (ctx, transport, previous) =>
+              previous ?? SongStructure(transport),
+        ),
+        // LooperEngine needs TransportEngine for beat-clock access, and the
+        // song to play each section's loop.
         ChangeNotifierProxyProvider<TransportEngine, LooperEngine>(
-          create: (ctx) => LooperEngine(ctx.read<TransportEngine>()),
+          create: (ctx) => LooperEngine(
+            ctx.read<TransportEngine>(),
+            song: ctx.read<SongStructure>(),
+          ),
           update: (ctx, transport, previous) =>
               previous ?? LooperEngine(transport),
         ),
@@ -202,6 +214,7 @@ void main() async {
           create: (ctx) => DrumGeneratorEngine(
             ctx.read<TransportEngine>(),
             ctx.read<AudioEngine>(),
+            ctx.read<SongStructure>(),
           ),
           update: (ctx, transport, engine, previous) =>
               previous ?? DrumGeneratorEngine(transport, engine),

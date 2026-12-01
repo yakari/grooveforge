@@ -15,6 +15,7 @@ import 'cc_mapping_service.dart';
 import 'looper_engine.dart';
 import 'project_migration_service.dart';
 import 'rack_state.dart';
+import 'song_structure.dart';
 import 'transport_engine.dart';
 
 /// Where the open project lives, so Save can write it again in place: a
@@ -81,7 +82,7 @@ class ProjectService extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const String _formatVersion = '2.1.0';
+  static const String _formatVersion = '2.2.0';
 
   /// Direct reference to the CC mapping service, set once at startup.
   ///
@@ -91,6 +92,9 @@ class ProjectService extends ChangeNotifier {
 
   /// Direct reference to the audio looper engine for save/load.
   AudioLooperEngine? audioLooperEngine;
+
+  /// Direct reference to the project's song form for save/load.
+  SongStructure? songStructure;
 
   String? _currentProjectPath;
   String? get currentProjectPath => _currentProjectPath;
@@ -408,6 +412,7 @@ class ProjectService extends ChangeNotifier {
       },
       'audioGraph': audioGraph.toJson(),
       'looperSessions': looperEngine.toJson(),
+      if (songStructure != null) 'song': songStructure!.toJson(),
       'plugins': rackState.toJson(),
       'ccMappings': ccMappingService?.toJson() ?? [],
       'audioLooperSessions': audioLooperEngine?.toJson() ?? {},
@@ -483,6 +488,11 @@ class ProjectService extends ChangeNotifier {
       transport.metronomeEnabled =
           (transportJson['metronomeEnabled'] as bool?) ?? false;
     }
+
+    // Restore the song form before the plugins, so the drum generators
+    // restored below plan their first bars along it.
+    songStructure?.loadFromJson(
+        data['song'] as Map<String, dynamic>? ?? const {});
 
     // Restore rack plugins first — slot IDs must exist before the audio graph
     // can reference them by ID.

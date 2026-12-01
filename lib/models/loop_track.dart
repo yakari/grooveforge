@@ -1,3 +1,5 @@
+import 'drum_song_form.dart';
+
 // ── MIDI event ────────────────────────────────────────────────────────────────
 
 /// A raw MIDI event captured during looper recording, tagged with its beat
@@ -142,6 +144,11 @@ class LoopTrack {
   /// orphan: it is kept but stays silent until it is given an instrument.
   String? sourceSlotId;
 
+  /// The part of the song this loop belongs to (verse, chorus…): it plays
+  /// only during the blocks of that kind, restarting at each one. Null for
+  /// a free loop, which plays all the time, regardless of the song form.
+  final DrumBlockKind? section;
+
   /// Length of the loop in beats, rounded to the nearest bar boundary when
   /// recording ends.  Null while the track is still being recorded.
   double? lengthInBeats;
@@ -184,6 +191,7 @@ class LoopTrack {
   LoopTrack({
     required this.id,
     this.sourceSlotId,
+    this.section,
     this.lengthInBeats,
     List<TimestampedMidiEvent>? events,
     this.muted = false,
@@ -212,6 +220,7 @@ class LoopTrack {
   Map<String, dynamic> toJson() => {
         'id': id,
         if (sourceSlotId != null) 'sourceSlotId': sourceSlotId,
+        if (section != null) 'section': section!.name,
         'lengthInBeats': lengthInBeats,
         'events': events.map((e) => e.toJson()).toList(),
         'muted': muted,
@@ -228,6 +237,7 @@ class LoopTrack {
   factory LoopTrack.fromJson(Map<String, dynamic> json) => LoopTrack(
         id: json['id'] as String,
         sourceSlotId: json['sourceSlotId'] as String?,
+        section: _sectionFromName(json['section'] as String?),
         lengthInBeats: (json['lengthInBeats'] as num?)?.toDouble(),
         events: (json['events'] as List<dynamic>)
             .map((e) => TimestampedMidiEvent.fromJson(e as Map<String, dynamic>))
@@ -246,4 +256,14 @@ class LoopTrack {
         // Note: 'chordPerBar' is intentionally not read — old files may still
         // contain it but we no longer use per-bar chord detection.
       );
+}
+
+/// Reads a saved [LoopTrack.section]; an unknown name (saved by a newer
+/// version) reads as a free loop.
+DrumBlockKind? _sectionFromName(String? name) {
+  if (name == null) return null;
+  for (final kind in DrumBlockKind.values) {
+    if (kind.name == name) return kind;
+  }
+  return null;
 }

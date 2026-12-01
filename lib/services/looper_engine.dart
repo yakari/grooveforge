@@ -3,7 +3,9 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/drum_song_form.dart';
 import '../models/loop_track.dart';
+import 'song_structure.dart';
 import 'transport_engine.dart';
 
 // ── Looper state ──────────────────────────────────────────────────────────────
@@ -33,6 +35,10 @@ import 'transport_engine.dart';
 /// • [waitingForOverdub]  — playing AND waiting for the loop to wrap back to
 ///                          phase 0 before starting the next overdub pass.
 /// • [overdubbing]        — replaying AND accumulating new events on top.
+/// • [waitingForSection]  — playing, and waiting for the next block of the
+///                          chosen section of the song form to start.
+/// • [recordingSection]   — playing, and recording that whole block; ends
+///                          on its own when the block ends.
 enum LooperState {
   idle,
   armed,
@@ -42,6 +48,8 @@ enum LooperState {
   playing,
   waitingForOverdub,
   overdubbing,
+  waitingForSection,
+  recordingSection,
 }
 
 // ── Per-slot session ──────────────────────────────────────────────────────────
@@ -109,6 +117,22 @@ class LooperSession {
   /// instrument that plays. Persisted with the project.
   String? recordSourceFilter;
 
+  /// Whether the next passes record a free loop (started and stopped by
+  /// hand, playing all along) even when the project has a song form.
+  /// Persisted with the project.
+  bool recordFree;
+
+  /// The section the next section pass records, or null for whichever block
+  /// comes next. Persisted with the project.
+  DrumBlockKind? recordKind;
+
+  /// The block a section pass waits for, then records; null outside one.
+  SongSpot? passBlock;
+
+  /// Set when the last request to record a section found no such block left
+  /// before the song's ending. Cleared by the next request.
+  bool noBlockAhead;
+
   LooperSession()
       : state = LooperState.idle,
         tracks = [],
@@ -118,19 +142,33 @@ class LooperSession {
         pendingRecordDownbeat = 0.0,
         quantize = LoopQuantize.off,
         passQuantize = LoopQuantize.off,
-        passBuffers = {};
+        passBuffers = {},
+        recordFree = false,
+        noBlockAhead = false;
 
   // ── Derived helpers ────────────────────────────────────────────────────
 
   /// True when the slot is actively accepting MIDI input for a new recording.
   bool get isRecordingActive =>
-      state == LooperState.recording || state == LooperState.overdubbing;
+      state == LooperState.recording ||
+      state == LooperState.overdubbing ||
+      state == LooperState.recordingSection;
 
   /// True when the slot should be firing recorded MIDI events.
   bool get isPlayingActive =>
       state == LooperState.playing ||
       state == LooperState.waitingForOverdub ||
-      state == LooperState.overdubbing;
+      state == LooperState.overdubbing ||
+      state == LooperState.waitingForSection ||
+      state == LooperState.recordingSection;
+
+  /// The free loops: no section, they play all along.
+  Iterable<LoopTrack> get freeTracks =>
+      tracks.where((t) => t.section == null && t.lengthInBeats != null);
+
+  /// Whether a free loop exists, which sets the length of the next free
+  /// passes (overdubs).
+  bool get hasFreeTracks => freeTracks.isNotEmpty;
 
   /// Whether a track with a known length already exists, i.e. the loop
   /// length is set and new passes are overdubs.
@@ -145,6 +183,8 @@ class LooperSession {
         'tracks': tracks.map((t) => t.toJson()).toList(),
         'quantize': quantize.name,
         if (recordSourceFilter != null) 'recordSourceFilter': recordSourceFilter,
+        if (recordFree) 'recordFree': true,
+        if (recordKind != null) 'recordKind': recordKind!.name,
         // Volatile fields (state, playheads, recording timestamps) are not
         // persisted — the looper always starts in idle after a project load.
       };
@@ -160,6 +200,11 @@ class LooperSession {
       orElse: () => LoopQuantize.off,
     );
     recordSourceFilter = json['recordSourceFilter'] as String?;
+    recordFree = (json['recordFree'] as bool?) ?? false;
+    final kindName = json['recordKind'] as String?;
+    recordKind = DrumBlockKind.values
+        .where((k) => k.name == kindName)
+        .firstOrNull;
   }
 }
 
@@ -233,7 +278,23 @@ class LooperEngine extends ChangeNotifier {
   /// 10 ms ticker driving beat-accurate playback across all sessions.
   Timer? _ticker;
 
-  LooperEngine(this._transport);
+  /// The project's song form: section loops play during the blocks of their
+  /// section. Null in tests that do not need one.
+  final SongStructure? song;
+
+  /// Creates the looper, clocked by [_transport]. With [song], loops can be
+  /// recorded per section of the song form.
+  LooperEngine(this._transport, {this.song}) {
+    // The section choices and the state sentence depend on the form.
+    song?.addListener(notifyListeners);
+  }
+
+  /// Whether the project has an active song form, so loops can belong to
+  /// its sections.
+  bool get sectionsActive => song?.isActive ?? false;
+
+  /// Whether [s]'s next pass records a section (rather than a free loop).
+  bool recordsSections(LooperSession s) => sectionsActive && !s.recordFree;
 
   // ── Session lifecycle ──────────────────────────────────────────────────
 
@@ -322,9 +383,15 @@ class LooperEngine extends ChangeNotifier {
     final s = _requireSession(slotId);
     if (!s.isRecordingActive) return;
 
+    if (s.state == LooperState.recordingSection) {
+      _finishSectionPass(s);
+      return;
+    }
     // Read before the pass adds its tracks: a first recording anchors
-    // playback to the start of the loop, an overdub does not.
-    final isFirstRecording = !s.hasCompletedTracks;
+    // playback to the start of the loop. An overdub does not, nor a first
+    // free loop recorded over section loops that are already playing.
+    final isFirstRecording =
+        !s.hasFreeTracks && s.state == LooperState.recording;
     _commitPass(s);
 
     final hasPlayableTracks =
@@ -356,7 +423,7 @@ class LooperEngine extends ChangeNotifier {
   /// keeps the length of the existing loop so the layers stay aligned.
   void _commitPass(LooperSession s) {
     final rawLength = _transport.positionInBeats - s.recordingStartBeat;
-    final existing = s.tracks.where((t) => t.lengthInBeats != null).firstOrNull;
+    final existing = s.freeTracks.firstOrNull;
     final length = existing?.lengthInBeats ?? _quantiseToBar(rawLength);
     final stamp = DateTime.now().millisecondsSinceEpoch;
     var index = 0;
@@ -531,6 +598,10 @@ class LooperEngine extends ChangeNotifier {
   /// | overdubbing          | stop overdub → playing                        |
   void looperButtonPress(String slotId) {
     final s = _requireSession(slotId);
+    if (recordsSections(s)) {
+      _sectionButtonPress(slotId, s);
+      return;
+    }
     switch (s.state) {
       case LooperState.idle:
         // If tracks already exist (restored from save, or after stop), resume
@@ -552,11 +623,200 @@ class LooperEngine extends ChangeNotifier {
       case LooperState.waitingForBar:
         stop(slotId);
       case LooperState.playing:
-        _queueOverdub(slotId);
+        // Only section loops play: there is no free loop to wait for the
+        // end of, so the first free loop starts recording at once.
+        if (s.hasFreeTracks) {
+          _queueOverdub(slotId);
+        } else {
+          startRecording(slotId);
+        }
       case LooperState.waitingForOverdub:
         _cancelOverdubQueue(slotId);
       case LooperState.overdubbing:
         stopRecording(slotId);
+      case LooperState.waitingForSection:
+        _cancelSectionWait(s);
+      case LooperState.recordingSection:
+        _finishSectionPass(s);
+    }
+  }
+
+  /// The looper button while the next pass records a section: arm the
+  /// section, cancel the wait, or end the pass early.
+  void _sectionButtonPress(String slotId, LooperSession s) {
+    switch (s.state) {
+      case LooperState.waitingForSection:
+        _cancelSectionWait(s);
+      case LooperState.recordingSection:
+        _finishSectionPass(s);
+      case LooperState.recording:
+      case LooperState.overdubbing:
+        stopRecording(slotId); // a free pass started before the choice
+      case LooperState.armed:
+      case LooperState.waitingToRecord:
+      case LooperState.waitingForBar:
+        stop(slotId);
+      case LooperState.idle:
+        // Loops already recorded: play them first, like the free mode.
+        final hasContent = s.tracks
+            .any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
+        if (hasContent) {
+          startPlayback(slotId);
+        } else {
+          recordSection(slotId);
+        }
+      case LooperState.playing:
+      case LooperState.waitingForOverdub:
+        recordSection(slotId);
+    }
+  }
+
+  // ── Section loops ──────────────────────────────────────────────────────
+
+  /// Chooses what the next passes of [slotId] record: a free loop
+  /// ([free]), or the section [kind] of the song form (null: whichever
+  /// block comes next).
+  void setRecordTarget(String slotId, {required bool free, DrumBlockKind? kind}) {
+    final s = _sessions[slotId];
+    if (s == null) return;
+    s.recordFree = free;
+    s.recordKind = free ? s.recordKind : kind;
+    s.noBlockAhead = false;
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Waits for the next block of the chosen section ([LooperSession.recordKind],
+  /// or any block) and records it whole: the loop is as long as the block,
+  /// and stops recording on its own when the block ends.
+  ///
+  /// Starts the transport when it is stopped. The loops already recorded
+  /// keep playing meanwhile. Does nothing, and sets
+  /// [LooperSession.noBlockAhead], when no such block is left before the
+  /// song's ending.
+  void recordSection(String slotId) {
+    final s = _requireSession(slotId);
+    final song = this.song;
+    if (song == null || !song.isActive) return;
+    if (!_transport.isPlaying) _transport.play();
+
+    final pos = _transport.positionInBeats;
+    final target = song.nextBlockStart(
+      pos,
+      kind: s.recordKind,
+      tolerance: _kBarBoundaryTolerance,
+    );
+    s.noBlockAhead = target == null;
+    if (target == null) {
+      notifyListeners();
+      return;
+    }
+    if (s.state == LooperState.idle) {
+      // Playback starts now: free loops start with the block to record.
+      s.recordingStartBeat = target.startBeat;
+      s.prevPlaybackBeat = pos;
+      s.prevBeatFloor = pos;
+    }
+    s.passBlock = target;
+    s.state = LooperState.waitingForSection;
+    _updateTicker();
+    notifyListeners();
+  }
+
+  /// Whole bars left before the block a section pass waits for, rounded
+  /// up; null outside a wait.
+  int? barsUntilSectionPass(LooperSession s) {
+    final block = s.passBlock;
+    if (block == null || s.state != LooperState.waitingForSection) return null;
+    final beats = block.startBeat - _transport.positionInBeats;
+    return (beats / block.barBeats).ceil().clamp(0, 1 << 20);
+  }
+
+  /// Bar (from 1) of the block a section pass is recording; null outside
+  /// one.
+  int? sectionPassBar(LooperSession s) {
+    final block = s.passBlock;
+    if (block == null || s.state != LooperState.recordingSection) return null;
+    final beats = _transport.positionInBeats - block.startBeat;
+    return ((beats / block.barBeats).floor() + 1).clamp(1, block.bars);
+  }
+
+  /// The block the song is playing now, or null without a song form or
+  /// while the transport is stopped.
+  SongSpot? get currentSpot =>
+      _transport.isPlaying ? song?.spotAt(_transport.positionInBeats) : null;
+
+  /// Gives up waiting for a section: back to playing the loops, or idle
+  /// when there are none.
+  void _cancelSectionWait(LooperSession s) {
+    s.passBlock = null;
+    final hasContent =
+        s.tracks.any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
+    s.state = hasContent ? LooperState.playing : LooperState.idle;
+    if (!hasContent) _silenceAllTracks(s);
+    _updateTicker();
+    notifyListeners();
+  }
+
+  /// The block the section pass waits for has started: record it.
+  void _activateSectionPass(LooperSession s) {
+    s.passBuffers.clear();
+    s.passQuantize = s.quantize;
+    s.state = LooperState.recordingSection;
+    notifyListeners();
+  }
+
+  /// Ends a section pass — at the end of its block, or early on a press —
+  /// and keeps one loop per instrument heard, as long as the block. The new
+  /// loops play from the next block of that section.
+  void _finishSectionPass(LooperSession s) {
+    final block = s.passBlock;
+    s.passBlock = null;
+    if (block != null) _commitSectionPass(s, block);
+    s.passBuffers.clear();
+    final hasContent =
+        s.tracks.any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
+    s.state = hasContent ? LooperState.playing : LooperState.idle;
+    _updateTicker();
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Turns the buffers of a section pass over [block] into section loops.
+  void _commitSectionPass(LooperSession s, SongSpot block) {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    var index = 0;
+    for (final entry in s.passBuffers.entries) {
+      if (entry.value.isEmpty) continue;
+      final track = LoopTrack(
+        id: 'track_${stamp}_${index++}',
+        sourceSlotId: entry.key,
+        section: block.kind,
+        lengthInBeats: block.lengthBeats,
+        events: List.of(entry.value),
+        quantize: s.passQuantize,
+      );
+      _sortTrackEvents(track);
+      if (track.quantize != LoopQuantize.off) _applyQuantization(track);
+      s.tracks.add(track);
+    }
+  }
+
+  /// Follows a section pass: starts recording when its block starts, ends
+  /// it when the block ends. Drops it if the song form was turned off.
+  void _followSectionPass(LooperSession s, double currentBeat) {
+    final block = s.passBlock;
+    if (block == null || !sectionsActive) {
+      s.passBuffers.clear();
+      _cancelSectionWait(s);
+      return;
+    }
+    if (s.state == LooperState.waitingForSection &&
+        currentBeat >= block.startBeat - _kBarBoundaryTolerance) {
+      _activateSectionPass(s);
+    } else if (s.state == LooperState.recordingSection &&
+        currentBeat >= block.endBeat) {
+      _finishSectionPass(s);
     }
   }
 
@@ -606,6 +866,8 @@ class LooperEngine extends ChangeNotifier {
     final s = _requireSession(slotId);
     if (s.state == LooperState.idle) return;
     s.state = LooperState.idle;
+    s.passBlock = null;
+    s.passBuffers.clear();
     _silenceAllTracks(s);
     _updateTicker();
     notifyListeners();
@@ -637,6 +899,8 @@ class LooperEngine extends ChangeNotifier {
     _silenceAllTracks(s);
     s.tracks.clear();
     s.state = LooperState.idle;
+    s.passBlock = null;
+    s.passBuffers.clear();
     _updateTicker();
     notifyListeners();
     onDataChanged?.call();
@@ -705,13 +969,24 @@ class LooperEngine extends ChangeNotifier {
       if (pos < s.pendingRecordDownbeat - _kBarBoundaryTolerance) return;
       _activateRecording(s, s.pendingRecordDownbeat);
     }
+    // Same for a section pass: a note right on (or just before) the
+    // block's downbeat starts it.
+    if (s.state == LooperState.waitingForSection ||
+        s.state == LooperState.recordingSection) {
+      _followSectionPass(s, _transport.positionInBeats);
+    }
 
     if (!s.isRecordingActive) return;
 
-    // Clamp to 0 so that notes arriving in the pre-downbeat tolerance window
-    // are placed at the very start of the loop, not at a negative offset.
+    // A section pass counts from the start of its block, a free one from
+    // the start of the loop. Clamp to 0 so that notes arriving in the
+    // pre-downbeat tolerance window are placed at the very start of the
+    // loop, not at a negative offset.
+    final passStart = s.state == LooperState.recordingSection
+        ? s.passBlock!.startBeat
+        : s.recordingStartBeat;
     final beatOffset =
-        (_transport.positionInBeats - s.recordingStartBeat).clamp(0.0, double.infinity);
+        (_transport.positionInBeats - passStart).clamp(0.0, double.infinity);
     s.passBuffers.putIfAbsent(sourceSlotId, () => []).add(TimestampedMidiEvent(
           beatOffset: beatOffset,
           status: status,
@@ -848,12 +1123,27 @@ class LooperEngine extends ChangeNotifier {
     // Effective length in transport-clock beats.
     final effectiveLen = loopLen / mul;
 
+    // A section loop runs from the start of its block, and only in it.
+    final anchor = _loopAnchor(s, track, _transport.positionInBeats);
+    if (anchor == null) return null;
+
     // Current phase within the loop in loop-beat space (0 → loopLen).
     final rawPhase =
-        (_transport.positionInBeats - s.recordingStartBeat) % effectiveLen;
+        (_transport.positionInBeats - anchor) % effectiveLen;
     final loopPhase = rawPhase * mul;
 
     return (loopPhase / _transport.timeSigNumerator).floor();
+  }
+
+  /// The beat [track]'s loop counts from at [beat]: the start of the loop
+  /// for a free loop, the start of the current block for a section loop —
+  /// or null when that section is not playing.
+  double? _loopAnchor(LooperSession s, LoopTrack track, double beat) {
+    final section = track.section;
+    if (section == null) return s.recordingStartBeat;
+    final spot = song?.spotAt(beat);
+    if (spot == null || spot.kind != section) return null;
+    return spot.startBeat;
   }
 
   // ── JSON persistence ───────────────────────────────────────────────────
@@ -1080,6 +1370,8 @@ class LooperEngine extends ChangeNotifier {
           s.state == LooperState.waitingToRecord) {
         // isPlayingActive already covers waitingForOverdub.
         s.state = LooperState.idle;
+        s.passBlock = null;
+        s.passBuffers.clear();
         _silenceAllTracks(s);
         changed = true;
       }
@@ -1105,14 +1397,26 @@ class LooperEngine extends ChangeNotifier {
       return;
     }
 
+    // Start or end a section pass on its block's boundaries.
+    if (session.state == LooperState.waitingForSection ||
+        session.state == LooperState.recordingSection) {
+      _followSectionPass(session, currentBeat);
+    }
+
     // Detect bar-boundary crossings to update the bar-strip highlight.
     _detectBeatCrossings(session, currentBeat);
 
     if (session.isPlayingActive) {
       final slotId = _slotIdFor(session);
+      // Where the song is, once per tick, for the section loops.
+      final spot = song?.spotAt(currentBeat);
       for (final track in session.tracks) {
         if (track.muted || track.lengthInBeats == null) continue;
-        _tickTrack(session, track, currentBeat);
+        if (track.section == null) {
+          _tickTrack(session, track, currentBeat);
+        } else {
+          _tickSectionTrack(session, track, spot, currentBeat);
+        }
       }
 
       // Check for loop-boundary transitions.  Must run AFTER _tickTrack so
@@ -1138,13 +1442,8 @@ class LooperEngine extends ChangeNotifier {
   /// The same wrap-detection logic as [_tickTrack]: prevPhase > currentPhase
   /// means the phase counter rolled over from near [loopLen] back to 0.
   bool _loopJustWrapped(LooperSession session, double currentBeat) {
-    LoopTrack? ref;
-    for (final t in session.tracks) {
-      if (t.lengthInBeats != null) {
-        ref = t;
-        break;
-      }
-    }
+    // Overdubs follow the free loops; section loops have their own blocks.
+    final ref = session.freeTracks.firstOrNull;
     if (ref == null) return false;
 
     final effectiveLen = ref.lengthInBeats! / speedMultiplier(ref.speed);
@@ -1302,6 +1601,39 @@ class LooperEngine extends ChangeNotifier {
     _fireEventsBetween(track, prevLoopPhase, loopPhase, loopLen);
   }
 
+  /// Advances a section loop: it plays only during the blocks of its
+  /// section ([spot] is where the song is now), from the start of each.
+  ///
+  /// A loop shorter than its block repeats within it; a longer one is cut
+  /// when the block ends. Leaving the block silences its held notes.
+  void _tickSectionTrack(
+    LooperSession session,
+    LoopTrack track,
+    SongSpot? spot,
+    double currentBeat,
+  ) {
+    if (spot == null || spot.kind != track.section) {
+      if (track.activePlaybackNotes.isNotEmpty) _silenceTrack(track);
+      return;
+    }
+    final loopLen = track.lengthInBeats!;
+    final mul = speedMultiplier(track.speed);
+    final effectiveLen = loopLen / mul;
+    final loopPhase = ((currentBeat - spot.startBeat) % effectiveLen) * mul;
+    final sinceStart = session.prevPlaybackBeat - spot.startBeat;
+
+    if (sinceStart < 0) {
+      // The block has just started: play from its very first beat. The
+      // window starts just below 0 so events right on the downbeat fire.
+      _silenceTrack(track);
+      _fireEventsInRange(track, -1e-9, loopPhase);
+      return;
+    }
+    final prevLoopPhase = (sinceStart % effectiveLen) * mul;
+    if (prevLoopPhase > loopPhase) _silenceTrack(track);
+    _fireEventsBetween(track, prevLoopPhase, loopPhase, loopLen);
+  }
+
   /// Emits all events whose beat offset falls within (prevPhase, currentPhase].
   ///
   /// Handles the wrap-around case: if [prevPhase] > [currentPhase] the loop
@@ -1397,6 +1729,7 @@ class LooperEngine extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    song?.removeListener(notifyListeners);
     inputActivity.dispose();
     super.dispose();
   }

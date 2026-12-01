@@ -16,6 +16,8 @@ import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/plugin_instance.dart';
 import '../models/vst3_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
+import '../models/drum_song_form.dart';
+import '../services/song_structure.dart';
 import '../services/audio_engine.dart';
 import '../services/audio_graph.dart';
 import '../services/audio_looper_engine.dart';
@@ -1145,6 +1147,9 @@ class _RackScreenState extends State<RackScreen> {
           drumEngine.removeSession(p.id);
         }
       }
+
+      // A new project has no song form.
+      context.read<SongStructure>().setForm(const DrumSongForm());
 
       // Reset rack plugins to defaults.
       _rackState.initDefaults();

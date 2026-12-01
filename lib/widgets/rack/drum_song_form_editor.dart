@@ -76,12 +76,14 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
   /// Index of the block whose settings are open, or -1.
   int _selected = -1;
 
-  DrumSongForm get _form => widget.plugin.songForm;
+  /// The project's song form: shared by every drum generator and the
+  /// looper, so editing it here changes it for all of them.
+  DrumSongForm get _form => context.read<DrumGeneratorEngine>().song.form;
 
   /// Stores [form] through the engine, which reschedules the coming bars
   /// and saves the project.
   void _apply(DrumSongForm form, {int? select}) {
-    context.read<DrumGeneratorEngine>().setSongForm(widget.plugin.id, form);
+    context.read<DrumGeneratorEngine>().setSongForm(form);
     setState(() {
       _selected = select ?? _selected;
       if (_selected >= form.blocks.length) _selected = -1;
@@ -100,7 +102,8 @@ class _DrumSongFormEditorState extends State<DrumSongFormEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final engine = context.read<DrumGeneratorEngine>();
+    // Watched: the form is shared, and opening a project replaces it.
+    final engine = context.watch<DrumGeneratorEngine>();
     final pattern = engine.patternFor(widget.plugin.id);
     return Container(
       padding: const EdgeInsets.all(10),

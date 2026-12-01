@@ -61,9 +61,9 @@ Future<void> withEditor(
   final plugin = DrumGeneratorPluginInstance(
     id: 'drums',
     builtinPatternId: 'editor_test',
-    songForm: form,
   );
   engine.ensureSession('drums', plugin);
+  engine.setSongForm(form);
 
   tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1.0;
@@ -108,8 +108,8 @@ void main() {
       expect(find.text('Song form'), findsOneWidget);
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
-      expect(plugin.songForm.isActive, isTrue);
-      expect(plugin.songForm.blocks.last.kind, DrumBlockKind.ending);
+      expect(engine.song.form.isActive, isTrue);
+      expect(engine.song.form.blocks.last.kind, DrumBlockKind.ending);
       expect(find.text('Chorus'), findsWidgets);
     });
   });
@@ -123,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bridge').last);
       await tester.pumpAndSettle();
-      final kinds = plugin.songForm.blocks.map((b) => b.kind).toList();
+      final kinds = engine.song.form.blocks.map((b) => b.kind).toList();
       expect(kinds.last, DrumBlockKind.ending);
       expect(kinds[kinds.length - 2], DrumBlockKind.bridge);
     });
@@ -139,9 +139,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Blues'));
       await tester.pumpAndSettle();
-      expect([for (final b in plugin.songForm.blocks) (b.kind, b.bars)].take(3),
+      expect([for (final b in engine.song.form.blocks) (b.kind, b.bars)].take(3),
           List.filled(3, (DrumBlockKind.verse, 12)));
-      expect(plugin.songForm.blocks.last.kind, DrumBlockKind.ending);
+      expect(engine.song.form.blocks.last.kind, DrumBlockKind.ending);
 
       // Open the first block and shorten it by one bar.
       await tester.tap(find.text('Verse').first);
@@ -149,7 +149,7 @@ void main() {
       expect(find.text('Block 1: Verse'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.remove));
       await tester.pumpAndSettle();
-      expect(plugin.songForm.blocks.first.bars, 11);
+      expect(engine.song.form.blocks.first.bars, 11);
     });
   });
 
@@ -166,7 +166,7 @@ void main() {
         // bar; step it through every bar of the song.
         final position =
             engine.formPositionFor('drums')! as ValueNotifier<DrumFormPosition?>;
-        final blocks = plugin.songForm.blocks;
+        final blocks = engine.song.form.blocks;
         for (var b = 0; b < blocks.length; b++) {
           for (var bar = 0; bar < blocks[b].bars; bar++) {
             position.value = DrumFormPosition(b, bar);

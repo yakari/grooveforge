@@ -1049,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideLoopersBody.
   ///
   /// In en, this message translates to:
-  /// **'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
+  /// **'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form on the drum generator, pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
   String get guideLoopersBody;
 
   /// No description provided for @guideMidiFxTitle.
@@ -9481,6 +9481,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing heard yet: play an instrument to record it.'**
   String get looperWarnNothingHeard;
+
+  /// No description provided for @looperSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get looperSectionLabel;
+
+  /// No description provided for @looperSectionFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free loop'**
+  String get looperSectionFree;
+
+  /// No description provided for @looperSectionNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next block'**
+  String get looperSectionNext;
+
+  /// No description provided for @looperSectionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'What the next recording is: a free loop you start and stop yourself, or a section of the song form, recorded whole and played in every block of that section.'**
+  String get looperSectionTooltip;
+
+  /// No description provided for @looperLcdWaitSection.
+  ///
+  /// In en, this message translates to:
+  /// **'WAIT {section}'**
+  String looperLcdWaitSection(String section);
+
+  /// No description provided for @looperLcdRecSection.
+  ///
+  /// In en, this message translates to:
+  /// **'REC {section}'**
+  String looperLcdRecSection(String section);
+
+  /// No description provided for @looperTrackFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free loop: plays all along'**
+  String get looperTrackFree;
+
+  /// No description provided for @looperStateWaitingForSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Next {section} block in {bars, plural, =0{a moment} =1{1 bar} other{{bars} bars}}: it will be recorded whole.'**
+  String looperStateWaitingForSection(String section, int bars);
+
+  /// No description provided for @looperStateRecordingSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording {section}: bar {bar} of {bars}.'**
+  String looperStateRecordingSection(String section, int bar, int bars);
+
+  /// No description provided for @looperWarnNoBlockAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'No block of that section is left before the end of the song.'**
+  String get looperWarnNoBlockAhead;
+
+  /// No description provided for @looperBackSection.
+  ///
+  /// In en, this message translates to:
+  /// **'in {section}'**
+  String looperBackSection(String section);
 }
 
 class _AppLocalizationsDelegate

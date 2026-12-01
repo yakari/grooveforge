@@ -118,7 +118,12 @@ class _LooperBackPanelState extends State<LooperBackPanel> {
               tracks,
             ],
             const SizedBox(height: 12),
-            _StateAndWarnings(session: session, rack: rack, l10n: l10n),
+            _StateAndWarnings(
+              session: session,
+              rack: rack,
+              looper: looper,
+              l10n: l10n,
+            ),
           ],
         );
       },
@@ -206,8 +211,12 @@ class _TrackLines extends StatelessWidget {
     }
     final name = looperInstrumentLabel(l10n, slot);
     final muted = track.muted ? ' · ${l10n.looperBackMuted}' : '';
+    // A section loop says where it plays; a free loop plays all along.
+    final section = track.section == null
+        ? ''
+        : ' · ${l10n.looperBackSection(looperSectionName(l10n, track.section))}';
     return _InstrumentLine(
-      label: '${l10n.looperBackTrackLine(n, name)}$muted',
+      label: '${l10n.looperBackTrackLine(n, name)}$section$muted',
       fx: _fxNames(l10n, rack, slot),
       lit: null,
       dim: track.muted,
@@ -226,11 +235,13 @@ class _TrackLines extends StatelessWidget {
 class _StateAndWarnings extends StatelessWidget {
   final LooperSession session;
   final RackState rack;
+  final LooperEngine looper;
   final AppLocalizations l10n;
 
   const _StateAndWarnings({
     required this.session,
     required this.rack,
+    required this.looper,
     required this.l10n,
   });
 
@@ -249,12 +260,23 @@ class _StateAndWarnings extends StatelessWidget {
       children: [
         _SectionTitle(l10n.looperBackStateTitle),
         _Line(
-          text: looperStateSentence(l10n, session, filterName: filterName),
+          text: looperStateSentence(
+            l10n,
+            session,
+            filterName: filterName,
+            engine: looper,
+          ),
           color: _kText,
         ),
         if (nothingHeard)
           _Line(
             text: l10n.looperWarnNothingHeard,
+            color: _kWarn,
+            icon: Icons.warning_amber_rounded,
+          ),
+        if (session.noBlockAhead)
+          _Line(
+            text: l10n.looperWarnNoBlockAhead,
             color: _kWarn,
             icon: Icons.warning_amber_rounded,
           ),

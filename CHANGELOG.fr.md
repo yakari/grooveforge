@@ -7,12 +7,16 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ## [X.x.x]
 
+### Ajouté
+- Looper MIDI : boucles par section du morceau. Choisissez une section à côté de Rec : le looper attend son prochain bloc, l'enregistre en entier et le rejoue dans chaque bloc de cette section. Les boucles libres sont toujours là.
+
 ### Modifié
 - Looper MIDI : plus de câbles. Il entend tous les instruments, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Un menu **Rec** n'enregistre qu'un seul instrument.
 - Looper MIDI : touchez le nom d'instrument d'une piste pour la rejouer sur un autre instrument.
 - Looper MIDI : il est toujours en haut du rack. Son panneau arrière montre ce qu'il écoute, l'instrument et les MIDI FX de chaque piste, et pourquoi rien ne s'enregistre.
 - Looper MIDI : ses commandes compactes apparaissent d'elles-mêmes sous le transport dès qu'on le dépasse en défilant ; l'option « Épingler sous le transport » disparaît.
 - Les anciens projets s'ouvrent avec leurs pistes de looper sur l'instrument qui les jouait, et sans les câbles du looper.
+- Structure du morceau : une seule par projet, partagée par tous les générateurs de batterie et le looper ; les anciens projets gardent celle de leur premier générateur de batterie.
 
 ### Corrigé
 - Looper MIDI : les boucles jouées à travers l'Harmoniseur ou l'Arpégiateur sont maintenant rejouées avec eux.

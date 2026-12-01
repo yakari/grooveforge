@@ -13,6 +13,7 @@ import '../plugins/gf_jam_mode_plugin.dart';
 import '../plugins/gf_stylophone_plugin.dart';
 import '../plugins/gf_theremin_plugin.dart';
 import '../plugins/gf_vocoder_plugin.dart';
+import '../services/song_structure.dart';
 import '../services/audio_engine.dart';
 import '../services/audio_graph.dart';
 import '../services/audio_looper_engine.dart';
@@ -78,6 +79,9 @@ class _SplashScreenState extends State<SplashScreen> {
     projectService.ccMappingService = context.read<CcMappingService>();
     final audioLooper = context.read<AudioLooperEngine>();
     projectService.audioLooperEngine = audioLooper;
+    // The song form is saved at the project level, shared by every module.
+    final song = context.read<SongStructure>();
+    projectService.songStructure = song;
     // Also give VstHostService a reference for syncAudioRouting.
     VstHostService.instance.audioLooperEngine = audioLooper;
     // Set the WAV importer + exporter for native platforms.
@@ -165,6 +169,9 @@ class _SplashScreenState extends State<SplashScreen> {
     // fires on every bar-boundary tick during playback (every ~10 ms), which
     // would thrash the disk with unnecessary writes.
     looperEngine.onDataChanged = () =>
+        projectService.autosave(rack, engine, transport, audioGraph, looperEngine);
+    // Autosave when the song form is edited.
+    song.onDataChanged = () =>
         projectService.autosave(rack, engine, transport, audioGraph, looperEngine);
     // Autosave whenever CC mappings change (add/remove/swap rewrite).
     // Read from the Provider directly — engine.ccMappingService is null at

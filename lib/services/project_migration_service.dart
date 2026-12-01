@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.1.0';
+  static const String currentVersion = '2.2.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -19,6 +19,7 @@ class ProjectMigrationService {
 
     if (isOlderThan(version, '2.0.0')) _migrateFromV1ToV2(data);
     if (isOlderThan(version, '2.1.0')) _migrateLooperCables(data);
+    if (isOlderThan(version, '2.2.0')) _migrateSongForm(data);
 
     data['version'] = currentVersion;
     return true;
@@ -36,6 +37,32 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.1.0 → 2.2.0: the song form belongs to the project ──────────────────
+
+  /// Moves the song form out of the drum generators, to the project's
+  /// shared song (`data['song']`).
+  ///
+  /// Each drum generator used to have its own form. The project keeps the
+  /// one of the first drum generator whose form is on, or else of the first
+  /// that has one; the others are dropped, since every drum generator now
+  /// follows the shared form. Loops recorded so far stay free loops.
+  static void _migrateSongForm(Map<String, dynamic> data) {
+    final drums = (data['plugins'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .where((p) => p['type'] == 'drum_generator')
+        .toList();
+    final forms = [
+      for (final d in drums)
+        if (d.remove('songForm') case final Map<String, dynamic> form) form,
+    ];
+    if (forms.isEmpty || data.containsKey('song')) return;
+    final kept = forms.firstWhere(
+      (f) => f['enabled'] == true,
+      orElse: () => forms.first,
+    );
+    data['song'] = {'form': kept};
   }
 
   // ── 2.0.0 → 2.1.0: the MIDI Looper loses its cables ──────────────────────

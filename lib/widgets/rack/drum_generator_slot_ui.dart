@@ -783,7 +783,7 @@ class _BreakDropdown extends StatelessWidget {
           ],
           // With a song form the breaks are the form's own blocks, so the
           // random breaks are off and this setting is greyed out.
-          onChanged: plugin.songForm.isActive
+          onChanged: context.watch<DrumGeneratorEngine>().song.isActive
               ? null
               : (val) => _onChanged(context, val),
         ),

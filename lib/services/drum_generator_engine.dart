@@ -11,6 +11,7 @@ import 'drum_arranger.dart';
 import 'drum_form_arranger.dart';
 import 'drum_pattern_parser.dart';
 import 'drum_pattern_registry.dart';
+import 'song_structure.dart';
 import 'transport_engine.dart';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -207,9 +208,43 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// stays in sync without requiring the user to manually save.
   VoidCallback? onChanged;
 
+  /// The project's song form, shared with the other modules. Every drum
+  /// generator plays along it.
+  final SongStructure song;
+
   /// Constructs a [DrumGeneratorEngine] and subscribes to the transport.
-  DrumGeneratorEngine(this._transport, this._engine) {
+  ///
+  /// [song] is the project's shared song structure; without one (tests), the
+  /// engine makes its own.
+  DrumGeneratorEngine(this._transport, this._engine, [SongStructure? song])
+      : song = song ?? SongStructure(_transport) {
     _transport.addListener(_onTransportChanged);
+    // The drum style decides how long the count-in and the ending last.
+    this.song.timing = _songTiming;
+    this.song.addListener(_onSongChanged);
+  }
+
+  /// Count-in and ending lengths of the first active drum generator with a
+  /// style loaded, for [SongStructure.timing]; null without one.
+  ({int countInBars, int endingBars}) _songTiming() {
+    for (final session in _sessions.values) {
+      final pattern = session.patternData;
+      if (!session.instance.isActive || pattern == null) continue;
+      return (
+        countInBars:
+            DrumArranger.introBarCount(session.instance.structureConfig, pattern),
+        endingBars: DrumFormArranger.endingBars(pattern),
+      );
+    }
+    return (countInBars: 0, endingBars: SongStructure.fallbackEndingBars);
+  }
+
+  /// The song form changed: replan the coming bars, heard from the next one.
+  void _onSongChanged() {
+    for (final session in _sessions.values) {
+      session._positionBar = -1; // the same bar may now be another block
+    }
+    markDirty();
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -274,15 +309,10 @@ class DrumGeneratorEngine extends ChangeNotifier {
   ValueListenable<DrumFormPosition?>? formPositionFor(String slotId) =>
       _sessions[slotId]?.formPosition;
 
-  /// Replaces the song form of slot [slotId]. Heard from the next bar when
-  /// playing, like any other setting.
-  void setSongForm(String slotId, DrumSongForm form) {
-    final session = _sessions[slotId];
-    if (session == null) return;
-    session.instance.songForm = form;
-    session._positionBar = -1; // the same bar may now be another block
-    markDirty();
-  }
+  /// Replaces the project's song form (shared by every drum generator and
+  /// the looper). Heard from the next bar when playing, like any other
+  /// setting.
+  void setSongForm(DrumSongForm form) => song.setForm(form);
 
   /// Removes the session for [slotId].
   ///
@@ -481,7 +511,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
     if (bar == session._positionBar) return false;
     session._positionBar = bar;
 
-    final form = session.instance.songForm;
+    final form = song.form;
     if (!form.isActive) {
       session.formPosition.value = null;
       return false;
@@ -566,7 +596,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
       config: session.instance.structureConfig,
       pattern: pattern,
       seed: session.seed,
-      form: session.instance.songForm,
+      form: song.form,
     );
     if (plan.section == DrumBarPlan.silence) return;
     // A "drop" bar plays the first step of the crash section: the single
@@ -1141,6 +1171,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
   @override
   void dispose() {
     _transport.removeListener(_onTransportChanged);
+    song.removeListener(_onSongChanged);
     _stopTicker();
     super.dispose();
   }

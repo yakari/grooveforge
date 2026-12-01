@@ -155,4 +155,31 @@ void main() {
     expect(ProjectMigrationService.isOlderThan('2.10.0', '2.9.0'), isFalse);
     expect(ProjectMigrationService.isOlderThan('2.1.0', '2.1.0'), isFalse);
   });
+
+  test('the song form moves from the drum generators to the project', () {
+    Map<String, dynamic> drums(String id, {required bool enabled}) => {
+          'type': 'drum_generator',
+          'id': id,
+          'midiChannel': 10,
+          'songForm': {
+            'enabled': enabled,
+            'blocks': [
+              {'kind': enabled ? 'chorus' : 'verse', 'bars': 4},
+            ],
+          },
+        };
+    final data = _project(
+      [drums('d1', enabled: false), drums('d2', enabled: true)],
+      [],
+      {},
+    )..['version'] = '2.1.0';
+    ProjectMigrationService.migrate(data);
+
+    final form = data['song']['form'] as Map<String, dynamic>;
+    expect(form['enabled'], isTrue, reason: 'the form that was on wins');
+    expect((form['blocks'] as List).single['kind'], 'chorus');
+    for (final p in data['plugins'] as List) {
+      expect((p as Map).containsKey('songForm'), isFalse);
+    }
+  });
 }

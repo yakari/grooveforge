@@ -540,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideLoopersBody =>
-      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
+      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form on the drum generator, pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -5275,4 +5275,56 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get looperWarnNothingHeard =>
       'Nothing heard yet: play an instrument to record it.';
+
+  @override
+  String get looperSectionLabel => 'Section';
+
+  @override
+  String get looperSectionFree => 'Free loop';
+
+  @override
+  String get looperSectionNext => 'Next block';
+
+  @override
+  String get looperSectionTooltip =>
+      'What the next recording is: a free loop you start and stop yourself, or a section of the song form, recorded whole and played in every block of that section.';
+
+  @override
+  String looperLcdWaitSection(String section) {
+    return 'WAIT $section';
+  }
+
+  @override
+  String looperLcdRecSection(String section) {
+    return 'REC $section';
+  }
+
+  @override
+  String get looperTrackFree => 'Free loop: plays all along';
+
+  @override
+  String looperStateWaitingForSection(String section, int bars) {
+    String _temp0 = intl.Intl.pluralLogic(
+      bars,
+      locale: localeName,
+      other: '$bars bars',
+      one: '1 bar',
+      zero: 'a moment',
+    );
+    return 'Next $section block in $_temp0: it will be recorded whole.';
+  }
+
+  @override
+  String looperStateRecordingSection(String section, int bar, int bars) {
+    return 'Recording $section: bar $bar of $bars.';
+  }
+
+  @override
+  String get looperWarnNoBlockAhead =>
+      'No block of that section is left before the end of the song.';
+
+  @override
+  String looperBackSection(String section) {
+    return 'in $section';
+  }
 }
