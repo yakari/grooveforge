@@ -56,15 +56,17 @@ class _TransportBarState extends State<TransportBar>
     super.dispose();
   }
 
+  /// Flashes the beat LED. Only the LED's [AnimatedBuilder] redraws: a
+  /// `setState` here would rebuild the whole bar on every beat, on the
+  /// thread that also sends the drum and bass notes.
   void _onBeat() {
     final transport = _transport;
     if (transport == null) return;
     final beat = transport.beatCount.value;
-    setState(() {
-      // beat 1 is the immediate downbeat fired at play-start; subsequent
-      // downbeats land at 1 + k*timeSigNumerator, so the check is (beat-1)%n==0.
-      _isDownbeat = (beat - 1) % transport.timeSigNumerator == 0;
-    });
+    // beat 1 is the immediate downbeat fired at play-start; subsequent
+    // downbeats land at 1 + k*timeSigNumerator, so the check is (beat-1)%n==0.
+    // Read by the LED's builder, which the animation below redraws.
+    _isDownbeat = (beat - 1) % transport.timeSigNumerator == 0;
     _beatAnim.forward(from: 0.0);
   }
 

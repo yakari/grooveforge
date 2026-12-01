@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -10,13 +9,12 @@ import 'drum_generator_engine.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
 
-/// Scheduling tick, in milliseconds (as the drum generator's).
-const int _kTickMs = 10;
-
 /// How far ahead of a bar its notes are planned, in beats. Short, so an
 /// edit to the chords or the style is heard from the next bar; long enough
-/// for the drums to have planned their kicks (they plan bars ahead).
-const double _kPlanAheadBeats = 1.0;
+/// for the drums to have planned their kicks (they plan bars ahead). Off
+/// the beat (a quarter past it), so the planning never lands on the tick
+/// that starts a beat's notes.
+const double _kPlanAheadBeats = 1.75;
 
 /// A planned bass note, in transport beats.
 class _Scheduled {
@@ -94,7 +92,6 @@ class BassGeneratorEngine extends ChangeNotifier {
   VoidCallback? onChanged;
 
   final Map<String, BassGeneratorSession> _sessions = {};
-  Timer? _ticker;
   bool _wasPlaying = false;
 
   /// Creates the engine, following [_transport] and [song].
@@ -207,30 +204,33 @@ class BassGeneratorEngine extends ChangeNotifier {
     }
   }
 
-  void _startTicker() {
-    _ticker?.cancel();
-    _ticker = Timer.periodic(
-      const Duration(milliseconds: _kTickMs),
-      (_) => tick(),
-    );
-  }
+  /// Plays on the transport's shared tick (see
+  /// [TransportEngine.addTickListener]), in the same pass as the drums, so
+  /// a bass note and the kick it lands with leave together.
+  void _startTicker() => _transport.addTickListener(tick);
 
-  void _stopTicker() {
-    _ticker?.cancel();
-    _ticker = null;
-  }
+  /// Leaves the transport's tick.
+  void _stopTicker() => _transport.removeTickListener(tick);
 
   // ── Playing ─────────────────────────────────────────────────────────────
 
-  /// Plans what is due and plays the notes whose time has come. Runs on a
-  /// timer while the transport plays; public so tests drive it beat by beat.
+  /// Plays the notes whose time has come, then plans what is near. Runs on
+  /// the transport's tick while it plays; public so tests drive it beat by
+  /// beat.
+  ///
+  /// The notes go first: planning a bar takes a moment, which would hold
+  /// back the notes due in this very tick. Notes the planning puts in the
+  /// past (the first bar, right after Play) start in the second pass.
   @visibleForTesting
   void tick() {
     if (!_transport.isPlaying) return;
     final now = _transport.positionInBeats;
     for (final session in _sessions.values) {
-      _planAhead(session, now);
       _release(session, now);
+      _start(session, now);
+    }
+    for (final session in _sessions.values) {
+      _planAhead(session, now);
       _start(session, now);
     }
   }

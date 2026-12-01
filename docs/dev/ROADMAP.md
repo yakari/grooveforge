@@ -3,7 +3,7 @@
 > **Current released version:** 2.12.7
 > **Next milestone:** 🔜 v2.13.0 — Live Audio Input Source
 > **Previous:** ✅ Phase Vocoder + Audio Harmonizer (2.12.7)
-> **Last updated:** 2026-04-13
+> **Last updated:** 2026-12-01
 >
 > Historical design notes and shipped-milestone details have been moved to [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md) to keep this document focused on pending work.
 
@@ -25,6 +25,7 @@
 | TBD | Phase 8b | ⏸ TBD | AudioUnit v3 bridge (macOS + iOS) |
 | TBD | Phase 8c | ⏸ TBD | AAP bridge (Android) — pending AAP v1.0 |
 | TBD | Chord Progression Module | ⏸ TBD | Bar-indexed chord grid synced with transport and Jam Mode |
+| TBD | Sample-Accurate Note Scheduling | 🔜 | Generators plan notes ~100 ms ahead with a frame stamp; the native callback plays them at the exact sample, immune to UI stalls |
 
 ---
 
@@ -198,8 +199,7 @@ The current SF2 stack (`flutter_midi_pro`) lacks SF3 support, web compatibility,
 - [ ] **Vocoder NATURAL mode — choppy audio**: the current PSOLA implementation in `audio_input.c` produces audible chopping artifacts on the Natural waveform. Migrate to the shared phase vocoder library (`gf_phase_vocoder`) once it is built — see the Phase Vocoder DSP Library milestone.
 - [x] **Android note-on latency**: fixed in v2.12.6. Dropped the two pre-emptive pitchBend / CC resets in `playNote` (Dart-side change — commented with a restore recipe) and rewired `playNote / stopNote / _sendControlChange / _sendPitchBend` to reach new `gf_native_*` FFI exports in `native-lib.cpp` instead of going through the `flutter_midi_pro` method-channel → Kotlin audioExecutor → JNI chain. Per-note latency dropped from ~9 ms to ~0.3 ms, matching the Linux/macOS direct-FFI path through `libaudio_input.so`.
 - [x] **Android chord stagger**: fixed by the same v2.12.6 change — every note now reaches `fluid_synth_noteon` synchronously inside the same Dart microtask, so a multi-note chord dispatched across a handful of microseconds of Dart execution is effectively simultaneous. No batching primitive was needed; removing the three-calls-per-note serialisation was enough.
-- [ ] **Native transport beat tracking**: the 10ms Dart timer causes up to 10ms jitter on beat detection. Move beat tracking into the native audio callback (JACK/Oboe/CoreAudio) where it's sample-accurate.
-- [ ] **Metronome note-off via `Future.delayed`**: inconsistent click length. Send note-off duration to native and count samples instead.
+- [ ] **Native transport beat tracking** and **metronome note-off via `Future.delayed`**: folded into [Sample-Accurate Note Scheduling](#️-tbd--sample-accurate-note-scheduling).
 - [ ] **`volatile` on ARM (Android)**: `g_pitchBendFactor`, `g_vocoderCaptureMode`, callback timestamps use `volatile` instead of C11 `_Atomic` — potential torn reads of 64-bit values on 32-bit ARM.
 - [ ] **Audio looper source array data race**: `renderSources[]` modified under mutex by Dart thread, read without mutex by JACK callback. Use atomic count or triple-buffer.
 - [ ] **Duplicated vocoder DSP**: `data_callback` and `_vocoder_render_block_impl` in `audio_input.c` share ~80 lines of identical code. Factor into a shared function.
@@ -611,6 +611,70 @@ sequenceDiagram
 - [ ] Verify Jam Mode scale updates on each chord change (e.g. C7 → C Mixolydian; F7 → F Mixolydian).
 - [ ] Verify keyboard notes snap to correct scale on each chord change.
 - [ ] Save/load project → grid restored exactly; no extra `ChordBeat` or missing bars.
+
+---
+
+## 🎛️ TBD — Sample-Accurate Note Scheduling
+
+Every generated note in GrooveForge leaves from Dart, at the moment it is due: the Drum Generator, the Bass Generator, the MIDI Looper and the metronome fire their notes from 10 ms `Timer.periodic` ticks (the transport's shared tick, `TransportEngine.addTickListener`, for the drums, the bass and the metronome; a timer of its own for the looper), on the same isolate that builds the UI. The native synth then plays each note at the start of the next audio block. Whenever the Dart thread is busy (a widget rebuild, the planning of the next bar, a garbage collection), every note due in the meantime leaves late, by as much as the stall lasts.
+
+Measured on 2026-12-01 (Linux, 120 BPM, drums + bass, `[TRANSPORT]` log with `maxTick`): the tick waited up to **100 ms** in debug, and **20–33 ms right after each downbeat** in profile (12–17 ms elsewhere). The beat itself stayed on time, but the off-beat hits just after it dragged, which sounds like a swing that is not in the pattern. The 2026-12-01 quick fix (one shared tick, notes before planning, planning at mid-bar, no full transport bar rebuild per beat) shrinks the stalls; it cannot remove them, since the timing still depends on the UI thread.
+
+The fix is the one every DAW and drum machine uses: **plan ahead, play at the sample**. Dart writes the notes of the coming ~100 ms into a lock-free queue, each stamped with the audio frame it must sound on; the audio callback splits its block at those frames and starts each note at its exact sample. A UI stall shorter than the lookahead then has no audible effect at all, in debug as in release.
+
+### Data flow
+
+```mermaid
+sequenceDiagram
+    participant UI as Dart UI isolate
+    participant GEN as Drum / Bass / Looper / Metronome
+    participant Q as Lock-free event queue (SPSC)
+    participant CB as Audio callback (native)
+    participant SY as Instrument (FluidSynth / GFPA / VST3)
+
+    UI->>GEN: transport tick (every 10 ms, may be late)
+    GEN->>GEN: notes due in [now, now + 100 ms]
+    GEN->>Q: push {frame, slot, status, key, velocity}
+    CB->>CB: block [F, F + 256)
+    CB->>Q: pop events with frame < F + 256
+    CB->>SY: render F → event frame, send event, render on
+    CB-->>UI: atomic frame counter (clock for the next plan)
+```
+
+### Platform support
+
+| Platform | Audio callback | Instruments to cover | Status |
+|---|---|---|---|
+| Linux / macOS / Windows (miniaudio) | `dart_vst_host_audio_desktop.cpp` | FluidSynth (`native_audio/keyboard_synth.c`), GFPA (`gfpa_riff.cpp`…), VST3 | 🔜 |
+| Linux (JACK) | `dart_vst_host_jack.cpp` | same as above | 🔜 |
+| Android (Oboe) | `oboe_stream_android.cpp` | FluidSynth via `native-lib.cpp` `gf_native_*`, GFPA (`gfpa_audio_android.cpp`) | 🔜 |
+| Web | — | — | ⏸ keeps the Dart tick |
+
+### Step 1 — Native clock and queue
+
+- [ ] Expose an atomic **frame counter** advanced by each audio callback (`dvh_audio_frame_position()` on desktop, `gf_native_frame_position()` on Android), plus the stream's sample rate and block size, so Dart can map transport beats to frames.
+- [ ] Add a pre-allocated SPSC ring of `{int64 frame, int32 slot, uint8 status, data1, data2}` events (Dart writes, the callback reads), with no allocation or lock on the callback side (Rule 2).
+- [ ] In each callback, pop the events due before the end of the block and **split the render** at each event's offset: `fluid_synth_write_float` in sub-blocks for FluidSynth slots; sample offset in the event list for VST3 `process()`; a per-block event list with offsets for GFPA instruments such as Riff.
+- [ ] Late events (frame already past) play at offset 0 and bump a `late events` counter for diagnostics.
+
+### Step 2 — Dart scheduling
+
+- [ ] `TransportEngine` anchors beat 1 to a frame at Play and converts beats ↔ frames (tempo changes re-anchor), replacing the stopwatch clock for scheduling.
+- [ ] `DrumGeneratorEngine`, `BassGeneratorEngine` and `LooperEngine` push the notes of the next ~100 ms (lookahead constant, tuned on Android) instead of firing what is due now; Stop and edits flush the queue for that slot and send note-offs at the current frame.
+- [ ] Metronome clicks scheduled the same way, with their note-off counted in samples (replaces the `Future.delayed` note-off in `AudioEngine.playMetronomeClick`).
+- [ ] Route through one entry point beside `RackState.replayLoopNote` (`scheduleNote(slotId, frame, …)`), so the MIDI Looper still records nothing it replays.
+
+### Step 3 — Testing
+
+- [ ] C unit test: events pushed at frames F+10, F+100 of one block start at exactly those samples in the rendered buffer.
+- [ ] Dart test: with a fake frame clock, a 50 ms stall of the tick still delivers every note with its original frame.
+
+### 🧪 Smoke test
+
+- [ ] Linux debug build, drums + bass at 120 BPM, song form panel open and scrolled during play: a recording of the output shows kick/bass onsets within ±1 ms of the grid (fold the onsets modulo one sixteenth, as in the take-alignment technique).
+- [ ] Same on the Fold 6 over USB audio.
+- [ ] Metronome clicks equally long, and on the grid, for 5 minutes.
+- [ ] `flutter analyze` → "No issues found" (Rule 6).
 
 ---
 

@@ -25,6 +25,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Looper MIDI : les boucles jouées à travers l'Harmoniseur ou l'Arpégiateur sont maintenant rejouées avec eux.
 - Looper MIDI : les notes des VST3, de Riff, du vocodeur, du stylophone, du thérémine et de l'arpégiateur sont maintenant enregistrées.
 - Looper MIDI : le bouton CC du looper pouvait agir sur un looper supprimé.
+- Générateur de batterie : les coups juste après chaque premier temps pouvaient traîner, ce qui rendait le groove irrégulier, presque swingué.
 - Linux : allumer ou brancher un clavier MIDI USB pendant que l'app tourne pouvait la figer, et un clavier éteint puis rallumé ne se reconnectait pas ; il se connecte maintenant tout seul dès qu'il est prêt.
 
 ## [3.9.1] - 2026-11-30

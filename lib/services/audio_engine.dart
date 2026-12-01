@@ -982,7 +982,7 @@ class AudioEngine extends ChangeNotifier {
     pianoKeysToShow.addListener(_saveState);
     pianoVelocity.addListener(_saveState);
     gfpaJamEntries.addListener(_propagateJamScaleUpdate);
-    songChord.addListener(_propagateJamScaleUpdate);
+    songChord.addListener(_onSongChordChanged);
     xenScaleLocks.addListener(_propagateXenScaleUpdate);
     showJamModeBorders.addListener(_saveState);
     highlightWrongNotes.addListener(_saveState);
@@ -2422,31 +2422,52 @@ class AudioEngine extends ChangeNotifier {
 
     // ── GFPA Jam: propagate scale to GFPA follower channels ──────────────
     for (final entry in gfpaJamEntries.value) {
-      final followerCh = entry.followerCh;
-      if (followerCh < 0 || followerCh >= 16) continue;
-      if (entry.bassNoteMode) {
-        final rootPc = _jamBassPc(entry);
-        if (rootPc != null) {
-          final intervals = _gfpaBassNoteIntervals(entry.scaleType);
-          final pcs = intervals.map((i) => (rootPc + i) % 12).toSet();
-          channels[followerCh].validPitchClasses.value = pcs;
-          _lastBassScalePcs[followerCh] = pcs;
-        } else {
-          channels[followerCh].validPitchClasses.value = null;
-        }
-      } else {
-        final masterChord = _jamChord(entry);
-        if (masterChord != null) {
-          final info = _getScaleInfo(masterChord, entry.scaleType);
-          channels[followerCh].validPitchClasses.value =
-              info.intervals.map((i) => (masterChord.rootPc + i) % 12).toSet();
-        } else {
-          channels[followerCh].validPitchClasses.value = null;
-        }
-      }
+      _applyJamEntry(entry);
     }
 
     stateNotifier.value++;
+  }
+
+  /// Sets the scale of [entry]'s follower channel from its master's chord
+  /// (or its bass note, in bass-note mode).
+  void _applyJamEntry(GFpaJamEntry entry) {
+    final followerCh = entry.followerCh;
+    if (followerCh < 0 || followerCh >= 16) return;
+    if (entry.bassNoteMode) {
+      final rootPc = _jamBassPc(entry);
+      if (rootPc != null) {
+        final intervals = _gfpaBassNoteIntervals(entry.scaleType);
+        final pcs = intervals.map((i) => (rootPc + i) % 12).toSet();
+        channels[followerCh].validPitchClasses.value = pcs;
+        _lastBassScalePcs[followerCh] = pcs;
+      } else {
+        channels[followerCh].validPitchClasses.value = null;
+      }
+    } else {
+      final masterChord = _jamChord(entry);
+      if (masterChord != null) {
+        final info = _getScaleInfo(masterChord, entry.scaleType);
+        channels[followerCh].validPitchClasses.value =
+            info.intervals.map((i) => (masterChord.rootPc + i) % 12).toSet();
+      } else {
+        channels[followerCh].validPitchClasses.value = null;
+      }
+    }
+  }
+
+  /// The song's chord changed (see [songChord]): only the followers of the
+  /// song grid change scale.
+  ///
+  /// Unlike [_propagateJamScaleUpdate], nothing else is touched and
+  /// [stateNotifier] is not bumped: the chord usually changes on a
+  /// downbeat, and a bump there rebuilt every keyboard of the rack at the
+  /// very moment the drum and bass notes of the downbeat had to leave,
+  /// delaying them. The follower keyboards redraw from their own
+  /// `validPitchClasses`.
+  void _onSongChordChanged() {
+    for (final entry in gfpaJamEntries.value) {
+      if (entry.fromSong) _applyJamEntry(entry);
+    }
   }
 
   /// Returns a descriptive name for the effective scale being used.

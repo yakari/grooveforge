@@ -11,6 +11,11 @@ import 'vst_host_service.dart';
 // Sample rate for positionInSamples advancement — must match the audio engine.
 const int _kSampleRate = 48000;
 
+/// Prints one `[TRANSPORT]` line per beat with its timing (see
+/// [TransportEngine._logBeat]). Off by default: turn it on to measure how
+/// late the clock ticks, e.g. when the rhythm sounds uneven.
+const bool kLogTransportTiming = false;
+
 class TransportEngine extends ChangeNotifier {
   double _bpm = 120.0;
   int _timeSigNumerator = 4;
@@ -31,13 +36,17 @@ class TransportEngine extends ChangeNotifier {
   final ValueNotifier<int> beatCount = ValueNotifier(0);
 
   Timer? _ticker;
-  DateTime? _lastTickTime;
 
-  /// Monotonic clock started on Play, used only by the beat log to show how
-  /// late each beat fires compared with where it should be.
-  final Stopwatch _beatClock = Stopwatch();
+  /// Callbacks run on every tick while playing, right after the position
+  /// moves (see [addTickListener]).
+  final List<VoidCallback> _tickListeners = [];
 
-  /// When the previous beat fired, in microseconds of [_beatClock].
+  /// Monotonic clock started on Play. The position advances by the time it
+  /// measures between ticks, so a change of the system clock (NTP, manual)
+  /// can never make the tempo jump, as it could with `DateTime.now()`.
+  final Stopwatch _clock = Stopwatch();
+
+  /// When the previous beat fired, in microseconds of [_clock].
   int _lastBeatMicros = 0;
 
   /// The longest wait between two ticks since the previous beat, in
@@ -46,8 +55,26 @@ class TransportEngine extends ChangeNotifier {
   /// the generators send.
   int _maxTickGapMicros = 0;
 
-  /// When the previous tick ran, in microseconds of [_beatClock].
+  /// When the previous tick ran, in microseconds of [_clock].
   int _lastTickMicros = 0;
+
+  /// Registers [listener] to run on every tick of the transport clock while
+  /// it plays (every 10 ms), after the position has moved and before the
+  /// beat callbacks.
+  ///
+  /// The drum and bass generators play their notes from here rather than
+  /// from timers of their own. With one timer each, a kick and the bass note
+  /// due with it could leave up to a tick apart, and each generator read a
+  /// position up to a tick old; on the shared tick both read the same,
+  /// fresh position and fire in the same pass. Listeners run in the order
+  /// they were added.
+  void addTickListener(VoidCallback listener) {
+    if (!_tickListeners.contains(listener)) _tickListeners.add(listener);
+  }
+
+  /// Removes a listener added with [addTickListener].
+  void removeTickListener(VoidCallback listener) =>
+      _tickListeners.remove(listener);
 
   void _syncToHost() {
     VstHostService.instance.setTransport(
@@ -69,8 +96,7 @@ class TransportEngine extends ChangeNotifier {
   void _startTicker() {
     _positionInBeats = 0.0;
     _positionInSamples = 0;
-    _lastTickTime = DateTime.now();
-    _beatClock
+    _clock
       ..reset()
       ..start();
     _lastBeatMicros = 0;
@@ -90,46 +116,50 @@ class TransportEngine extends ChangeNotifier {
   void _stopTicker() {
     _ticker?.cancel();
     _ticker = null;
-    _lastTickTime = null;
-    _beatClock.stop();
+    _clock.stop();
   }
 
+  /// One step of the clock: moves the position by the time elapsed since
+  /// the previous tick, lets the generators play what is due, then fires
+  /// the callbacks of every beat crossed.
   void _tick(Timer _) {
     if (!_isPlaying) return;
-    final nowMicros = _beatClock.elapsedMicroseconds;
-    _maxTickGapMicros = max(_maxTickGapMicros, nowMicros - _lastTickMicros);
+    final nowMicros = _clock.elapsedMicroseconds;
+    final elapsedMicros = nowMicros - _lastTickMicros;
+    _maxTickGapMicros = max(_maxTickGapMicros, elapsedMicros);
     _lastTickMicros = nowMicros;
-    final now = DateTime.now();
-    if (_lastTickTime == null) {
-      _lastTickTime = now;
-      return;
-    }
-    final elapsedSeconds = now.difference(_lastTickTime!).inMicroseconds / 1e6;
-    _lastTickTime = now;
-    if (elapsedSeconds <= 0) return;
+    if (elapsedMicros <= 0) return;
 
+    final elapsedSeconds = elapsedMicros / 1e6;
     final prevBeat = _positionInBeats;
     _positionInBeats += elapsedSeconds * _bpm / 60.0;
     _positionInSamples += (elapsedSeconds * _kSampleRate).round();
 
+    // The generators first: a listener may stop the transport (the drum
+    // generator does at the end of the song), and then no beat follows.
+    for (final listener in List.of(_tickListeners)) {
+      listener();
+      if (!_isPlaying) return;
+    }
+
     final prevFloor = prevBeat.floor();
     final currFloor = _positionInBeats.floor();
-    if (currFloor > prevFloor) {
-      for (int b = prevFloor + 1; b <= currFloor; b++) {
-        // b=1 corresponds to beat 2 (beat 1 was fired immediately at start),
-        // so downbeat formula is (b-1) % numerator == 0.
-        final isDownbeat = (b - 1) % _timeSigNumerator == 0;
-        beatCount.value++;
-        _logBeat(b, isDownbeat, nowMicros);
-        onBeat?.call(isDownbeat);
-        onBeatAudioLooper?.call(isDownbeat);
-      }
+    for (int b = prevFloor + 1; b <= currFloor; b++) {
+      // Beat 1 fired at Play and the position then starts at 1.0, so the
+      // first beat crossed here is b = 2; a bar starts when (b-1) is a
+      // multiple of the numerator.
+      final isDownbeat = (b - 1) % _timeSigNumerator == 0;
+      beatCount.value++;
+      _logBeat(b, isDownbeat, nowMicros);
+      onBeat?.call(isDownbeat);
+      onBeatAudioLooper?.call(isDownbeat);
     }
 
     _syncToHost();
   }
 
-  /// Prints one line per beat with its timing, to tell a steady clock
+  /// When [kLogTransportTiming] is on, prints one line per beat with its
+  /// timing, to tell a steady clock
   /// from a busy Dart thread:
   /// - `t`: milliseconds since Play;
   /// - `late`: how far behind its ideal time the beat fired (beat 1 fires
@@ -137,6 +167,10 @@ class TransportEngine extends ChangeNotifier {
   /// - `gap`: milliseconds since the previous beat (one beat = 60000 / BPM);
   /// - `maxTick`: the longest wait between two 10 ms ticks since then.
   void _logBeat(int b, bool isDownbeat, int nowMicros) {
+    if (!kLogTransportTiming) {
+      _maxTickGapMicros = 0;
+      return;
+    }
     final idealMicros = ((b - 1) * 60e6 / _bpm).round();
     String ms(int micros) => (micros / 1000).toStringAsFixed(1);
     debugPrint('[TRANSPORT] beat $b (pos=${_positionInBeats.toStringAsFixed(2)}) '

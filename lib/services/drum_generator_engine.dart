@@ -16,11 +16,6 @@ import 'transport_engine.dart';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-/// How often the scheduling tick runs in milliseconds.
-///
-/// 10 ms gives ~0.05 beats of jitter at 300 BPM, well below perceptible latency.
-const _kTickMs = 10;
-
 /// How many bars ahead of the current position to pre-schedule hits.
 ///
 /// 3 bars gives a generous buffer even at very slow BPM values.
@@ -184,7 +179,8 @@ class DrumGeneratorSession {
 ///
 /// The engine maintains one [DrumGeneratorSession] per active slot and
 /// pre-computes MIDI hits up to [_kLookaheadBars] bars ahead of the current
-/// transport position.  A 10 ms `Timer.periodic` drains the hit queues and
+/// transport position.  The transport's shared 10 ms tick
+/// ([TransportEngine.addTickListener]) drains the hit queues and
 /// dispatches note-on / note-off events to [AudioEngine].
 ///
 /// All hit scheduling happens on the Dart event loop (single-threaded), so
@@ -199,9 +195,6 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   /// Active sessions, keyed by slot ID.
   final Map<String, DrumGeneratorSession> _sessions = {};
-
-  /// The 10 ms scheduling tick timer.  Running only while transport is playing.
-  Timer? _ticker;
 
   /// Whether the transport was playing on the last [_onTransportChanged] call.
   /// Used to detect play→stop and stop→play transitions.
@@ -510,41 +503,36 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   // ── Ticker management ─────────────────────────────────────────────────────
 
-  /// Starts the 10 ms scheduling tick timer.
-  void _startTicker() {
-    _ticker?.cancel();
-    _ticker = Timer.periodic(
-      const Duration(milliseconds: _kTickMs),
-      (_) => _tick(),
-    );
-  }
+  /// Plays on the transport's shared tick (see
+  /// [TransportEngine.addTickListener]), in step with the bass generator.
+  void _startTicker() => _transport.addTickListener(_tick);
 
-  /// Cancels the tick timer.
-  void _stopTicker() {
-    _ticker?.cancel();
-    _ticker = null;
-  }
+  /// Leaves the transport's tick.
+  void _stopTicker() => _transport.removeTickListener(_tick);
 
   // ── Main tick ─────────────────────────────────────────────────────────────
 
-  /// Runs every 10 ms while the transport is playing.
+  /// Runs on every transport tick (10 ms) while the transport is playing.
   ///
-  /// For each active session:
-  /// 1. Pre-schedules hits up to [_kLookaheadBars] bars ahead.
-  /// 2. Drains note-offs whose [ScheduledHit.noteOffBeat] has passed.
-  /// 3. Fires note-ons whose [ScheduledHit.beatTimestamp] has passed.
-  ///
-  /// No new objects are allocated here — only list reads and engine calls.
+  /// First, for every active session, the hits that are due are played:
+  /// note-offs whose [ScheduledHit.noteOffBeat] has passed, then note-ons
+  /// whose [ScheduledHit.beatTimestamp] has passed. Only then comes the
+  /// slower work, planning the coming bars ([_kLookaheadBars] ahead) and
+  /// following the song form: done first, it would hold back the very
+  /// notes due in this tick. A second drain plays hits the planning just
+  /// put in the past (the first bar, on the first tick after Play).
   void _tick() {
     if (!_transport.isPlaying) return;
     final currentBeat = _transport.positionInBeats;
 
     for (final session in _sessions.values) {
-      if (!session.instance.isActive) continue;
-      if (session.patternData == null) continue;
-
-      _scheduleLookahead(session, currentBeat);
+      if (!_plays(session)) continue;
       _drainNoteOffs(session, currentBeat);
+      _drainNoteOns(session, currentBeat);
+    }
+    for (final session in _sessions.values) {
+      if (!_plays(session)) continue;
+      _scheduleLookahead(session, currentBeat);
       _drainNoteOns(session, currentBeat);
       if (_followForm(session, currentBeat)) {
         // The song is over and its ending stops the transport. Stopping
@@ -554,6 +542,10 @@ class DrumGeneratorEngine extends ChangeNotifier {
       }
     }
   }
+
+  /// Whether [session] plays: switched on and with a style loaded.
+  static bool _plays(DrumGeneratorSession session) =>
+      session.instance.isActive && session.patternData != null;
 
   /// Updates [DrumGeneratorSession.formPosition] when a new bar starts, and
   /// returns true once the song form's ending is over and asks for the
@@ -585,6 +577,11 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   /// Ensures bars up to [_kLookaheadBars] ahead of [currentBeat] are scheduled.
   ///
+  /// The horizon moves on at the middle of each bar, not on its first beat:
+  /// planning a bar takes a moment, and on the downbeat it would add to the
+  /// work already done there (the song form moves on, the screen follows)
+  /// just when the downbeat's notes must leave on time.
+  ///
   /// Uses epoch-relative beat arithmetic so bar 0 always starts at
   /// [DrumGeneratorSession.grooveEpoch] rather than at transport beat 0.
   /// This prevents count-in hits from being scheduled in the past at
@@ -599,7 +596,10 @@ class DrumGeneratorEngine extends ChangeNotifier {
     final currentBar = _barAt(session, currentBeat, barDuration);
     session._kickBeats.removeWhere((bar, _) => bar < currentBar - 1);
 
-    for (var bar = currentBar; bar <= currentBar + _kLookaheadBars; bar++) {
+    final horizon =
+        _barAt(session, currentBeat + barDuration / 2, barDuration) +
+            _kLookaheadBars;
+    for (var bar = currentBar; bar <= horizon; bar++) {
       if (session._scheduledBars.contains(bar)) continue;
       _scheduleBar(session, bar);
     }
