@@ -27,6 +27,7 @@
       </div>
       <nav class="site-nav" aria-label="Navigation principale">
         <a href="../guide/">Guide</a>
+        <a href="../song/">Construire un morceau</a>
         <a href="../rehearsals/">Répétitions</a>
         <a href="../modules/">Modules</a>
         <a href="../midi-fx/">MIDI FX</a>
@@ -69,6 +70,7 @@
       <li><a href="#jam-mode">Mode Jam</a></li>
       <li><a href="../midi-fx/#xen">Xen</a></li>
       <li><a href="#drum-generator">Générateur de batterie</a></li>
+      <li><a href="#bass-generator">Générateur de basse</a></li>
       <li><a href="#midi-looper">Looper MIDI</a></li>
       <li><a href="#audio-looper">Looper Audio</a></li>
       <li><a href="#live-input">Live Input</a></li>
@@ -193,6 +195,10 @@
       <span class="ui">DÉTECTION</span> lit l'accord entier (<span class="ui">Accord</span>) ou seulement la note la plus grave (<span class="ui">Basse</span>).
       <span class="ui">SYNC</span> attend le temps, la demi-mesure ou la mesure suivante avant de changer de gamme.
     </p>
+    <p>
+      Avec une grille du morceau, choisissez <span class="ui">Grille d'accords du morceau</span> comme <span class="ui">MASTER</span> : les cibles suivent
+      les accords écrits dans le morceau, sans que personne ait à les jouer. Voir <a href="../song/#jam">Construire un morceau</a>.
+    </p>
 
     <section class="recipe" id="drum-generator">
       <div class="recipe-clips">
@@ -213,10 +219,11 @@
           <span class="ui">Montée dynamique</span> commence chaque phrase un peu plus doucement et monte jusqu'au fill.
         </p>
         <p>
-          <span class="ui">Grille du morceau</span> découpe un morceau entier en blocs de couleur : intro, couplet, refrain, pont, break et fin.
-          Touchez <span class="ui">+</span> pour en ajouter un, touchez un bloc pour régler sa longueur, son groove et le fill de fin, et gardez le doigt appuyé pour le déplacer.
-          <span class="ui">Modèles</span> propose une forme pop, rock, blues ou jam pour démarrer. Le bloc en cours s'allume pendant la lecture.
+          Le batteur suit la <span class="ui">Grille du morceau</span> du projet : des blocs de couleur comme intro, couplet, refrain, pont, break et fin,
+          qu'on ouvre avec le bouton à blocs de la barre de transport ou la bande affichée sur le module.
+          Touchez un bloc pour régler sa longueur, son groove et le fill de fin.
           La grille tourne en boucle, sauf si elle se termine par un bloc <span class="ui">Fin</span> : la batterie joue alors sa fin et arrête le transport.
+          Le parcours complet est sur <a href="../song/">Construire un morceau</a>.
         </p>
         <p>
           Il joue tout seul dans les haut-parleurs. Pour l'enregistrer dans le Looper Audio ou lui ajouter un effet, câblez ses <code>AUDIO OUT L/R</code>.
@@ -225,15 +232,36 @@
       </div>
     </section>
 
-    <h2 id="midi-looper">Looper MIDI</h2>
+    <h2 id="bass-generator">Générateur de basse</h2>
     <p>
-      Enregistre les notes que vous jouez, pas le son, et les rejoue en boucle. Un seul par projet.
+      Un bassiste qui lit les accords écrits dans la grille du morceau et les joue sur un instrument du rack. Aucun câble.
     </p>
     <ol>
-      <li>Dans la <span class="ui">Vue de câblage</span>, reliez le <code>MIDI OUT</code> du clavier au <code>MIDI IN</code> du looper : c'est ce qu'il enregistre.</li>
-      <li>Reliez le <code>MIDI OUT</code> du looper à l'instrument qui doit jouer la boucle, souvent le <code>MIDI IN</code> du même clavier.</li>
-      <li>Touchez <span class="ui">Enregistrer</span>. L'enregistrement attend la mesure suivante, et la boucle dure un nombre entier de mesures.</li>
+      <li>Sous <span class="ui">Joue sur</span>, choisissez l'instrument : un Riff, ou un clavier avec un son de basse.</li>
+      <li>Choisissez un style : <span class="ui">Fondamentale</span>, <span class="ui">Fondamentale et quinte</span>, <span class="ui">Octaves</span>,
+        <span class="ui">Walking</span> (une ligne jazz qui mène à chaque accord) ou <span class="ui">Arpège</span> (quatre motifs).</li>
+      <li>Activez <span class="ui">Actif</span> et lancez la lecture.</li>
     </ol>
+    <p>
+      <span class="ui">Suivre la grosse caisse</span> joue avec la grosse caisse du Générateur de batterie. <span class="ui">Octave</span> descend ou monte la ligne.
+      La basse se tait là où aucun accord n'est écrit, et le Looper MIDI ne l'enregistre pas.
+      Pour écrire les accords : <a href="../song/#chords">Construire un morceau</a>.
+    </p>
+
+    <h2 id="midi-looper">Looper MIDI</h2>
+    <p>
+      Enregistre les notes que vous jouez, pas le son, et les rejoue en boucle. Un seul par projet, en haut du rack.
+    </p>
+    <ol>
+      <li>Jouez sur n'importe quel instrument du rack : le looper n'a besoin d'aucun câble. Retournez-le pour voir ce qu'il écoute.</li>
+      <li>Touchez le bouton d'enregistrement. L'enregistrement attend la mesure suivante, et la boucle dure un nombre entier de mesures.</li>
+      <li>Chaque instrument joué a sa propre piste : elle garde ce que l'instrument joue vraiment, après ses MIDI FX, et le rejoue dessus.</li>
+    </ol>
+    <p>
+      Avec une grille du morceau, réglez <span class="ui">Section</span> sur une partie comme <span class="ui">Refrain</span> : le looper attend le prochain refrain,
+      l'enregistre en entier et le rejoue dans chaque refrain. <span class="ui">Boucle libre</span> ignore la grille.
+      Voir <a href="../song/#record">Construire un morceau</a>.
+    </p>
     <p>
       Chaque couche ajoutée avec <span class="ui">Overdub</span> devient une piste avec ses propres boutons <span class="ui">Muet</span>,
       <span class="ui">Inverser</span> et de vitesse (<span class="ui">½×</span>, <span class="ui">1×</span>, <span class="ui">2×</span>).

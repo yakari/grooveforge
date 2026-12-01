@@ -2513,7 +2513,16 @@ class AudioEngine extends ChangeNotifier {
   /// will automatically yield a Locrian #2 scale instead of a standard Dorian or Aeolian.
   _ScaleInfo _getScaleInfo(ChordMatch chord, ScaleType scaleType) {
     if (scaleType == ScaleType.standard) {
-      final intervals = chord.scalePitchClasses.toList()..sort();
+      // The detector's scale is in absolute pitch classes (C = 0), while
+      // every caller adds the chord's root to these intervals: measure them
+      // from the root first, or an F chord would snap to F + (F major's
+      // pitch classes), which is F Mixolydian.
+      final root = chord.rootPc;
+      final intervals = chord.scalePitchClasses
+          .map((pc) => (pc - root) % 12)
+          .toSet()
+          .toList()
+        ..sort();
       String name = 'Standard';
 
       // Try to match specific mode names for the standard scale

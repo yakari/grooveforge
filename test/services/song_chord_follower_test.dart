@@ -87,6 +87,21 @@ void main() {
     expect(engine.songChord.value!.rootPc, 3);
     expect(engine.snapNoteForChannel(2, 63), 63);
     expect(engine.snapNoteForChannel(2, 64), isNot(64), reason: 'E not in Eb');
+    // The rest of Eb major: G and Bb stay, A is not in it.
+    expect(engine.snapNoteForChannel(2, 67), 67, reason: 'G in Eb');
+    expect(engine.snapNoteForChannel(2, 70), 70, reason: 'Bb in Eb');
+    expect(engine.snapNoteForChannel(2, 69), isNot(69), reason: 'A not in Eb');
+  });
+
+  test('a major chord off C is named and snapped as its own major scale', () {
+    // F major: F G A Bb C D E. Measured from C instead of F, these notes
+    // once read as F Mixolydian, with an Eb that is not in the chord's key.
+    final f = chordMatchOf(ChordSymbol.parse('F')!);
+    expect(engine.getDescriptiveScaleName(f, ScaleType.standard), 'Ionian');
+    final g = chordMatchOf(ChordSymbol.parse('G')!);
+    expect(engine.getDescriptiveScaleName(g, ScaleType.standard), 'Ionian');
+    final am = chordMatchOf(ChordSymbol.parse('Am')!);
+    expect(engine.getDescriptiveScaleName(am, ScaleType.standard), 'Aeolian');
   });
 
   test('stopping clears the chord: notes play as they are', () {

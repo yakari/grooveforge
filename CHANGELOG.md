@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: VST3, Riff, vocoder, stylophone, theremin and arpeggiator notes are now recorded.
 - MIDI Looper: the looper CC button could act on a deleted looper.
 - Drum Generator: hits just after each downbeat could drag behind, which made the groove sound uneven, almost swung.
+- Jam Mode: with the Standard scale, a chord whose root is not C locked to the wrong mode (F gave F Mixolydian, with an Eb, instead of F major).
 - Linux: switching on or plugging in a USB MIDI keyboard while the app runs could freeze it, and a keyboard switched off and on again did not reconnect; it now connects on its own once ready.
 
 ## [3.9.1] - 2026-11-30

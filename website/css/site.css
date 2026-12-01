@@ -1022,7 +1022,8 @@ main {
   width: min(var(--clip-w), 62vw);
 }
 
-.clip video {
+.clip video,
+.clip img {
   display: block;
   width: 100%;
   height: auto;
@@ -1082,3 +1083,67 @@ main {
     white-space: normal;
   }
 }
+
+/* Song page: the orange wires from the song form to the modules that
+   follow it. */
+.signal-flow .wire-song {
+  stroke: var(--orange);
+  stroke-width: 3;
+  fill: none;
+}
+
+/* Song page: a row of song form blocks, coloured like the app's form
+   editor, with the chords each section plays. Wraps on phones. */
+.song-strip {
+  margin: 1.25rem 0 1rem;
+  padding: 1rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.song-strip ol {
+  list-style: none;
+  padding: 0 !important;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.song-strip li {
+  flex: 1 1 84px;
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border-top: 4px solid var(--blk);
+  background: color-mix(in srgb, var(--blk) 14%, var(--bg-elevated));
+  line-height: 1.3;
+}
+
+.song-strip .kind {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.song-strip .chords {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.song-strip figcaption {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 0.75rem;
+}
+
+.blk-intro { --blk: #7d8597; }
+.blk-verse { --blk: #4f8ef7; }
+.blk-chorus { --blk: #ff9f43; }
+.blk-bridge { --blk: #a777e3; }
+.blk-break { --blk: #ef5d6c; }
+.blk-ending { --blk: #3cc4b4; }

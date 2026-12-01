@@ -27,6 +27,7 @@
       </div>
       <nav class="site-nav" aria-label="Primary">
         <a href="../guide/">Guide</a>
+        <a href="../song/">Make a song</a>
         <a href="../rehearsals/">Rehearsals</a>
         <a href="../modules/">Modules</a>
         <a href="../midi-fx/">MIDI FX</a>
@@ -68,6 +69,7 @@
       <li><a href="#jam-mode">Jam Mode</a></li>
       <li><a href="../midi-fx/#xen">Xen</a></li>
       <li><a href="#drum-generator">Drum Generator</a></li>
+      <li><a href="#bass-generator">Bass Generator</a></li>
       <li><a href="#midi-looper">MIDI Looper</a></li>
       <li><a href="#audio-looper">Audio Looper</a></li>
       <li><a href="#live-input">Live Input</a></li>
@@ -191,6 +193,10 @@
       <span class="ui">DETECT</span> reads the whole <span class="ui">Chord</span> or only the lowest note (<span class="ui">Bass</span>).
       <span class="ui">SYNC</span> waits for the next beat, half bar or bar before changing scale.
     </p>
+    <p>
+      With a song form, pick <span class="ui">Song chord grid</span> as <span class="ui">MASTER</span>: the targets follow the chords
+      written in the song, and nobody has to play them. See <a href="../song/#jam">Make a song</a>.
+    </p>
 
     <section class="recipe" id="drum-generator">
       <div class="recipe-clips">
@@ -211,10 +217,11 @@
           <span class="ui">Dynamic build</span> starts each phrase a little softer and rises towards the fill.
         </p>
         <p>
-          <span class="ui">Song form</span> lays out a whole song as coloured blocks: intro, verse, chorus, bridge, break and ending.
-          Tap <span class="ui">+</span> to add one, tap a block to set its length, its groove and the fill at its end, and long-press it to move it.
-          <span class="ui">Templates</span> gives you a pop, rock, blues or jam shape to start from. The block being played lights up.
+          The drummer follows the project's <span class="ui">Song form</span>: coloured blocks such as intro, verse, chorus, bridge, break and ending,
+          opened from the blocks button in the transport bar or from the strip on the module.
+          Tap a block to set its length, its groove and the fill at its end.
           The form loops, unless it ends with an <span class="ui">Ending</span> block: the drums then play their ending and stop the transport.
+          The whole walk-through is on <a href="../song/">Make a song</a>.
         </p>
         <p>
           It plays through the speakers on its own. To record it in the Audio Looper or add an effect, cable its <code>AUDIO OUT L/R</code>.
@@ -223,15 +230,36 @@
       </div>
     </section>
 
-    <h2 id="midi-looper">MIDI Looper</h2>
+    <h2 id="bass-generator">Bass Generator</h2>
     <p>
-      Records the notes you play, not the sound, and plays them back in a loop. One per project.
+      A bass player that reads the chords written in the song form and plays them on an instrument of the rack. No cables.
     </p>
     <ol>
-      <li>In <span class="ui">Patch view</span>, cable the keyboard's <code>MIDI OUT</code> into the looper's <code>MIDI IN</code>: that is what it records.</li>
-      <li>Cable the looper's <code>MIDI OUT</code> into the instrument that should play the loop, often the same keyboard's <code>MIDI IN</code>.</li>
-      <li>Press <span class="ui">Record</span>. Recording waits for the next bar, and the loop length is rounded to whole bars.</li>
+      <li>Under <span class="ui">Plays on</span>, pick the instrument: a Riff, or a keyboard with a bass sound.</li>
+      <li>Pick a style: <span class="ui">Root</span>, <span class="ui">Root and fifth</span>, <span class="ui">Octaves</span>,
+        <span class="ui">Walking</span> (a jazz line that leads into each chord) or <span class="ui">Arpeggio</span> (four patterns).</li>
+      <li>Switch <span class="ui">Active</span> on and press play.</li>
     </ol>
+    <p>
+      <span class="ui">Follow the kick</span> plays with the Drum Generator's kick. <span class="ui">Octave</span> moves the line lower or higher.
+      The bass rests where no chord is written, and the MIDI Looper does not record it.
+      How to write the chords: <a href="../song/#chords">Make a song</a>.
+    </p>
+
+    <h2 id="midi-looper">MIDI Looper</h2>
+    <p>
+      Records the notes you play, not the sound, and plays them back in a loop. One per project, at the top of the rack.
+    </p>
+    <ol>
+      <li>Play any instrument of the rack: the looper needs no cables. Flip it to see what it listens to.</li>
+      <li>Press the record button. Recording waits for the next bar, and the loop length is rounded to whole bars.</li>
+      <li>Each instrument you play gets its own track: it records what the instrument really plays, after its MIDI FX, and replays it there.</li>
+    </ol>
+    <p>
+      With a song form, set <span class="ui">Section</span> to a part such as <span class="ui">Chorus</span>: the looper waits for the next chorus,
+      records it whole and plays it in every chorus. <span class="ui">Free loop</span> ignores the form.
+      See <a href="../song/#record">Make a song</a>.
+    </p>
     <p>
       Each layer you add with <span class="ui">Overdub</span> is a track with its own <span class="ui">Mute</span>,
       <span class="ui">Reverse</span> and speed buttons (<span class="ui">½×</span>, <span class="ui">1×</span>, <span class="ui">2×</span>).
