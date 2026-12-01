@@ -1562,15 +1562,19 @@ class RackState extends ChangeNotifier {
         // Slot-level enabled flag (defaults to true when absent).
         if (p.state['enabled'] == false) continue;
         if (p.targetSlotIds.isEmpty || p.masterSlotId == null) continue;
-        final master = _findById(p.masterSlotId!);
-        if (master == null) continue;
-        final masterCh = master.midiChannel - 1;
-        if (masterCh < 0 || masterCh >= 16) continue;
+        // The song's chord grid as master: no channel to listen to, and no
+        // BPM lock — written chords already change on the beat.
+        final fromSong = p.masterSlotId == kJamSongMaster;
+        final master = fromSong ? null : _findById(p.masterSlotId!);
+        if (!fromSong && master == null) continue;
+        final masterCh = fromSong ? -1 : master!.midiChannel - 1;
+        if (!fromSong && (masterCh < 0 || masterCh >= 16)) continue;
 
         final scaleType = _parseScaleType(p.state['scaleType'] as String?);
         final bassNoteMode = p.state['detectionMode'] == 'bassNote';
-        final bpmLockBeats =
-            (p.state['bpmLockBeats'] as num?)?.toInt().clamp(0, 4) ?? 0;
+        final bpmLockBeats = fromSong
+            ? 0
+            : (p.state['bpmLockBeats'] as num?)?.toInt().clamp(0, 4) ?? 0;
 
         for (final targetId in p.targetSlotIds) {
           final target = _findById(targetId);
@@ -1586,6 +1590,7 @@ class RackState extends ChangeNotifier {
               scaleType: scaleType,
               bassNoteMode: bassNoteMode,
               bpmLockBeats: bpmLockBeats,
+              fromSong: fromSong,
             ),
           );
         }

@@ -6,6 +6,7 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
@@ -14,6 +15,7 @@ import '../models/live_input_source_plugin_instance.dart';
 import '../models/looper_plugin_instance.dart';
 import '../services/audio_looper_engine.dart';
 import '../services/custom_plugin_library.dart';
+import '../services/bass_generator_engine.dart';
 import '../services/drum_generator_engine.dart';
 import '../services/looper_engine.dart';
 import '../services/rack_state.dart';
@@ -522,6 +524,29 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
                   rack.plugins.whereType<DrumGeneratorPluginInstance>()
                       .firstWhere((p) => p.id == slotId),
                 );
+              },
+            ),
+
+            // ── Bass Generator
+            _PluginTile(
+              icon: Icons.queue_music,
+              iconColor: const Color(0xFF4FC3F7),
+              title: l10n.bassGeneratorAddTitle,
+              subtitle: l10n.bassGeneratorAddSubtitle,
+              onTap: () {
+                Navigator.pop(context);
+                // No channel of its own: it plays on an instrument of the
+                // rack. A Riff, if there is one, is the natural bass.
+                final riff = rack.loopableInstruments
+                    .whereType<GFpaPluginInstance>()
+                    .where((p) => p.pluginId == kRiffPluginId)
+                    .firstOrNull;
+                final bass = BassGeneratorPluginInstance(
+                  id: rack.generateSlotId(),
+                  targetSlotId: riff?.id,
+                );
+                rack.addPlugin(bass);
+                context.read<BassGeneratorEngine>().ensureSession(bass.id, bass);
               },
             ),
 

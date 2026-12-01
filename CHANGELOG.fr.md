@@ -9,6 +9,9 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ### Ajouté
 - Looper MIDI : boucles par section du morceau. Choisissez une section à côté de Rec : le looper attend son prochain bloc, l'enregistre en entier et le rejoue dans chaque bloc de cette section. Les boucles libres sont toujours là.
+- Grille du morceau : une grille d'accords par section (tous les refrains partagent les accords du refrain), écrite à la main ou lue dans la boucle de la section avec **Détecter depuis la boucle**.
+- Mode Jam : **Grille d'accords du morceau** comme master, pour que la gamme suive les accords écrits sans que personne ne les joue.
+- Générateur de basse : un nouveau module qui joue une ligne de basse sur les accords du morceau, sur l'instrument de votre choix (un Riff par exemple), dans cinq styles, calé ou non sur la grosse caisse.
 
 ### Modifié
 - Looper MIDI : plus de câbles. Il entend tous les instruments, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Un menu **Rec** n'enregistre qu'un seul instrument.

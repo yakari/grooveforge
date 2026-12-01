@@ -514,7 +514,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, MASTER est le clavier dont les accords fixent la gamme, et CIBLES les claviers qui suivent. Chaque note jouée sur un clavier cible est ramenée dans cette gamme. Vous pouvez aussi tirer le lien dans la vue de câblage : ACCORD OUT vers ACCORD IN, GAMME OUT vers GAMME IN.';
+      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, MASTER est le clavier dont les accords fixent la gamme, et CIBLES les claviers qui suivent. Chaque note jouée sur un clavier cible est ramenée dans cette gamme. Choisissez Grille d\'accords du morceau comme MASTER pour suivre les accords écrits dans la grille du morceau, sans que personne ne les joue. Vous pouvez aussi tirer le lien dans la vue de câblage : ACCORD OUT vers ACCORD IN, GAMME OUT vers GAMME IN.';
 
   @override
   String get guideVocoderTitle => 'Vocodeur';
@@ -536,6 +536,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get guideDrumGeneratorBody =>
       'Joue un pattern de batterie au tempo du transport, de la bossa nova au metal. Swing retarde les contretemps. Feeling humain va d\'une grille stricte à un batteur qui respire. Le décompte joue quelques coups avant le pattern, et Fill tous les ajoute un fill toutes les quelques mesures.\nLa grille du morceau (bouton des blocs dans la barre de transport, ou Grille du morceau sur cette carte) découpe un morceau entier en blocs (intro, couplet, refrain, pont, break, fin). Touchez + pour en ajouter un, touchez un bloc pour le modifier, gardez le doigt appuyé pour le déplacer. Sans bloc Fin, la grille tourne en boucle ; avec, la batterie termine le morceau et arrête le transport.\nLes patterns sont des fichiers .gfdrum : vous pouvez ajouter les vôtres.';
+
+  @override
+  String get guideBassGeneratorTitle => 'Générateur de basse';
+
+  @override
+  String get guideBassGeneratorBody =>
+      'Joue tout seul une ligne de basse sur les accords écrits dans la grille du morceau (touchez un bloc de la grille pour les écrire). Choisissez l\'instrument sur lequel il joue dans Joue sur, un Riff sur son octave grave par exemple, puis un style : fondamentale, fondamentale et quinte, octaves, walking ou arpège. Suivre la grosse caisse le fait jouer avec la grosse caisse du générateur de batterie. Il se tait là où aucun accord n\'est écrit, et ses notes ne sont pas enregistrées par le Looper MIDI.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -1384,6 +1391,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get jamModeNone => '— aucun —';
+
+  @override
+  String get jamModeSongMaster => 'Grille d\'accords du morceau';
 
   @override
   String get jamModeTargetsLabel => 'CIBLES';
@@ -2557,6 +2567,85 @@ class AppLocalizationsFr extends AppLocalizations {
       'Grooves de bossa nova au métal, avec le feeling humain';
 
   @override
+  String get bassGeneratorAddTitle => 'Générateur de basse';
+
+  @override
+  String get bassGeneratorAddSubtitle =>
+      'Joue une ligne de basse sur les accords du morceau';
+
+  @override
+  String get bassActiveLabel => 'Actif';
+
+  @override
+  String get bassPlaysOnLabel => 'Joue sur';
+
+  @override
+  String get bassPickInstrument => 'Choisir un instrument';
+
+  @override
+  String get bassStyleRoot => 'Fondamentale';
+
+  @override
+  String get bassStyleRootFifth => 'Fondamentale et quinte';
+
+  @override
+  String get bassStyleOctaves => 'Octaves';
+
+  @override
+  String get bassStyleWalking => 'Walking';
+
+  @override
+  String get bassStyleArpeggio => 'Arpège';
+
+  @override
+  String get bassOctaveLabel => 'Octave';
+
+  @override
+  String get bassOctaveDown => 'Plus grave';
+
+  @override
+  String get bassOctaveUp => 'Plus aigu';
+
+  @override
+  String get bassFollowKickLabel => 'Suivre la grosse caisse';
+
+  @override
+  String get bassFollowKickTooltip =>
+      'Joue quand la grosse caisse du générateur de batterie joue, comme un bassiste calé sur le batteur. Sans batterie, le style garde son propre rythme.';
+
+  @override
+  String get bassVelocityLabel => 'Vélocité';
+
+  @override
+  String get bassStatusReady =>
+      'Prêt : joue les accords du morceau quand le transport tourne.';
+
+  @override
+  String bassStatusPlaying(String chord) {
+    return 'Joue $chord';
+  }
+
+  @override
+  String get bassWarnNoInstrument =>
+      'Choisissez l\'instrument sur lequel la basse joue.';
+
+  @override
+  String get bassWarnInstrumentRemoved =>
+      'Son instrument a été supprimé : choisissez-en un autre.';
+
+  @override
+  String get bassWarnNoSongForm =>
+      'Activez la grille du morceau et écrivez ses accords : la basse les suit.';
+
+  @override
+  String get bassWarnNoChords =>
+      'Pas encore d\'accords : touchez un bloc de la grille du morceau pour les écrire.';
+
+  @override
+  String get bassBackPanelHint =>
+      'Pas de câbles : la basse joue sur l\'instrument choisi en façade.';
+
+  @override
   String get drumGeneratorActiveLabel => 'Actif';
 
   @override
@@ -2655,7 +2744,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get songFormPanelHint =>
-      'La forme du morceau, commune à tout le projet : les Drum Generators la jouent, et le MIDI Looper joue la boucle de chaque section dans ses blocs.';
+      'La forme du morceau, commune à tout le projet : les générateurs de batterie la jouent, et le Looper MIDI joue la boucle de chaque section dans ses blocs.';
 
   @override
   String get songFormOff => 'Désactivée';
@@ -2780,6 +2869,38 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get songFormDragHint =>
       'Un appui long sur un bloc permet de le déplacer.';
+
+  @override
+  String songFormChordsTitle(String kind) {
+    return 'Accords de tous les blocs $kind';
+  }
+
+  @override
+  String get songFormChordsDetect => 'Détecter depuis la boucle';
+
+  @override
+  String get songFormChordsDetectTooltip =>
+      'Lit les accords de la boucle de cette section dans le Looper MIDI. Vérifiez-les : les mêmes notes peuvent porter plusieurs noms d\'accord.';
+
+  @override
+  String songFormChordsNoLoop(String kind) {
+    return 'Enregistrez une boucle $kind dans le Looper MIDI pour détecter ses accords.';
+  }
+
+  @override
+  String get songFormChordsHint =>
+      'Touchez une mesure pour écrire ses accords, gardez le doigt appuyé pour la supprimer. Une grille plus courte que son bloc se répète. Le générateur de basse et le Mode Jam suivent ces accords.';
+
+  @override
+  String get songFormChordsReplaceTitle => 'Remplacer les accords ?';
+
+  @override
+  String songFormChordsReplaceBody(String kind) {
+    return 'Les accords écrits pour $kind seront remplacés par ceux lus dans la boucle.';
+  }
+
+  @override
+  String get songFormChordsReplace => 'Remplacer';
 
   @override
   String get songFormLoops => 'Sans bloc Fin, la grille tourne en boucle.';

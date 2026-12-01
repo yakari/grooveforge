@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../constants/soundfont_sentinels.dart';
 import '../models/audio_looper_plugin_instance.dart';
+import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
@@ -27,6 +28,7 @@ import '../widgets/keyboard_config_dialog.dart';
 import '../widgets/virtual_piano.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
+import 'rack/bass_generator_slot_ui.dart';
 import 'rack/drum_generator_slot_ui.dart';
 import 'rack/gfpa_descriptor_slot_ui.dart';
 import 'rack/gfpa_jam_mode_slot_ui.dart';
@@ -85,6 +87,12 @@ class RackSlotWidget extends StatelessWidget {
     // at the 10 ms tick rate, which would trigger 100+ widget rebuilds/second
     // and cause rhythm instability and chord latency in the rest of the rack.
     if (plugin is DrumGeneratorPluginInstance) {
+      return _buildSlotContent(context, false, channelIndex);
+    }
+
+    // ── Bass Generator: no channel of its own (its notes light up the
+    // instrument it plays on), so no glow either.
+    if (plugin is BassGeneratorPluginInstance) {
       return _buildSlotContent(context, false, channelIndex);
     }
 
@@ -254,6 +262,7 @@ class RackSlotWidget extends StatelessWidget {
     if (plugin is AudioLooperPluginInstance) return false;
     if (plugin is LiveInputSourcePluginInstance) return false;
     if (plugin is DrumGeneratorPluginInstance) return false;
+    if (plugin is BassGeneratorPluginInstance) return false;
     if (plugin is LooperPluginInstance) return false;
     if (plugin is GFpaPluginInstance) {
       final gfpa = plugin as GFpaPluginInstance;
@@ -280,6 +289,11 @@ class RackSlotWidget extends StatelessWidget {
     if (plugin is DrumGeneratorPluginInstance) {
       return DrumGeneratorSlotUI(
         plugin: plugin as DrumGeneratorPluginInstance,
+      );
+    }
+    if (plugin is BassGeneratorPluginInstance) {
+      return BassGeneratorSlotUI(
+        plugin: plugin as BassGeneratorPluginInstance,
       );
     }
     if (plugin is GrooveForgeKeyboardPlugin) {

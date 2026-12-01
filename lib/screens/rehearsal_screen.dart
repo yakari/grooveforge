@@ -643,7 +643,8 @@ class _RehearsalScreenState extends State<RehearsalScreen> {
                         // reads while playing; the lanes are what they touch
                         // between takes.
                         ChordGrid(
-                          rehearsal: rehearsal,
+                          bars: rehearsal.chords,
+                          beatsPerBar: rehearsal.beatsPerBar,
                           currentBar:
                               engine.isRunning && !engine.isCountingIn
                                   ? engine.currentBar

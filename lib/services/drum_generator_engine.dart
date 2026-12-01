@@ -110,6 +110,11 @@ class DrumGeneratorSession {
   /// Pending note-off events, kept sorted by [ScheduledHit.noteOffBeat].
   final List<ScheduledHit> _noteOffs = [];
 
+  /// Transport beats of the kick hits of each scheduled bar, as played
+  /// (swing, push and humanisation included): what a bass player locks to.
+  /// Bars long past are dropped as the song moves on.
+  final Map<int, List<double>> _kickBeats = {};
+
   /// Seed for the arrangement of this play: which groove variation each
   /// phrase uses, where breaks fall, how long random phrases are. Drawn
   /// again at every [reset], so two takes do not sound identical.
@@ -142,6 +147,7 @@ class DrumGeneratorSession {
     _scheduledBars.clear();
     _noteOns.clear();
     _noteOffs.clear();
+    _kickBeats.clear();
     grooveEpoch = 0.0;
     _positionBar = -1;
     formPosition.value = null;
@@ -162,6 +168,7 @@ class DrumGeneratorSession {
   /// time a knob moves. Its note-offs stay too, so no note is left hanging.
   void refreshSchedule(int fromBar) {
     _scheduledBars.removeWhere((b) => b >= fromBar);
+    _kickBeats.removeWhere((b, _) => b >= fromBar);
     // Only hits that have not sounded yet are dropped, with their note-offs.
     // A hit that already fired (a kick pushed ahead of the next bar) keeps
     // its note-off, so its note still ends.
@@ -255,6 +262,37 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// panel shows its grooves and play position.
   DrumGeneratorPluginInstance? get leadInstance =>
       (_leadSession ?? _sessions.values.firstOrNull)?.instance;
+
+  /// GM kick drum notes: acoustic bass drum and bass drum 1.
+  static bool _isKick(int note) => note == 35 || note == 36;
+
+  /// The transport beats, from [from] (included) to [to] (excluded), on
+  /// which the leading drum generator plays its kick, as it will play them.
+  ///
+  /// Null when no drum generator plays, or when it has not scheduled those
+  /// bars yet (it plans a few bars ahead, so a caller asking just ahead of
+  /// the music only has to wait a tick). Empty when the drums play no kick
+  /// there — a break, or the count-in.
+  List<double>? kickBeatsBetween(double from, double to) {
+    final session = _leadSession;
+    final pattern = session?.patternData;
+    if (session == null || pattern == null || !_transport.isPlaying) {
+      return null;
+    }
+    final barDuration =
+        pattern.timeSigNumerator * 4.0 / pattern.timeSigDenominator;
+    // A kick pushed ahead of its bar sits in the bar it belongs to.
+    final first = _barAt(session, from, barDuration);
+    final last = _barAt(session, to - 1e-6, barDuration);
+    final beats = <double>[];
+    for (var bar = first; bar <= last + 1; bar++) {
+      if (bar <= last && !session._scheduledBars.contains(bar)) return null;
+      for (final beat in session._kickBeats[bar] ?? const <double>[]) {
+        if (beat >= from && beat < to) beats.add(beat);
+      }
+    }
+    return beats..sort();
+  }
 
   /// The song form changed: replan the coming bars, heard from the next one.
   void _onSongChanged() {
@@ -559,6 +597,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
         pattern.timeSigNumerator * 4.0 / pattern.timeSigDenominator;
 
     final currentBar = _barAt(session, currentBeat, barDuration);
+    session._kickBeats.removeWhere((bar, _) => bar < currentBar - 1);
 
     for (var bar = currentBar; bar <= currentBar + _kLookaheadBars; bar++) {
       if (session._scheduledBars.contains(bar)) continue;
@@ -1018,6 +1057,11 @@ class DrumGeneratorEngine extends ChangeNotifier {
           ? rng.nextInt(maxVelJitter * 2 + 1) - maxVelJitter
           : 0;
       final velocity = (baseVel + velJitter).clamp(1, 127);
+
+      // A bass player follows the kick, not its ghost notes.
+      if (_isKick(instrDef.note) && char != 'g') {
+        session._kickBeats.putIfAbsent(bar, () => []).add(beat);
+      }
 
       final noteOff = beat + instrDef.durationBeats;
 

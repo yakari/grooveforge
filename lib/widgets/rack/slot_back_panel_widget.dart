@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/audio_looper_plugin_instance.dart';
 import '../../models/audio_port_id.dart';
+import '../../models/bass_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
@@ -78,6 +79,11 @@ class SlotBackPanelWidget extends StatelessWidget {
     if (plugin is LiveInputSourcePluginInstance) {
       // Pure source node: stereo audio OUT only, cable into any effect.
       return [AudioPortId.audioOutL, AudioPortId.audioOutR];
+    }
+
+    if (plugin is BassGeneratorPluginInstance) {
+      // No jacks: the bass plays on the instrument picked on its front.
+      return const [];
     }
 
     if (plugin is LooperPluginInstance) {
@@ -273,7 +279,7 @@ class SlotBackPanelWidget extends StatelessWidget {
             folded
                 ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
                 : const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child: switch ((folded, plugin is LooperPluginInstance)) {
+        child: switch ((folded, _hasNoJacks)) {
           // A folded looper has no jacks to keep: its name is enough.
           (true, true) => header,
           (true, false) => _buildFolded(header, ports, l10n),
@@ -282,6 +288,11 @@ class SlotBackPanelWidget extends StatelessWidget {
       ),
     );
   }
+
+  /// Whether this module has no jacks at all (the looper, the bass): folded,
+  /// its name is enough.
+  bool get _hasNoJacks =>
+      plugin is LooperPluginInstance || plugin is BassGeneratorPluginInstance;
 
   /// The unfolded panel: the header, then the jacks with their full labels,
   /// grouped by family.
@@ -301,6 +312,11 @@ class SlotBackPanelWidget extends StatelessWidget {
         // (the looper has none: it shows what it listens to instead)
         if (plugin is LooperPluginInstance)
           LooperBackPanel(slotId: plugin.id)
+        else if (plugin is BassGeneratorPluginInstance)
+          Text(
+            l10n.bassBackPanelHint,
+            style: const TextStyle(fontSize: 12, color: Colors.white54),
+          )
         else
           _buildSides(ports, plugin, l10n),
       ],

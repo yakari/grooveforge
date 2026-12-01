@@ -1,5 +1,6 @@
 import '../constants/soundfont_sentinels.dart';
 import 'audio_looper_plugin_instance.dart';
+import 'bass_generator_plugin_instance.dart';
 import 'drum_generator_plugin_instance.dart';
 import 'grooveforge_keyboard_plugin.dart';
 import 'gfpa_plugin_instance.dart';
@@ -53,6 +54,8 @@ abstract class PluginInstance {
         return LooperPluginInstance.fromJson(json);
       case 'drum_generator':
         return DrumGeneratorPluginInstance.fromJson(json);
+      case 'bass_generator':
+        return BassGeneratorPluginInstance.fromJson(json);
       case 'audio_looper':
         return AudioLooperPluginInstance.fromJson(json);
       case 'live_input_source':

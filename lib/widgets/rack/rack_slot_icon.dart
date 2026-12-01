@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
 import '../../constants/soundfont_sentinels.dart';
+import '../../models/bass_generator_plugin_instance.dart';
 import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
@@ -15,6 +16,7 @@ import '../../models/vst3_plugin_instance.dart';
 /// in the patch view.
 IconData rackSlotIconFor(PluginInstance p) {
   if (p is DrumGeneratorPluginInstance) return Icons.album;
+  if (p is BassGeneratorPluginInstance) return Icons.queue_music;
   if (p is GrooveForgeKeyboardPlugin) {
     return p.soundfontPath == kMidiControllerOnlySoundfont
         ? Icons.piano_outlined

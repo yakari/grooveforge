@@ -10,6 +10,7 @@ import 'package:grooveforge/l10n/app_localizations.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_generator_engine.dart';
+import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/song_form_editor.dart';
@@ -21,6 +22,8 @@ Future<SongStructure> pumpLink(WidgetTester tester, {double width = 900}) async 
   final transport = TransportEngine();
   final drums = DrumGeneratorEngine(transport, AudioEngine());
   addTearDown(drums.dispose);
+  final looper = LooperEngine(transport, song: drums.song);
+  addTearDown(looper.dispose);
   tester.view.physicalSize = Size(width, 1200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -30,6 +33,7 @@ Future<SongStructure> pumpLink(WidgetTester tester, {double width = 900}) async 
         ChangeNotifierProvider<TransportEngine>.value(value: transport),
         ChangeNotifierProvider<SongStructure>.value(value: drums.song),
         ChangeNotifierProvider<DrumGeneratorEngine>.value(value: drums),
+        ChangeNotifierProvider<LooperEngine>.value(value: looper),
       ],
       child: MaterialApp(
         locale: const Locale('en'),

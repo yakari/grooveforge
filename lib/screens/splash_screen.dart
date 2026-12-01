@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:provider/provider.dart';
 import '../models/audio_looper_plugin_instance.dart';
+import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
@@ -17,6 +18,7 @@ import '../services/song_structure.dart';
 import '../services/audio_engine.dart';
 import '../services/audio_graph.dart';
 import '../services/audio_looper_engine.dart';
+import '../services/bass_generator_engine.dart';
 import '../services/cc_mapping_service.dart';
 import '../services/drum_generator_engine.dart';
 import '../services/looper_engine.dart';
@@ -58,6 +60,7 @@ class _SplashScreenState extends State<SplashScreen> {
     final audioGraph = context.read<AudioGraph>();
     final looperEngine = context.read<LooperEngine>();
     final drumEngine = context.read<DrumGeneratorEngine>();
+    final bassEngine = context.read<BassGeneratorEngine>();
 
     // Wait for the very first frame to finish before starting the heavy lifting.
     await Future.delayed(const Duration(milliseconds: 100));
@@ -118,6 +121,8 @@ class _SplashScreenState extends State<SplashScreen> {
     for (final plugin in rack.plugins) {
       if (plugin is DrumGeneratorPluginInstance) {
         drumEngine.ensureSession(plugin.id, plugin);
+      } else if (plugin is BassGeneratorPluginInstance) {
+        bassEngine.ensureSession(plugin.id, plugin);
       } else if (plugin is LooperPluginInstance) {
         looperEngine.ensureSession(plugin.id);
       } else if (plugin is GFpaPluginInstance) {
@@ -163,6 +168,8 @@ class _SplashScreenState extends State<SplashScreen> {
     // DrumGeneratorEngine.markDirty() fires onChanged; the debounce inside
     // ProjectService.autosave() prevents thrashing during continuous slider drags.
     drumEngine.onChanged = () =>
+        projectService.autosave(rack, engine, transport, audioGraph, looperEngine);
+    bassEngine.onChanged = () =>
         projectService.autosave(rack, engine, transport, audioGraph, looperEngine);
     // Autosave after a recording pass completes or is cleared.  We use the
     // dedicated onDataChanged hook instead of addListener because the latter

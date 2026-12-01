@@ -7,6 +7,11 @@ import 'plugin_instance.dart';
 /// Plugin id of Riff, the modelled electric guitar.
 const String kRiffPluginId = 'com.grooveforge.riff';
 
+/// The Jam Mode master that is not a slot but the project's chord grid:
+/// stored in [GFpaPluginInstance.masterSlotId], the scale then follows the
+/// chords written in the song form as the transport plays them.
+const String kJamSongMaster = 'song';
+
 /// A rack slot backed by a GFPA (GrooveForge Plugin API) plugin.
 ///
 /// The plugin is identified by [pluginId] and resolved at runtime from

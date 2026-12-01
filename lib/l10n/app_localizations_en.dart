@@ -512,7 +512,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.';
+      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.';
 
   @override
   String get guideVocoderTitle => 'Vocoder';
@@ -534,6 +534,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get guideDrumGeneratorBody =>
       'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.';
+
+  @override
+  String get guideBassGeneratorTitle => 'Bass Generator';
+
+  @override
+  String get guideBassGeneratorBody =>
+      'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking or arpeggio. Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -1378,6 +1385,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get jamModeNone => '— none —';
+
+  @override
+  String get jamModeSongMaster => 'Song chord grid';
 
   @override
   String get jamModeTargetsLabel => 'TARGETS';
@@ -2541,6 +2551,84 @@ class AppLocalizationsEn extends AppLocalizations {
       'Beat patterns from bossa nova to metal, with human feel';
 
   @override
+  String get bassGeneratorAddTitle => 'Bass Generator';
+
+  @override
+  String get bassGeneratorAddSubtitle =>
+      'Plays a bass line on the chords of the song';
+
+  @override
+  String get bassActiveLabel => 'Active';
+
+  @override
+  String get bassPlaysOnLabel => 'Plays on';
+
+  @override
+  String get bassPickInstrument => 'Pick an instrument';
+
+  @override
+  String get bassStyleRoot => 'Root';
+
+  @override
+  String get bassStyleRootFifth => 'Root and fifth';
+
+  @override
+  String get bassStyleOctaves => 'Octaves';
+
+  @override
+  String get bassStyleWalking => 'Walking';
+
+  @override
+  String get bassStyleArpeggio => 'Arpeggio';
+
+  @override
+  String get bassOctaveLabel => 'Octave';
+
+  @override
+  String get bassOctaveDown => 'Lower';
+
+  @override
+  String get bassOctaveUp => 'Higher';
+
+  @override
+  String get bassFollowKickLabel => 'Follow the kick';
+
+  @override
+  String get bassFollowKickTooltip =>
+      'Plays when the Drum Generator\'s kick plays, like a bass player locked with the drummer. Without drums, the style keeps its own rhythm.';
+
+  @override
+  String get bassVelocityLabel => 'Velocity';
+
+  @override
+  String get bassStatusReady =>
+      'Ready: plays the chords of the song while the transport runs.';
+
+  @override
+  String bassStatusPlaying(String chord) {
+    return 'Playing $chord';
+  }
+
+  @override
+  String get bassWarnNoInstrument => 'Pick the instrument the bass plays on.';
+
+  @override
+  String get bassWarnInstrumentRemoved =>
+      'Its instrument was removed: pick another one.';
+
+  @override
+  String get bassWarnNoSongForm =>
+      'Turn the song form on and write its chords: the bass follows them.';
+
+  @override
+  String get bassWarnNoChords =>
+      'No chords yet: tap a block of the song form to write them.';
+
+  @override
+  String get bassBackPanelHint =>
+      'No cables: the bass plays on the instrument picked on its front.';
+
+  @override
   String get drumGeneratorActiveLabel => 'Active';
 
   @override
@@ -2763,6 +2851,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get songFormDragHint => 'Long-press a block to drag it.';
+
+  @override
+  String songFormChordsTitle(String kind) {
+    return 'Chords of every $kind block';
+  }
+
+  @override
+  String get songFormChordsDetect => 'Detect from the loop';
+
+  @override
+  String get songFormChordsDetectTooltip =>
+      'Reads the chords of this section\'s MIDI Looper loop. Check them: the same notes can have several chord names.';
+
+  @override
+  String songFormChordsNoLoop(String kind) {
+    return 'Record a $kind loop in the MIDI Looper to detect its chords.';
+  }
+
+  @override
+  String get songFormChordsHint =>
+      'Tap a bar to write its chords; long-press to remove it. A grid shorter than its block repeats. The Bass Generator and Jam Mode follow these chords.';
+
+  @override
+  String get songFormChordsReplaceTitle => 'Replace the chords?';
+
+  @override
+  String songFormChordsReplaceBody(String kind) {
+    return 'The chords written for $kind will be replaced by the ones read from the loop.';
+  }
+
+  @override
+  String get songFormChordsReplace => 'Replace';
 
   @override
   String get songFormLoops => 'No ending block: the form loops.';

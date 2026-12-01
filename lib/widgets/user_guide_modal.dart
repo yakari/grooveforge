@@ -367,6 +367,7 @@ class _ModulesTab extends StatelessWidget {
         const SizedBox(height: 24),
         ..._detail(l10n.guideSoundfontsTitle, l10n.guideSoundfontsBody),
         ..._detail(l10n.guideDrumGeneratorTitle, l10n.guideDrumGeneratorBody),
+        ..._detail(l10n.guideBassGeneratorTitle, l10n.guideBassGeneratorBody),
         ..._detail(l10n.guideLoopersTitle, l10n.guideLoopersBody),
         ..._detail(l10n.guideMidiFxTitle, l10n.guideMidiFxBody),
         ..._detail(l10n.guideVocoderTitle, l10n.guideVocoderBody),

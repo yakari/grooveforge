@@ -17,7 +17,7 @@ Rehearsal _rehearsal({int lamport = 0}) => Rehearsal(
       lamport: lamport,
     );
 
-RehearsalBar _bar(List<String?> slots) => RehearsalBar(slots: slots);
+ChordBar _bar(List<String?> slots) => ChordBar(slots: slots);
 
 void main() {
   group('a bar', () {
@@ -57,7 +57,7 @@ void main() {
 
     test('it survives a round trip', () {
       final bar = _bar(['C#m7', null, 'Gm7b5', null]);
-      final back = RehearsalBar.fromJson(bar.toJson());
+      final back = ChordBar.fromJson(bar.toJson());
       expect(back.slots, bar.slots);
     });
   });

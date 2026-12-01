@@ -15,14 +15,15 @@ import '../constants/soundfont_sentinels.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/plugin_instance.dart';
 import '../models/vst3_plugin_instance.dart';
+import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
-import '../models/drum_song_form.dart';
 import '../services/song_structure.dart';
 import '../services/audio_engine.dart';
 import '../services/audio_graph.dart';
 import '../services/audio_looper_engine.dart';
 import '../services/cc_mapping_service.dart';
 import 'cc_preferences.dart';
+import '../services/bass_generator_engine.dart';
 import '../services/drum_generator_engine.dart';
 import '../services/looper_engine.dart';
 import '../services/midi_service.dart';
@@ -1142,14 +1143,17 @@ class _RackScreenState extends State<RackScreen> {
       // Clear drum generator sessions — iterate the rack to find drum slots
       // since DrumGeneratorEngine._sessions is private.
       final drumEngine = context.read<DrumGeneratorEngine>();
+      final bassEngine = context.read<BassGeneratorEngine>();
       for (final p in _rackState.plugins) {
         if (p is DrumGeneratorPluginInstance) {
           drumEngine.removeSession(p.id);
+        } else if (p is BassGeneratorPluginInstance) {
+          bassEngine.removeSession(p.id);
         }
       }
 
       // A new project has no song form.
-      context.read<SongStructure>().setForm(const DrumSongForm());
+      context.read<SongStructure>().reset();
 
       // Reset rack plugins to defaults.
       _rackState.initDefaults();

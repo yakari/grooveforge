@@ -545,7 +545,8 @@ List<PatchDataCable> deriveDataCables(List<PluginInstance> plugins) {
     if (!routingModules.contains(plugin.pluginId)) continue;
 
     final masterId = plugin.masterSlotId;
-    if (masterId != null) {
+    // The song's chord grid is a master without a jack: no cable to draw.
+    if (masterId != null && masterId != kJamSongMaster) {
       cables.add(
         PatchDataCable(
           id: '$masterId:chordOut>${plugin.id}:chordIn',

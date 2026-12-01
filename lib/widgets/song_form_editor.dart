@@ -11,6 +11,7 @@ import '../services/drum_form_arranger.dart';
 import '../services/drum_generator_engine.dart';
 import '../services/song_structure.dart';
 import '../services/transport_engine.dart';
+import 'section_chords_editor.dart';
 
 // ── Design tokens (shared with the rack cards) ────────────────────────────────
 
@@ -213,6 +214,7 @@ class _SongFormEditorState extends State<SongFormEditor> {
           index: _selected,
           form: _form,
           pattern: pattern,
+          position: position,
           onChanged: (form, select) => _apply(form, select: select),
           onClose: () => setState(() => _selected = -1),
         ),
@@ -559,6 +561,9 @@ class _BlockSheet extends StatelessWidget {
   final int index;
   final DrumSongForm form;
   final DrumPatternData? pattern;
+
+  /// Where the song is, to light the chord being played.
+  final ValueListenable<DrumFormPosition?> position;
   final void Function(DrumSongForm form, int? select) onChanged;
   final VoidCallback onClose;
 
@@ -566,6 +571,7 @@ class _BlockSheet extends StatelessWidget {
     required this.index,
     required this.form,
     required this.pattern,
+    required this.position,
     required this.onChanged,
     required this.onClose,
   });
@@ -621,6 +627,12 @@ class _BlockSheet extends StatelessWidget {
             Text(l10n.songFormDragHint,
                 style: const TextStyle(fontSize: 11.5, color: _kMuted)),
           ],
+          const Divider(height: 20, color: _kBorder),
+          SectionChordsEditor(
+            kind: _block.kind,
+            blockBars: context.read<SongStructure>().blockBars(_block),
+            position: position,
+          ),
         ],
       ),
     );

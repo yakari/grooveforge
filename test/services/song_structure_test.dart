@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
@@ -80,5 +81,70 @@ void main() {
       DrumBlockKind.chorus,
       DrumBlockKind.ending,
     ]);
+  });
+
+  group('chord grid', () {
+    /// The chord name at transport beat [beat], or null.
+    String? chordAt(double beat) => song.chordAt(beat)?.text;
+
+    test('a section plays its grid; empty slots hold the chord before',
+        () {
+      song.setChords(DrumBlockKind.verse, [
+        ChordBar(slots: ['C', null]),
+        ChordBar(slots: [null, 'G7']),
+      ]);
+      expect(chordAt(_bar(0)), 'C');
+      expect(chordAt(_bar(0) + 3), 'C', reason: 'empty half holds C');
+      expect(chordAt(_bar(1)), 'C', reason: 'bar opens on a hold');
+      expect(chordAt(_bar(1) + 2), 'G7');
+      expect(chordAt(_bar(2)), isNull, reason: 'the chorus has no grid');
+    });
+
+    test('a short grid repeats in its block, a long one is cut', () {
+      song.setForm(DrumSongForm(enabled: true, blocks: const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 4),
+        DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+      ]));
+      song.setChords(DrumBlockKind.verse, [
+        ChordBar(slots: ['Am']),
+        ChordBar(slots: ['F']),
+      ]);
+      song.setChords(DrumBlockKind.chorus, [
+        ChordBar(slots: ['C']),
+        ChordBar(slots: ['G']),
+      ]);
+      expect([for (var b = 0; b < 4; b++) chordAt(_bar(b))],
+          ['Am', 'F', 'Am', 'F']);
+      expect(chordAt(_bar(4)), 'C');
+      expect(chordAt(_bar(5)), 'Am', reason: 'G is cut: the verse is back');
+    });
+
+    test('a grid that starts on a hold wraps round to its last chord', () {
+      song.setChords(DrumBlockKind.verse, [
+        ChordBar(slots: [null]),
+        ChordBar(slots: ['Dm']),
+      ]);
+      expect(chordAt(_bar(0)), 'Dm');
+    });
+
+    test('no chord in the count-in, and a typo is skipped', () {
+      song.timing = () => (countInBars: 1, endingBars: 2);
+      song.setChords(DrumBlockKind.verse, [
+        ChordBar(slots: ['E', 'Xq']),
+      ]);
+      expect(chordAt(_bar(0)), isNull, reason: 'count-in');
+      expect(chordAt(_bar(1) + 3), 'E');
+    });
+
+    test('the grids are saved with the song', () {
+      song.setChords(DrumBlockKind.chorus, [
+        ChordBar(slots: ['F', 'G']),
+      ]);
+      final copy = SongStructure(TransportEngine())..loadFromJson(song.toJson());
+      expect(copy.chordsFor(DrumBlockKind.chorus).single.slots, ['F', 'G']);
+      expect(copy.chordsFor(DrumBlockKind.verse), isEmpty);
+      copy.reset();
+      expect(copy.hasChords, isFalse);
+    });
   });
 }

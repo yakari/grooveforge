@@ -12,12 +12,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
+import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
+import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_generator_engine.dart';
 import 'package:grooveforge/services/drum_pattern_parser.dart';
 import 'package:grooveforge/services/drum_pattern_registry.dart';
+import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/song_form_editor.dart';
@@ -55,6 +58,7 @@ Future<void> withEditor(
   required Future<void> Function(
           DrumGeneratorEngine engine, DrumGeneratorPluginInstance plugin)
       body,
+  void Function(LooperEngine looper)? setUpLooper,
 }) async {
   DrumPatternRegistry.instance
       .register(DrumPatternParser.parse(_pattern, id: 'editor_test')!);
@@ -66,6 +70,8 @@ Future<void> withEditor(
   );
   if (withDrums) engine.ensureSession('drums', plugin);
   engine.setSongForm(form);
+  final looper = LooperEngine(transport, song: engine.song);
+  setUpLooper?.call(looper);
 
   tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1.0;
@@ -77,6 +83,7 @@ Future<void> withEditor(
         ChangeNotifierProvider<DrumGeneratorEngine>.value(value: engine),
         ChangeNotifierProvider<TransportEngine>.value(value: transport),
         ChangeNotifierProvider<SongStructure>.value(value: engine.song),
+        ChangeNotifierProvider<LooperEngine>.value(value: looper),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
@@ -100,6 +107,7 @@ Future<void> withEditor(
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
     engine.dispose();
+    looper.dispose();
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -173,6 +181,79 @@ void main() {
       await tester.tap(find.textContaining('Rock'));
       await tester.pumpAndSettle();
       expect(engine.song.form.blocks.first.kind, DrumBlockKind.intro);
+    });
+  });
+
+  for (final width in [380.0, 800.0]) {
+    testWidgets('a block shows the chords of its kind, editable ($width px)',
+        (tester) async {
+      await withEditor(tester,
+          width: width,
+          form: DrumSongForm.fromTemplate(DrumSongTemplate.pop),
+          body: (engine, plugin) async {
+        await tester.tap(find.text('Chorus').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Chords of every Chorus block'), findsOneWidget);
+        // Nothing written yet: one empty bar per bar of the block.
+        expect(find.text('·'), findsNWidgets(8));
+        expect(engine.song.chordsFor(DrumBlockKind.chorus), isEmpty);
+
+        // Write a chord in the first bar through the bar editor.
+        await tester.ensureVisible(find.text('·').first);
+        await tester.tap(find.text('·').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'Am');
+        await tester.tap(find.text('Save').last);
+        await tester.pumpAndSettle();
+        final grid = engine.song.chordsFor(DrumBlockKind.chorus);
+        expect(grid.length, 8);
+        expect(grid.first.slots, ['Am']);
+      });
+    });
+  }
+
+  testWidgets('Detect fills the grid from the section loop', (tester) async {
+    await withEditor(tester,
+        width: 800,
+        form: DrumSongForm.fromTemplate(DrumSongTemplate.pop),
+        setUpLooper: (looper) {
+          looper.ensureSession('lp');
+          looper.session('lp')!.tracks.add(LoopTrack(
+                id: 'keys',
+                section: DrumBlockKind.verse,
+                lengthInBeats: 4,
+                events: [
+                  for (final n in [62, 65, 69]) ...[
+                    TimestampedMidiEvent(
+                        beatOffset: 0, status: 0x90, data1: n, data2: 90),
+                    TimestampedMidiEvent(
+                        beatOffset: 4, status: 0x80, data1: n, data2: 0),
+                  ],
+                ],
+              ));
+        },
+        body: (engine, plugin) async {
+      // The chorus has no loop: nothing to detect.
+      await tester.tap(find.text('Chorus').first);
+      await tester.pumpAndSettle();
+      final detect = find.widgetWithText(TextButton, 'Detect from the loop');
+      expect(tester.widget<TextButton>(detect).onPressed, isNull);
+
+      await tester.tap(find.text('Verse').first);
+      await tester.pumpAndSettle();
+      await tester.tap(detect);
+      await tester.pumpAndSettle();
+      expect(engine.song.chordsFor(DrumBlockKind.verse).single.slots, ['Dm']);
+
+      // Detecting again asks before replacing what is written.
+      engine.song.setChords(DrumBlockKind.verse, [ChordBar(slots: ['G'])]);
+      await tester.pumpAndSettle();
+      await tester.tap(detect);
+      await tester.pumpAndSettle();
+      expect(find.text('Replace the chords?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(engine.song.chordsFor(DrumBlockKind.verse).single.slots, ['G']);
     });
   });
 

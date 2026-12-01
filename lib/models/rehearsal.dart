@@ -13,6 +13,8 @@
 library;
 
 import 'dart:math';
+import 'chord_bar.dart';
+export 'chord_bar.dart';
 
 /// A Lamport stamp on one field, for last-writer-wins merging.
 ///
@@ -405,56 +407,6 @@ class RehearsalDocument {
       );
 }
 
-/// One bar of the chord grid.
-///
-/// A fixed-size list of slots, each holding a chord or nothing. Fixed rather
-/// than a list of chords with positions, because that is how a chart is read:
-/// a bar of four with the second slot empty means the first chord holds
-/// through beat two. Positions would let a chord land between beats, which no
-/// chart notates and no player could read.
-class RehearsalBar {
-  RehearsalBar({List<String?>? slots}) : slots = slots ?? <String?>[null];
-
-  /// One entry per division of the bar. Length 1, 2 or the bar's beat count.
-  ///
-  /// Chord symbols as typed, not parsed — see [ChordSymbol], which turns them
-  /// into notes when something needs to draw them.
-  final List<String?> slots;
-
-  /// How many divisions this bar is written in.
-  int get division => slots.length;
-
-  /// Whether anything is written here at all.
-  bool get isEmpty => slots.every((c) => c == null || c.isEmpty);
-
-  /// Re-divides the bar, keeping what still fits.
-  ///
-  /// Chords keep their position in the bar rather than their index: going from
-  /// four slots to two should leave the chord on beat three in the second half,
-  /// which is where it was played.
-  RehearsalBar withDivision(int division) {
-    if (division == slots.length) return this;
-    final next = List<String?>.filled(division, null);
-    for (var i = 0; i < slots.length; i++) {
-      final chord = slots[i];
-      if (chord == null || chord.isEmpty) continue;
-      final at = (i * division) ~/ slots.length;
-      next[at] ??= chord;
-    }
-    return RehearsalBar(slots: next);
-  }
-
-  Map<String, dynamic> toJson() => {'slots': slots};
-
-  factory RehearsalBar.fromJson(Map<String, dynamic> json) => RehearsalBar(
-        slots: (json['slots'] as List<dynamic>? ?? [null])
-            .map((e) => e as String?)
-            .toList(),
-      );
-
-  RehearsalBar copy() => RehearsalBar(slots: List<String?>.from(slots));
-}
-
 /// The whole rehearsal document.
 class Rehearsal {
   Rehearsal({
@@ -475,7 +427,7 @@ class Rehearsal {
     Set<String>? deletedMemberIds,
     Set<String>? deletedDocumentIds,
     List<RehearsalDocument>? documents,
-    List<RehearsalBar>? chords,
+    List<ChordBar>? chords,
   })  : clocks = clocks ?? {},
         deletedPartIds = deletedPartIds ?? {},
         deletedMemberIds = deletedMemberIds ?? {},
@@ -545,7 +497,7 @@ class Rehearsal {
   final Set<String> deletedDocumentIds;
 
   /// The tune's form, one entry per bar. Empty until somebody writes it.
-  List<RehearsalBar> chords;
+  List<ChordBar> chords;
 
   /// How many bars the written form covers.
   int get formBars => chords.length;
@@ -652,7 +604,7 @@ class Rehearsal {
             .map((e) => e as String)
             .toSet(),
         chords: (json['chords'] as List<dynamic>? ?? [])
-            .map((e) => RehearsalBar.fromJson(e as Map<String, dynamic>))
+            .map((e) => ChordBar.fromJson(e as Map<String, dynamic>))
             .toList(),
         documents: (json['documents'] as List<dynamic>? ?? [])
             .map((e) =>

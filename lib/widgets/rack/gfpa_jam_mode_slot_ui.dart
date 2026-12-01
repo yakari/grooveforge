@@ -13,6 +13,7 @@ import '../../models/plugin_instance.dart';
 import '../../plugins/gf_jam_mode_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/rack_state.dart';
+import '../song_form_link.dart';
 
 // ─── Design tokens (RC-20 inspired hardware palette) ─────────────────────────
 
@@ -124,6 +125,13 @@ class GFpaJamModeSlotUI extends StatelessWidget {
                             onUpdate: _update,
                           ),
                   ),
+
+                  // ── The song's chord grid, when it is the master ─────────
+                  if (plugin.masterSlotId == kJamSongMaster)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
+                      child: SongFormLink(),
+                    ),
 
                   // ── Hairline separator ────────────────────────────────────
                   Container(height: 1, color: _kSeparator),
@@ -398,7 +406,16 @@ class _ScaleLcdSelector extends StatelessWidget {
 
     // Build the live scale-name content for the LCD
     Widget lcdContent;
-    if (masterSlot == null) {
+    if (plugin.masterSlotId == kJamSongMaster) {
+      lcdContent = ListenableBuilder(
+        listenable: engine.songChord,
+        builder: (context, _) => _buildLcd(
+          context,
+          _songScaleLabel(l10n, engine, plugin, scaleType),
+          showChevron: true,
+        ),
+      );
+    } else if (masterSlot == null) {
       lcdContent = _buildLcd(context, l10n.jamModeNoMaster, showChevron: true);
     } else {
       final masterCh = masterSlot.midiChannel - 1;
@@ -432,10 +449,8 @@ class _ScaleLcdSelector extends StatelessWidget {
                 ? ' [$rawTag]'
                 : '';
                 
-            debugPrint('JamModeUI: entry.bassNoteMode = ${entry.bassNoteMode}');
             if (entry.bassNoteMode) {
               final active = engine.channels[masterCh].activeNotes.value;
-              debugPrint('JamModeUI: active.isEmpty = ${active.isEmpty}');
               if (active.isNotEmpty) {
                 final rootPc = active.reduce(min) % 12;
                 final synth =
@@ -676,7 +691,9 @@ class _MasterSection extends StatelessWidget {
         SizedBox(
           width: 130,
           child: DropdownButton<String>(
-            value: current?.id,
+            value: plugin.masterSlotId == kJamSongMaster
+                ? kJamSongMaster
+                : current?.id,
             hint: Text(
               AppLocalizations.of(context)!.jamModePickHint,
               style: TextStyle(fontSize: 11, color: Colors.white54),
@@ -696,6 +713,16 @@ class _MasterSection extends StatelessWidget {
                 value: null,
                 child: Text(AppLocalizations.of(context)!.jamModeNone,
                     style: const TextStyle(fontSize: 11, color: Colors.white54)),
+              ),
+              // The chords written in the song form, as the transport
+              // plays them.
+              DropdownMenuItem(
+                value: kJamSongMaster,
+                child: Text(
+                  AppLocalizations.of(context)!.jamModeSongMaster,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
               for (final s in allSlots)
                 DropdownMenuItem(
@@ -1429,6 +1456,18 @@ class _PinnedScaleLcd extends StatelessWidget {
       return _popupWrapper(context, rack, _lcdBox(l10n.jamModeNoMaster));
     }
 
+    // The song's chord grid as master: follow the chord it gives.
+    if (plugin.masterSlotId == kJamSongMaster) {
+      return ListenableBuilder(
+        listenable: engine.songChord,
+        builder: (context, _) => _popupWrapper(
+          context,
+          rack,
+          _lcdBox(_songScaleLabel(l10n, engine, plugin, _scaleType)),
+        ),
+      );
+    }
+
     // Resolve master slot → 0-based channel index used by the engine.
     final masterSlot = rack.plugins
         .cast<PluginInstance?>()
@@ -1563,6 +1602,38 @@ class _PinnedScaleLcd extends StatelessWidget {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/// The LCD text of a Jam Mode slot whose master is the song's chord grid:
+/// the scale of the chord written at the transport position, as for a
+/// played chord, or the scale type alone when no chord is sounding.
+String _songScaleLabel(
+  AppLocalizations l10n,
+  AudioEngine engine,
+  GFpaPluginInstance plugin,
+  ScaleType scaleType,
+) {
+  if (plugin.targetSlotIds.isEmpty) return '— — —';
+  const taggedTypes = {
+    ScaleType.standard,
+    ScaleType.jazz,
+    ScaleType.classical,
+    ScaleType.asiatic,
+    ScaleType.oriental,
+  };
+  final rawTag = scaleTypeLabel(l10n, scaleType);
+  final typeTag = taggedTypes.contains(scaleType) ? ' [$rawTag]' : '';
+  final chord = engine.songChord.value;
+  if (chord == null) {
+    return '${descriptiveScaleName(l10n, engine, null, scaleType)}$typeTag';
+  }
+  // Bass-note mode builds the scale on the chord's root alone.
+  final bassNote = plugin.state['detectionMode'] == 'bassNote';
+  final named = bassNote
+      ? ChordMatch(_noteNameFromPc(chord.rootPc), const {}, chord.rootPc, false)
+      : chord;
+  final name = descriptiveScaleName(l10n, engine, named, scaleType);
+  return '${_noteNameFromPc(chord.rootPc)} $name$typeTag';
+}
 
 String _noteNameFromPc(int pc) {
   const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];

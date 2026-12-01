@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/chord_bar.dart';
+import '../models/chord_symbol.dart';
 import '../models/drum_song_form.dart';
 import 'transport_engine.dart';
 
@@ -53,7 +55,8 @@ class SongSpot {
 }
 
 /// The shape of the song, shared by every module of the project: intro,
-/// verses, choruses, bridge, break, ending, and how long each lasts.
+/// verses, choruses, bridge, break, ending, how long each lasts, and the
+/// chords of each section.
 ///
 /// The drum generators play their grooves along it, and the MIDI Looper
 /// plays the loop of each section when that section comes. There is one
@@ -71,6 +74,10 @@ class SongStructure extends ChangeNotifier {
   /// The song form. Inactive (see [DrumSongForm.isActive]) means the
   /// project has no structure: drums play in phrases, loops play freely.
   DrumSongForm _form = const DrumSongForm();
+
+  /// The chord grid of each kind of section: every chorus plays the chorus
+  /// grid. A grid shorter than its block repeats; a longer one is cut.
+  final Map<DrumBlockKind, List<ChordBar>> _chords = {};
 
   /// Count-in and ending lengths, in bars, set by the drum generators
   /// (their style decides them). Without drums: no count-in, and an ending
@@ -99,6 +106,76 @@ class SongStructure extends ChangeNotifier {
   /// Replaces the song form.
   void setForm(DrumSongForm form) {
     _form = form;
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// The chord grid of [kind] sections; empty when none is written.
+  List<ChordBar> chordsFor(DrumBlockKind kind) =>
+      List.unmodifiable(_chords[kind] ?? const <ChordBar>[]);
+
+  /// Replaces the chord grid of [kind] sections; an empty list removes it.
+  void setChords(DrumBlockKind kind, List<ChordBar> bars) {
+    if (bars.isEmpty) {
+      _chords.remove(kind);
+    } else {
+      _chords[kind] = [for (final b in bars) b.copy()];
+    }
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Whether any section has a chord written.
+  bool get hasChords =>
+      _chords.values.any((grid) => grid.any((bar) => !bar.isEmpty));
+
+  /// The chord sounding at transport beat [beat], or null during the
+  /// count-in, after the ending, or where the section has no chord.
+  ///
+  /// An empty slot holds the chord before it, as on a written chart: the
+  /// search walks back slot by slot, wrapping round the section's grid,
+  /// since the grid repeats within its block. Text that is not a chord
+  /// (a typo) is skipped the same way.
+  ChordSymbol? chordAt(double beat) {
+    final spot = spotAt(beat);
+    if (spot == null) return null;
+    final grid = _chords[spot.kind];
+    if (grid == null || grid.isEmpty) return null;
+    final barIndex = spot.bar % grid.length;
+    // Where in the bar the beat falls, from 0 to just under 1.
+    final barStart = spot.startBeat + spot.bar * spot.barBeats;
+    final inBar = ((beat - barStart) / spot.barBeats).clamp(0.0, 0.999999);
+    return _chordAtOrBefore(grid, barIndex, inBar);
+  }
+
+  /// The last valid chord written at or before fraction [inBar] of bar
+  /// [barIndex] of [grid], wrapping round the grid once.
+  ChordSymbol? _chordAtOrBefore(
+    List<ChordBar> grid,
+    int barIndex,
+    double inBar,
+  ) {
+    var bar = barIndex;
+    var slot = (inBar * grid[bar].division).floor();
+    for (var step = 0; step <= grid.length; step++) {
+      final slots = grid[bar].slots;
+      for (var i = slot.clamp(0, slots.length - 1); i >= 0; i--) {
+        final text = slots[i];
+        if (text == null || text.isEmpty) continue;
+        final chord = ChordSymbol.parse(text);
+        if (chord != null) return chord;
+      }
+      // Nothing written yet in this bar: carry on in the bar before.
+      bar = (bar - 1 + grid.length) % grid.length;
+      slot = grid[bar].division - 1;
+    }
+    return null;
+  }
+
+  /// Empties the song for a new project: no form, no chords.
+  void reset() {
+    _form = const DrumSongForm();
+    _chords.clear();
     notifyListeners();
     onDataChanged?.call();
   }
@@ -194,7 +271,14 @@ class SongStructure extends ChangeNotifier {
   }
 
   /// Serialises the song to a JSON-compatible map.
-  Map<String, dynamic> toJson() => {'form': _form.toJson()};
+  Map<String, dynamic> toJson() => {
+        'form': _form.toJson(),
+        if (_chords.isNotEmpty)
+          'chords': {
+            for (final e in _chords.entries)
+              e.key.name: [for (final b in e.value) b.toJson()],
+          },
+      };
 
   /// Restores a song saved by [toJson]; an empty map means no form.
   void loadFromJson(Map<String, dynamic> json) {
@@ -202,6 +286,25 @@ class SongStructure extends ChangeNotifier {
     _form = formJson == null
         ? const DrumSongForm()
         : DrumSongForm.fromJson(formJson);
+    _chords
+      ..clear()
+      ..addAll(_chordsFromJson(json['chords']));
     notifyListeners();
+  }
+
+  /// Reads the chord grids saved by [toJson]; unknown kinds are dropped.
+  static Map<DrumBlockKind, List<ChordBar>> _chordsFromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return {};
+    final grids = <DrumBlockKind, List<ChordBar>>{};
+    for (final entry in json.entries) {
+      final kind =
+          DrumBlockKind.values.where((k) => k.name == entry.key).firstOrNull;
+      final bars = entry.value;
+      if (kind == null || bars is! List) continue;
+      grids[kind] = [
+        for (final b in bars) ChordBar.fromJson(b as Map<String, dynamic>),
+      ];
+    }
+    return grids;
   }
 }

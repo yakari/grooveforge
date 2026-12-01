@@ -280,7 +280,7 @@ class RehearsalEngine extends ChangeNotifier {
   /// Stamped through updateField so the edit is visible to the merge; the grid
   /// travels as one value, because a chart is a shape rather than a stream of
   /// independent edits.
-  Future<void> setChords(List<RehearsalBar> bars) async {
+  Future<void> setChords(List<ChordBar> bars) async {
     final r = _rehearsal;
     if (r == null) return;
     await _library.updateField(r, RehearsalField.chords, () {

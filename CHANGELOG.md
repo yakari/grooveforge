@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - MIDI Looper: loops per song section. Pick a section next to Rec: the looper waits for its next block, records it whole, and replays it in every block of that section. Free loops are still there.
+- Song form: a chord grid per section (every chorus shares the chorus chords), written by hand or read from the section's looper loop with **Detect from the loop**.
+- Jam Mode: **Song chord grid** as master, so the scale follows the written chords without anyone playing them.
+- Bass Generator: a new module that plays a bass line on the song's chords, on an instrument of your choice (a Riff, say), in five styles, optionally locked to the drums' kick.
 
 ### Changed
 - MIDI Looper: no more cables. It hears every instrument, after its MIDI FX, and gives each instrument you play its own track, replayed on that instrument. A **Rec** menu records one instrument only.

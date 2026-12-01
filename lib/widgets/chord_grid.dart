@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/chord_symbol.dart';
-import '../models/rehearsal.dart';
+import '../models/chord_bar.dart';
 
-/// The tune's form: one cell per bar, the current one lit.
+/// A chord chart: one cell per bar, the current one lit.
+///
+/// Used for a rehearsal's whole tune and for each section of the project's
+/// song form.
 ///
 /// Two shapes, one widget. Collapsed it is a single line that scrolls itself
 /// to keep up with the transport — what a player glances at while playing.
@@ -17,7 +20,8 @@ import '../models/rehearsal.dart';
 class ChordGrid extends StatefulWidget {
   const ChordGrid({
     super.key,
-    required this.rehearsal,
+    required this.bars,
+    required this.beatsPerBar,
     required this.currentBar,
     required this.isRunning,
     required this.expanded,
@@ -25,17 +29,24 @@ class ChordGrid extends StatefulWidget {
     required this.onChanged,
   });
 
-  final Rehearsal rehearsal;
+  /// The chart's bars, in order.
+  final List<ChordBar> bars;
+
+  /// Beats in one bar: the slot choices of the bar editor.
+  final int beatsPerBar;
 
   /// One-based, as the transport counts. Zero when stopped.
   final int currentBar;
 
   final bool isRunning;
   final bool expanded;
-  final VoidCallback onToggleExpanded;
+
+  /// Flips [expanded]; null hides the toggle (a chart that is always
+  /// shown whole).
+  final VoidCallback? onToggleExpanded;
 
   /// Called with the new form whenever the chart is edited.
-  final void Function(List<RehearsalBar>) onChanged;
+  final void Function(List<ChordBar>) onChanged;
 
   @override
   State<ChordGrid> createState() => _ChordGridState();
@@ -73,8 +84,9 @@ class _ChordGridState extends State<ChordGrid> {
     if (bar < 0 || bar >= _bars.length) return;
     // One bar of lead-in, because a player reads ahead: a strip that centres
     // the bar being played shows the past as prominently as the future.
-    final target = (_offsetOf(bar > 0 ? bar - 1 : 0))
-        .clamp(0.0, _scroll.position.maxScrollExtent);
+    final target = (_offsetOf(
+      bar > 0 ? bar - 1 : 0,
+    )).clamp(0.0, _scroll.position.maxScrollExtent);
     _scroll.animateTo(
       target,
       duration: const Duration(milliseconds: 220),
@@ -99,16 +111,17 @@ class _ChordGridState extends State<ChordGrid> {
     return x;
   }
 
-  List<RehearsalBar> get _bars => widget.rehearsal.chords;
+  List<ChordBar> get _bars => widget.bars;
 
   void _edit(int index) async {
-    final updated = await showDialog<RehearsalBar>(
+    final updated = await showDialog<ChordBar>(
       context: context,
-      builder: (_) => _BarEditor(
-        bar: _bars[index],
-        barNumber: index + 1,
-        beatsPerBar: widget.rehearsal.beatsPerBar,
-      ),
+      builder:
+          (_) => _BarEditor(
+            bar: _bars[index],
+            barNumber: index + 1,
+            beatsPerBar: widget.beatsPerBar,
+          ),
     );
     if (updated == null) return;
     final next = [for (final b in _bars) b.copy()];
@@ -122,7 +135,7 @@ class _ChordGridState extends State<ChordGrid> {
     final division = _bars.isEmpty ? 1 : _bars.last.division;
     widget.onChanged([
       for (final b in _bars) b.copy(),
-      RehearsalBar(slots: List<String?>.filled(division, null)),
+      ChordBar(slots: List<String?>.filled(division, null)),
     ]);
   }
 
@@ -230,8 +243,9 @@ class _ChordGridState extends State<ChordGrid> {
                   SizedBox(
                     // Never wider than the row, so a bar of four on a narrow
                     // screen takes a line to itself rather than overflowing.
-                    width: _widthFor(_bars[i].division)
-                        .clamp(0.0, constraints.maxWidth),
+                    width: _widthFor(
+                      _bars[i].division,
+                    ).clamp(0.0, constraints.maxWidth),
                     height: 56,
                     child: _BarCell(
                       bar: _bars[i],
@@ -253,23 +267,26 @@ class _ChordGridState extends State<ChordGrid> {
   Widget _toolbar(AppLocalizations l10n, ThemeData theme) {
     return Row(
       children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: widget.onToggleExpanded,
-          tooltip: widget.expanded
-              ? l10n.rehearsalChordCollapse
-              : l10n.rehearsalChordExpand,
-          icon: Icon(
-            widget.expanded ? Icons.unfold_less : Icons.unfold_more,
-            size: 18,
+        if (widget.onToggleExpanded != null)
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: widget.onToggleExpanded,
+            tooltip:
+                widget.expanded
+                    ? l10n.rehearsalChordCollapse
+                    : l10n.rehearsalChordExpand,
+            icon: Icon(
+              widget.expanded ? Icons.unfold_less : Icons.unfold_more,
+              size: 18,
+            ),
           ),
-        ),
         Text(
           // A count, not a position: "Bar 4" and "4 bars" are different
           // things and the ordinal string said the wrong one.
           l10n.rehearsalChordBarCount(_bars.length),
-          style: theme.textTheme.labelSmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const Spacer(),
         IconButton(
@@ -294,7 +311,7 @@ class _BarCell extends StatelessWidget {
     this.onLongPress,
   });
 
-  final RehearsalBar bar;
+  final ChordBar bar;
   final int number;
   final bool playing;
   final bool compact;
@@ -307,9 +324,10 @@ class _BarCell extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: playing
-            ? theme.colorScheme.primaryContainer
-            : theme.colorScheme.surfaceContainerHighest,
+        color:
+            playing
+                ? theme.colorScheme.primaryContainer
+                : theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(6),
         child: InkWell(
           onTap: onTap,
@@ -326,8 +344,9 @@ class _BarCell extends StatelessWidget {
                     Container(
                       width: 1,
                       margin: const EdgeInsets.symmetric(vertical: 6),
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.5),
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                   Expanded(
                     child: Center(
@@ -347,10 +366,11 @@ class _BarCell extends StatelessWidget {
                                 ? theme.textTheme.bodyMedium
                                 : theme.textTheme.titleMedium)
                             ?.copyWith(
-                          color: playing
-                              ? theme.colorScheme.onPrimaryContainer
-                              : theme.colorScheme.onSurface,
-                        ),
+                              color:
+                                  playing
+                                      ? theme.colorScheme.onPrimaryContainer
+                                      : theme.colorScheme.onSurface,
+                            ),
                       ),
                     ),
                   ),
@@ -406,7 +426,7 @@ class _BarEditor extends StatefulWidget {
     required this.beatsPerBar,
   });
 
-  final RehearsalBar bar;
+  final ChordBar bar;
   final int barNumber;
   final int beatsPerBar;
 
@@ -415,13 +435,12 @@ class _BarEditor extends StatefulWidget {
 }
 
 class _BarEditorState extends State<_BarEditor> {
-  late RehearsalBar _bar = widget.bar.copy();
+  late ChordBar _bar = widget.bar.copy();
   late List<TextEditingController> _fields = _controllersFor(_bar);
 
-  List<TextEditingController> _controllersFor(RehearsalBar bar) => [
-        for (final slot in bar.slots)
-          TextEditingController(text: slot ?? ''),
-      ];
+  List<TextEditingController> _controllersFor(ChordBar bar) => [
+    for (final slot in bar.slots) TextEditingController(text: slot ?? ''),
+  ];
 
   /// Divisions a bar of this metre can be written in.
   ///
@@ -476,54 +495,58 @@ class _BarEditorState extends State<_BarEditor> {
         height: (MediaQuery.of(context).size.height * 0.4).clamp(160.0, 380.0),
         child: SingleChildScrollView(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_divisions.length > 1) ...[
-              Text(l10n.rehearsalChordSlots,
-                  style: theme.textTheme.labelSmall),
-              const SizedBox(height: 6),
-              SegmentedButton<int>(
-                segments: [
-                  for (final d in _divisions)
-                    ButtonSegment(value: d, label: Text('$d')),
-                ],
-                selected: {_bar.division},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => _setDivision(v.first),
-              ),
-              const SizedBox(height: 12),
-            ],
-            for (var i = 0; i < _fields.length; i++) ...[
-              TextField(
-                controller: _fields[i],
-                autofocus: i == 0,
-                decoration: InputDecoration(
-                  labelText: _fields.length == 1
-                      ? l10n.rehearsalChordGrid
-                      // Which beat this slot falls on, so a four-slot bar
-                      // reads as beats rather than as boxes.
-                      : '${1 + i * widget.beatsPerBar ~/ _fields.length}',
-                  hintText: i == 0 ? l10n.rehearsalChordHint : null,
-                  // Nothing is rejected while typing — a half-finished chord
-                  // is not a mistake — but a symbol nobody could read is
-                  // pointed out before it goes onto the chart.
-                  errorText: _fields[i].text.trim().isNotEmpty &&
-                          !ChordSymbol.isValid(_fields[i].text.trim())
-                      ? l10n.rehearsalChordInvalid
-                      : null,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_divisions.length > 1) ...[
+                Text(
+                  l10n.rehearsalChordSlots,
+                  style: theme.textTheme.labelSmall,
                 ),
-                // Not `characters`, which forced every letter upper case and
-                // made `Abm7sus4` all but untypable. Only the positions that
-                // are always a note name are raised: the root, and whatever
-                // follows a slash, so `C/G` needs no shift key either.
-                textCapitalization: TextCapitalization.none,
-                inputFormatters: const [_ChordCasing()],
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                SegmentedButton<int>(
+                  segments: [
+                    for (final d in _divisions)
+                      ButtonSegment(value: d, label: Text('$d')),
+                  ],
+                  selected: {_bar.division},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => _setDivision(v.first),
+                ),
+                const SizedBox(height: 12),
+              ],
+              for (var i = 0; i < _fields.length; i++) ...[
+                TextField(
+                  controller: _fields[i],
+                  autofocus: i == 0,
+                  decoration: InputDecoration(
+                    labelText:
+                        _fields.length == 1
+                            ? l10n.rehearsalChordGrid
+                            // Which beat this slot falls on, so a four-slot bar
+                            // reads as beats rather than as boxes.
+                            : '${1 + i * widget.beatsPerBar ~/ _fields.length}',
+                    hintText: i == 0 ? l10n.rehearsalChordHint : null,
+                    // Nothing is rejected while typing — a half-finished chord
+                    // is not a mistake — but a symbol nobody could read is
+                    // pointed out before it goes onto the chart.
+                    errorText:
+                        _fields[i].text.trim().isNotEmpty &&
+                                !ChordSymbol.isValid(_fields[i].text.trim())
+                            ? l10n.rehearsalChordInvalid
+                            : null,
+                  ),
+                  // Not `characters`, which forced every letter upper case and
+                  // made `Abm7sus4` all but untypable. Only the positions that
+                  // are always a note name are raised: the root, and whatever
+                  // follows a slash, so `C/G` needs no shift key either.
+                  textCapitalization: TextCapitalization.none,
+                  inputFormatters: const [_ChordCasing()],
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
-          ],
           ),
         ),
       ),

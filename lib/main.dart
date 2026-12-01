@@ -26,6 +26,9 @@ import 'services/audio_route_service.dart';
 import 'services/rehearsal_library.dart';
 import 'services/rehearsal_discovery.dart';
 import 'services/rehearsal_sync_service.dart';
+import 'services/bass_generator_engine.dart';
+import 'services/bass_rack_bridge.dart';
+import 'services/song_chord_follower.dart';
 import 'services/song_structure.dart';
 import 'services/vst_host_service.dart';
 import 'screens/splash_screen.dart';
@@ -233,6 +236,31 @@ void main() async {
           },
           update: (ctx, engine, transport, graph, previous) =>
               previous ?? RackState(engine, transport, graph),
+        ),
+        // Jam Mode slots can follow the song's chord grid: this keeps the
+        // engine on the chord written at the transport position.
+        Provider<SongChordFollower>(
+          create: (ctx) => SongChordFollower(
+            ctx.read<TransportEngine>(),
+            ctx.read<SongStructure>(),
+            ctx.read<AudioEngine>(),
+          ),
+          dispose: (_, follower) => follower.dispose(),
+          lazy: false,
+        ),
+        // The Bass Generator plays the song's chords on rack instruments,
+        // optionally locked to the drums' kick.
+        ChangeNotifierProvider<BassGeneratorEngine>(
+          create: (ctx) {
+            final bass = BassGeneratorEngine(
+              ctx.read<TransportEngine>(),
+              ctx.read<SongStructure>(),
+              drums: ctx.read<DrumGeneratorEngine>(),
+            );
+            connectBassToRack(ctx.read<RackState>(), bass);
+            return bass;
+          },
+          lazy: false,
         ),
         ChangeNotifierProvider<ProjectService>(create: (_) => ProjectService()),
         // The rehearsal library reads its own folder under the documents

@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideJamModeBody.
   ///
   /// In en, this message translates to:
-  /// **'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.'**
+  /// **'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.'**
   String get guideJamModeBody;
 
   /// No description provided for @guideVocoderTitle.
@@ -1039,6 +1039,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.'**
   String get guideDrumGeneratorBody;
+
+  /// No description provided for @guideBassGeneratorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Generator'**
+  String get guideBassGeneratorTitle;
+
+  /// No description provided for @guideBassGeneratorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking or arpeggio. Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.'**
+  String get guideBassGeneratorBody;
 
   /// No description provided for @guideLoopersTitle.
   ///
@@ -2527,6 +2539,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'— none —'**
   String get jamModeNone;
+
+  /// No description provided for @jamModeSongMaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Song chord grid'**
+  String get jamModeSongMaster;
 
   /// Jam Mode panel label for the keyboards that follow the scale.
   ///
@@ -4550,6 +4568,144 @@ abstract class AppLocalizations {
   /// **'Beat patterns from bossa nova to metal, with human feel'**
   String get drumGeneratorAddSubtitle;
 
+  /// No description provided for @bassGeneratorAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Generator'**
+  String get bassGeneratorAddTitle;
+
+  /// No description provided for @bassGeneratorAddSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays a bass line on the chords of the song'**
+  String get bassGeneratorAddSubtitle;
+
+  /// No description provided for @bassActiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get bassActiveLabel;
+
+  /// No description provided for @bassPlaysOnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays on'**
+  String get bassPlaysOnLabel;
+
+  /// No description provided for @bassPickInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick an instrument'**
+  String get bassPickInstrument;
+
+  /// No description provided for @bassStyleRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root'**
+  String get bassStyleRoot;
+
+  /// No description provided for @bassStyleRootFifth.
+  ///
+  /// In en, this message translates to:
+  /// **'Root and fifth'**
+  String get bassStyleRootFifth;
+
+  /// No description provided for @bassStyleOctaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Octaves'**
+  String get bassStyleOctaves;
+
+  /// No description provided for @bassStyleWalking.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking'**
+  String get bassStyleWalking;
+
+  /// No description provided for @bassStyleArpeggio.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio'**
+  String get bassStyleArpeggio;
+
+  /// No description provided for @bassOctaveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave'**
+  String get bassOctaveLabel;
+
+  /// No description provided for @bassOctaveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower'**
+  String get bassOctaveDown;
+
+  /// No description provided for @bassOctaveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher'**
+  String get bassOctaveUp;
+
+  /// No description provided for @bassFollowKickLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the kick'**
+  String get bassFollowKickLabel;
+
+  /// No description provided for @bassFollowKickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays when the Drum Generator\'s kick plays, like a bass player locked with the drummer. Without drums, the style keeps its own rhythm.'**
+  String get bassFollowKickTooltip;
+
+  /// No description provided for @bassVelocityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Velocity'**
+  String get bassVelocityLabel;
+
+  /// No description provided for @bassStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready: plays the chords of the song while the transport runs.'**
+  String get bassStatusReady;
+
+  /// No description provided for @bassStatusPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing {chord}'**
+  String bassStatusPlaying(String chord);
+
+  /// No description provided for @bassWarnNoInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the instrument the bass plays on.'**
+  String get bassWarnNoInstrument;
+
+  /// No description provided for @bassWarnInstrumentRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Its instrument was removed: pick another one.'**
+  String get bassWarnInstrumentRemoved;
+
+  /// No description provided for @bassWarnNoSongForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the song form on and write its chords: the bass follows them.'**
+  String get bassWarnNoSongForm;
+
+  /// No description provided for @bassWarnNoChords.
+  ///
+  /// In en, this message translates to:
+  /// **'No chords yet: tap a block of the song form to write them.'**
+  String get bassWarnNoChords;
+
+  /// No description provided for @bassBackPanelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No cables: the bass plays on the instrument picked on its front.'**
+  String get bassBackPanelHint;
+
   /// No description provided for @drumGeneratorActiveLabel.
   ///
   /// In en, this message translates to:
@@ -4969,6 +5125,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long-press a block to drag it.'**
   String get songFormDragHint;
+
+  /// No description provided for @songFormChordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords of every {kind} block'**
+  String songFormChordsTitle(String kind);
+
+  /// No description provided for @songFormChordsDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect from the loop'**
+  String get songFormChordsDetect;
+
+  /// No description provided for @songFormChordsDetectTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the chords of this section\'s MIDI Looper loop. Check them: the same notes can have several chord names.'**
+  String get songFormChordsDetectTooltip;
+
+  /// No description provided for @songFormChordsNoLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a {kind} loop in the MIDI Looper to detect its chords.'**
+  String songFormChordsNoLoop(String kind);
+
+  /// No description provided for @songFormChordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a bar to write its chords; long-press to remove it. A grid shorter than its block repeats. The Bass Generator and Jam Mode follow these chords.'**
+  String get songFormChordsHint;
+
+  /// No description provided for @songFormChordsReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the chords?'**
+  String get songFormChordsReplaceTitle;
+
+  /// No description provided for @songFormChordsReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The chords written for {kind} will be replaced by the ones read from the loop.'**
+  String songFormChordsReplaceBody(String kind);
+
+  /// No description provided for @songFormChordsReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get songFormChordsReplace;
 
   /// No description provided for @songFormLoops.
   ///

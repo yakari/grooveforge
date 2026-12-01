@@ -124,10 +124,17 @@ class GFpaJamEntry {
     required this.scaleType,
     required this.bassNoteMode,
     this.bpmLockBeats = 0,
+    this.fromSong = false,
   });
 
-  /// 0-indexed master MIDI channel (chord/bass detection source).
+  /// 0-indexed master MIDI channel (chord/bass detection source); -1 when
+  /// the entry follows the song's chord grid ([fromSong]).
   final int masterCh;
+
+  /// Whether the scale follows the chord written in the song's chord grid
+  /// at the transport position ([AudioEngine.songChord]) instead of the
+  /// chord played on a master channel.
+  final bool fromSong;
 
   /// 0-indexed follower MIDI channel (notes are snapped here).
   final int followerCh;
@@ -830,6 +837,11 @@ class AudioEngine extends ChangeNotifier {
   /// applied in [playNote] independently of any global toggle.
   final ValueNotifier<List<GFpaJamEntry>> gfpaJamEntries = ValueNotifier([]);
 
+  /// The chord the song's chord grid gives at the transport position, set
+  /// by the song chord follower; null when stopped or where nothing is
+  /// written. Jam Mode slots whose master is the song follow it.
+  final ValueNotifier<ChordMatch?> songChord = ValueNotifier(null);
+
   /// What Xen slots publish about the channels they drive, keyed by MIDI
   /// channel.
   ///
@@ -970,6 +982,7 @@ class AudioEngine extends ChangeNotifier {
     pianoKeysToShow.addListener(_saveState);
     pianoVelocity.addListener(_saveState);
     gfpaJamEntries.addListener(_propagateJamScaleUpdate);
+    songChord.addListener(_propagateJamScaleUpdate);
     xenScaleLocks.addListener(_propagateXenScaleUpdate);
     showJamModeBorders.addListener(_saveState);
     highlightWrongNotes.addListener(_saveState);
@@ -2409,13 +2422,11 @@ class AudioEngine extends ChangeNotifier {
 
     // ── GFPA Jam: propagate scale to GFPA follower channels ──────────────
     for (final entry in gfpaJamEntries.value) {
-      final masterCh = entry.masterCh;
       final followerCh = entry.followerCh;
       if (followerCh < 0 || followerCh >= 16) continue;
       if (entry.bassNoteMode) {
-        final active = channels[masterCh].activeNotes.value;
-        if (active.isNotEmpty) {
-          final rootPc = active.reduce(min) % 12;
+        final rootPc = _jamBassPc(entry);
+        if (rootPc != null) {
           final intervals = _gfpaBassNoteIntervals(entry.scaleType);
           final pcs = intervals.map((i) => (rootPc + i) % 12).toSet();
           channels[followerCh].validPitchClasses.value = pcs;
@@ -2424,7 +2435,7 @@ class AudioEngine extends ChangeNotifier {
           channels[followerCh].validPitchClasses.value = null;
         }
       } else {
-        final masterChord = channels[masterCh].lastChord.value;
+        final masterChord = _jamChord(entry);
         if (masterChord != null) {
           final info = _getScaleInfo(masterChord, entry.scaleType);
           channels[followerCh].validPitchClasses.value =
@@ -2663,7 +2674,6 @@ class AudioEngine extends ChangeNotifier {
   /// Returns the note that [key] would be snapped to on [channel] if it is a
   int _snapKeyToGfpaJam(int key, GFpaJamEntry entry) {
     final followerCh = entry.followerCh;
-    final masterCh = entry.masterCh;
     Set<int> scalePcs;
 
     // BPM lock: when the transport is playing and a lock window is active,
@@ -2695,22 +2705,20 @@ class AudioEngine extends ChangeNotifier {
     }
 
     if (entry.bassNoteMode) {
-      final active = channels[masterCh].activeNotes.value;
-      if (active.isEmpty) {
+      final rootPc = _jamBassPc(entry);
+      if (rootPc == null) {
         // When no master notes are held, use the last known bass scale so
         // notes can still be snapped to the most recently played root.
         final lastPcs = _lastBassScalePcs[followerCh];
         if (lastPcs == null || lastPcs.isEmpty) return key;
         scalePcs = lastPcs;
       } else {
-        final bassNote = active.reduce(min);
-        final rootPc = bassNote % 12;
         scalePcs = _gfpaBassNoteIntervals(entry.scaleType)
             .map((i) => (rootPc + i) % 12)
             .toSet();
       }
     } else {
-      final masterChord = channels[masterCh].lastChord.value;
+      final masterChord = _jamChord(entry);
       if (masterChord == null) return key;
       final info = _getScaleInfo(masterChord, entry.scaleType);
       scalePcs = info.intervals
@@ -2742,6 +2750,20 @@ class AudioEngine extends ChangeNotifier {
 
   /// Scale intervals for bass-note detection mode (no chord quality context).
   /// Mirrors GFJamModePlugin._intervalsFor — kept in sync manually.
+  /// The chord a Jam entry follows: the song's chord grid, or the chord
+  /// detected on its master channel.
+  ChordMatch? _jamChord(GFpaJamEntry entry) => entry.fromSong
+      ? songChord.value
+      : channels[entry.masterCh].lastChord.value;
+
+  /// The root of a Jam entry in bass-note mode: the lowest note held on the
+  /// master channel, or the root of the song's chord; null when none.
+  int? _jamBassPc(GFpaJamEntry entry) {
+    if (entry.fromSong) return songChord.value?.rootPc;
+    final active = channels[entry.masterCh].activeNotes.value;
+    return active.isEmpty ? null : active.reduce(min) % 12;
+  }
+
   static List<int> _gfpaBassNoteIntervals(ScaleType type) {
     switch (type) {
       case ScaleType.standard:

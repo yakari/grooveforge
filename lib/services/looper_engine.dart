@@ -3,8 +3,10 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/chord_bar.dart';
 import '../models/drum_song_form.dart';
 import '../models/loop_track.dart';
+import 'chord_extraction.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
 
@@ -295,6 +297,61 @@ class LooperEngine extends ChangeNotifier {
 
   /// Whether [s]'s next pass records a section (rather than a free loop).
   bool recordsSections(LooperSession s) => sectionsActive && !s.recordFree;
+
+  // ── Chords of the section loops ────────────────────────────────────────
+
+  /// The audible section loops of [kind], from every instrument.
+  List<LoopTrack> _sectionTracks(DrumBlockKind kind) => [
+        for (final s in _sessions.values)
+          for (final t in s.tracks)
+            if (t.section == kind &&
+                !t.muted &&
+                (t.lengthInBeats ?? 0) > 0 &&
+                t.events.isNotEmpty)
+              t,
+      ];
+
+  /// Whether a loop of [kind] sections exists to read chords from.
+  bool hasSectionLoop(DrumBlockKind kind) => _sectionTracks(kind).isNotEmpty;
+
+  /// A first draft of the chord grid of [kind] sections, read from their
+  /// loops (see [chordsFromEvents]), or null when there is no such loop.
+  ///
+  /// The loops of every instrument are heard together, as in the song: the
+  /// keyboard's chords and the bass under them make one harmony. A loop
+  /// shorter than the longest repeats, as it does when played.
+  List<ChordBar>? sectionChords(DrumBlockKind kind) {
+    final tracks = _sectionTracks(kind);
+    if (tracks.isEmpty) return null;
+    final length = tracks
+        .map((t) => t.lengthInBeats!)
+        .reduce((a, b) => a > b ? a : b);
+    final events = <TimestampedMidiEvent>[
+      for (final t in tracks) ..._repeated(t, length),
+    ];
+    return chordsFromEvents(
+      events,
+      loopBeats: length,
+      beatsPerBar: song?.barBeats ?? beatsPerBar.toDouble(),
+    );
+  }
+
+  /// [track]'s events, repeated to fill [length] beats.
+  Iterable<TimestampedMidiEvent> _repeated(LoopTrack track, double length) sync* {
+    final own = track.lengthInBeats!;
+    for (var start = 0.0; start < length - 1e-6; start += own) {
+      for (final e in track.events) {
+        final at = start + e.beatOffset;
+        if (at >= length) continue;
+        yield TimestampedMidiEvent(
+          beatOffset: at,
+          status: e.status,
+          data1: e.data1,
+          data2: e.data2,
+        );
+      }
+    }
+  }
 
   // ── Session lifecycle ──────────────────────────────────────────────────
 

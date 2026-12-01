@@ -302,6 +302,22 @@ void main() {
       expect(kicks.toSet(), hasLength(kicks.length));
     });
 
+    test('the kicks of the coming bars are known ahead, for the bass',
+        () async {
+      start(patternYaml(groove: '        kick: "X.....X.X...g..."'),
+          DrumIntroType.none, human: 0);
+      expect(engine.kickBeatsBetween(1, 5), isNull, reason: 'stopped');
+      transport.play();
+      // A few scheduler ticks: the drums plan their next bars.
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      final kicks = engine.kickBeatsBetween(1, 5)!;
+      // The ghost kick (g) is left out: a bass does not follow it.
+      expect(kicks, [1.0, 2.5, 3.0]);
+      expect(engine.kickBeatsBetween(400, 404), isNull,
+          reason: 'not planned yet');
+      transport.stop();
+    });
+
     test('a two-bar variation plays its two bars in turn', () async {
       start(
           patternYaml(groove: '''
