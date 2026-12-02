@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [3.9.2] - 2026-12-02
 
 ### Ajouté
 - Looper MIDI : boucles par section du morceau. Choisissez une section à côté de Rec : le looper attend son prochain bloc, l'enregistre en entier et le rejoue dans chaque bloc de cette section. Les boucles libres sont toujours là.

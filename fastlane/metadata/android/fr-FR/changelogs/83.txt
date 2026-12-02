@@ -1,0 +1,12 @@
+Ajouté
+- Générateur de basse : une ligne de basse sur les accords du morceau, en cinq styles
+- Grille du morceau : des accords par partie, tapés ou lus depuis une boucle
+- Looper MIDI : une boucle par partie du morceau
+- Le Mode Jam peut suivre les accords du morceau
+
+Modifié
+- Looper MIDI : plus de câbles, une piste par instrument
+
+Corrigé
+- Générateur de batterie : groove irrégulier juste après chaque premier temps
+- Mode Jam : mauvaise gamme sur les accords hors Do

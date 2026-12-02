@@ -1,0 +1,12 @@
+Added
+- Bass Generator: a bass line on the song's chords, in five styles
+- Song form: a chord grid per section, typed or read from a loop
+- MIDI Looper: one loop per song section
+- Jam Mode can follow the song's chords
+
+Changed
+- MIDI Looper: no more cables, one track per instrument
+
+Fixed
+- Drum Generator: uneven groove just after each downbeat
+- Jam Mode: wrong scale on chords not rooted on C
