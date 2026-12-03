@@ -357,10 +357,19 @@ class BackendCapabilities {
   final bool prefersOboeBus;
   final bool supportsMasterInsertChains;
 
+  /// Whether one effect can take several sources at once (two keyboards
+  /// into the same Amp) and process their sum.
+  ///
+  /// Android applies an effect chain to one source's bus slot, so every
+  /// source after the first would come out dry. There the patch view refuses
+  /// a second source into an effect instead (see `wouldExceedEffectFanIn`).
+  final bool supportsEffectFanIn;
+
   const BackendCapabilities({
     required this.supportsVst3,
     required this.prefersOboeBus,
     required this.supportsMasterInsertChains,
+    this.supportsEffectFanIn = true,
   });
 
   /// Capability profile for the Linux JACK host.
@@ -385,6 +394,7 @@ class BackendCapabilities {
     supportsVst3: false,
     prefersOboeBus: true,
     supportsMasterInsertChains: true,
+    supportsEffectFanIn: false,
   );
 }
 

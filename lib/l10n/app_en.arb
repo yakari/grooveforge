@@ -561,6 +561,15 @@
       }
     }
   },
+  "connectionEffectFanInError": "On Android an effect takes one source only, and {effectName} already has one. Add another effect for this source.",
+  "@connectionEffectFanInError": {
+    "description": "Shown on Android when a user cables a second source into an effect that already has one; Android runs an effect for one source only.",
+    "placeholders": {
+      "effectName": {
+        "type": "String"
+      }
+    }
+  },
   "portMidiIn": "MIDI IN",
   "portMidiOut": "MIDI OUT",
   "portAudioInL": "AUDIO IN L",
@@ -921,6 +930,12 @@
   },
   "kbConfigKeyHeight": "Key height",
   "kbConfigKeyHeightSubtitle": "Taller keys are easier to play on phones",
+  "kbConfigScrollbarGap": "Scroll bar gap",
+  "kbConfigScrollbarGapSubtitle": "Keeps low key presses off the scroll bar",
+  "scrollbarGapNone": "None",
+  "scrollbarGapSmall": "Small",
+  "scrollbarGapNormal": "Normal",
+  "scrollbarGapLarge": "Large",
   "kbConfigVertGesture": "Vertical swipe",
   "kbConfigVertGestureSubtitle": "Swipe up/down on a key",
   "kbConfigHorizGesture": "Horizontal swipe",

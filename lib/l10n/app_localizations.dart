@@ -1946,6 +1946,12 @@ abstract class AppLocalizations {
   /// **'{effectName} is already cabled from another signal path. Duplicate the effect slot so each path has its own instance.'**
   String connectionSharedEffectError(String effectName);
 
+  /// Shown on Android when a user cables a second source into an effect that already has one; Android runs an effect for one source only.
+  ///
+  /// In en, this message translates to:
+  /// **'On Android an effect takes one source only, and {effectName} already has one. Add another effect for this source.'**
+  String connectionEffectFanInError(String effectName);
+
   /// No description provided for @portMidiIn.
   ///
   /// In en, this message translates to:
@@ -2803,6 +2809,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Taller keys are easier to play on phones'**
   String get kbConfigKeyHeightSubtitle;
+
+  /// No description provided for @kbConfigScrollbarGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll bar gap'**
+  String get kbConfigScrollbarGap;
+
+  /// No description provided for @kbConfigScrollbarGapSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps low key presses off the scroll bar'**
+  String get kbConfigScrollbarGapSubtitle;
+
+  /// No description provided for @scrollbarGapNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get scrollbarGapNone;
+
+  /// No description provided for @scrollbarGapSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get scrollbarGapSmall;
+
+  /// No description provided for @scrollbarGapNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get scrollbarGapNormal;
+
+  /// No description provided for @scrollbarGapLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get scrollbarGapLarge;
 
   /// No description provided for @kbConfigVertGesture.
   ///

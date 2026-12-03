@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Added
+- Stylophone: swipe up or down on the strip for vibrato, like on the keyboard.
+- Keyboard settings: a gap between the keys and the scroll bar (none, small, normal, large).
+
+### Fixed
+- Stylophone: swiping vertically on the strip scrolled the rack.
+- Keyboard: the scroll bar jumped when touched by accident and kept sliding after release; only its thumb moves it now.
+- Keyboard: it went back to middle C after being scrolled out of view.
+- Android: a second source cabled into an effect played dry while looking connected; the patch view now refuses it and says to add another effect.
+
 ## [3.9.2] - 2026-12-02
 
 ### Added

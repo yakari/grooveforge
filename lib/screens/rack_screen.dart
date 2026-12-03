@@ -1485,7 +1485,10 @@ class _RackScreenState extends State<RackScreen> {
       SnackBar(
         content: Text(patchRefusalText(l10n, rack, refusal)),
         duration: Duration(
-          seconds: refusal is PatchSharedEffectRefusal ? 5 : 3,
+          seconds: refusal is PatchSharedEffectRefusal ||
+                  refusal is PatchEffectFanInRefusal
+              ? 5
+              : 3,
         ),
       ),
     );

@@ -1066,6 +1066,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String connectionEffectFanInError(String effectName) {
+    return 'On Android an effect takes one source only, and $effectName already has one. Add another effect for this source.';
+  }
+
+  @override
   String get portMidiIn => 'MIDI IN';
 
   @override
@@ -1537,6 +1542,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get kbConfigKeyHeightSubtitle =>
       'Taller keys are easier to play on phones';
+
+  @override
+  String get kbConfigScrollbarGap => 'Scroll bar gap';
+
+  @override
+  String get kbConfigScrollbarGapSubtitle =>
+      'Keeps low key presses off the scroll bar';
+
+  @override
+  String get scrollbarGapNone => 'None';
+
+  @override
+  String get scrollbarGapSmall => 'Small';
+
+  @override
+  String get scrollbarGapNormal => 'Normal';
+
+  @override
+  String get scrollbarGapLarge => 'Large';
 
   @override
   String get kbConfigVertGesture => 'Vertical swipe';

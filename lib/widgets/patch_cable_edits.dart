@@ -1,4 +1,9 @@
-import '../audio/routing_plan_builder.dart' show wouldCauseSharedStatefulEffect;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+
+import '../audio/routing_plan.dart' show BackendCapabilities;
+import '../audio/routing_plan_builder.dart'
+    show wouldCauseSharedStatefulEffect, wouldExceedEffectFanIn;
 import '../l10n/app_localizations.dart';
 import '../models/audio_port_id.dart';
 import '../models/gfpa_plugin_instance.dart';
@@ -26,6 +31,14 @@ class PatchSharedEffectRefusal extends PatchRefusal {
   final String effectSlotId;
 }
 
+/// The cable would give an effect a second source on a backend that runs
+/// an effect for one source only (Android): the second would play dry.
+/// [effectSlotId] is the effect concerned.
+class PatchEffectFanInRefusal extends PatchRefusal {
+  const PatchEffectFanInRefusal(this.effectSlotId);
+  final String effectSlotId;
+}
+
 /// Any other rule of the audio graph, such as the same cable twice.
 /// [message] is the graph's own wording, shown as is.
 class PatchOtherRefusal extends PatchRefusal {
@@ -37,6 +50,9 @@ class PatchOtherRefusal extends PatchRefusal {
 /// input [toPort], wherever such a cable is stored: an [AudioGraph]
 /// connection for MIDI and audio, the modules' routing fields for data.
 ///
+/// [caps] is the audio backend whose limits apply; null means the one this
+/// device runs ([patchBackendCapabilities]). Tests pass one explicitly.
+///
 /// Returns null once plugged, or why it was refused; nothing changes then.
 PatchRefusal? connectPatchCable(
   AudioGraph graph,
@@ -45,6 +61,7 @@ PatchRefusal? connectPatchCable(
   required AudioPortId fromPort,
   required String toSlotId,
   required AudioPortId toPort,
+  BackendCapabilities? caps,
 }) {
   if (fromPort.isDataPort) {
     _connectDataCable(rack, fromSlotId, fromPort, toSlotId, toPort);
@@ -59,6 +76,16 @@ PatchRefusal? connectPatchCable(
     toPort,
   );
   if (conflict != null) return PatchSharedEffectRefusal(conflict);
+  final fanIn = wouldExceedEffectFanIn(
+    plugins: rack.plugins,
+    graph: graph,
+    caps: caps ?? patchBackendCapabilities(),
+    fromSlotId: fromSlotId,
+    fromPort: fromPort,
+    toSlotId: toSlotId,
+    toPort: toPort,
+  );
+  if (fanIn != null) return PatchEffectFanInRefusal(fanIn);
   try {
     graph.connect(fromSlotId, fromPort, toSlotId, toPort);
     return null;
@@ -107,6 +134,14 @@ PatchRefusal? reroutePatchCable(
   return refusal;
 }
 
+/// The audio backend this device routes cables through: Oboe on Android,
+/// the desktop host everywhere else. Only its limits matter here, and the
+/// desktop hosts share them.
+BackendCapabilities patchBackendCapabilities() {
+  final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  return android ? BackendCapabilities.oboe : BackendCapabilities.jack;
+}
+
 /// Whether a cable from [fromSlotId] to [toSlotId] would close a loop.
 /// Only MIDI and audio cables can: data cables carry no signal back.
 bool patchCableWouldLoop(
@@ -129,6 +164,8 @@ String patchRefusalText(
     PatchCycleRefusal() => l10n.connectionCycleError,
     PatchSharedEffectRefusal(:final effectSlotId) => l10n
         .connectionSharedEffectError(patchModuleName(l10n, rack, effectSlotId)),
+    PatchEffectFanInRefusal(:final effectSlotId) => l10n
+        .connectionEffectFanInError(patchModuleName(l10n, rack, effectSlotId)),
     PatchOtherRefusal(:final message) => message,
   };
 }

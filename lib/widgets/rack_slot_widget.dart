@@ -225,11 +225,14 @@ class RackSlotWidget extends StatelessWidget {
     );
   }
 
-  /// Returns the piano area height for this slot.
+  /// Returns the piano area height for this slot, keys plus the gap above
+  /// the scroll bar.
   ///
   /// If the plugin has a per-slot [KeyboardDisplayConfig] with an explicit
   /// [KeyHeightOption], that height takes precedence over [pianoHeight].
   /// Otherwise the default [pianoHeight] passed by the parent is used.
+  /// The scroll-bar gap is added on top, so widening it never shortens the
+  /// keys.
   double get _effectivePianoHeight {
     KeyboardDisplayConfig? cfg;
     if (plugin is GrooveForgeKeyboardPlugin) {
@@ -237,8 +240,9 @@ class RackSlotWidget extends StatelessWidget {
     } else if (plugin is GFpaPluginInstance) {
       cfg = (plugin as GFpaPluginInstance).keyboardConfig;
     }
-    if (cfg == null) return pianoHeight;
-    return cfg.keyHeightOption.pianoPixelHeight;
+    final gap = (cfg?.scrollbarGap ?? ScrollbarGapOption.normal).gapPixels;
+    if (cfg == null) return pianoHeight + gap;
+    return cfg.keyHeightOption.pianoPixelHeight + gap;
   }
 
   bool get _showPiano {
@@ -1005,6 +1009,9 @@ class _PianoBody extends StatelessWidget {
           (gfpaEntry != null || _xenLocksScale) ? validPcs : null,
       rootPitchClass: rootPitchClass ?? xenLock?.rootPitchClass,
       centsOffsets: xenLock?.centsByPitchClass ?? const {},
+      scrollbarGap:
+          (keyboardConfig?.scrollbarGap ?? ScrollbarGapOption.normal).gapPixels,
+      scrollMemoryKey: plugin.id,
       showJamModeBorders: engine.showJamModeBorders.value,
       highlightWrongNotes: engine.highlightWrongNotes.value,
       onNotePressed: (note, touchVelocity) =>

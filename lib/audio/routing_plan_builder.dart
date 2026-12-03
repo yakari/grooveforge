@@ -252,6 +252,49 @@ String? wouldCauseSharedStatefulEffect({
   return null;
 }
 
+/// Drag-time validator for backends that cannot feed one effect from
+/// several sources (Android, see [BackendCapabilities.supportsEffectFanIn]).
+///
+/// On such a backend an effect slot takes audio from one module only:
+/// a second keyboard cabled into an Amp already fed by another would play
+/// dry while looking connected. Refusing the cable tells the user to add a
+/// second effect instead.
+///
+/// The parameters mirror [wouldCauseSharedStatefulEffect]. Returns `null`
+/// when the cable is allowed, or the target effect's slot ID when it would
+/// give that effect a second source.
+String? wouldExceedEffectFanIn({
+  required List<PluginInstance> plugins,
+  required AudioGraph graph,
+  required BackendCapabilities caps,
+  required String fromSlotId,
+  required AudioPortId fromPort,
+  required String toSlotId,
+  required AudioPortId toPort,
+}) {
+  if (caps.supportsEffectFanIn) return null;
+  if (fromPort != AudioPortId.audioOutL) return null;
+  if (toPort != AudioPortId.audioInL) return null;
+
+  // Only GFPA effects run in a per-source insert chain. Loopers sum their
+  // inputs natively and are free to take several sources.
+  final targetPlugin = plugins.where((p) => p.id == toSlotId).firstOrNull;
+  if (targetPlugin == null) return null;
+  if (!_isValidatorEffect(targetPlugin)) return null;
+
+  // Any audio cable already arriving from another module makes this one a
+  // second source. The same module again is a duplicate the graph rejects.
+  for (final conn in graph.connections) {
+    if (conn.toSlotId != toSlotId) continue;
+    if (conn.toPort != AudioPortId.audioInL &&
+        conn.toPort != AudioPortId.audioInR) {
+      continue;
+    }
+    if (conn.fromSlotId != fromSlotId) return toSlotId;
+  }
+  return null;
+}
+
 // ── The builder ─────────────────────────────────────────────────────────────
 
 /// Produces a flat [RoutingPlan] from the current rack topology.

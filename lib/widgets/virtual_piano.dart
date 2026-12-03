@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 
@@ -22,6 +23,8 @@ String _noteName(int note) {
 /// - Adapts to Jam Mode by snapping "wrong" keys to allowed [validPitchClasses].
 /// - Shows a Xen slot's microtonal detuning per key via [centsOffsets].
 /// - Auto-scrolls to ensure externally played notes remain visible.
+/// - Remembers its scroll position per [scrollMemoryKey], so a keyboard
+///   scrolled out of the rack and back keeps its place.
 class VirtualPiano extends StatefulWidget {
   final Set<int> activeNotes;
 
@@ -56,6 +59,25 @@ class VirtualPiano extends StatefulWidget {
   /// a note that quiet is inaudible on most soundfonts and reads as a bug.
   static const int minTouchVelocity = 40;
 
+  /// Dead space, in logical pixels, between the keys and the scroll bar.
+  ///
+  /// A finger playing the bottom edge of a key must not land on the scroll
+  /// bar and shift the keyboard. Taken out of the widget's total height.
+  final double scrollbarGap;
+
+  /// Identifies this keyboard for scroll-position memory, usually the rack
+  /// slot id. Null disables the memory and centres on middle C every time.
+  ///
+  /// The rack is a lazy list: scrolling a slot off screen disposes its
+  /// piano, and the next one built would otherwise start from middle C again.
+  final String? scrollMemoryKey;
+
+  /// Horizontal scroll offset of each keyboard, keyed by [scrollMemoryKey].
+  ///
+  /// Kept in memory only: a position is a playing convenience, not project
+  /// content, and saving it would mark the project dirty on every scroll.
+  static final Map<String, double> _savedOffsets = {};
+
   const VirtualPiano({
     super.key,
     required this.activeNotes,
@@ -72,6 +94,8 @@ class VirtualPiano extends StatefulWidget {
     this.showJamModeBorders = true,
     this.highlightWrongNotes = true,
     this.centsOffsets = const {},
+    this.scrollbarGap = 16.0,
+    this.scrollMemoryKey,
   });
 
   @override
@@ -87,7 +111,6 @@ class _VirtualPianoState extends State<VirtualPiano> {
   final Map<int, Offset> _pointerAnchor = {};
 
   final ScrollController _scrollCtrl = ScrollController();
-  final ScrollController _scrollbarCtrl = ScrollController();
 
   // Cached layout values updated each build — used for auto-scroll outside build().
   double _wkw = 0;
@@ -100,19 +123,29 @@ class _VirtualPianoState extends State<VirtualPiano> {
   @override
   void initState() {
     super.initState();
-    _scrollCtrl.addListener(() {
-      if (_scrollbarCtrl.hasClients && _scrollbarCtrl.offset != _scrollCtrl.offset) {
-        _scrollbarCtrl.jumpTo(_scrollCtrl.offset);
-      }
-    });
-    _scrollbarCtrl.addListener(() {
-      if (_scrollCtrl.hasClients && _scrollCtrl.offset != _scrollbarCtrl.offset) {
-        _scrollCtrl.jumpTo(_scrollbarCtrl.offset);
-      }
-    });
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _scrollToNote(60, center: true),
-    );
+    _scrollCtrl.addListener(_rememberOffset);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreOffset());
+  }
+
+  /// Records the current scroll offset under [VirtualPiano.scrollMemoryKey].
+  void _rememberOffset() {
+    final key = widget.scrollMemoryKey;
+    if (key == null || !_scrollCtrl.hasClients) return;
+    VirtualPiano._savedOffsets[key] = _scrollCtrl.offset;
+  }
+
+  /// Puts the keyboard back where it was last left, or centres it on middle
+  /// C the first time this keyboard is shown.
+  void _restoreOffset() {
+    if (!mounted || !_scrollCtrl.hasClients) return;
+    final saved = VirtualPiano._savedOffsets[widget.scrollMemoryKey];
+    if (saved == null) {
+      _scrollToNote(60, center: true);
+      return;
+    }
+    // The key count may have changed since: clamp to the new extent.
+    final max = _scrollCtrl.position.maxScrollExtent;
+    _scrollCtrl.jumpTo(saved.clamp(0.0, max));
   }
 
   @override
@@ -139,8 +172,8 @@ class _VirtualPianoState extends State<VirtualPiano> {
 
   @override
   void dispose() {
+    _scrollCtrl.removeListener(_rememberOffset);
     _scrollCtrl.dispose();
-    _scrollbarCtrl.dispose();
     super.dispose();
   }
 
@@ -340,7 +373,8 @@ class _VirtualPianoState extends State<VirtualPiano> {
       final wkw = constraints.maxWidth / maxWK;
       final bkw = wkw * 0.6;
       final totalH = constraints.maxHeight == double.infinity ? 100.0 : constraints.maxHeight;
-      const sbPad = 32.0; // must match the scrollbar Container height below
+      // Room taken under the keys by the gap and the scroll bar.
+      final sbPad = widget.scrollbarGap + _KeyboardScrollBar.height;
       final kh = totalH > sbPad ? totalH - sbPad : totalH;
       final totalW = wkw * wKeys.length;
 
@@ -359,7 +393,7 @@ class _VirtualPianoState extends State<VirtualPiano> {
                 : const ClampingScrollPhysics(),
             child: SizedBox(
               width: totalW,
-              height: totalH,
+              height: kh,
               child: GestureDetector(
                 onVerticalDragUpdate: (_) {},
                 child: Listener(
@@ -409,25 +443,159 @@ class _VirtualPianoState extends State<VirtualPiano> {
             ),
           ),
         ),
-        Container(
-          height: 32.0,
-          color: Colors.black26,
-          child: RawScrollbar(
-            controller: _scrollbarCtrl,
-            thumbVisibility: true,
-            interactive: true,
-            thickness: 24.0,
-            thumbColor: Colors.blueAccent.withValues(alpha: 0.8),
-            radius: const Radius.circular(4),
-            child: SingleChildScrollView(
-              controller: _scrollbarCtrl,
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(width: totalW, height: 1),
-            ),
-          ),
-        ),
+        // Dead space: a finger slipping off the bottom of a key lands here,
+        // not on the scroll bar.
+        SizedBox(height: widget.scrollbarGap),
+        _KeyboardScrollBar(controller: _scrollCtrl),
       ]);
     });
+  }
+}
+
+/// The horizontal scroll bar under the piano keys.
+///
+/// Only the thumb can be dragged, and it moves the keyboard exactly as far
+/// as the finger moves it: tapping the track does nothing and there is no
+/// fling. Playing near the bottom of the keys used to brush the old bar,
+/// whose whole track was a scrollable surface, and send the keyboard
+/// jumping or coasting away mid-phrase.
+class _KeyboardScrollBar extends StatefulWidget {
+  /// Height of the bar, track and thumb included.
+  static const double height = 32.0;
+
+  /// Narrowest the thumb gets, so it stays easy to grab on an 88-key view.
+  static const double minThumbWidth = 48.0;
+
+  /// Extra grab margin on each side of the thumb, for imprecise fingers.
+  static const double grabSlop = 8.0;
+
+  /// The controller of the key strip this bar scrolls.
+  final ScrollController controller;
+
+  const _KeyboardScrollBar({required this.controller});
+
+  @override
+  State<_KeyboardScrollBar> createState() => _KeyboardScrollBarState();
+}
+
+class _KeyboardScrollBarState extends State<_KeyboardScrollBar> {
+  /// Scroll offset when the current thumb drag started, or null when the
+  /// finger did not grab the thumb (the drag is then ignored).
+  double? _dragStartOffset;
+
+  /// Finger x when the current thumb drag started.
+  double _dragStartX = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // The key strip only knows its extent after its first layout, which
+    // comes after this bar's: redraw once that is known.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// The scroll position, or null while the key strip is not laid out.
+  ScrollPosition? get _position {
+    final ctrl = widget.controller;
+    if (!ctrl.hasClients) return null;
+    final pos = ctrl.position;
+    return pos.hasContentDimensions && pos.hasViewportDimension ? pos : null;
+  }
+
+  /// Thumb width on a track [trackWidth] wide: the visible share of the
+  /// keyboard, never below [_KeyboardScrollBar.minThumbWidth].
+  double _thumbWidth(ScrollPosition pos, double trackWidth) {
+    final content = pos.maxScrollExtent + pos.viewportDimension;
+    if (content <= 0) return trackWidth;
+    final share = pos.viewportDimension / content;
+    final width = trackWidth * share;
+    if (width < _KeyboardScrollBar.minThumbWidth) {
+      return _KeyboardScrollBar.minThumbWidth.clamp(0.0, trackWidth);
+    }
+    return width;
+  }
+
+  /// Left edge of the thumb for the current scroll offset.
+  double _thumbLeft(ScrollPosition pos, double trackWidth) {
+    final travel = trackWidth - _thumbWidth(pos, trackWidth);
+    if (pos.maxScrollExtent <= 0 || travel <= 0) return 0;
+    return pos.pixels / pos.maxScrollExtent * travel;
+  }
+
+  /// Starts a drag only if the finger came down on the thumb (with slop).
+  void _onDragStart(DragStartDetails d, double trackWidth) {
+    final pos = _position;
+    if (pos == null) return;
+    final left = _thumbLeft(pos, trackWidth) - _KeyboardScrollBar.grabSlop;
+    final right = left +
+        _thumbWidth(pos, trackWidth) +
+        2 * _KeyboardScrollBar.grabSlop;
+    final x = d.localPosition.dx;
+    if (x < left || x > right) return; // track touched: ignore the drag
+    _dragStartOffset = pos.pixels;
+    _dragStartX = x;
+  }
+
+  /// Moves the keyboard so the thumb follows the finger one-to-one.
+  void _onDragUpdate(DragUpdateDetails d, double trackWidth) {
+    final start = _dragStartOffset;
+    final pos = _position;
+    if (start == null || pos == null) return;
+    final travel = trackWidth - _thumbWidth(pos, trackWidth);
+    if (travel <= 0) return;
+    // Thumb pixels → keyboard pixels: the thumb's travel spans the whole
+    // scrollable extent.
+    final perPixel = pos.maxScrollExtent / travel;
+    final target = start + (d.localPosition.dx - _dragStartX) * perPixel;
+    widget.controller.jumpTo(target.clamp(0.0, pos.maxScrollExtent));
+  }
+
+  /// Ends the drag; no fling, the keyboard stays where the finger left it.
+  void _onDragEnd() => _dragStartOffset = null;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: _KeyboardScrollBar.height,
+      color: Colors.black26,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final trackWidth = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onHorizontalDragStart: (d) => _onDragStart(d, trackWidth),
+          onHorizontalDragUpdate: (d) => _onDragUpdate(d, trackWidth),
+          onHorizontalDragEnd: (_) => _onDragEnd(),
+          onHorizontalDragCancel: _onDragEnd,
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => _buildThumb(trackWidth),
+          ),
+        );
+      }),
+    );
+  }
+
+  /// Draws the thumb at its current place on the track.
+  Widget _buildThumb(double trackWidth) {
+    final pos = _position;
+    if (pos == null) return const SizedBox.expand();
+    return Stack(children: [
+      Positioned(
+        left: _thumbLeft(pos, trackWidth),
+        top: 4,
+        bottom: 4,
+        width: _thumbWidth(pos, trackWidth),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.blueAccent.withValues(alpha: 0.8),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+      ),
+    ]);
   }
 }
 

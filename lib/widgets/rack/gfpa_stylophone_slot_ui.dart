@@ -52,6 +52,19 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI> {
   /// Number of chromatic keys shown: 2 octaves + top C = 25 notes.
   static const int _numKeys = 25;
 
+  /// Vertical finger travel, in logical pixels, that reaches full vibrato
+  /// depth. Same scale as the keyboard's vertical vibrato gesture, so both
+  /// instruments respond alike under the finger.
+  static const double _swipeForFullVibrato = 40.0;
+
+  /// Y position where the finger landed on the strip, or null when no finger
+  /// is down. Vertical distance from here drives the swipe vibrato.
+  double? _swipeAnchorY;
+
+  /// True while the swipe vibrato has pushed a depth to the native
+  /// oscillator, so lifting the finger knows it must restore the toggle's.
+  bool _swipeVibratoActive = false;
+
   // ─── Lifecycle ────────────────────────────────────────────────────────────
   //
   // Native-oscillator start/stop is owned by [NativeInstrumentController] and
@@ -489,6 +502,56 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI> {
     setState(() => _activeKeyIndex = -1);
   }
 
+  // ─── Strip pointer handling ───────────────────────────────────────────────
+
+  /// A finger lands on the strip: remember where, then sound the key under it.
+  void _onStripDown(PointerEvent e, double totalWidth, BuildContext ctx) {
+    _swipeAnchorY = e.localPosition.dy;
+    _pressKey(_xToKeyIndex(e.localPosition.dx, totalWidth), ctx);
+  }
+
+  /// The finger moves: sideways slides between keys, up or down wobbles the
+  /// pitch (see [_applySwipeVibrato]).
+  void _onStripMove(PointerEvent e, double totalWidth, BuildContext ctx) {
+    _pressKey(_xToKeyIndex(e.localPosition.dx, totalWidth), ctx);
+    _applySwipeVibrato(e.localPosition.dy, ctx);
+  }
+
+  /// The finger lifts: silence the key and hand vibrato back to the toggle.
+  void _onStripUp(BuildContext ctx) {
+    _releaseKey(ctx);
+    _swipeAnchorY = null;
+    _restoreToggleVibrato();
+  }
+
+  /// Deepens the vibrato as the finger moves away vertically from where it
+  /// landed, like the keyboard's vertical vibrato gesture.
+  ///
+  /// Follows the global vertical-gesture preference: only active when it is
+  /// set to vibrato (the stylophone has no pitch bend to offer instead).
+  /// Never goes below the VIBRATO toggle's depth, so swiping with the toggle
+  /// on can only add wobble, not remove it.
+  void _applySwipeVibrato(double y, BuildContext ctx) {
+    final anchor = _swipeAnchorY;
+    if (anchor == null || _activeKeyIndex < 0) return;
+    final action = ctx.read<AudioEngine>().verticalGestureAction.value;
+    if (action != GestureAction.vibrato) return;
+
+    // Distance travelled up or down, as a 0–1 share of a full-depth swipe.
+    final swipeDepth =
+        ((y - anchor).abs() / _swipeForFullVibrato).clamp(0.0, 1.0);
+    final depth = swipeDepth > _vibrato ? swipeDepth : _vibrato;
+    AudioInputFFI().styloSetVibrato(depth);
+    _swipeVibratoActive = true;
+  }
+
+  /// Puts the native vibrato back to the VIBRATO toggle's depth after a swipe.
+  void _restoreToggleVibrato() {
+    if (!_swipeVibratoActive) return;
+    _swipeVibratoActive = false;
+    AudioInputFFI().styloSetVibrato(_vibrato);
+  }
+
   // ─── Build ────────────────────────────────────────────────────────────────
 
   @override
@@ -576,19 +639,24 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI> {
             child: LayoutBuilder(
               builder: (ctx, constraints) {
                 final totalWidth = constraints.maxWidth;
-                return Listener(
-                  // Use raw pointer events so both taps and slides are captured
-                  // without gesture arena conflicts.
-                  onPointerDown: (e) => _pressKey(
-                      _xToKeyIndex(e.localPosition.dx, totalWidth), ctx),
-                  onPointerMove: (e) => _pressKey(
-                      _xToKeyIndex(e.localPosition.dx, totalWidth), ctx),
-                  onPointerUp: (_) => _releaseKey(ctx),
-                  onPointerCancel: (_) => _releaseKey(ctx),
-                  child: _StyloPhoneStripPainter(
-                    numKeys: _numKeys,
-                    activeKeyIndex: _activeKeyIndex,
-                    baseNote: _baseNote,
+                // The empty vertical-drag handler claims vertical swipes in
+                // the gesture arena, so the rack list underneath does not
+                // scroll while the finger wobbles for vibrato. The raw
+                // Listener still sees every pointer event regardless.
+                return GestureDetector(
+                  onVerticalDragUpdate: (_) {},
+                  child: Listener(
+                    // Raw pointer events capture both taps and slides
+                    // without gesture arena conflicts.
+                    onPointerDown: (e) => _onStripDown(e, totalWidth, ctx),
+                    onPointerMove: (e) => _onStripMove(e, totalWidth, ctx),
+                    onPointerUp: (_) => _onStripUp(ctx),
+                    onPointerCancel: (_) => _onStripUp(ctx),
+                    child: _StyloPhoneStripPainter(
+                      numKeys: _numKeys,
+                      activeKeyIndex: _activeKeyIndex,
+                      baseNote: _baseNote,
+                    ),
                   ),
                 );
               },

@@ -758,6 +758,70 @@ void main() {
     });
   });
 
+  group('wouldExceedEffectFanIn — one source per effect on Android', () {
+    String? check({
+      required BackendCapabilities caps,
+      required List<List<dynamic>> existing,
+      required String from,
+      required String to,
+    }) {
+      return wouldExceedEffectFanIn(
+        plugins: [
+          _keyboard('kb1', channel: 1),
+          _keyboard('kb2', channel: 2),
+          _reverb('rv'),
+          _looper('lp'),
+        ],
+        graph: _graphFromCables(existing),
+        caps: caps,
+        fromSlotId: from,
+        fromPort: AudioPortId.audioOutL,
+        toSlotId: to,
+        toPort: AudioPortId.audioInL,
+      );
+    }
+
+    test('a second keyboard into an effect is refused on Android', () {
+      final conflict = check(
+        caps: BackendCapabilities.oboe,
+        existing: [_audioCable('kb1', 'rv')],
+        from: 'kb2',
+        to: 'rv',
+      );
+      expect(conflict, 'rv');
+    });
+
+    test('the same fan-in is allowed on desktop', () {
+      final conflict = check(
+        caps: BackendCapabilities.jack,
+        existing: [_audioCable('kb1', 'rv')],
+        from: 'kb2',
+        to: 'rv',
+      );
+      expect(conflict, isNull);
+    });
+
+    test('the first source into an effect is allowed on Android', () {
+      final conflict = check(
+        caps: BackendCapabilities.oboe,
+        existing: const [],
+        from: 'kb1',
+        to: 'rv',
+      );
+      expect(conflict, isNull);
+    });
+
+    test('a looper still takes several sources on Android', () {
+      final conflict = check(
+        caps: BackendCapabilities.oboe,
+        existing: [_audioCable('kb1', 'lp')],
+        from: 'kb2',
+        to: 'lp',
+      );
+      expect(conflict, isNull);
+    });
+  });
+
   group('wouldCauseSharedStatefulEffect — drag-time validator', () {
     test(
         'adding a second divergent upstream into reverb returns the '

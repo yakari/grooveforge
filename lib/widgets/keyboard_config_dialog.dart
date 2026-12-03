@@ -38,6 +38,7 @@ KeyboardDisplayConfig? _configOf(PluginInstance plugin) {
 /// The dialog lets the user override, per slot:
 /// - Number of visible keys
 /// - Key height (Compact / Normal / Large / Extra Large)
+/// - Gap between the keys and the scroll bar
 /// - Vertical swipe gesture action
 /// - Horizontal swipe gesture action
 /// - Aftertouch destination CC
@@ -86,6 +87,9 @@ class _KeyboardConfigDialogState extends State<_KeyboardConfigDialog> {
   /// Always explicit — no global default for key height.
   late KeyHeightOption _keyHeightOption;
 
+  /// Always explicit — no global default for the scroll-bar gap.
+  late ScrollbarGapOption _scrollbarGap;
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +104,7 @@ class _KeyboardConfigDialogState extends State<_KeyboardConfigDialog> {
     _horizontalAction = cfg?.horizontalGestureAction;
     _aftertouchDestCc = cfg?.aftertouchDestCc;
     _keyHeightOption = cfg?.keyHeightOption ?? KeyHeightOption.normal;
+    _scrollbarGap = cfg?.scrollbarGap ?? ScrollbarGapOption.normal;
   }
 
   KeyboardDisplayConfig? get _pluginConfig => _configOf(widget.plugin);
@@ -121,6 +126,7 @@ class _KeyboardConfigDialogState extends State<_KeyboardConfigDialog> {
             horizontalGestureAction: _horizontalAction,
             aftertouchDestCc: _aftertouchDestCc,
             keyHeightOption: _keyHeightOption,
+            scrollbarGap: _scrollbarGap,
           ),
         );
   }
@@ -170,6 +176,14 @@ class _KeyboardConfigDialogState extends State<_KeyboardConfigDialog> {
                 title: l10n.kbConfigKeyHeight,
                 subtitle: l10n.kbConfigKeyHeightSubtitle,
                 trailing: _heightDropdown(l10n),
+              ),
+              const Divider(height: 1, color: Colors.white12),
+              _ConfigRow(
+                icon: Icons.vertical_align_bottom,
+                iconColor: Colors.teal,
+                title: l10n.kbConfigScrollbarGap,
+                subtitle: l10n.kbConfigScrollbarGapSubtitle,
+                trailing: _gapDropdown(l10n),
               ),
               const Divider(height: 1, color: Colors.white12),
               _ConfigRow(
@@ -287,6 +301,39 @@ class _KeyboardConfigDialogState extends State<_KeyboardConfigDialog> {
       onChanged: (val) {
         if (val == null) return;
         setState(() => _keyHeightOption = val);
+        _applyConfig(context);
+      },
+    );
+  }
+
+  /// Scroll-bar gap dropdown: none, small, normal or large dead space.
+  Widget _gapDropdown(AppLocalizations l10n) {
+    return DropdownButton<ScrollbarGapOption>(
+      value: _scrollbarGap,
+      dropdownColor: Colors.grey[850],
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      underline: const SizedBox.shrink(),
+      items: [
+        DropdownMenuItem(
+          value: ScrollbarGapOption.none,
+          child: Text(l10n.scrollbarGapNone),
+        ),
+        DropdownMenuItem(
+          value: ScrollbarGapOption.small,
+          child: Text(l10n.scrollbarGapSmall),
+        ),
+        DropdownMenuItem(
+          value: ScrollbarGapOption.normal,
+          child: Text(l10n.scrollbarGapNormal),
+        ),
+        DropdownMenuItem(
+          value: ScrollbarGapOption.large,
+          child: Text(l10n.scrollbarGapLarge),
+        ),
+      ],
+      onChanged: (val) {
+        if (val == null) return;
+        setState(() => _scrollbarGap = val);
         _applyConfig(context);
       },
     );

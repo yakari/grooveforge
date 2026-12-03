@@ -30,6 +30,36 @@ extension KeyHeightPixels on KeyHeightOption {
       };
 }
 
+/// How much empty space separates the piano keys from the scroll bar below.
+///
+/// The scroll bar sits right under the keys, so a finger playing the bottom
+/// edge of a key can land on it and shift the keyboard mid-phrase. A wider
+/// gap trades a little height for fewer accidental scrolls.
+enum ScrollbarGapOption {
+  /// No gap: the scroll bar touches the keys, as it originally did.
+  none,
+
+  /// Small: 8 px of dead space.
+  small,
+
+  /// Normal: 16 px — the default.
+  normal,
+
+  /// Large: 32 px — for big fingers or energetic playing.
+  large,
+}
+
+/// Extension providing the gap height for each [ScrollbarGapOption].
+extension ScrollbarGapPixels on ScrollbarGapOption {
+  /// The dead space between keys and scroll bar, in logical pixels.
+  double get gapPixels => switch (this) {
+        ScrollbarGapOption.none => 0.0,
+        ScrollbarGapOption.small => 8.0,
+        ScrollbarGapOption.normal => 16.0,
+        ScrollbarGapOption.large => 32.0,
+      };
+}
+
 /// Per-slot keyboard display and expression configuration.
 ///
 /// Overrides the global Preferences values for a single rack slot. Any field
@@ -61,12 +91,18 @@ class KeyboardDisplayConfig {
   /// defaults to [KeyHeightOption.normal] when not set by the user.
   final KeyHeightOption keyHeightOption;
 
+  /// Dead space between the keys and the scroll bar for this slot.
+  ///
+  /// Always explicit, like [keyHeightOption]: there is no global preference.
+  final ScrollbarGapOption scrollbarGap;
+
   const KeyboardDisplayConfig({
     this.keysToShow,
     this.verticalGestureAction,
     this.horizontalGestureAction,
     this.aftertouchDestCc,
     this.keyHeightOption = KeyHeightOption.normal,
+    this.scrollbarGap = ScrollbarGapOption.normal,
   });
 
   /// Returns true when every override field is null and key height is normal,
@@ -76,7 +112,8 @@ class KeyboardDisplayConfig {
       verticalGestureAction == null &&
       horizontalGestureAction == null &&
       aftertouchDestCc == null &&
-      keyHeightOption == KeyHeightOption.normal;
+      keyHeightOption == KeyHeightOption.normal &&
+      scrollbarGap == ScrollbarGapOption.normal;
 
   // ── Serialisation ────────────────────────────────────────────────────────
 
@@ -89,6 +126,7 @@ class KeyboardDisplayConfig {
           'horizontalGestureAction': horizontalGestureAction!.name,
         if (aftertouchDestCc != null) 'aftertouchDestCc': aftertouchDestCc,
         'keyHeightOption': keyHeightOption.name,
+        'scrollbarGap': scrollbarGap.name,
       };
 
   /// Deserialises a [KeyboardDisplayConfig] from a JSON map.
@@ -111,6 +149,12 @@ class KeyboardDisplayConfig {
             orElse: () => KeyHeightOption.normal,
           );
 
+    final gapName = json['scrollbarGap'] as String?;
+    final gapOption = ScrollbarGapOption.values.firstWhere(
+      (e) => e.name == gapName,
+      orElse: () => ScrollbarGapOption.normal,
+    );
+
     return KeyboardDisplayConfig(
       keysToShow: (json['keysToShow'] as num?)?.toInt(),
       verticalGestureAction:
@@ -119,6 +163,7 @@ class KeyboardDisplayConfig {
           parseAction(json['horizontalGestureAction'] as String?),
       aftertouchDestCc: (json['aftertouchDestCc'] as num?)?.toInt(),
       keyHeightOption: heightOption,
+      scrollbarGap: gapOption,
     );
   }
 
@@ -139,6 +184,7 @@ class KeyboardDisplayConfig {
     int? aftertouchDestCc,
     bool clearAftertouchDestCc = false,
     KeyHeightOption? keyHeightOption,
+    ScrollbarGapOption? scrollbarGap,
   }) =>
       KeyboardDisplayConfig(
         keysToShow:
@@ -153,5 +199,6 @@ class KeyboardDisplayConfig {
             ? null
             : (aftertouchDestCc ?? this.aftertouchDestCc),
         keyHeightOption: keyHeightOption ?? this.keyHeightOption,
+        scrollbarGap: scrollbarGap ?? this.scrollbarGap,
       );
 }

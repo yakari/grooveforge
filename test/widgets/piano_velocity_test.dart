@@ -45,8 +45,9 @@ void main() {
   testWidgets('a touch near the front edge plays louder than near the back',
       (tester) async {
     final velocities = await pumpPiano(tester);
-    // The keys stop 32 px above the bottom, where the scrollbar sits.
-    final keyLength = tester.getRect(find.byType(VirtualPiano)).height - 32;
+    // The keys stop above the default 16 px gap and the 32 px scroll bar.
+    final keyLength =
+        tester.getRect(find.byType(VirtualPiano)).height - 16 - 32;
 
     await tester.tapAt(onFirstWhiteKey(tester, keyLength - 4));
     await tester.tapAt(onFirstWhiteKey(tester, 4));

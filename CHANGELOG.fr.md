@@ -5,6 +5,18 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Ajouté
+- Stylophone : glissez vers le haut ou le bas sur la bande pour un vibrato, comme sur le clavier.
+- Réglages du clavier : une marge entre les touches et la barre de défilement (aucune, petite, normale, grande).
+
+### Corrigé
+- Stylophone : glisser verticalement sur la bande faisait défiler le rack.
+- Clavier : la barre de défilement sautait au moindre contact et continuait de glisser après le lâcher ; seul son curseur la déplace désormais.
+- Clavier : il revenait au Do central après être sorti de l'écran.
+- Android : une seconde source câblée dans un effet sortait sans effet tout en paraissant branchée ; la vue de câblage la refuse désormais et propose d'ajouter un autre effet.
+
 ## [3.9.2] - 2026-12-02
 
 ### Ajouté
