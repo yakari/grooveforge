@@ -816,6 +816,9 @@ struct gf_riff {
     float  scrub_gain;
     int    scrub_new;      ///< The finger landed: take another recording.
 
+    /// Deviation from equal temperament of each MIDI note, in cents: the
+    /// Xen module's scale (see gf_riff_set_tuning). All zero by default.
+    float tune_cents[128];
     float bend;            ///< Pitch bend, -1..1, as received.
     float bend_s;          ///< Smoothed: wheels and ribbons send steps.
     float vib_depth;       ///< 0..1.
@@ -873,6 +876,15 @@ static float finger_rand(gf_riff* r) {
 }
 
 static double note_hz(double note) { return 440.0 * pow(2.0, (note - 69.0) / 12.0); }
+
+/// The pitch MIDI [note] actually sounds at, in fractional semitones: the key
+/// moved by the guitar's microtonal tuning (all zero in equal temperament).
+/// Every place that turns a played note into a string length goes through
+/// here, so the loop, its stiffness, its losses and the HD recordings agree.
+static double played_pitch(const gf_riff* r, int note) {
+    if (note < 0 || note > 127) return (double)note;
+    return (double)note + r->tune_cents[note] / 100.0;
+}
 
 // ── Recorded noises: playback ───────────────────────────────────────────────
 
@@ -1694,7 +1706,7 @@ static double dispersion_stretch(double c, double period, int n) {
 /// 40% of Nyquist) matches the string's inharmonicity. A note-on cost of a
 /// few hundred trigonometric calls, nothing per sample.
 static void design_dispersion(const gf_riff* r, rstring* s, int string, int note, int fret) {
-    const double period = r->rate / note_hz(note);
+    const double period = r->rate / note_hz(played_pitch(r, note));
     int n = (int)(0.2 * period);
     if (n > 10) n = 10;
     if (n < 2) { s->c_disp = 0.0f; return; }
@@ -1734,12 +1746,14 @@ static void start_note(gf_riff* r, rstring* s, int note, int fret, int velocity,
     s->sustained = 0;
     s->active = 1;
     s->loss_note = -1;     // solve the loss filters again
-    const double period = r->rate / note_hz(note);
+    const double period = r->rate / note_hz(played_pitch(r, note));
     design_dispersion(r, s, (int)(s - r->s), note, fret);
     start_scrape(r, s);
     if (s->env < 1e-9f) {
         // A silent string starts at the right length rather than gliding.
-        for (int p = 0; p < POLS; ++p) s->d[p] = (float)(r->rate / plane_hz(r, p, note_hz(note)));
+        for (int p = 0; p < POLS; ++p) {
+            s->d[p] = (float)(r->rate / plane_hz(r, p, note_hz(played_pitch(r, note))));
+        }
     }
     build_burst(r, s, period, s->vel, 1.0f, pick_slip(r));
     hd_start(r, s, s->vel);
@@ -1839,7 +1853,7 @@ static void slur(gf_riff* r, rstring* s, int note, float vel) {
     s->fret = note - k_open[s - r->s];
     s->loss_note = -1;     // solve the loss filters for the new length
     design_dispersion(r, s, (int)(s - r->s), note, s->fret);
-    const double period = r->rate / note_hz(note);
+    const double period = r->rate / note_hz(played_pitch(r, note));
     // A finger, not a pick: no slip, no scrape.
     if (up) build_burst(r, s, period, vel * HAMMER_LEVEL, HAMMER_BRIGHT, 0.0f);
     else build_burst(r, s, period, vel * PULL_LEVEL, PULL_BRIGHT, 0.0f);
@@ -1982,6 +1996,17 @@ void gf_riff_all_notes_off(gf_riff* r) {
     }
 }
 
+void gf_riff_set_tuning(gf_riff* r, const float* cents) {
+    if (!r) return;
+    if (!cents) {
+        memset(r->tune_cents, 0, sizeof(r->tune_cents));
+        return;
+    }
+    // A scale step is never more than a few hundred cents off its key; the
+    // clamp keeps a corrupt table from asking a string for an absurd length.
+    for (int k = 0; k < 128; ++k) r->tune_cents[k] = clampf(cents[k], -1200.0f, 1200.0f);
+}
+
 void gf_riff_pitch_bend(gf_riff* r, float bend) {
     if (r) r->bend = clampf(bend, -1.0f, 1.0f);
 }
@@ -2065,7 +2090,7 @@ static void update_loss(gf_riff* r, rstring* s) {
         && s->loss_sus == sus && s->loss_rel == s->released
         && s->loss_dead == s->dead && s->loss_stretch == stretch
         && s->loss_guitar == r->p.guitar) return;
-    const double f0 = note_hz(s->tuned);
+    const double f0 = note_hz(played_pitch(r, s->tuned));
     const string_set* set = guitar_strings(r);
     if (set->loss != NULL) {
         update_measured_loss(r, s, f0, sus, stretch);
@@ -2124,7 +2149,8 @@ static double tension_ratio(const gf_riff* r, const rstring* s) {
 /// Target delay of plane [pol] for the current pitch, bend and vibrato.
 static float target_delay(const gf_riff* r, rstring* s, int pol, double semis) {
     const double cents = r->humanize ? s->intonation + s->drift : 0.0;
-    const double f0 = note_hz(s->tuned + semis + cents / 100.0) * tension_ratio(r, s);
+    const double f0 = note_hz(played_pitch(r, s->tuned) + semis + cents / 100.0)
+                    * tension_ratio(r, s);
     const double hz = plane_hz(r, pol, f0);
     double d = r->rate / hz - filter_delay(r, s, pol, hz);
     if (pol == 0) s->period_eff = r->rate / hz;
@@ -2328,7 +2354,7 @@ static void tune_feedback(gf_riff* r, rstring* s) {
     s->fb_int = 0.0f;   // a new note or harmonic starts its control afresh
     s->fb_note = s->tuned;
     s->fb_harm = sel;
-    const double f0 = note_hz(s->tuned);
+    const double f0 = note_hz(played_pitch(r, s->tuned));
     int n = k_fb_harm[sel];
     while (n > 1 && n * f0 > fmin(FB_MAX_HZ, 0.4 * r->rate)) n--;
     const double fc = fmin(n * f0, 0.45 * r->rate);
@@ -2366,7 +2392,8 @@ static float feedback_drive(gf_riff* r, rstring* s, int n) {
     const double makeup = loss > 1e-3 ? 1.0 / loss - 1.0 : 0.0;
     const float err = clampf((target - amp) / target, -1.0f, 1.0f);
     s->fb_int = clampf(s->fb_int + FB_KI * err * (float)n / r->rate, FB_INT_MIN, FB_INT_MAX);
-    const double drive = makeup + (FB_GROWTH * err + s->fb_int) / note_hz(s->tuned);
+    const double drive = makeup
+                       + (FB_GROWTH * err + s->fb_int) / note_hz(played_pitch(r, s->tuned));
     return (float)fmax(0.0, fmin(drive, FB_DRIVE_MAX));
 }
 
@@ -2711,7 +2738,7 @@ static void hd_chunk(gf_riff* r, int n, double semis) {
         // The string's pitch, as the modelled loop tunes it (target_delay),
         // without the pitch glide of a hard pick: the recording has its own.
         const double cents = r->humanize ? s->intonation + s->drift : 0.0;
-        const double pitch = s->tuned + semis + cents / 100.0;
+        const double pitch = played_pitch(r, s->tuned) + semis + cents / 100.0;
         const float ratio = (float)(pow(2.0, (pitch - s->hd.smp->pitch) / 12.0)
                                     * s->hd.smp->rate / r->rate);
         hd_voice_chunk(&s->hd, r->smp_buf, n, r->hd_w, ratio, hd_decay_step(r, s), k_lp);

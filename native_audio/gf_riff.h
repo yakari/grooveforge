@@ -227,6 +227,14 @@ void gf_riff_all_notes_off(gf_riff* r);
 /// Pitch bend in [-1, 1], scaled by the bend range. Bends every string.
 void gf_riff_pitch_bend(gf_riff* r, float bend);
 
+/// Retunes the guitar note by note, for microtonal scales (the Xen module).
+///
+/// [cents] holds 128 deviations from equal temperament, one per MIDI note:
+/// a key whose entry is -50 sounds a quarter tone flat, on whichever string
+/// plays it. NULL returns to equal temperament. The table is copied, so the
+/// caller may free it. Notes already ringing follow the new pitch at once.
+void gf_riff_set_tuning(gf_riff* r, const float* cents);
+
 /// Sustain pedal: while down, released strings keep ringing, and every string
 /// not being damped rings longer than held alone, by Pedal sustain.
 void gf_riff_sustain_pedal(gf_riff* r, int down);

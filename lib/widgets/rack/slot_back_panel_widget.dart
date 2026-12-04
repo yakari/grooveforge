@@ -160,6 +160,7 @@ class SlotBackPanelWidget extends StatelessWidget {
           AudioPortId.midiIn,
           AudioPortId.audioOutL,
           AudioPortId.audioOutR,
+          AudioPortId.tuningIn, // tuning table ← Xen tuningOut
         ];
       }
       // Look up the plugin type from the registry. Descriptor-based effect

@@ -112,6 +112,11 @@ DVH_API void gfpa_riff_pitch_bend(GfpaDspHandle handle, double bend);
 /// Controller: 1 = vibrato depth, 64 = sustain pedal, 120/123 = all notes off.
 DVH_API void gfpa_riff_control_change(GfpaDspHandle handle, int32_t cc, int32_t value);
 
+/// Microtonal tuning from the Xen module: [cents] points to 128 deviations
+/// from equal temperament, one per MIDI note (the table FluidSynth channels
+/// get). NULL returns the guitar to equal temperament. Copied at once.
+DVH_API void gfpa_riff_set_tuning(GfpaDspHandle handle, const double* cents);
+
 /// The guitar's render function for the desktop hosts, as a DvhRenderFn
 /// address (dvh_add_master_render / dvh_set_master_insert_chain); 0 when
 /// [handle] is not a Riff. Stays valid for the life of the process.

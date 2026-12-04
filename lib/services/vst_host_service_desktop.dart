@@ -1235,6 +1235,28 @@ class VstHostService {
     }
   }
 
+  /// Retunes the Riff guitar in [slotId] for a microtonal scale:
+  /// [centsOffsets] holds 128 deviations from equal temperament (one per MIDI
+  /// note), null returns it to equal temperament.
+  void riffSetTuning(String slotId, Float64List? centsOffsets) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (centsOffsets != null && centsOffsets.length != 128) return;
+    final cents = centsOffsets == null ? nullptr : calloc<Double>(128);
+    try {
+      for (var k = 0; k < 128 && cents != nullptr; k++) {
+        cents[k] = centsOffsets![k];
+      }
+      if (Platform.isAndroid) {
+        GfpaAndroidBindings.instance.gfpaRiffSetTuning(handle, cents);
+      } else {
+        _host?.riffSetTuning(handle, cents);
+      }
+    } finally {
+      if (cents != nullptr) calloc.free(cents);
+    }
+  }
+
   /// A MIDI controller on the Riff guitar in [slotId].
   void riffControlChange(String slotId, int cc, int value) {
     final handle = _gfpaHandles[slotId];

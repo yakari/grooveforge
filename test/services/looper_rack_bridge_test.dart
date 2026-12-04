@@ -5,6 +5,7 @@
 // Riff plays through a sink the test can read, so the engine's real
 // playNote / stopNote run without the native audio library.
 
+import 'dart:typed_data';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,6 +39,9 @@ class _RecordingSink implements RiffMidiSink {
 
   @override
   void riffControlChange(int channel, int controller, int value) {}
+
+  @override
+  void riffSetTuning(int channel, Float64List? centsOffsets) {}
 }
 
 /// A transport the test moves by hand.

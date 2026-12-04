@@ -335,6 +335,13 @@ class NativeBindings {
           void Function(Pointer<Void>, double)
       >('gfpa_riff_pitch_bend');
 
+  /// Riff guitar: microtonal tuning, 128 cents or null (gfpa_riff_set_tuning).
+  late final void Function(Pointer<Void>, Pointer<Double>) gfpaRiffSetTuning =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Pointer<Double>),
+          void Function(Pointer<Void>, Pointer<Double>)
+      >('gfpa_riff_set_tuning');
+
   /// Riff guitar: a MIDI controller (gfpa_riff_control_change).
   late final void Function(Pointer<Void>, int, int) gfpaRiffControlChange =
       lib.lookupFunction<

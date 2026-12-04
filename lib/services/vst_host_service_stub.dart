@@ -126,6 +126,9 @@ class VstHostService {
   /// Not supported on web — Riff is native only.
   void riffControlChange(String slotId, int cc, int value) {}
 
+  /// Not supported on web — Riff is native only.
+  void riffSetTuning(String slotId, Float64List? centsOffsets) {}
+
   /// Stub: no-op on web — audio looper WAV import not supported.
   Future<void> importAudioLooperWavs(String gfPath, Map<String, dynamic> clips) async {}
 

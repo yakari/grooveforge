@@ -62,6 +62,15 @@ struct RiffSlot {
     std::atomic<int>   hd{0};
     std::atomic<int>   pickup{GF_RIFF_PICKUP_BRIDGE}, humbucker{1}, legato{0}, legatoOverlap{0};
     std::atomic<bool>  muted{false};
+
+    /// Microtonal tuning, cents per MIDI note (see gf_riff_set_tuning). Too
+    /// big for the event ring: the Dart side writes the entries, then bumps
+    /// [tuningSeq]; the audio thread copies the table into the guitar when it
+    /// sees a new value. A table rewritten during that copy bumps the
+    /// sequence again, so the next block picks up the finished version.
+    std::atomic<float> tuningCents[128] = {};
+    std::atomic<uint32_t> tuningSeq{0};
+    uint32_t seenTuningSeq = 0;   ///< Audio thread only.
 };
 
 RiffSlot g_slots[kRiffSlots];
@@ -152,6 +161,16 @@ void pushParams(RiffSlot& s) {
     gf_riff_set_classical_bank(s.riff, g_nylonBank.load(std::memory_order_acquire));
 }
 
+/// Audio thread: hands a newly written tuning table to the guitar.
+void pushTuning(RiffSlot& s) {
+    const uint32_t seq = s.tuningSeq.load(std::memory_order_acquire);
+    if (seq == s.seenTuningSeq) return;
+    s.seenTuningSeq = seq;
+    float cents[128];
+    for (int k = 0; k < 128; ++k) cents[k] = s.tuningCents[k].load(std::memory_order_relaxed);
+    gf_riff_set_tuning(s.riff, cents);
+}
+
 /// Audio thread: a freshly acquired slot starts silent, without the events
 /// its previous owner left behind.
 void adoptGeneration(RiffSlot& s) {
@@ -185,6 +204,7 @@ void renderSlot(int slot, float* outL, float* outR, int32_t n) {
     followRate(s);
     drain(s);
     pushParams(s);
+    pushTuning(s);
     const bool muted = s.muted.load(std::memory_order_relaxed);
     float mono[kPiece];
     for (int32_t done = 0; done < n; done += kPiece) {
@@ -241,6 +261,9 @@ void resetKnobs(RiffSlot& s) {
     s.noiseSamples.store(p.noise_samples);
     s.hd.store(p.hd);
     s.muted.store(false);
+    // A new owner starts in equal temperament until its Xen says otherwise.
+    for (auto& c : s.tuningCents) c.store(0.0f, std::memory_order_relaxed);
+    s.tuningSeq.fetch_add(1, std::memory_order_release);
 }
 
 } // namespace
@@ -324,6 +347,16 @@ void gfpa_riff_slot_note_off(int slot, int note) {
 void gfpa_riff_slot_pitch_bend(int slot, float bend) {
     if (!validSlot(slot)) return;
     push(g_slots[slot], {RiffEvent::Bend, 0, 0, bend});
+}
+
+void gfpa_riff_slot_set_tuning(int slot, const double* cents) {
+    if (!validSlot(slot)) return;
+    RiffSlot& s = g_slots[slot];
+    for (int k = 0; k < 128; ++k) {
+        const float c = cents ? static_cast<float>(cents[k]) : 0.0f;
+        s.tuningCents[k].store(c, std::memory_order_relaxed);
+    }
+    s.tuningSeq.fetch_add(1, std::memory_order_release);
 }
 
 void gfpa_riff_slot_control_change(int slot, int cc, int value) {

@@ -191,6 +191,47 @@ static double tuning_error(double rate, int note, gf_riff_params* p) {
     return tuning_error_h(rate, note, p, 0);
 }
 
+/// Cents between the pitch heard for [note] and [target_cents] off equal
+/// temperament, with [table] as the guitar's microtonal tuning (NULL: equal
+/// temperament). With [late], the table arrives while the note already
+/// rings, as when a Xen scale is changed mid-note.
+static double microtonal_error(int note, const float* table, double target_cents, int late) {
+    gf_riff* r = gf_riff_create(SR);
+    gf_riff_debug_set_humanize(r, 0);
+    if (!late) gf_riff_set_tuning(r, table);
+    gf_riff_note_on(r, note, 50);
+    const int n = (int)(0.8 * SR), from = (int)(0.35 * SR);
+    float* first = render(r, SR / 10);
+    free(first);
+    if (late) gf_riff_set_tuning(r, table);
+    float* out = render(r, n);
+    const double hz = note_hz(note) * pow(2.0, target_cents / 1200.0);
+    const double cents = fundamental_cents(out + from, n - from, hz, SR);
+    free(out);
+    gf_riff_destroy(r);
+    return cents;
+}
+
+/// The Xen module's tuning table: a key moved by its cents, its neighbours
+/// left alone, and the table followed by a note already ringing.
+static void test_microtonal(void) {
+    float rast[128] = {0};
+    rast[64] = -50.0f;   // Rast on C: E a quarter tone flat
+    char d[96];
+    double e = microtonal_error(64, rast, -50.0, 0);
+    snprintf(d, sizeof d, "%.2f cents off E4 - 50", e);
+    report("a retuned key sounds a quarter tone flat", fabs(e) < 2.5, d);
+    e = microtonal_error(65, rast, 0.0, 0);
+    snprintf(d, sizeof d, "%.2f cents off F4", e);
+    report("the keys around it stay in equal temperament", fabs(e) < 2.5, d);
+    e = microtonal_error(64, rast, -50.0, 1);
+    snprintf(d, sizeof d, "%.2f cents off E4 - 50", e);
+    report("a ringing note follows a new table", fabs(e) < 2.5, d);
+    e = microtonal_error(64, NULL, 0.0, 0);
+    snprintf(d, sizeof d, "%.2f cents off E4", e);
+    report("no table is equal temperament", fabs(e) < 2.5, d);
+}
+
 // ── 1. Tuning ───────────────────────────────────────────────────────────────
 
 static void test_tuning(void) {
@@ -2354,6 +2395,7 @@ static void test_recorded_noises(void) {
 int main(void) {
     printf("Riff guitar smoke test\n");
     test_tuning();
+    test_microtonal();
     test_decay();
     test_bends();
     test_strings();

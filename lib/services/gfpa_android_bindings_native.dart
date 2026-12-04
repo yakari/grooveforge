@@ -94,6 +94,12 @@ typedef _GfpaRiffBendNative = Void Function(Pointer<Void>, Double);
 /// Dart binding for gfpa_riff_pitch_bend.
 typedef _GfpaRiffBend = void Function(Pointer<Void>, double);
 
+/// Native signature for gfpa_riff_set_tuning.
+typedef _GfpaRiffTuningNative = Void Function(Pointer<Void>, Pointer<Double>);
+
+/// Dart binding for gfpa_riff_set_tuning.
+typedef _GfpaRiffTuning = void Function(Pointer<Void>, Pointer<Double>);
+
 /// Native signature for gfpa_riff_bus_render_fn.
 typedef _GfpaRiffLoadBankNative = Int32 Function(Pointer<Utf8>);
 typedef _GfpaRiffLoadBank = int Function(Pointer<Utf8>);
@@ -293,6 +299,9 @@ class GfpaAndroidBindings {
   late final _GfpaRiffBend _gfpaRiffPitchBend =
       _lib.lookupFunction<_GfpaRiffBendNative, _GfpaRiffBend>(
           'gfpa_riff_pitch_bend');
+  late final _GfpaRiffTuning _gfpaRiffSetTuning =
+      _lib.lookupFunction<_GfpaRiffTuningNative, _GfpaRiffTuning>(
+          'gfpa_riff_set_tuning');
   late final _GfpaRiffTwoInt _gfpaRiffControlChange =
       _lib.lookupFunction<_GfpaRiffTwoIntNative, _GfpaRiffTwoInt>(
           'gfpa_riff_control_change');
@@ -515,6 +524,11 @@ class GfpaAndroidBindings {
   /// Pitch bend in [-1, 1] on a Riff guitar.
   void gfpaRiffPitchBend(Pointer<Void> handle, double bend) =>
       _gfpaRiffPitchBend(handle, bend);
+
+  /// Retunes a Riff guitar: 128 cents offsets, or [nullptr] for equal
+  /// temperament. Copied before returning.
+  void gfpaRiffSetTuning(Pointer<Void> handle, Pointer<Double> cents) =>
+      _gfpaRiffSetTuning(handle, cents);
 
   /// A MIDI controller on a Riff guitar (vibrato, sustain, all notes off).
   void gfpaRiffControlChange(Pointer<Void> handle, int cc, int value) =>

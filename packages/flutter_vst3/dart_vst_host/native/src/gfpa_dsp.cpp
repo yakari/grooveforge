@@ -1625,6 +1625,10 @@ void gfpa_riff_pitch_bend(GfpaDspHandle handle, double bend) {
     gfpa_riff_slot_pitch_bend(riffSlotOf(handle), static_cast<float>(bend));
 }
 
+void gfpa_riff_set_tuning(GfpaDspHandle handle, const double* cents) {
+    gfpa_riff_slot_set_tuning(riffSlotOf(handle), cents);
+}
+
 void gfpa_riff_control_change(GfpaDspHandle handle, int32_t cc, int32_t value) {
     gfpa_riff_slot_control_change(riffSlotOf(handle), cc, value);
 }

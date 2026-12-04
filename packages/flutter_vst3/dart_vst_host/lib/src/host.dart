@@ -292,6 +292,12 @@ class VstHost {
   void riffPitchBend(Pointer<Void> dspHandle, double bend) =>
       _b.gfpaRiffPitchBend(dspHandle, bend);
 
+  /// Retunes a Riff guitar key by key: [cents] points to 128 deviations from
+  /// equal temperament, or is [nullptr] for equal temperament. Copied before
+  /// returning, so the caller may free it.
+  void riffSetTuning(Pointer<Void> dspHandle, Pointer<Double> cents) =>
+      _b.gfpaRiffSetTuning(dspHandle, cents);
+
   /// A MIDI controller on a Riff guitar: 1 = vibrato, 64 = sustain pedal,
   /// 120/123 = all notes off. Others are ignored.
   void riffControlChange(Pointer<Void> dspHandle, int cc, int value) =>

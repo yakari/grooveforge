@@ -64,6 +64,10 @@ abstract class RiffMidiSink {
 
   /// A MIDI controller on [channel].
   void riffControlChange(int channel, int controller, int value);
+
+  /// Retunes the guitars on [channel] for a microtonal scale: 128 cents
+  /// offsets from equal temperament, or null for equal temperament.
+  void riffSetTuning(int channel, Float64List? centsOffsets);
 }
 
 /// A step of the startup sequence shown on the splash screen.
@@ -3223,7 +3227,6 @@ class AudioEngine extends ChangeNotifier {
     if (path == kMidiControllerOnlySoundfont ||
         path == stylophoneMode ||
         path == thereminMode ||
-        path == riffMode ||
         path == vocoderMode) {
       return;
     }
@@ -3250,7 +3253,21 @@ class AudioEngine extends ChangeNotifier {
     _channelTunings.forEach(_sendTuning);
   }
 
+  /// Reinstall the tuning table of [channel] alone, if it has one — for an
+  /// instrument whose engine was just created on a channel already retuned,
+  /// such as a Riff guitar, which starts in equal temperament.
+  void reapplyChannelTuning(int channel) {
+    final table = _channelTunings[channel];
+    if (table != null) _sendTuning(channel, table);
+  }
+
   void _sendTuning(int channel, Float64List centsOffsets) {
+    // A Riff guitar is not FluidSynth: it takes the table through the rack,
+    // which knows which guitar sits on the channel.
+    if (channels[channel].soundfontPath == riffMode) {
+      riffSink?.riffSetTuning(channel, centsOffsets);
+      return;
+    }
     if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
       AudioInputFFI().keyboardSetKeyTuning(channel, centsOffsets);
     } else {
@@ -3261,6 +3278,10 @@ class AudioEngine extends ChangeNotifier {
   }
 
   void _clearTuning(int channel) {
+    if (channels[channel].soundfontPath == riffMode) {
+      riffSink?.riffSetTuning(channel, null);
+      return;
+    }
     if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
       AudioInputFFI().keyboardClearTuning(channel);
     } else {

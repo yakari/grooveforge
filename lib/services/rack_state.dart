@@ -2533,6 +2533,11 @@ class RackState extends ChangeNotifier {
           keyboardSfIds: _buildKeyboardSfIds(),
         );
         _loadRiffNoiseBank();
+        // The guitar starts in equal temperament: a Xen scale applied to its
+        // channel before it existed (project load) must be sent again.
+        if (instance.midiChannel > 0) {
+          _engine.reapplyChannelTuning(instance.midiChannel - 1);
+        }
       }
     } catch (e) {
       _markSilentEffect(instance, silent: true);
@@ -3608,6 +3613,10 @@ class _RiffRouter implements RiffMidiSink {
   @override
   void riffPitchBend(int channel, double bend) => _forEachOn(
       channel, (id) => VstHostService.instance.riffPitchBend(id, bend));
+
+  @override
+  void riffSetTuning(int channel, Float64List? centsOffsets) => _forEachOn(
+      channel, (id) => VstHostService.instance.riffSetTuning(id, centsOffsets));
 
   @override
   void riffControlChange(int channel, int controller, int value) => _forEachOn(

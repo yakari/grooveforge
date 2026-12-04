@@ -12,6 +12,7 @@
 // native pool by native_audio/gf_riff_pool_smoke_test.c.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,13 @@ class _RecordingSink implements RiffMidiSink {
   @override
   void riffControlChange(int channel, int controller, int value) =>
       events.add('cc $channel $controller $value');
+
+  /// Logged as the cents of E4 (MIDI 64), the note Rast lowers on a C tonic.
+  @override
+  void riffSetTuning(int channel, Float64List? centsOffsets) => events.add(
+      centsOffsets == null
+          ? 'tune $channel off'
+          : 'tune $channel ${centsOffsets[64].round()}');
 }
 
 void main() {
@@ -171,6 +179,7 @@ void main() {
         'gfpa_riff_note_off',
         'gfpa_riff_pitch_bend',
         'gfpa_riff_control_change',
+        'gfpa_riff_set_tuning',
       ]) {
         expect(header, contains('$symbol('), reason: symbol);
         expect(desktop, contains("'$symbol'"), reason: 'desktop $symbol');
@@ -406,6 +415,48 @@ void main() {
         'cc 2 64 127',
         'off 2 52',
       ]);
+    });
+
+    test('a Xen scale on a Riff channel retunes the guitar, and lets go', () {
+      final engine = AudioEngine();
+      final sink = _RecordingSink();
+      engine.riffSink = sink;
+      engine.assignSoundfontToChannel(2, riffMode);
+
+      final table = Float64List(128)..[64] = -50.0;
+      engine.applyChannelTuning(2, table);
+      // A guitar created after the scale (project load) gets it again.
+      engine.reapplyChannelTuning(2);
+      engine.applyChannelTuning(2, null);
+
+      expect(sink.events, ['tune 2 -50', 'tune 2 -50', 'tune 2 off']);
+    });
+
+    test('a Xen cabled to a Riff slot retunes that guitar in Rast', () async {
+      final engine = AudioEngine();
+      final sink = _RecordingSink();
+      final rack = RackState(engine, TransportEngine(), AudioGraph());
+      engine.riffSink = sink;
+      rack.addPlugin(
+          GFpaPluginInstance(id: 'riff', pluginId: kRiffPluginId, midiChannel: 2));
+      rack.addPlugin(GFpaPluginInstance(
+        id: 'xen',
+        pluginId: 'com.grooveforge.xen',
+        midiChannel: 0,
+        state: {
+          'enabled': true,
+          'scaleId': 'maqamRast',
+          'rootPc': 0,
+          'snapEnabled': true,
+          'tuneEnabled': true,
+        },
+      ));
+      rack.addXenTuningTarget('xen', 'riff');
+
+      expect(sink.events, contains('tune 1 -50'),
+          reason: 'Rast on C lowers E by a quarter tone');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      rack.dispose();
     });
 
     test('other channels never reach the guitar', () {

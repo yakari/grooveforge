@@ -45,6 +45,11 @@ void gfpa_riff_slot_note_off(int slot, int note);
 void gfpa_riff_slot_pitch_bend(int slot, float bend);   // -1..1
 void gfpa_riff_slot_control_change(int slot, int cc, int value);
 
+/// Microtonal tuning: [cents] holds 128 deviations from equal temperament,
+/// one per MIDI note; NULL returns to equal temperament. Copied before
+/// returning. Dart isolate only.
+void gfpa_riff_slot_set_tuning(int slot, const double* cents);
+
 /// Render function for the desktop hosts: void (float* L, float* R, int32_t n).
 void* gfpa_riff_slot_render_fn(int slot);
 
