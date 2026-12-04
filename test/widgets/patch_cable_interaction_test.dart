@@ -1,6 +1,7 @@
 // Tests for working with cables in the patch view: routed in lanes beside
 // the panels, selected by a tap anywhere on them, focused by module, and
-// unplugged by holding either jack they go into, and moved from the pill.
+// unplugged by holding either jack they go into, added from the + beside a
+// jack, and moved from the pill.
 //
 // Driven through the real back panels, cable overlay, AudioGraph and
 // RackState. The rack screen hands taps to the overlay (handleTap), so the
@@ -374,27 +375,17 @@ void main() {
       expect(patch.drag.anchorSlotId, 'slot-2');
       expect(patch.drag.anchorPort, AudioPortId.midiIn);
 
-      // Its free end plugs into another output: slot-1's.
-      final ends = patch.drag.endsWith('slot-1', AudioPortId.midiOut);
-      expect(_plug(patch, ends), isNull);
-      expect(patch.graph.connections.map((c) => c.id), [
-        'slot-0:midiOut>slot-1:midiIn',
-        'slot-1:midiOut>slot-2:midiIn',
-      ]);
-
       await gesture.up();
       await tester.pump();
     });
   });
 
-  testWidgets('holding the + side of a cabled output pulls out one more cable',
+  testWidgets('holding the + beside a cabled output pulls out one more cable',
       (tester) async {
     await withPatch(tester, (patch) async {
       indexJacks(tester);
-      final output = _jack('slot-0', AudioPortId.midiOut);
-      // Just right of the circle, where the "+" badge pokes out.
-      final plusSide = tester.getTopRight(output) + const Offset(2, 6);
-      final gesture = await tester.startGesture(plusSide);
+      final plus = find.byKey(const ValueKey('plus_slot-0_midiOut'));
+      final gesture = await tester.startGesture(tester.getCenter(plus));
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
 
       // Both cables stay in; a new one hangs from the output.
@@ -407,22 +398,70 @@ void main() {
     });
   });
 
-  testWidgets('Shift + hold on a cabled jack pulls out one more cable',
+  testWidgets('a free jack keeps the room of its + without showing it',
       (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      // slot-0's MIDI IN has no cable: nothing to add to, nothing drawn,
+      // but the same width as a cabled jack's, so no jack moves when the
+      // first cable goes in.
+      final free = find.byKey(const ValueKey('plus_slot-0_midiIn'));
+      final cabled = find.byKey(const ValueKey('plus_slot-0_midiOut'));
+      expect(tester.getSize(free), tester.getSize(cabled));
+      expect(
+        find.descendant(of: free, matching: find.byIcon(Icons.add)),
+        findsNothing,
+      );
+    });
+  });
+
+  testWidgets('Shift + click on a cabled jack pulls out one more cable, '
+      'with no hold', (tester) async {
     await withPatch(tester, (patch) async {
       indexJacks(tester);
       final input = _jack('slot-1', AudioPortId.midiIn);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       final gesture = await tester.startGesture(tester.getCenter(input));
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump();
 
-      // The cable into slot-1 stays; a new one hangs from its input.
+      // At once: the cable into slot-1 stays; a new one hangs from its input.
+      expect(patch.drag.isDragging, isTrue);
       expect(patch.graph.connections, hasLength(2));
       expect(patch.drag.anchorSlotId, 'slot-1');
       expect(patch.drag.anchorPort, AudioPortId.midiIn);
 
       await gesture.up();
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+    });
+  });
+
+  testWidgets('a double tap held on a folded jack pulls out one more cable',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      // Folded: no "+" under the jack, the double tap is the way.
+      patch.rack.setCollapsed('slot-0', collapsed: true);
+      await tester.pumpAndSettle();
+      indexJacks(tester);
+      final output = tester.getCenter(_jack('slot-0', AudioPortId.midiOut));
+
+      await tester.tapAt(output);
+      await tester.pump(const Duration(milliseconds: 100));
+      final gesture = await tester.startGesture(output);
+      await tester.pump();
+
+      expect(patch.drag.isDragging, isTrue);
+      expect(patch.drag.anchorSlotId, 'slot-0');
+      expect(patch.drag.anchorPort, AudioPortId.midiOut);
+      expect(patch.graph.connections, hasLength(2),
+          reason: 'nothing unplugged');
+
+      // The rack does not scroll away under the finger as it moves off.
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+      expect(patch.drag.isDragging, isTrue);
+
+      await gesture.up();
       await tester.pump();
     });
   });

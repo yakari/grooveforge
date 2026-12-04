@@ -592,7 +592,6 @@ class _RackScreenState extends State<RackScreen> {
     // ── Audio connections ─────────────────────────────────────────────────────
     final audioConns =
         graph.connections
-            .where((c) => !c.fromPort.isDataPort && !c.toPort.isDataPort)
             .where(
               (c) =>
                   c.fromPort != AudioPortId.midiOut &&

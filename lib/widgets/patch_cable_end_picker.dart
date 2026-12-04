@@ -6,6 +6,7 @@ import '../services/audio_graph.dart';
 import '../services/rack_state.dart';
 import 'patch_cable_edits.dart';
 import 'patch_cable_overlay.dart';
+import 'patch_harmony_links.dart';
 import 'rack/slot_back_panel_widget.dart';
 
 /// A jack a cable's end could be moved to: [port] on the module [slotId].
@@ -48,16 +49,36 @@ List<(PatchJack, PatchJackStatus)> patchCableEndChoices(
               : port.isInput && cable.fromPort.compatibleWith(port);
       if (!fits) continue;
       final jack = (slotId: plugin.id, port: port);
-      choices.add((jack, _status(graph, cable, jack, moveStart, existing)));
+      // A MIDI end between modules with nothing to say to each other (Xen
+      // into Riff) is no choice at all: left out rather than greyed.
+      if (_isUseless(rack, cable, jack, moveStart)) continue;
+      choices.add(
+        (jack, _status(graph, rack, cable, jack, moveStart, existing)),
+      );
     }
   }
   return choices;
+}
+
+/// Whether moving [cable]'s end to [jack] would make a MIDI cable that
+/// carries nothing the receiving module can use.
+bool _isUseless(
+  RackState rack,
+  PatchCable cable,
+  PatchJack jack,
+  bool moveStart,
+) {
+  if (!jack.port.isMidi) return false;
+  final fromSlot = moveStart ? jack.slotId : cable.fromSlotId;
+  final toSlot = moveStart ? cable.toSlotId : jack.slotId;
+  return midiCableKindIn(rack, fromSlot, toSlot) == MidiCableKind.none;
 }
 
 /// Whether [jack] can take the moved end of [cable]; [existing] holds the
 /// ids of the cables already in the patch.
 PatchJackStatus _status(
   AudioGraph graph,
+  RackState rack,
   PatchCable cable,
   PatchJack jack,
   bool moveStart,
@@ -67,10 +88,10 @@ PatchJackStatus _status(
   final fromPort = moveStart ? jack.port : cable.fromPort;
   final toSlot = moveStart ? cable.toSlotId : jack.slotId;
   final toPort = moveStart ? cable.toPort : jack.port;
-  final id = '$fromSlot:${fromPort.name}>$toSlot:${toPort.name}';
+  final id = patchCableIdIn(rack, fromSlot, fromPort, toSlot, toPort);
   if (id == cable.id) return PatchJackStatus.current;
   if (existing.contains(id)) return PatchJackStatus.taken;
-  if (patchCableWouldLoop(graph, fromSlot, fromPort, toSlot)) {
+  if (patchCableWouldLoop(graph, rack, fromSlot, fromPort, toSlot)) {
     return PatchJackStatus.loop;
   }
   return PatchJackStatus.free;

@@ -929,7 +929,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchDrawBody.
   ///
   /// In en, this message translates to:
-  /// **'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. A socket that already has a cable shows a small +: long-press on that side of the socket to draw one more cable from it (on a computer, Shift + long-press anywhere on the socket also works).'**
+  /// **'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. A socket that already has a cable shows a + under its name: long-press the + to draw one more cable from it. Quicker, and on a folded module too: tap the socket, then tap again and hold, and drag. On a computer, Shift + click on the socket.'**
   String get guidePatchDrawBody;
 
   /// No description provided for @guidePatchDisconnectTitle.
@@ -947,13 +947,13 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchDataTitle.
   ///
   /// In en, this message translates to:
-  /// **'Scale and tuning cables'**
+  /// **'Harmony cables'**
   String get guidePatchDataTitle;
 
   /// No description provided for @guidePatchDataBody.
   ///
   /// In en, this message translates to:
-  /// **'Purple cables carry harmony. CHORD OUT into CHORD IN tells Jam Mode or Xen which keyboard\'s chords to follow. SCALE OUT into SCALE IN adds a keyboard that follows the scale. The cables and the menus in the panels always agree.\nTeal TUNE OUT into TUNE IN carries a Xen scale\'s tuning to an instrument. It is separate from the scale cable, so you can keep a keyboard in a scale without retuning it, or the other way round.'**
+  /// **'Jam Mode and Xen have MIDI sockets only. A keyboard\'s MIDI OUT into their MIDI IN gives them its chords: Jam Mode builds its scale on them, Xen takes its root note from them. Their MIDI OUT into a keyboard\'s MIDI IN locks the keyboard to the scale. From Xen it also retunes the keyboard; the Xen panel can turn either half off for each keyboard. The Audio Harmonizer and the Autotune take these cables on their MIDI IN too.\nThese cables are purple, teal for Xen, and carry no notes. While you drag a cable, sockets that could not use it stay dim. The cables and the menus in the panels always agree.'**
   String get guidePatchDataBody;
 
   /// No description provided for @guidePatchSharedEffectTitle.
@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideJamModeBody.
   ///
   /// In en, this message translates to:
-  /// **'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.'**
+  /// **'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the links in the cable view: the master\'s MIDI OUT into Jam Mode\'s MIDI IN, Jam Mode\'s MIDI OUT into each target\'s MIDI IN.'**
   String get guideJamModeBody;
 
   /// No description provided for @guideVocoderTitle.
@@ -1988,54 +1988,6 @@ abstract class AppLocalizations {
   /// **'AUDIO OUT R'**
   String get portAudioOutR;
 
-  /// No description provided for @portSendOut.
-  ///
-  /// In en, this message translates to:
-  /// **'SEND'**
-  String get portSendOut;
-
-  /// No description provided for @portReturnIn.
-  ///
-  /// In en, this message translates to:
-  /// **'RETURN'**
-  String get portReturnIn;
-
-  /// No description provided for @portChordOut.
-  ///
-  /// In en, this message translates to:
-  /// **'CHORD OUT'**
-  String get portChordOut;
-
-  /// No description provided for @portChordIn.
-  ///
-  /// In en, this message translates to:
-  /// **'CHORD IN'**
-  String get portChordIn;
-
-  /// No description provided for @portScaleOut.
-  ///
-  /// In en, this message translates to:
-  /// **'SCALE OUT'**
-  String get portScaleOut;
-
-  /// No description provided for @portScaleIn.
-  ///
-  /// In en, this message translates to:
-  /// **'SCALE IN'**
-  String get portScaleIn;
-
-  /// No description provided for @portTuningOut.
-  ///
-  /// In en, this message translates to:
-  /// **'TUNE OUT'**
-  String get portTuningOut;
-
-  /// No description provided for @portTuningIn.
-  ///
-  /// In en, this message translates to:
-  /// **'TUNE IN'**
-  String get portTuningIn;
-
   /// No description provided for @portShortMidi.
   ///
   /// In en, this message translates to:
@@ -2053,30 +2005,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'R'**
   String get portShortRight;
-
-  /// No description provided for @portShortReturn.
-  ///
-  /// In en, this message translates to:
-  /// **'RET'**
-  String get portShortReturn;
-
-  /// No description provided for @portShortChord.
-  ///
-  /// In en, this message translates to:
-  /// **'CHORD'**
-  String get portShortChord;
-
-  /// No description provided for @portShortScale.
-  ///
-  /// In en, this message translates to:
-  /// **'SCALE'**
-  String get portShortScale;
-
-  /// No description provided for @portShortTuning.
-  ///
-  /// In en, this message translates to:
-  /// **'TUNE'**
-  String get portShortTuning;
 
   /// No description provided for @looperSlotName.
   ///
@@ -8357,7 +8285,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideJackLegendTitle.
   ///
   /// In en, this message translates to:
-  /// **'Socket colours'**
+  /// **'Socket and cable colours'**
   String get guideJackLegendTitle;
 
   /// No description provided for @guideJackMidi.
@@ -8378,28 +8306,22 @@ abstract class AppLocalizations {
   /// **'sound, right'**
   String get guideJackAudioR;
 
-  /// No description provided for @guideJackSend.
-  ///
-  /// In en, this message translates to:
-  /// **'effects loop'**
-  String get guideJackSend;
-
   /// No description provided for @guideJackData.
   ///
   /// In en, this message translates to:
-  /// **'the scale and the current chord'**
+  /// **'a MIDI cable carrying chords or a scale'**
   String get guideJackData;
 
   /// No description provided for @guideJackTune.
   ///
   /// In en, this message translates to:
-  /// **'tuning for scales between the piano keys'**
+  /// **'a MIDI cable carrying a Xen scale and its tuning'**
   String get guideJackTune;
 
-  /// Socket names as printed on the back panels (CHORD and SCALE jacks); must match portChordOut/portScaleOut.
+  /// Legend label for the purple MIDI cables that carry chords or a scale (Jam Mode, harmonizers).
   ///
   /// In en, this message translates to:
-  /// **'CHORD / SCALE'**
+  /// **'Harmony cables'**
   String get guideJackLegendData;
 
   /// No description provided for @guideMidiHardwareStep3.
@@ -9841,6 +9763,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'in {section}'**
   String looperBackSection(String section);
+
+  /// Legend label for the teal MIDI cables out of a Xen module.
+  ///
+  /// In en, this message translates to:
+  /// **'Xen cables'**
+  String get guideJackLegendXen;
+
+  /// Shown when a MIDI cable joins two modules that cannot use each other's harmony or notes (Xen into Riff's lock, a theremin into Jam Mode).
+  ///
+  /// In en, this message translates to:
+  /// **'{target} has no use for what {source} sends.'**
+  String connectionHarmonyError(String source, String target);
+
+  /// No description provided for @harmonizerChordSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords from'**
+  String get harmonizerChordSourceLabel;
+
+  /// No description provided for @harmonizerChordSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None: voices set by hand'**
+  String get harmonizerChordSourceNone;
 }
 
 class _AppLocalizationsDelegate

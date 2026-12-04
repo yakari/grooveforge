@@ -2,17 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../models/harmonizer_voicing.dart';
-
 import '../l10n/app_localizations.dart';
 import '../models/audio_port_id.dart';
-import '../models/gfpa_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import '../services/audio_graph.dart';
 import '../services/patch_drag_controller.dart';
 import '../services/rack_state.dart';
 import 'patch_cable_edits.dart';
 import 'patch_cable_end_picker.dart';
+import 'patch_harmony_links.dart';
 import 'patch_cable_routing.dart';
 
 // ── Public overlay widgets ────────────────────────────────────────────────────
@@ -49,7 +47,7 @@ class PatchCable {
 }
 
 /// Every cable of the patch: the [AudioGraph]'s MIDI and audio connections
-/// and the data cables derived from the modules ([deriveDataCables]).
+/// and the harmony links derived from the modules ([deriveHarmonyCables]).
 List<PatchCable> allPatchCables(
   AudioGraph graph,
   List<PluginInstance> plugins,
@@ -64,55 +62,29 @@ List<PatchCable> allPatchCables(
         toPort: c.toPort,
         color: c.cableColorOverride ?? c.fromPort.color,
       ),
-    for (final d in deriveDataCables(plugins))
+    for (final h in deriveHarmonyCables(plugins))
       PatchCable(
-        id: d.id,
-        fromSlotId: d.fromSlotId,
-        fromPort: d.fromPort,
-        toSlotId: d.toSlotId,
-        toPort: d.toPort,
-        color: d.color,
+        id: h.id,
+        fromSlotId: h.fromSlotId,
+        fromPort: h.fromPort,
+        toSlotId: h.toSlotId,
+        toPort: h.toPort,
+        color: h.color,
       ),
   ];
 }
 
 /// Removes the cable [cableId], wherever it is stored: an [AudioGraph]
-/// connection for MIDI and audio, the modules' routing fields for data.
+/// connection for notes and audio, the modules' fields for a harmony link.
 void disconnectPatchCable(AudioGraph graph, RackState rack, String cableId) {
-  if (graph.connections.any((c) => c.id == cableId)) {
-    graph.disconnect(cableId);
+  if (isHarmonyLinkId(cableId)) {
+    disconnectHarmonyLink(rack, cableId);
     return;
   }
-
-  // Data cable — parse "$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}"
-  final parts = cableId.split('>');
-  if (parts.length != 2) return;
-  final fromParts = parts[0].split(':');
-  final toParts = parts[1].split(':');
-  if (fromParts.length < 2 || toParts.length < 2) return;
-
-  final fromSlotId = fromParts.first;
-  final fromPortName = fromParts.last;
-  final toSlotId = toParts.first;
-
-  // Jam Mode and Xen share the chord and scale jacks, and each mutation is a
-  // no-op on the other module's slots — so calling both is simpler and
-  // safer than re-deriving which module owns this slot.
-  if (fromPortName == AudioPortId.chordOut.name) {
-    rack.setJamModeMaster(toSlotId, null);
-    rack.setXenMaster(toSlotId, null);
-    rack.setChordSource(toSlotId, null);
-  } else if (fromPortName == AudioPortId.scaleOut.name) {
-    rack.removeJamModeTarget(fromSlotId, toSlotId);
-    rack.removeXenTarget(fromSlotId, toSlotId);
-  } else if (fromPortName == AudioPortId.tuningOut.name) {
-    // Also returns the target channel to equal temperament — unpatching
-    // must undo the retune, not leave the synth detuned.
-    rack.removeXenTuningTarget(fromSlotId, toSlotId);
-  }
+  graph.disconnect(cableId);
 }
 
-/// Overlay that draws every MIDI, audio and data connection of the patch
+/// Overlay that draws every MIDI and audio connection, harmony links included, of the patch
 /// view, routed along lanes in a gutter on the right of the panels (see
 /// patch_cable_routing.dart).
 ///
@@ -482,108 +454,6 @@ class _DragCableOverlayState extends State<DragCableOverlay> {
           ),
     );
   }
-}
-
-// ── Internal data ─────────────────────────────────────────────────────────────
-
-/// Transient representation of a Jam Mode data cable derived from
-/// [RackState]'s `masterSlotId` / `targetSlotIds` fields.
-class PatchDataCable {
-  final String id;
-  final String fromSlotId;
-  final AudioPortId fromPort;
-  final String toSlotId;
-  final AudioPortId toPort;
-
-  const PatchDataCable({
-    required this.id,
-    required this.fromSlotId,
-    required this.fromPort,
-    required this.toSlotId,
-    required this.toPort,
-  });
-
-  Color get color => fromPort.color;
-
-  /// Value equality, so [_CablePainter.shouldRepaint] can tell "the same
-  /// cables, freshly derived" from "the cables changed".
-  ///
-  /// Without it the derivation's new list identity made `shouldRepaint`
-  /// return true on every build, and since painting schedules a `setState` to
-  /// reposition the disconnect badges, the patch view repainted in a loop for
-  /// as long as it stayed open.
-  @override
-  bool operator ==(Object other) => other is PatchDataCable && other.id == id;
-
-  @override
-  int get hashCode => id.hashCode;
-}
-
-/// Derives the virtual data cables for [plugins].
-///
-/// Data cables are not stored in [AudioGraph]; they mirror the routing fields
-/// of the modules that own them — [GFpaPluginInstance.masterSlotId],
-/// `targetSlotIds` and `tuningTargetSlotIds` — so the patch view and the
-/// modules' own dropdowns can never disagree.
-///
-/// Top-level and public so the derivation can be tested directly: the failure
-/// mode it guards against is a module being silently left out, which draws
-/// nothing while the patch still works — the patch view denying a connection
-/// that is plainly in effect.
-List<PatchDataCable> deriveDataCables(List<PluginInstance> plugins) {
-  // Jam Mode and Xen both route through the chord and scale jacks; the Audio
-  // Harmonizer takes a chord too, to voice its parts on.
-  const routingModules = {
-    'com.grooveforge.jammode',
-    'com.grooveforge.xen',
-    ...kChordFollowingHarmonizers,
-  };
-
-  final cables = <PatchDataCable>[];
-  for (final plugin in plugins) {
-    if (plugin is! GFpaPluginInstance) continue;
-    if (!routingModules.contains(plugin.pluginId)) continue;
-
-    final masterId = plugin.masterSlotId;
-    // The song's chord grid is a master without a jack: no cable to draw.
-    if (masterId != null && masterId != kJamSongMaster) {
-      cables.add(
-        PatchDataCable(
-          id: '$masterId:chordOut>${plugin.id}:chordIn',
-          fromSlotId: masterId,
-          fromPort: AudioPortId.chordOut,
-          toSlotId: plugin.id,
-          toPort: AudioPortId.chordIn,
-        ),
-      );
-    }
-    for (final targetId in plugin.targetSlotIds) {
-      cables.add(
-        PatchDataCable(
-          id: '${plugin.id}:scaleOut>$targetId:scaleIn',
-          fromSlotId: plugin.id,
-          fromPort: AudioPortId.scaleOut,
-          toSlotId: targetId,
-          toPort: AudioPortId.scaleIn,
-        ),
-      );
-    }
-    // Xen's second cable: the tuning table. Drawn separately from the scale
-    // cable because the two are patched independently — seeing which of the
-    // two is connected is the whole reason they are separate jacks.
-    for (final targetId in plugin.tuningTargetSlotIds) {
-      cables.add(
-        PatchDataCable(
-          id: '${plugin.id}:tuningOut>$targetId:tuningIn',
-          fromSlotId: plugin.id,
-          fromPort: AudioPortId.tuningOut,
-          toSlotId: targetId,
-          toPort: AudioPortId.tuningIn,
-        ),
-      );
-    }
-  }
-  return cables;
 }
 
 // ── Bezier geometry helpers ───────────────────────────────────────────────────

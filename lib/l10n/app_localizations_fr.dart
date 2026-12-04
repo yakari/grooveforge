@@ -472,7 +472,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchDrawBody =>
-      'Appuyez longuement sur une prise libre et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur. Une prise qui a déjà un câble affiche un petit + : appuyez longuement de ce côté de la prise pour en tirer un câble de plus (sur ordinateur, Maj + appui long n\'importe où sur la prise marche aussi).';
+      'Appuyez longuement sur une prise libre et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur. Une prise qui a déjà un câble affiche un + sous son nom : appuyez longuement sur le + pour en tirer un câble de plus. Plus rapide, et aussi sur un module plié : touchez la prise, retouchez-la en gardant le doigt appuyé, et glissez. Sur ordinateur, Maj + clic sur la prise.';
 
   @override
   String get guidePatchDisconnectTitle => 'Déplacer ou retirer un câble';
@@ -482,11 +482,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Touchez un câble n\'importe où : il s\'illumine et une barre apparaît au-dessus de votre doigt. Son bouton de débranchement retire le câble. Touchez le nom de l\'un des deux bouts pour le brancher sur un autre module, choisi dans une liste.\nOu maintenez une prise où le câble est branché, entrée ou sortie : le câble vient au bout du doigt, toujours branché à l\'autre bout. Lâchez-le sur une autre prise pour le déplacer, ailleurs pour le retirer. Si plusieurs câbles partent d\'une même prise, le dernier branché sort en premier. Supprimer un module retire aussi ses câbles.';
 
   @override
-  String get guidePatchDataTitle => 'Câbles de gamme et d\'accordage';
+  String get guidePatchDataTitle => 'Câbles d\'harmonie';
 
   @override
   String get guidePatchDataBody =>
-      'Les câbles violets transportent l\'harmonie. ACCORD OUT vers ACCORD IN indique au Mode Jam ou Xen quel clavier donne les accords. GAMME OUT vers GAMME IN ajoute un clavier qui suit la gamme. Les câbles et les menus des panneaux sont toujours d\'accord.\nLe câble turquoise TUNE OUT vers TUNE IN porte l\'accordage d\'une gamme Xen jusqu\'à un instrument. Il est séparé du câble de gamme : on peut garder un clavier dans une gamme sans le réaccorder, ou l\'inverse.';
+      'Le Mode Jam et Xen n\'ont que des prises MIDI. Le MIDI OUT d\'un clavier vers leur MIDI IN leur donne ses accords : le Mode Jam en tire sa gamme, Xen sa tonique. Leur MIDI OUT vers le MIDI IN d\'un clavier verrouille ce clavier sur la gamme. Depuis Xen, il réaccorde aussi le clavier ; le panneau de Xen permet de couper l\'une ou l\'autre moitié pour chaque clavier. L\'Harmoniseur audio et l\'Autotune acceptent aussi ces câbles sur leur MIDI IN.\nCes câbles sont violets, turquoise pour Xen, et ne portent aucune note. Pendant que vous tirez un câble, les prises qui n\'en feraient rien restent sombres. Les câbles et les menus des panneaux sont toujours d\'accord.';
 
   @override
   String get guidePatchSharedEffectTitle => 'Un effet, un signal';
@@ -514,7 +514,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, MASTER est le clavier dont les accords fixent la gamme, et CIBLES les claviers qui suivent. Chaque note jouée sur un clavier cible est ramenée dans cette gamme. Choisissez Grille d\'accords du morceau comme MASTER pour suivre les accords écrits dans la grille du morceau, sans que personne ne les joue. Vous pouvez aussi tirer le lien dans la vue de câblage : ACCORD OUT vers ACCORD IN, GAMME OUT vers GAMME IN.';
+      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, MASTER est le clavier dont les accords fixent la gamme, et CIBLES les claviers qui suivent. Chaque note jouée sur un clavier cible est ramenée dans cette gamme. Choisissez Grille d\'accords du morceau comme MASTER pour suivre les accords écrits dans la grille du morceau, sans que personne ne les joue. Vous pouvez aussi tirer les liens dans la vue de câblage : le MIDI OUT du master vers le MIDI IN du Mode Jam, le MIDI OUT du Mode Jam vers le MIDI IN de chaque cible.';
 
   @override
   String get guideVocoderTitle => 'Vocodeur';
@@ -1093,30 +1093,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get portAudioOutR => 'AUDIO OUT R';
 
   @override
-  String get portSendOut => 'SEND';
-
-  @override
-  String get portReturnIn => 'RETURN';
-
-  @override
-  String get portChordOut => 'ACCORD OUT';
-
-  @override
-  String get portChordIn => 'ACCORD IN';
-
-  @override
-  String get portScaleOut => 'GAMME OUT';
-
-  @override
-  String get portScaleIn => 'GAMME IN';
-
-  @override
-  String get portTuningOut => 'TUNE OUT';
-
-  @override
-  String get portTuningIn => 'TUNE IN';
-
-  @override
   String get portShortMidi => 'MIDI';
 
   @override
@@ -1124,18 +1100,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get portShortRight => 'R';
-
-  @override
-  String get portShortReturn => 'RET';
-
-  @override
-  String get portShortChord => 'ACCORD';
-
-  @override
-  String get portShortScale => 'GAMME';
-
-  @override
-  String get portShortTuning => 'TUNE';
 
   @override
   String get looperSlotName => 'Looper MIDI';
@@ -4734,7 +4698,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Utilisez un casque ou des enceintes filaires : le Bluetooth ajoute trop de retard pour chanter en direct.';
 
   @override
-  String get guideJackLegendTitle => 'Couleurs des prises';
+  String get guideJackLegendTitle => 'Couleurs des prises et des câbles';
 
   @override
   String get guideJackMidi => 'notes et commandes (MIDI)';
@@ -4746,17 +4710,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get guideJackAudioR => 'son, droite';
 
   @override
-  String get guideJackSend => 'boucle d\'effets';
-
-  @override
-  String get guideJackData => 'la gamme et l\'accord en cours';
+  String get guideJackData =>
+      'un câble MIDI qui porte des accords ou une gamme';
 
   @override
   String get guideJackTune =>
-      'l\'accordage des gammes entre les touches du piano';
+      'un câble MIDI qui porte une gamme Xen et son accordage';
 
   @override
-  String get guideJackLegendData => 'ACCORD / GAMME';
+  String get guideJackLegendData => 'Câbles d\'harmonie';
 
   @override
   String get guideMidiHardwareStep3 =>
@@ -5529,4 +5491,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String looperBackSection(String section) {
     return 'dans $section';
   }
+
+  @override
+  String get guideJackLegendXen => 'Câbles Xen';
+
+  @override
+  String connectionHarmonyError(String source, String target) {
+    return '$target ne sait rien faire de ce qu\'envoie $source.';
+  }
+
+  @override
+  String get harmonizerChordSourceLabel => 'Accords de';
+
+  @override
+  String get harmonizerChordSourceNone => 'Aucun : voix réglées à la main';
 }

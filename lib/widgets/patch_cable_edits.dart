@@ -6,10 +6,10 @@ import '../audio/routing_plan_builder.dart'
     show wouldCauseSharedStatefulEffect, wouldExceedEffectFanIn;
 import '../l10n/app_localizations.dart';
 import '../models/audio_port_id.dart';
-import '../models/gfpa_plugin_instance.dart';
 import '../services/audio_graph.dart';
 import '../services/rack_state.dart';
 import 'patch_cable_overlay.dart';
+import 'patch_harmony_links.dart';
 import 'rack/gfpa_label.dart';
 
 /// Why a cable was not plugged in. Each kind becomes a message the patch
@@ -39,6 +39,15 @@ class PatchEffectFanInRefusal extends PatchRefusal {
   final String effectSlotId;
 }
 
+/// A MIDI cable between two modules that have nothing to say to each other:
+/// Jam Mode or Xen into an instrument that follows no scale, a module other
+/// than a keyboard into Jam Mode, notes into the Autotune.
+class PatchHarmonyRefusal extends PatchRefusal {
+  const PatchHarmonyRefusal(this.fromSlotId, this.toSlotId);
+  final String fromSlotId;
+  final String toSlotId;
+}
+
 /// Any other rule of the audio graph, such as the same cable twice.
 /// [message] is the graph's own wording, shown as is.
 class PatchOtherRefusal extends PatchRefusal {
@@ -48,7 +57,8 @@ class PatchOtherRefusal extends PatchRefusal {
 
 /// Plugs a cable from [fromSlotId]'s output [fromPort] into [toSlotId]'s
 /// input [toPort], wherever such a cable is stored: an [AudioGraph]
-/// connection for MIDI and audio, the modules' routing fields for data.
+/// connection for notes and audio, the modules' fields for a harmony link
+/// (see patch_harmony_links.dart).
 ///
 /// [caps] is the audio backend whose limits apply; null means the one this
 /// device runs ([patchBackendCapabilities]). Tests pass one explicitly.
@@ -63,9 +73,15 @@ PatchRefusal? connectPatchCable(
   required AudioPortId toPort,
   BackendCapabilities? caps,
 }) {
-  if (fromPort.isDataPort) {
-    _connectDataCable(rack, fromSlotId, fromPort, toSlotId, toPort);
-    return null;
+  if (fromPort.isMidi) {
+    final kind = midiCableKindIn(rack, fromSlotId, toSlotId);
+    if (kind == MidiCableKind.none) {
+      return PatchHarmonyRefusal(fromSlotId, toSlotId);
+    }
+    if (kind != MidiCableKind.notes) {
+      connectHarmonyLink(rack, kind, fromSlotId, toSlotId);
+      return null;
+    }
   }
   final conflict = _sharedEffectConflict(
     graph,
@@ -143,15 +159,21 @@ BackendCapabilities patchBackendCapabilities() {
 }
 
 /// Whether a cable from [fromSlotId] to [toSlotId] would close a loop.
-/// Only MIDI and audio cables can: data cables carry no signal back.
+/// A harmony link never does: no note goes round it, and it is not stored
+/// in the graph (a keyboard drives Xen, and Xen locks the keyboard).
 bool patchCableWouldLoop(
   AudioGraph graph,
+  RackState rack,
   String fromSlotId,
   AudioPortId fromPort,
   String toSlotId,
 ) {
-  if (fromPort.isDataPort) return false;
-  return fromSlotId == toSlotId || graph.wouldCreateCycle(fromSlotId, toSlotId);
+  if (fromSlotId == toSlotId) return true;
+  if (fromPort.isMidi &&
+      midiCableKindIn(rack, fromSlotId, toSlotId) != MidiCableKind.notes) {
+    return false;
+  }
+  return graph.wouldCreateCycle(fromSlotId, toSlotId);
 }
 
 /// The message the patch view shows for [refusal].
@@ -166,6 +188,11 @@ String patchRefusalText(
         .connectionSharedEffectError(patchModuleName(l10n, rack, effectSlotId)),
     PatchEffectFanInRefusal(:final effectSlotId) => l10n
         .connectionEffectFanInError(patchModuleName(l10n, rack, effectSlotId)),
+    PatchHarmonyRefusal(:final fromSlotId, :final toSlotId) =>
+      l10n.connectionHarmonyError(
+        patchModuleName(l10n, rack, fromSlotId),
+        patchModuleName(l10n, rack, toSlotId),
+      ),
     PatchOtherRefusal(:final message) => message,
   };
 }
@@ -189,7 +216,7 @@ String? _sharedEffectConflict(
   String toSlotId,
   AudioPortId toPort,
 ) {
-  if (_isMidiPort(fromPort) || _isMidiPort(toPort)) return null;
+  if (fromPort.isMidi || toPort.isMidi) return null;
   return wouldCauseSharedStatefulEffect(
     plugins: rack.plugins,
     graph: graph,
@@ -198,53 +225,4 @@ String? _sharedEffectConflict(
     toSlotId: toSlotId,
     toPort: toPort,
   );
-}
-
-bool _isMidiPort(AudioPortId port) =>
-    port == AudioPortId.midiIn || port == AudioPortId.midiOut;
-
-/// Writes a data cable into the modules' routing fields.
-///
-/// Data cables mirror [GFpaPluginInstance.masterSlotId],
-/// [GFpaPluginInstance.targetSlotIds] and
-/// [GFpaPluginInstance.tuningTargetSlotIds], keeping the patch view and the
-/// module dropdowns in sync. Jam Mode and Xen share the chord and scale
-/// jacks, so the source slot's plugin decides which mutation runs.
-void _connectDataCable(
-  RackState rack,
-  String fromSlotId,
-  AudioPortId fromPort,
-  String toSlotId,
-  AudioPortId toPort,
-) {
-  if (fromPort == AudioPortId.chordOut && toPort == AudioPortId.chordIn) {
-    // Chord cable: name the keyboard that drives the receiving module's
-    // harmony — the Jam master, the tonic source of a Xen slot, or the
-    // chord an Audio Harmonizer voices itself on.
-    rack.setJamModeMaster(toSlotId, fromSlotId);
-    rack.setXenMaster(toSlotId, fromSlotId);
-    rack.setChordSource(toSlotId, fromSlotId);
-  } else if (fromPort == AudioPortId.scaleOut &&
-      toPort == AudioPortId.scaleIn) {
-    // Scale cable: lock this keyboard to the source module's scale.
-    if (_isXenSlot(rack, fromSlotId)) {
-      rack.addXenTarget(fromSlotId, toSlotId);
-    } else {
-      rack.addJamModeTarget(fromSlotId, toSlotId);
-    }
-  } else if (fromPort == AudioPortId.tuningOut &&
-      toPort == AudioPortId.tuningIn) {
-    // Tuning cable: retune this instrument's keys to the scale's own
-    // intonation. Independent of the scale cable above by design.
-    rack.addXenTuningTarget(fromSlotId, toSlotId);
-  }
-}
-
-/// True when [slotId] holds a Xen module.
-bool _isXenSlot(RackState rack, String slotId) {
-  for (final p in rack.plugins) {
-    if (p.id != slotId) continue;
-    return p is GFpaPluginInstance && p.pluginId == 'com.grooveforge.xen';
-  }
-  return false;
 }

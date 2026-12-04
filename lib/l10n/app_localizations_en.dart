@@ -470,7 +470,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchDrawBody =>
-      'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. A socket that already has a cable shows a small +: long-press on that side of the socket to draw one more cable from it (on a computer, Shift + long-press anywhere on the socket also works).';
+      'Long-press a free socket and drag. Sockets that accept the cable light up. Release on one to connect, anywhere else to cancel. An output only connects to an input of the same colour. A socket that already has a cable shows a + under its name: long-press the + to draw one more cable from it. Quicker, and on a folded module too: tap the socket, then tap again and hold, and drag. On a computer, Shift + click on the socket.';
 
   @override
   String get guidePatchDisconnectTitle => 'Moving or removing a cable';
@@ -480,11 +480,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap a cable anywhere: it lights up and a bar appears above your finger. Its unplug button removes the cable. Tap the name of either end to plug that end into another module, picked from a list.\nOr hold a socket the cable is plugged into, input or output: the cable comes out on your finger, still plugged in at its other end. Drop it on another socket to move it, anywhere else to remove it. With several cables in a socket, the last one plugged comes out first. Removing a module removes its cables too.';
 
   @override
-  String get guidePatchDataTitle => 'Scale and tuning cables';
+  String get guidePatchDataTitle => 'Harmony cables';
 
   @override
   String get guidePatchDataBody =>
-      'Purple cables carry harmony. CHORD OUT into CHORD IN tells Jam Mode or Xen which keyboard\'s chords to follow. SCALE OUT into SCALE IN adds a keyboard that follows the scale. The cables and the menus in the panels always agree.\nTeal TUNE OUT into TUNE IN carries a Xen scale\'s tuning to an instrument. It is separate from the scale cable, so you can keep a keyboard in a scale without retuning it, or the other way round.';
+      'Jam Mode and Xen have MIDI sockets only. A keyboard\'s MIDI OUT into their MIDI IN gives them its chords: Jam Mode builds its scale on them, Xen takes its root note from them. Their MIDI OUT into a keyboard\'s MIDI IN locks the keyboard to the scale. From Xen it also retunes the keyboard; the Xen panel can turn either half off for each keyboard. The Audio Harmonizer and the Autotune take these cables on their MIDI IN too.\nThese cables are purple, teal for Xen, and carry no notes. While you drag a cable, sockets that could not use it stay dim. The cables and the menus in the panels always agree.';
 
   @override
   String get guidePatchSharedEffectTitle => 'One effect, one signal';
@@ -512,7 +512,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the link in the cable view: CHORD OUT into CHORD IN, SCALE OUT into SCALE IN.';
+      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the links in the cable view: the master\'s MIDI OUT into Jam Mode\'s MIDI IN, Jam Mode\'s MIDI OUT into each target\'s MIDI IN.';
 
   @override
   String get guideVocoderTitle => 'Vocoder';
@@ -1089,30 +1089,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portAudioOutR => 'AUDIO OUT R';
 
   @override
-  String get portSendOut => 'SEND';
-
-  @override
-  String get portReturnIn => 'RETURN';
-
-  @override
-  String get portChordOut => 'CHORD OUT';
-
-  @override
-  String get portChordIn => 'CHORD IN';
-
-  @override
-  String get portScaleOut => 'SCALE OUT';
-
-  @override
-  String get portScaleIn => 'SCALE IN';
-
-  @override
-  String get portTuningOut => 'TUNE OUT';
-
-  @override
-  String get portTuningIn => 'TUNE IN';
-
-  @override
   String get portShortMidi => 'MIDI';
 
   @override
@@ -1120,18 +1096,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portShortRight => 'R';
-
-  @override
-  String get portShortReturn => 'RET';
-
-  @override
-  String get portShortChord => 'CHORD';
-
-  @override
-  String get portShortScale => 'SCALE';
-
-  @override
-  String get portShortTuning => 'TUNE';
 
   @override
   String get looperSlotName => 'MIDI Looper';
@@ -4708,7 +4672,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use wired headphones or speakers: Bluetooth adds too much delay to sing live.';
 
   @override
-  String get guideJackLegendTitle => 'Socket colours';
+  String get guideJackLegendTitle => 'Socket and cable colours';
 
   @override
   String get guideJackMidi => 'notes and controls (MIDI)';
@@ -4720,16 +4684,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideJackAudioR => 'sound, right';
 
   @override
-  String get guideJackSend => 'effects loop';
+  String get guideJackData => 'a MIDI cable carrying chords or a scale';
 
   @override
-  String get guideJackData => 'the scale and the current chord';
+  String get guideJackTune =>
+      'a MIDI cable carrying a Xen scale and its tuning';
 
   @override
-  String get guideJackTune => 'tuning for scales between the piano keys';
-
-  @override
-  String get guideJackLegendData => 'CHORD / SCALE';
+  String get guideJackLegendData => 'Harmony cables';
 
   @override
   String get guideMidiHardwareStep3 =>
@@ -5497,4 +5459,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String looperBackSection(String section) {
     return 'in $section';
   }
+
+  @override
+  String get guideJackLegendXen => 'Xen cables';
+
+  @override
+  String connectionHarmonyError(String source, String target) {
+    return '$target has no use for what $source sends.';
+  }
+
+  @override
+  String get harmonizerChordSourceLabel => 'Chords from';
+
+  @override
+  String get harmonizerChordSourceNone => 'None: voices set by hand';
 }

@@ -68,12 +68,6 @@ class AudioGraphConnection {
         'Incompatible port types: $fromPort → $toPort',
       );
     }
-    if (fromPort.isDataPort || toPort.isDataPort) {
-      throw ArgumentError(
-        'Data-family ports are managed by RackState, not AudioGraph. '
-        'Use RackState.setJamModeMaster / addJamModeTarget instead.',
-      );
-    }
     return AudioGraphConnection._(
       id: '$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}',
       fromSlotId: fromSlotId,

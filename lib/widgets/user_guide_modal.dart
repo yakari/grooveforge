@@ -503,10 +503,10 @@ class _CablesTab extends StatelessWidget {
     );
   }
 
-  /// Socket colours: one row per family, with the socket names as printed on
-  /// the back panels and what they carry. Most names stay in English on the
-  /// panels in every language; CHORD and SCALE are translated there, so their
-  /// row goes through l10n to keep matching the panel.
+  /// Socket and cable colours: one row per socket family, with the socket
+  /// names as printed on the back panels (in English in every language),
+  /// then the two colours a MIDI cable takes when it carries harmony rather
+  /// than notes.
   Widget _buildJackLegend(AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8, left: 8),
@@ -515,9 +515,8 @@ class _CablesTab extends StatelessWidget {
           _buildLegendRow(_kJackMidi, 'MIDI IN / OUT', l10n.guideJackMidi),
           _buildLegendRow(_kJackAudioL, 'AUDIO IN / OUT L', l10n.guideJackAudioL),
           _buildLegendRow(_kJackAudioR, 'AUDIO IN / OUT R', l10n.guideJackAudioR),
-          _buildLegendRow(_kJackSend, 'SEND / RETURN', l10n.guideJackSend),
           _buildLegendRow(_kJackData, l10n.guideJackLegendData, l10n.guideJackData),
-          _buildLegendRow(_kJackTune, 'TUNE IN / OUT', l10n.guideJackTune),
+          _buildLegendRow(_kJackTune, l10n.guideJackLegendXen, l10n.guideJackTune),
         ],
       ),
     );
@@ -691,7 +690,6 @@ class _TipsTab extends StatelessWidget {
 const _kJackMidi = Color(0xFFFFD700);
 const _kJackAudioL = Color(0xFFFF4444);
 const _kJackAudioR = Colors.white70;
-const _kJackSend = Color(0xFFFF8C00);
 const _kJackData = Color(0xFFAB47BC);
 const _kJackTune = Color(0xFF26A69A);
 

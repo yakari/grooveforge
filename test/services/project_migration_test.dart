@@ -217,4 +217,24 @@ void main() {
     final arp = (data['plugins'] as List).firstWhere((p) => p['id'] == 'arp');
     expect(arp['targetSlotIds'], isEmpty);
   });
+  test('SEND cables and dead MIDI cables of Jam Mode and Xen are dropped', () {
+    final data = _project([
+      _keyboard('kb', 1),
+      _keyboard('kb2', 2),
+      {'type': 'gfpa', 'id': 'xen', 'pluginId': 'com.grooveforge.xen', 'midiChannel': 0},
+    ], [
+      _cable('kb', 'xen'),
+      _cable('xen', 'kb'),
+      _cable('kb', 'kb2'),
+      {'fromSlotId': 'kb', 'fromPort': 'sendOut', 'toSlotId': 'kb2', 'toPort': 'returnIn'},
+    ], {})
+      ..['version'] = '2.2.0';
+
+    ProjectMigrationService.migrate(data);
+
+    expect(
+      _connections(data).map((c) => '${c['fromSlotId']}>${c['toSlotId']}'),
+      ['kb>kb2'],
+    );
+  });
 }

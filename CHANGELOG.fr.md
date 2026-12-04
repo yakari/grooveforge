@@ -11,10 +11,13 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Stylophone : glissez vers le haut ou le bas sur la bande pour un vibrato, comme sur le clavier.
 - Réglages du clavier : une marge entre les touches et la barre de défilement (aucune, petite, normale, grande).
 - MIDI FX : une prise MIDI OUT, pour enchaîner les FX par câble ou envoyer leur sortie vers un autre instrument ; laissée libre, les notes reviennent au clavier. Les anciens projets sont recâblés en chaîne, même son.
-- Vue de câblage : une prise câblée affiche un petit + ; maintenez ce côté (ou Maj + appui long sur ordinateur) pour en tirer un câble de plus.
-- Riff : le module Xen peut le réaccorder (prise d'accordage au dos, ou choix dans le panneau du Xen), pour jouer en maqam Rast et autres gammes microtonales.
+- Vue de câblage : une prise câblée affiche un + sous son nom ; maintenez-le pour tirer un câble de plus depuis cette prise. Plus rapide, modules pliés compris : double appui sur la prise en gardant le second, ou Maj + clic sur ordinateur.
+- Riff : le module Xen peut le réaccorder (un câble du Xen vers son MIDI IN, ou choix dans le panneau du Xen), pour jouer en maqam Rast et autres gammes microtonales.
 
 ### Modifié
+- Vue de câblage : prises ACCORD, GAMME et TUNE fusionnées dans MIDI. Le MIDI OUT d'un clavier vers le Mode Jam ou Xen leur donne ses accords ; leur MIDI OUT vers un clavier le verrouille et le réaccorde. Les prises qui n'en feraient rien restent sombres.
+- Harmoniseur MIDI : son clavier d'accords se choisit dans son panneau (Accords de).
+- Vue de câblage : prises SEND et RETURN retirées ; elles ne faisaient rien.
 - Android : une soundfont n'occupe de la mémoire que si un instrument la joue, plus du seul fait d'être dans la bibliothèque.
 
 ### Corrigé

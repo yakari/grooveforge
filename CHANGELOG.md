@@ -11,10 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stylophone: swipe up or down on the strip for vibrato, like on the keyboard.
 - Keyboard settings: a gap between the keys and the scroll bar (none, small, normal, large).
 - MIDI FX: a MIDI OUT jack, to chain FX by cable or send their output to another instrument; left free, the notes go back to the keyboard. Older projects are rewired as chains, same sound.
-- Cable view: a cabled socket shows a small +; hold that side (or Shift + hold on a computer) to draw one more cable from it.
-- Riff: the Xen module can retune it (tuning jack on its back, or pick it in the Xen panel), to play maqam Rast and other microtonal scales.
+- Cable view: a cabled socket shows a + under its name; hold it to draw one more cable from that socket. Quicker, folded modules included: double tap the socket and hold the second tap, or Shift + click on a computer.
+- Riff: the Xen module can retune it (a cable from Xen into its MIDI IN, or pick it in the Xen panel), to play maqam Rast and other microtonal scales.
 
 ### Changed
+- Cable view: CHORD, SCALE and TUNE jacks merged into MIDI. A keyboard's MIDI OUT into Jam Mode or Xen gives its chords; their MIDI OUT into a keyboard locks and retunes it. Sockets a cable cannot use stay dim.
+- MIDI Harmonizer: its chord keyboard is picked in its panel (Chords from).
+- Cable view: SEND and RETURN jacks removed; they did nothing.
 - Android: a soundfont only takes memory once an instrument plays it, not just for being in the library.
 
 ### Fixed

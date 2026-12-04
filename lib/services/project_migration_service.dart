@@ -20,7 +20,10 @@ class ProjectMigrationService {
     if (isOlderThan(version, '2.0.0')) _migrateFromV1ToV2(data);
     if (isOlderThan(version, '2.1.0')) _migrateLooperCables(data);
     if (isOlderThan(version, '2.2.0')) _migrateSongForm(data);
-    if (isOlderThan(version, '2.3.0')) _migrateMidiFxChains(data);
+    if (isOlderThan(version, '2.3.0')) {
+      _migrateMidiFxChains(data);
+      _dropRetiredCables(data);
+    }
 
     data['version'] = currentVersion;
     return true;
@@ -85,6 +88,40 @@ class ProjectMigrationService {
       }
     }
     graph['connections'] = cables;
+  }
+
+  /// Removes the cables that the 2.3.0 jacks no longer have a place for.
+  ///
+  /// - SEND and RETURN: the jacks are gone. Nothing ever read those cables:
+  ///   they were drawn and did nothing.
+  /// - MIDI cables into or out of Jam Mode and Xen: their MIDI jacks used to
+  ///   do nothing either, next to the CHORD and SCALE jacks that worked.
+  ///   Those jacks now carry the chords and the scale, from the modules'
+  ///   own fields, so an old dead cable would show up as a second one.
+  static void _dropRetiredCables(Map<String, dynamic> data) {
+    final graph = data['audioGraph'] as Map<String, dynamic>?;
+    if (graph == null) return;
+    final harmonyModules = {
+      for (final p in (data['plugins'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>())
+        if (p['pluginId'] == 'com.grooveforge.jammode' ||
+            p['pluginId'] == 'com.grooveforge.xen')
+          p['id'],
+    };
+    bool retired(Map<String, dynamic> c) {
+      const gone = {'sendOut', 'returnIn'};
+      if (gone.contains(c['fromPort']) || gone.contains(c['toPort'])) {
+        return true;
+      }
+      return c['fromPort'] == 'midiOut' &&
+          (harmonyModules.contains(c['fromSlotId']) ||
+              harmonyModules.contains(c['toSlotId']));
+    }
+
+    graph['connections'] = (graph['connections'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .where((c) => !retired(c))
+        .toList();
   }
 
   /// Whether the raw plugin entry [p] is a MIDI FX.

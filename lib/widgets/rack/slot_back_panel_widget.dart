@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/autotune_pitch.dart';
@@ -20,6 +21,7 @@ import '../../services/audio_graph.dart';
 import '../../services/rack_state.dart';
 import '../../services/patch_drag_controller.dart';
 import '../patch_cable_overlay.dart';
+import '../patch_harmony_links.dart';
 import 'gfpa_label.dart';
 import 'looper_back_panel.dart';
 import 'rack_reorder.dart';
@@ -94,21 +96,19 @@ class SlotBackPanelWidget extends StatelessWidget {
     }
 
     if (plugin is GrooveForgeKeyboardPlugin) {
+      // MIDI IN also takes Jam Mode's or Xen's scale; MIDI OUT also gives
+      // them this keyboard's chords (see patch_harmony_links.dart).
       return [
         AudioPortId.midiIn,
-        AudioPortId
-            .midiOut, // MIDI notes flow out to Jam Mode for scale locking
+        AudioPortId.midiOut,
         AudioPortId.audioOutL,
         AudioPortId.audioOutR,
-        AudioPortId.sendOut,
-        AudioPortId.chordOut, // chord data → Jam Mode chordIn
-        AudioPortId.scaleIn, // scale data ← Jam Mode / Xen scaleOut
-        AudioPortId.tuningIn, // tuning table ← Xen tuningOut
       ];
     }
 
     if (plugin is GFpaPluginInstance) {
       if (plugin.pluginId == 'com.grooveforge.vocoder') {
+        // MIDI IN also takes Jam Mode's or Xen's scale.
         return [
           AudioPortId.midiIn,
           AudioPortId.midiOut, // MIDI notes flow out to MIDI FX plugins
@@ -116,31 +116,14 @@ class SlotBackPanelWidget extends StatelessWidget {
           AudioPortId.audioInR,
           AudioPortId.audioOutL,
           AudioPortId.audioOutR,
-          AudioPortId.scaleIn, // scale data ← Jam Mode / Xen scaleOut
-          AudioPortId.tuningIn, // tuning table ← Xen tuningOut
         ];
       }
-      if (plugin.pluginId == 'com.grooveforge.jammode') {
-        return [
-          AudioPortId.midiIn,
-          AudioPortId.midiOut,
-          AudioPortId.chordIn,
-          AudioPortId.scaleOut,
-        ];
-      }
-      if (plugin.pluginId == 'com.grooveforge.xen') {
-        return [
-          AudioPortId.midiIn,
-          AudioPortId.midiOut,
-          // Optional: take the tonic from another slot's harmony instead of
-          // from the held-note gesture.
-          AudioPortId.chordIn,
-          // The two halves of the module, deliberately on separate jacks so a
-          // patch shows at a glance whether a keyboard is being locked to the
-          // scale, retuned to it, or both.
-          AudioPortId.scaleOut,
-          AudioPortId.tuningOut,
-        ];
+      // Jam Mode and Xen: a keyboard's chords come in on MIDI IN (Xen
+      // takes its tonic from them), the scale goes out on MIDI OUT (Xen
+      // also retunes; its panel says which targets get which half).
+      if (plugin.pluginId == 'com.grooveforge.jammode' ||
+          plugin.pluginId == 'com.grooveforge.xen') {
+        return [AudioPortId.midiIn, AudioPortId.midiOut];
       }
       // Theremin and Stylophone expose a MIDI OUT jack so they can drive
       // connected instruments (GFK, VST3, etc.) as expressive MIDI controllers.
@@ -155,12 +138,12 @@ class SlotBackPanelWidget extends StatelessWidget {
       }
       // Riff is a descriptor-backed instrument: it plays MIDI into audio,
       // so it gets an instrument's jacks despite its effect-style descriptor.
+      // Its MIDI IN also takes Xen's tuning.
       if (plugin.pluginId == kRiffPluginId) {
         return [
           AudioPortId.midiIn,
           AudioPortId.audioOutL,
           AudioPortId.audioOutR,
-          AudioPortId.tuningIn, // tuning table ← Xen tuningOut
         ];
       }
       // Look up the plugin type from the registry. Descriptor-based effect
@@ -177,15 +160,12 @@ class SlotBackPanelWidget extends StatelessWidget {
         ];
         // The Audio Harmonizer's Scale Lock and the Autotune need to be told
         // which scale to follow, and an audio effect has no MIDI channel to
-        // infer one from. Giving them the same SCALE IN jack the keyboard
-        // and vocoder have makes the answer a cable: patch the Xen module
-        // you mean, and with several of them in the rack there is no
-        // ambiguity about which one applies.
-        if (kScaleFollowingAudioEffects.contains(plugin.pluginId)) {
-          ports.add(AudioPortId.scaleIn);
-        }
-        if (kChordFollowingHarmonizers.contains(plugin.pluginId)) {
-          ports.add(AudioPortId.chordIn);
+        // infer one from. A MIDI IN makes the answer a cable: patch the Xen
+        // module you mean. The Audio Harmonizer also takes a keyboard there,
+        // to voice its parts on its chords.
+        if (kScaleFollowingAudioEffects.contains(plugin.pluginId) ||
+            kChordFollowingHarmonizers.contains(plugin.pluginId)) {
+          ports.insert(0, AudioPortId.midiIn);
         }
         return ports;
       }
@@ -200,15 +180,9 @@ class SlotBackPanelWidget extends StatelessWidget {
         AudioPortId.audioOutL,
         AudioPortId.audioOutR,
       ];
-      // A harmonizer takes a chord however it is otherwise built. What it
-      // needs from a keyboard is neither MIDI nor audio — it is the notes
-      // being held, which give the voice count and the intervals — so the
-      // MIDI FX gets the same CHORD IN jack as the audio effect rather than
-      // being patched through MIDI IN, which would route the keyboard's notes
-      // into it and play them on the harmonizer's own channel.
-      if (kChordFollowingHarmonizers.contains(plugin.pluginId)) {
-        ports.add(AudioPortId.chordIn);
-      }
+      // The MIDI Harmonizer's MIDI IN takes the notes to harmonize. The
+      // keyboard whose chords set its voices, when another one, is picked
+      // in its panel: a second MIDI cable would read as more notes to play.
       return ports;
     }
 
@@ -222,8 +196,6 @@ class SlotBackPanelWidget extends StatelessWidget {
           AudioPortId.audioInR,
           AudioPortId.audioOutL,
           AudioPortId.audioOutR,
-          AudioPortId.sendOut,
-          AudioPortId.returnIn,
         ];
       }
       return [
@@ -232,7 +204,6 @@ class SlotBackPanelWidget extends StatelessWidget {
         AudioPortId.audioInR,
         AudioPortId.audioOutL,
         AudioPortId.audioOutR,
-        AudioPortId.sendOut,
       ];
     }
 
@@ -393,16 +364,15 @@ class SlotBackPanelWidget extends StatelessWidget {
     );
   }
 
-  /// [ports] in family order: MIDI, then AUDIO, then DATA.
+  /// [ports] in family order: MIDI, then AUDIO.
   static List<AudioPortId> _familyOrder(List<AudioPortId> ports) => [
-    ...ports.where(_isMidiPort),
-    ...ports.where(_isAudioPort),
-    ...ports.where((p) => p.isDataPort),
+    ...ports.where((p) => p.isMidi),
+    ...ports.where((p) => !p.isMidi),
   ];
 
   /// Lays the jacks out in two halves: every input on the left, every
-  /// output on the right, each half in the same family order (MIDI, AUDIO,
-  /// DATA).
+  /// output on the right, each half in the same family order (MIDI, then
+  /// AUDIO).
   ///
   /// The rack mostly runs downwards (a keyboard above the effects it
   /// feeds), so a cable leaves the right half of one panel and lands in
@@ -448,9 +418,8 @@ class SlotBackPanelWidget extends StatelessWidget {
     AppLocalizations l10n,
   ) {
     final families = [
-      ('MIDI', ports.where(_isMidiPort).toList()),
-      ('AUDIO', ports.where(_isAudioPort).toList()),
-      ('DATA', ports.where((p) => p.isDataPort).toList()),
+      ('MIDI', ports.where((p) => p.isMidi).toList()),
+      ('AUDIO', ports.where((p) => !p.isMidi).toList()),
     ];
     return Align(
       alignment: Alignment.topLeft,
@@ -478,17 +447,6 @@ class SlotBackPanelWidget extends StatelessWidget {
     margin: const EdgeInsets.symmetric(horizontal: 12),
     color: const Color(0xFF2A2A44),
   );
-
-  static bool _isMidiPort(AudioPortId p) =>
-      p == AudioPortId.midiIn || p == AudioPortId.midiOut;
-
-  static bool _isAudioPort(AudioPortId p) =>
-      p == AudioPortId.audioInL ||
-      p == AudioPortId.audioInR ||
-      p == AudioPortId.audioOutL ||
-      p == AudioPortId.audioOutR ||
-      p == AudioPortId.sendOut ||
-      p == AudioPortId.returnIn;
 }
 
 // ── Header ────────────────────────────────────────────────────────────────────
@@ -716,6 +674,15 @@ class _JackWidgetState extends State<_JackWidget>
   late final AnimationController _pulseCtrl;
   late final Animation<double> _pulseAnim;
 
+  /// When and where the press now on this jack went down.
+  Duration? _downAt;
+  Offset? _downPos;
+
+  /// When and where the last tap on this jack (a short, still press) was
+  /// released: a press right after it is the second half of a double tap.
+  Duration? _lastTapUpAt;
+  Offset? _lastTapUpPos;
+
   @override
   void initState() {
     super.initState();
@@ -740,10 +707,17 @@ class _JackWidgetState extends State<_JackWidget>
     final graph = context.watch<AudioGraph>();
     final dragCtrl = context.watch<PatchDragController>();
 
-    final isConnected = _isConnected(graph);
+    // Harmony links live in the modules, not the graph: watched apart.
+    final hasHarmonyLink = context.select<RackState, bool>(
+      (rack) => deriveHarmonyCables(rack.plugins).any(_harmonyLinkPlugsHere),
+    );
+    final isConnected = hasHarmonyLink || _isConnected(graph);
     final isDragActive = dragCtrl.isDragging;
 
-    final isCompatible = isDragActive && dragCtrl.accepts(widget.port);
+    final isCompatible =
+        isDragActive &&
+        dragCtrl.accepts(widget.port) &&
+        _carriesSomethingUseful(context, dragCtrl);
 
     // Start/stop the pulse animation for compatible input jacks during drag.
     if (isCompatible && !_pulseCtrl.isAnimating) {
@@ -761,16 +735,15 @@ class _JackWidgetState extends State<_JackWidget>
 
     final compact = widget.compact;
     final circle = compact ? 18.0 : 24.0;
-    return GestureDetector(
+    final jack = GestureDetector(
       // The whole padded area answers, not just the circle: a folded jack
       // is small to look at but not to touch.
       behavior: HitTestBehavior.opaque,
       // A hold on a jack with a cable unplugs it and hands its free end to
-      // the finger; on a free jack it pulls out a new cable. On a cabled
-      // jack, a hold on its "+" side (or with Shift held) pulls out one more.
+      // the finger; on a free jack it pulls out a new cable ([_hold]).
       onLongPressStart: (details) => _hold(context, details.globalPosition),
-      child: Opacity(
-        opacity: isDimmed ? 0.3 : 1.0,
+      child: _withQuickNewCable(
+        context,
         child: Padding(
           // Horizontal padding so adjacent jacks don't touch.
           padding:
@@ -788,35 +761,14 @@ class _JackWidgetState extends State<_JackWidget>
                   key: widget.jackKey,
                   width: circle,
                   height: circle,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: AnimatedBuilder(
-                          animation: _pulseAnim,
-                          builder:
-                              (context, child) => _JackCircle(
-                                color: widget.port.color,
-                                isConnected: isConnected,
-                                pulseScale:
-                                    isCompatible ? _pulseAnim.value : 1.0,
-                              ),
+                  child: AnimatedBuilder(
+                    animation: _pulseAnim,
+                    builder:
+                        (context, child) => _JackCircle(
+                          color: widget.port.color,
+                          isConnected: isConnected,
+                          pulseScale: isCompatible ? _pulseAnim.value : 1.0,
                         ),
-                      ),
-                      // The "+" on a cabled jack: a hold on this side
-                      // pulls out one more cable instead of unplugging.
-                      // Hidden during a drag, where it would only clutter
-                      // the jacks lighting up.
-                      if (isConnected && !isDragActive)
-                        Positioned(
-                          right: -_plusBadgeOffset(compact),
-                          top: -_plusBadgeOffset(compact),
-                          child: _PlusBadge(
-                            color: widget.port.color,
-                            size: compact ? 10 : 12,
-                          ),
-                        ),
-                    ],
                   ),
                 ),
                 SizedBox(height: compact ? 2 : 4),
@@ -833,13 +785,116 @@ class _JackWidgetState extends State<_JackWidget>
                   ),
                   textAlign: TextAlign.center,
                 ),
+                // ── The "+" under a cabled jack pulls out one more cable.
+                // Under the label rather than beside the jack: a phone's half
+                // panel has no width to spare, but the unfolded panel has
+                // height. Its room is kept on a free jack too, so plugging
+                // the first cable moves nothing. A folded panel stays one
+                // line and has none: unfold it, or Shift + hold on a computer.
+                if (!compact)
+                  _PlusButton(
+                    key: ValueKey('plus_${widget.slotId}_${widget.port.name}'),
+                    color: widget.port.color,
+                    // Hidden during a drag, where it would only clutter the
+                    // jacks lighting up.
+                    onHold:
+                        isConnected && !isDragActive
+                            ? (position) => _pullNewCable(context, position)
+                            : null,
+                  ),
               ],
             ),
           ),
         ),
       ),
     );
+    return Opacity(opacity: isDimmed ? 0.3 : 1.0, child: jack);
   }
+
+  /// Wraps [child] in the two quick ways to pull one more cable out of a
+  /// jack, without the hold and without aiming at the "+": Shift + click
+  /// on a computer, and a double tap whose second press stays down (also on
+  /// a folded panel, which has no "+").
+  ///
+  /// Both start the cable on the press itself, and claim the gesture at
+  /// once so the rack does not scroll under the finger as it moves off.
+  Widget _withQuickNewCable(BuildContext context, {required Widget child}) {
+    return Listener(
+      onPointerDown: (e) {
+        _downAt = e.timeStamp;
+        _downPos = e.position;
+      },
+      onPointerUp: _rememberTap,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _QuickCableRecognizer:
+              GestureRecognizerFactoryWithHandlers<_QuickCableRecognizer>(
+                () => _QuickCableRecognizer(debugOwner: this),
+                (recognizer) {
+                  recognizer
+                    ..shouldStart = _startsCableAtOnce
+                    ..onStart = (position) {
+                      _lastTapUpAt = null;
+                      HapticFeedback.mediumImpact();
+                      _pullNewCable(context, position);
+                    };
+                },
+              ),
+        },
+        child: child,
+      ),
+    );
+  }
+
+  /// Notes a press released quickly and in place: the first half of a
+  /// double tap.
+  void _rememberTap(PointerUpEvent e) {
+    final downAt = _downAt;
+    final downPos = _downPos;
+    _downAt = null;
+    _downPos = null;
+    if (downAt == null || downPos == null) return;
+    final quick = e.timeStamp - downAt < kLongPressTimeout;
+    final still = (e.position - downPos).distance <= kTouchSlop;
+    if (!quick || !still) return;
+    _lastTapUpAt = e.timeStamp;
+    _lastTapUpPos = e.position;
+  }
+
+  /// Whether the press [e] pulls a new cable out at once: Shift is down, or
+  /// it follows a tap on this jack closely enough to make a double tap.
+  bool _startsCableAtOnce(PointerDownEvent e) {
+    if (HardwareKeyboard.instance.isShiftPressed) return true;
+    final upAt = _lastTapUpAt;
+    final upPos = _lastTapUpPos;
+    if (upAt == null || upPos == null) return false;
+    return e.timeStamp - upAt <= kDoubleTapTimeout &&
+        (e.position - upPos).distance <= kDoubleTapSlop;
+  }
+
+  /// Whether the cable in hand, dropped here, would carry something the
+  /// receiving module can use. MIDI jacks all look alike, but Xen into Riff
+  /// or a theremin into Jam Mode does nothing: those jacks stay dim.
+  bool _carriesSomethingUseful(
+    BuildContext context,
+    PatchDragController dragCtrl,
+  ) {
+    if (!widget.port.isMidi) return true;
+    final ends = dragCtrl.endsWith(widget.slotId, widget.port);
+    final kind = midiCableKindIn(
+      context.read<RackState>(),
+      ends.fromSlotId,
+      ends.toSlotId,
+    );
+    return kind != MidiCableKind.none;
+  }
+
+  /// Whether the harmony link [cable] plugs into this very jack.
+  bool _harmonyLinkPlugsHere(PatchHarmonyCable cable) =>
+      widget.port.isOutput
+          ? cable.fromSlotId == widget.slotId && cable.fromPort == widget.port
+          : cable.toSlotId == widget.slotId && cable.toPort == widget.port;
 
   /// Returns true if this jack already has a cable in the audio graph.
   bool _isConnected(AudioGraph graph) {
@@ -853,23 +908,20 @@ class _JackWidgetState extends State<_JackWidget>
         .any((c) => c.toPort == widget.port);
   }
 
-  /// How far the "+" badge pokes out of the jack circle's top-right corner.
-  static double _plusBadgeOffset(bool compact) => compact ? 4 : 5;
-
   /// A hold on this jack: unplugs its last cable if it has one, or pulls a
   /// new cable out of it.
   ///
-  /// A jack takes several cables (one keyboard feeding two instruments, two
-  /// controllers into one MIDI IN), so a cabled jack also needs a way to
-  /// pull out one more without unplugging the last. That is a hold on its
-  /// "+" side, right of the circle's centre, or a hold with Shift down on a
-  /// computer. A wrong guess costs little either way: an unplugged cable
-  /// dropped back on its jack goes back in, and a new cable dropped
-  /// anywhere else is gone.
+  /// A jack takes several cables (one keyboard into two instruments, one Xen
+  /// into three keyboards), so a cabled jack also has ways to pull out one
+  /// more: the "+" under it ([_PlusButton]), a double tap held on its second
+  /// press, or Shift + click ([_withQuickNewCable]).
   void _hold(BuildContext context, Offset globalPosition) {
-    if (!_wantsNewCable(globalPosition) && _unplug(context, globalPosition)) {
-      return;
-    }
+    if (_unplug(context, globalPosition)) return;
+    _pullNewCable(context, globalPosition);
+  }
+
+  /// Pulls a new cable out of this jack, leaving the ones in it plugged.
+  void _pullNewCable(BuildContext context, Offset globalPosition) {
     context.read<PatchDragController>().startDrag(
       widget.slotId,
       widget.port,
@@ -902,20 +954,6 @@ class _JackWidgetState extends State<_JackWidget>
     return true;
   }
 
-  /// Whether a hold starting at [globalPosition] asks for one more cable
-  /// rather than for the last one to come out: Shift is down, or the hold
-  /// starts on the "+" side of the jack.
-  bool _wantsNewCable(Offset globalPosition) {
-    if (HardwareKeyboard.instance.isShiftPressed) return true;
-    final box = widget.jackKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return false;
-    final local = box.globalToLocal(globalPosition);
-    // The "+" sits on the circle's top-right corner. A finger is wider
-    // than the badge, so the circle's right quarter counts, and the
-    // padding beside it.
-    return local.dx > box.size.width * 0.75;
-  }
-
   /// Whether [cable] is plugged into this very jack.
   bool _plugsHere(PatchCable cable) =>
       widget.port.isInput
@@ -923,30 +961,103 @@ class _JackWidgetState extends State<_JackWidget>
           : cable.fromSlotId == widget.slotId && cable.fromPort == widget.port;
 }
 
-// ── "+" badge ─────────────────────────────────────────────────────────────────
+// ── Quick new cable ───────────────────────────────────────────────────────────
 
-/// The small "+" on a cabled jack's corner: a hold there pulls out one more
-/// cable instead of unplugging the last one. Drawn only; the jack's own
-/// gesture detector decides from where the hold starts.
-class _PlusBadge extends StatelessWidget {
+/// Starts a new cable on the press itself when [shouldStart] says so (Shift
+/// is down, or the press is the second half of a double tap), and wins the
+/// gesture there and then.
+///
+/// Winning at once matters: the cable's end then follows the finger, and
+/// the rack's scroll view, which also wants a finger moving up or down,
+/// loses the gesture instead of scrolling under it. Any other press is
+/// left alone, for the hold on the jack and the scroll.
+class _QuickCableRecognizer extends OneSequenceGestureRecognizer {
+  _QuickCableRecognizer({super.debugOwner});
+
+  /// Whether the press should start a cable at once.
+  bool Function(PointerDownEvent event) shouldStart = (_) => false;
+
+  /// Starts the cable at the global position of the press.
+  void Function(Offset position) onStart = (_) {};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (!shouldStart(event)) return;
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+    onStart(event.position);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    // The rack screen follows the pointer and drops the cable; this only
+    // holds the gesture until the finger lifts.
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  String get debugDescription => 'quick new cable';
+}
+
+// ── "+" button ────────────────────────────────────────────────────────────────
+
+/// The "+" under a cabled jack: a hold on it pulls out one more cable,
+/// where a hold on the jack itself unplugs the last one.
+///
+/// A button of its own under the jack, not a badge on the circle's corner:
+/// a badge small enough not to hide the jack was too small to aim at, with
+/// a finger as with a mouse. The touch area is wider and taller than the
+/// "+" drawn in it, and the jack's own hold area stops above it.
+///
+/// With [onHold] null (a free jack, or a drag under way) it draws nothing
+/// but keeps its room, so the jacks never shift when a cable goes in.
+class _PlusButton extends StatelessWidget {
   final Color color;
-  final double size;
 
-  const _PlusBadge({required this.color, required this.size});
+  /// Called with the global position where the hold started.
+  final void Function(Offset position)? onHold;
+
+  const _PlusButton({super.key, required this.color, required this.onHold});
+
+  /// Width and height of the touch area.
+  static const double _width = 44;
+  static const double _height = 30;
+
+  /// Diameter of the drawn "+".
+  static const double _size = 20;
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFF12121E),
-          border: Border.all(color: color, width: 1),
-        ),
-        child: Icon(Icons.add, size: size - 3, color: color),
+    final hold = onHold;
+    final area = SizedBox(
+      width: _width,
+      height: _height,
+      child: hold == null ? null : Center(child: _plus()),
+    );
+    if (hold == null) return area;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: (details) => hold(details.globalPosition),
+      child: area,
+    );
+  }
+
+  /// The drawn "+": a ring in the jack's colour.
+  Widget _plus() {
+    return Container(
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFF12121E),
+        border: Border.all(color: color, width: 1.5),
       ),
+      child: Icon(Icons.add, size: _size - 6, color: color),
     );
   }
 }

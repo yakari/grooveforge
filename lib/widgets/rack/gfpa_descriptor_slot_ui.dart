@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/autotune_pitch.dart';
 import '../../models/gfpa_plugin_instance.dart';
+import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
@@ -274,6 +275,8 @@ class _GFpaMidiFxDescriptorSlotUIState
       mainAxisSize: MainAxisSize.min,
       children: [
         // The on/off button lives in the slot header (RackSlotWidget).
+        if (widget.instance.pluginId == 'com.grooveforge.harmonizer')
+          _HarmonizerChordSource(instance: widget.instance, rack: rack),
         // ── Parameter controls ────────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -286,6 +289,63 @@ class _GFpaMidiFxDescriptorSlotUIState
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The MIDI Harmonizer's "Chords from" menu: the keyboard whose held chord
+/// sets its voices, or none to set them by hand.
+///
+/// The Audio Harmonizer takes that keyboard by a MIDI cable. The MIDI
+/// Harmonizer cannot: its MIDI IN already takes the notes it harmonizes, and
+/// a second MIDI cable would read as more notes to play. So it is picked
+/// here, and stored in the same field ([GFpaPluginInstance.masterSlotId]).
+class _HarmonizerChordSource extends StatelessWidget {
+  const _HarmonizerChordSource({required this.instance, required this.rack});
+
+  /// The harmonizer slot.
+  final GFpaPluginInstance instance;
+
+  /// The rack, for the keyboards to list and to store the choice.
+  final RackState rack;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final keyboards = rack.plugins.whereType<GrooveForgeKeyboardPlugin>();
+    // A keyboard removed since keeps no entry: show "none" rather than throw.
+    final current = keyboards.any((k) => k.id == instance.masterSlotId)
+        ? instance.masterSlotId
+        : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Row(
+        children: [
+          Text(
+            l10n.harmonizerChordSourceLabel,
+            style: const TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButton<String?>(
+              isExpanded: true,
+              value: current,
+              items: [
+                DropdownMenuItem(
+                  value: null,
+                  child: Text(l10n.harmonizerChordSourceNone),
+                ),
+                for (final k in keyboards)
+                  DropdownMenuItem(
+                    value: k.id,
+                    child: Text(gfpaSlotHeaderName(l10n, k)),
+                  ),
+              ],
+              onChanged: (id) => rack.setChordSource(instance.id, id),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
