@@ -90,7 +90,19 @@ Java_com_melihhakanpektas_flutter_1midi_1pro_FlutterMidiProPlugin_loadSoundfont(
     // alongside any other active synth each block.
     // Pass nextSfId so the AAudio callback can route this keyboard's audio
     // through its own GFPA insert chain before summing into the master mix.
-    oboe_stream_add_synth(synth, nextSfId);
+    if (!oboe_stream_add_synth(synth, nextSfId)) {
+        // The bus is full, so this synth would never be rendered: notes sent
+        // to it would light the keyboard up and make no sound. Free it and
+        // report failure so the Dart side falls back to a synth that plays.
+        __android_log_print(ANDROID_LOG_ERROR, "FlutterMidiPro",
+                            "loadSoundfont: audio bus full, synth discarded");
+        delete_fluid_synth(synth);
+        delete_fluid_settings(s);
+        synths.erase(nextSfId);
+        settings.erase(nextSfId);
+        soundfonts.erase(nextSfId);
+        return -1;
+    }
 
     return nextSfId++;
 }

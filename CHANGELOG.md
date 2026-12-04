@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyboard: the scroll bar jumped when touched by accident and kept sliding after release; only its thumb moves it now.
 - Keyboard: it went back to middle C after being scrolled out of view.
 - Android: a second source cabled into an effect played dry while looking connected; the patch view now refuses it and says to add another effect.
+- Android: with several keyboards and soundfonts, one keyboard could stay silent while still lighting up.
 
 ## [3.9.2] - 2026-12-02
 

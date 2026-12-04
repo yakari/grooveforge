@@ -1731,13 +1731,17 @@ class AudioEngine extends ChangeNotifier {
     // so we don't leak FluidSynth instances on the AAudio bus.
     if (existing != null) {
       await _midiPro.unloadSoundfont(existing);
+      // Forget the old id right away: if the new load below fails, notes must
+      // not keep going to a synth that no longer exists.
+      _channelSlotSfId.remove(midiChannel);
+      _channelSlotSfPath.remove(midiChannel);
       debugPrint(
         'AudioEngine: replaced dedicated synth for ch$midiChannel '
         '(old sfId=$existing, old path=$existingPath)',
       );
     }
 
-    final sfId = await _midiPro.loadSoundfontFile(filePath: soundfontPath);
+    final sfId = await _loadDedicatedSynth(midiChannel, soundfontPath);
     if (sfId == -1) return -1;
 
     _channelSlotSfId[midiChannel] = sfId;
@@ -1772,6 +1776,25 @@ class AudioEngine extends ChangeNotifier {
       '→ sfId=$sfId ($soundfontPath)',
     );
     return sfId;
+  }
+
+  /// Loads a fresh FluidSynth instance for the keyboard on [midiChannel].
+  ///
+  /// Returns its sfId, or -1 when the native side refused it — most notably
+  /// when the shared audio bus has no free source slot left. In that case the
+  /// channel keeps no dedicated synth, so [_getSfIdForChannel] falls back to
+  /// the library's shared synth for [soundfontPath]: the keyboard still
+  /// sounds, only without its own insert-effect chain.
+  Future<int> _loadDedicatedSynth(int midiChannel, String soundfontPath) async {
+    try {
+      return await _midiPro.loadSoundfontFile(filePath: soundfontPath);
+    } on PlatformException catch (e) {
+      debugPrint(
+        'AudioEngine: no dedicated synth for ch$midiChannel, '
+        'falling back to the shared one ($e)',
+      );
+      return -1;
+    }
   }
 
   /// Plays a short metronome click on GM percussion channel 9.

@@ -62,10 +62,19 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-/// Maximum number of simultaneously active audio sources: 4 keyboard slots,
-/// Theremin, Stylophone, Vocoder, the live input and up to four Riff guitars
-/// make 12. Each source costs 64 KB of preallocated scratch.
-static constexpr int kMaxSources = 12;
+/// Maximum number of simultaneously active audio sources.
+///
+/// Every FluidSynth instance counts, not just the keyboards: each soundfont in
+/// the library gets a shared synth on the bus, and each GF Keyboard slot gets
+/// its own dedicated synth on top of that. Add the Theremin, Stylophone,
+/// Vocoder, the live input, the latency probe and up to four Riff guitars, and
+/// a project with four keyboards plus three library soundfonts already fills
+/// twelve slots. The thirteenth source was then silently dropped: the keyboard
+/// lit up but nothing reached the speakers.
+///
+/// Each source costs 64 KB of preallocated scratch (2 MB at 32). The render
+/// loop only walks the active sources, so the headroom costs no CPU.
+static constexpr int kMaxSources = 32;
 
 /// Maximum block size (frames) that AAudio will deliver per callback.
 /// Pre-allocated render and mix buffers are sized to this ceiling so the
@@ -1167,9 +1176,15 @@ extern "C" void oboe_stream_stop(void)
     LOGI("AAudio stream stopped");
 }
 
-extern "C" void oboe_stream_add_source(AudioSourceRenderFn renderFn,
-                                        void* userdata,
-                                        int busSlotId)
+/// Registers a source on the bus and reports whether it is now being rendered.
+///
+/// Returns true when [busSlotId] is registered after the call (newly added, or
+/// already present), false when the bus is full and the source was dropped.
+/// Callers that own the source's lifetime must check this: a source that is
+/// not on the bus is never rendered, so notes sent to it play silently.
+static bool addSourceChecked(AudioSourceRenderFn renderFn,
+                             void* userdata,
+                             int busSlotId)
 {
     std::lock_guard<std::mutex> lock(g_sourcesMtx);
 
@@ -1177,18 +1192,26 @@ extern "C" void oboe_stream_add_source(AudioSourceRenderFn renderFn,
     for (int i = 0; i < g_sourceCount; ++i) {
         if (g_sources[i].busSlotId == busSlotId) {
             LOGW("oboe_stream_add_source: busSlotId=%d already registered", busSlotId);
-            return;
+            return true;
         }
     }
 
     if (g_sourceCount >= kMaxSources) {
         LOGE("oboe_stream_add_source: maximum source count (%d) reached", kMaxSources);
-        return;
+        return false;
     }
 
     g_sources[g_sourceCount++] = { renderFn, userdata, busSlotId };
     LOGI("oboe_stream_add_source: busSlotId=%d, %d source(s) active",
          busSlotId, g_sourceCount);
+    return true;
+}
+
+extern "C" void oboe_stream_add_source(AudioSourceRenderFn renderFn,
+                                        void* userdata,
+                                        int busSlotId)
+{
+    addSourceChecked(renderFn, userdata, busSlotId);
 }
 
 extern "C" void oboe_stream_set_rack_tap(AudioTapFn fn)
@@ -1412,11 +1435,11 @@ extern "C" void oboe_stream_render_external(float* interleaved, int32_t frames)
 // These thin wrappers maintain API compatibility with native-lib.cpp and hide
 // the FluidSynth-specific render trampoline from callers.
 
-extern "C" void oboe_stream_add_synth(fluid_synth_t* synth, int sfId)
+extern "C" bool oboe_stream_add_synth(fluid_synth_t* synth, int sfId)
 {
-    oboe_stream_add_source(fluidSynthRenderFn,
-                           static_cast<void*>(synth),
-                           sfId);
+    return addSourceChecked(fluidSynthRenderFn,
+                            static_cast<void*>(synth),
+                            sfId);
 }
 
 /// Returns the current value of the callback-done sequence counter.

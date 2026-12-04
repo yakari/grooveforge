@@ -17,6 +17,7 @@
 #pragma once
 
 #include <fluidsynth.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -167,7 +168,10 @@ void oboe_stream_remove_source(int busSlotId);
 ///
 /// [synth] — FluidSynth instance; must remain valid until remove_synth returns.
 /// [sfId]  — 1-based soundfont ID returned by loadSoundfont (bus slot key).
-void oboe_stream_add_synth(fluid_synth_t* synth, int sfId);
+///
+/// Returns false when the bus is full and the synth was NOT registered; the
+/// caller must then free the synth, since nothing will ever render it.
+bool oboe_stream_add_synth(fluid_synth_t* synth, int sfId);
 
 /// Unregister a FluidSynth instance from the bus.
 ///

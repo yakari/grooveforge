@@ -18,6 +18,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Clavier : la barre de défilement sautait au moindre contact et continuait de glisser après le lâcher ; seul son curseur la déplace désormais.
 - Clavier : il revenait au Do central après être sorti de l'écran.
 - Android : une seconde source câblée dans un effet sortait sans effet tout en paraissant branchée ; la vue de câblage la refuse désormais et propose d'ajouter un autre effet.
+- Android : avec plusieurs claviers et soundfonts, un clavier pouvait rester muet tout en s'allumant.
 
 ## [3.9.2] - 2026-12-02
 
