@@ -154,6 +154,9 @@ class RackState extends ChangeNotifier {
     // Phase 5.4: whenever the audio graph changes, push the new topological
     // order and routing rules to the native ALSA/CoreAudio processing loop.
     _audioGraph.addListener(_onAudioGraphChanged);
+    // Android: a channel's dedicated synth gets a new bus slot id each time it
+    // is (re)created, so the GFPA insert chains must be re-registered.
+    _engine.channelSynthsRevision.addListener(_onChannelSynthsChanged);
 
     // Follow scale changes so the Audio Harmonizer's Scale Lock tracks the
     // Xen module (or Jam Mode) live rather than only at slot creation.
@@ -222,23 +225,58 @@ class RackState extends ChangeNotifier {
     return result;
   }
 
+  /// The MIDI channels (0–15) whose slots play through FluidSynth: every GF
+  /// Keyboard and Drum Generator in the rack.
+  Set<int> _fluidSynthChannels() => {
+        for (final plugin in _plugins)
+          if (plugin is GrooveForgeKeyboardPlugin ||
+              plugin is DrumGeneratorPluginInstance)
+            if (plugin.midiChannel >= 1 && plugin.midiChannel <= 16)
+              plugin.midiChannel - 1,
+      };
+
+  /// Tells the engine which channels need a dedicated synth on Android (see
+  /// [AudioEngine.setAndroidSynthChannels]). Call after any change to which
+  /// FluidSynth slots exist or which channels they sit on; soundfont changes
+  /// are followed by the engine on its own.
+  Future<void> _syncAndroidChannelSynths() =>
+      _engine.setAndroidSynthChannels(_fluidSynthChannels());
+
+  /// Whether a routing resync for [_onChannelSynthsChanged] is already queued.
+  bool _channelSynthResyncPending = false;
+
+  /// Re-registers the GFPA insert chains after a dedicated synth was created
+  /// or released, since its bus slot id changed.
+  ///
+  /// A project load creates several synths in a row; the resync is deferred
+  /// to the next event-loop turn so that burst costs a single rebuild.
+  void _onChannelSynthsChanged() {
+    if (_channelSynthResyncPending) return;
+    _channelSynthResyncPending = true;
+    Timer.run(() {
+      _channelSynthResyncPending = false;
+      VstHostService.instance.syncAudioRouting(
+        _audioGraph,
+        _plugins,
+        keyboardSfIds: _buildKeyboardSfIds(),
+      );
+      _syncBypassStatesToNative();
+    });
+  }
+
   /// Creates a dedicated FluidSynth instance on the AAudio bus for every GF
-  /// Keyboard slot in the current rack, on Android only.
+  /// Keyboard and Drum Generator slot in the current rack, on Android only,
+  /// and releases the ones the previous project left behind.
   ///
   /// Must be called once after [loadFromJson] or [initDefaults], when the full
-  /// plugin list is known.  After this completes, each keyboard slot has its
-  /// own bus slot ID so GFPA effects can be applied per-slot without bleeding
-  /// into adjacent keyboards that share the same soundfont file.
+  /// plugin list is known.  After this completes, each slot has its own bus
+  /// slot ID so GFPA effects can be applied per-slot without bleeding into
+  /// other instruments that share the same soundfont file.
   ///
   /// No-op on iOS, desktop, and web.
   Future<void> initAndroidKeyboardSlots() async {
     if (kIsWeb || !Platform.isAndroid) return;
-    for (final plugin in _plugins) {
-      if (plugin is! GrooveForgeKeyboardPlugin) continue;
-      final path = plugin.soundfontPath;
-      if (path == null || path == kMidiControllerOnlySoundfont) continue;
-      await _engine.createKeyboardSlotSynth(plugin.midiChannel - 1, path);
-    }
+    await _syncAndroidChannelSynths();
     // Push updated sfId map to the native routing layer.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
@@ -375,6 +413,7 @@ class RackState extends ChangeNotifier {
     _midiFxTicker?.cancel();
     _transport.removeListener(_onTransportChanged);
     _audioGraph.removeListener(_onAudioGraphChanged);
+    _engine.channelSynthsRevision.removeListener(_onChannelSynthsChanged);
     _engine.activeNotesRevision.removeListener(_onChordChanged);
     for (final channel in _engine.channels) {
       channel.validPitchClasses.removeListener(_onScaleChanged);
@@ -600,26 +639,6 @@ class RackState extends ChangeNotifier {
     }
     if (plugin is GrooveForgeKeyboardPlugin) {
       _applyPluginToEngine(plugin);
-      // Ensure this slot has its own dedicated FluidSynth instance on Android.
-      // Fire-and-forget: the synth is available before the user can connect a
-      // GFPA cable (requires a separate user action), so the async delay is fine.
-      if (!kIsWeb &&
-          Platform.isAndroid &&
-          plugin.soundfontPath != null &&
-          plugin.soundfontPath != kMidiControllerOnlySoundfont) {
-        _engine
-            .createKeyboardSlotSynth(
-              plugin.midiChannel - 1,
-              plugin.soundfontPath!,
-            )
-            .then(
-              (_) => VstHostService.instance.syncAudioRouting(
-                _audioGraph,
-                _plugins,
-                keyboardSfIds: _buildKeyboardSfIds(),
-              ),
-            );
-      }
     } else if (plugin is GFpaPluginInstance) {
       _embedDescriptorSource(plugin);
       _applyGfpaPluginToEngine(plugin);
@@ -650,6 +669,10 @@ class RackState extends ChangeNotifier {
       // the widget is currently mounted by the lazy list builder.
       NativeInstrumentController.instance.onLiveInputAdded();
     }
+    // A new keyboard or drum generator gets its own synth on Android.
+    // Fire-and-forget: the synth is ready before the user can cable a GFPA
+    // effect to it, and the routing resyncs on its own once it exists.
+    unawaited(_syncAndroidChannelSynths());
     _syncJamFollowerMapToEngine();
     _syncXenInstances();
     // Sync native routing: new slot may alter the topological sort order.
@@ -705,6 +728,9 @@ class RackState extends ChangeNotifier {
       }
     }
     _plugins.removeWhere((p) => p.id == id);
+    // Frees the removed instrument's dedicated synth on Android, so removed
+    // slots no longer hold a source slot on the audio bus.
+    unawaited(_syncAndroidChannelSynths());
     // Inform the AudioGraph so any MIDI/Audio cables connected to the
     // removed slot are automatically cleaned up (fires _onAudioGraphChanged
     // if any connections were removed).
@@ -757,6 +783,8 @@ class RackState extends ChangeNotifier {
     if (plugin == null) return;
     final oldChannel = plugin.midiChannel;
     plugin.midiChannel = midiChannel;
+    // The dedicated synth follows the slot to its new channel (Android).
+    unawaited(_syncAndroidChannelSynths());
     if (plugin is GrooveForgeKeyboardPlugin) {
       _applyPluginToEngine(plugin);
     } else if (plugin is GFpaPluginInstance) {
@@ -837,10 +865,12 @@ class RackState extends ChangeNotifier {
     }
 
     // 4. Re-apply all keyboard engine states to push the swapped
-    // soundfont/patch to FluidSynth on the correct channels.
+    // soundfont/patch to FluidSynth on the correct channels, and reload the
+    // dedicated synths whose channel now holds another soundfont (Android).
     for (final p in _plugins) {
       if (p is GrooveForgeKeyboardPlugin) _applyPluginToEngine(p);
     }
+    unawaited(_syncAndroidChannelSynths());
 
     // 4–8. Full signal-chain swap.
     if (swapCables) {
@@ -1455,17 +1485,12 @@ class RackState extends ChangeNotifier {
 
   /// Applies all loaded plugins to the audio engine.
   ///
-  /// Called from [loadFromJson] which is followed by [initAndroidKeyboardSlots].
-  /// We pass [skipAndroidSlotCreation] = true here because
-  /// initAndroidKeyboardSlots will create the dedicated FluidSynth instances
-  /// sequentially.  Without this flag, _applyPluginToEngine fires a concurrent
-  /// fire-and-forget createKeyboardSlotSynth that races with the sequential
-  /// one — producing two synths per channel and leaving the first one orphaned
-  /// on the audio bus.
+  /// Called from [loadFromJson] which is followed by [initAndroidKeyboardSlots],
+  /// which creates the dedicated FluidSynth instances on Android.
   void _applyAllPluginsToEngine() {
     for (final p in _plugins) {
       if (p is GrooveForgeKeyboardPlugin) {
-        _applyPluginToEngine(p, skipAndroidSlotCreation: true);
+        _applyPluginToEngine(p);
       } else if (p is GFpaPluginInstance) {
         _applyGfpaPluginToEngine(p);
       }
@@ -1513,17 +1538,12 @@ class RackState extends ChangeNotifier {
     }
   }
 
-  /// Applies a single keyboard plugin to the audio engine (channel assignment,
-  /// program selection, and optionally dedicated FluidSynth creation on Android).
+  /// Applies a single keyboard plugin to the audio engine (channel assignment
+  /// and program selection).
   ///
-  /// [skipAndroidSlotCreation] — when true, skips the fire-and-forget
-  /// `createKeyboardSlotSynth` call.  Used by [_applyAllPluginsToEngine] during
-  /// project load, where [initAndroidKeyboardSlots] handles slot creation
-  /// sequentially to avoid a race condition that produces duplicate synths.
-  void _applyPluginToEngine(
-    GrooveForgeKeyboardPlugin plugin, {
-    bool skipAndroidSlotCreation = false,
-  }) {
+  /// On Android the engine reloads the channel's dedicated synth by itself
+  /// when the soundfont changes (see [AudioEngine.assignSoundfontToChannel]).
+  void _applyPluginToEngine(GrooveForgeKeyboardPlugin plugin) {
     final idx = plugin.midiChannel - 1;
     if (idx < 0 || idx > 15) return;
 
@@ -1532,26 +1552,6 @@ class RackState extends ChangeNotifier {
     } else if (plugin.soundfontPath != null &&
         _engine.loadedSoundfonts.contains(plugin.soundfontPath)) {
       _engine.assignSoundfontToChannel(idx, plugin.soundfontPath!);
-
-      // On Android each keyboard slot has a dedicated FluidSynth instance that
-      // is bound to a single .sf2 file.  When the user switches soundfonts,
-      // the old instance must be torn down and replaced so it actually plays
-      // the new file.  createKeyboardSlotSynth is a no-op if the path hasn't
-      // changed, so this is safe to call unconditionally.
-      if (!skipAndroidSlotCreation && !kIsWeb && Platform.isAndroid) {
-        _engine.createKeyboardSlotSynth(idx, plugin.soundfontPath!).then((_) {
-          // Re-apply instrument selection on the fresh synth so the correct
-          // bank/program is active immediately.
-          _engine.assignPatchToChannel(idx, plugin.program, bank: plugin.bank);
-          // Push updated sfId map to native routing layer.
-          VstHostService.instance.syncAudioRouting(
-            _audioGraph,
-            _plugins,
-            keyboardSfIds: _buildKeyboardSfIds(),
-          );
-        });
-        return;
-      }
     }
     _engine.assignPatchToChannel(idx, plugin.program, bank: plugin.bank);
   }

@@ -23,6 +23,10 @@ import 'package:grooveforge/plugins/gf_stylophone_plugin.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+/// File name of the bundled default soundfont, as extracted into the app's
+/// soundfont folder on first launch.
+const String kDefaultSoundfontFileName = 'default_soundfont.sf2';
+
 const String vocoderMode = 'vocoderMode';
 
 /// Sentinel value for [ChannelState.soundfontPath] indicating that this MIDI
@@ -296,10 +300,10 @@ class AudioEngine extends ChangeNotifier {
 
   /// Maps MIDI channel (0–15) → dedicated FluidSynth sfId on Android.
   ///
-  /// Each GF Keyboard slot that triggers [createKeyboardSlotSynth] gets its
-  /// own FluidSynth instance.  This is the key that allows GFPA effects to be
-  /// applied per-slot (per bus slot) without bleeding into other keyboard slots
-  /// that share the same soundfont file.
+  /// Every channel in [_synthChannels] gets its own FluidSynth instance (see
+  /// [setAndroidSynthChannels]). This is what lets GFPA effects be applied
+  /// per slot (per bus slot) without bleeding into other slots that share the
+  /// same soundfont file.
   final Map<int, int> _channelSlotSfId = {};
 
   /// Maps MIDI channel (0–15) → the soundfont path that the dedicated synth
@@ -308,6 +312,19 @@ class AudioEngine extends ChangeNotifier {
   /// torn down and a new one created because each FluidSynth instance is bound
   /// to a single .sf2 file.
   final Map<int, String> _channelSlotSfPath = {};
+
+  /// MIDI channels (0–15) the rack wants a dedicated synth on, Android only:
+  /// those of every GF Keyboard and Drum Generator slot. Set by
+  /// [setAndroidSynthChannels].
+  Set<int> _synthChannels = const {};
+
+  /// Tail of the queue that serialises every dedicated-synth change (see
+  /// [_enqueueChannelSynthJob]).
+  Future<void> _channelSynthQueue = Future<void>.value();
+
+  /// Bumped whenever a channel's dedicated synth is created or released, so
+  /// the rack can re-register GFPA insert chains under the new bus slot id.
+  final ValueNotifier<int> channelSynthsRevision = ValueNotifier(0);
 
   final Map<String, Map<int, Map<int, String>>> sf2Presets = {};
   final List<ChannelState> channels = List.generate(16, (i) => ChannelState());
@@ -1081,7 +1098,7 @@ class AudioEngine extends ChangeNotifier {
         await soundfontsDir.create(recursive: true);
       }
 
-      final defaultSfPath = p.join(soundfontsDirPath, 'default_soundfont.sf2');
+      final defaultSfPath = p.join(soundfontsDirPath, kDefaultSoundfontFileName);
       final defaultSfFile = File(defaultSfPath);
 
       if (!defaultSfFile.existsSync()) {
@@ -1434,6 +1451,21 @@ class AudioEngine extends ChangeNotifier {
         // channel tuning assignments with it — reinstall them so a Xen scale
         // does not silently revert to equal temperament.
         reapplyChannelTunings();
+      } else if (Platform.isAndroid && !_isDefaultSoundfont(targetPath)) {
+        // Android plays every instrument through its own per-channel synth
+        // (see setAndroidSynthChannels), loaded on demand with that channel's
+        // soundfont. A shared synth per library soundfont would only sit on
+        // the audio bus rendering silence — each one used a bus source slot,
+        // a full copy of the soundfont in memory, and a 250 ms mute of the
+        // media stream while it loaded. Only the default soundfont keeps one,
+        // for the metronome and as the fallback of a channel whose own synth
+        // is not ready.
+        //
+        // Channels already set to this soundfont (a project restored before
+        // its soundfonts finished loading) get their dedicated synth now.
+        if (_synthChannels.isNotEmpty) {
+          unawaited(_enqueueChannelSynthJob(_reconcileChannelSynths));
+        }
       } else {
         int sfId = await _midiPro.loadSoundfontFile(filePath: targetPath);
         if (sfId == -1) {
@@ -1478,7 +1510,10 @@ class AudioEngine extends ChangeNotifier {
       }
       _sfPathToIdLinux.remove(path);
     } else {
-      _sfPathToIdMobile.remove(path);
+      final sfId = _sfPathToIdMobile.remove(path);
+      // Free the shared synth too: forgetting its id alone left it loaded and
+      // on the audio bus for the rest of the session.
+      if (sfId != null) await _midiPro.unloadSoundfont(sfId);
     }
     loadedSoundfonts.remove(path);
     sf2Presets.remove(path);
@@ -1486,6 +1521,11 @@ class AudioEngine extends ChangeNotifier {
       if (channels[i].soundfontPath == path) {
         channels[i].soundfontPath = null;
       }
+    }
+    // Channels that were playing it no longer have a soundfont: release their
+    // dedicated synths (no-op off Android, where the set is empty).
+    if (_synthChannels.isNotEmpty) {
+      await _enqueueChannelSynthJob(_reconcileChannelSynths);
     }
     _updateVocoderCaptureState();
     await _saveState();
@@ -1506,6 +1546,11 @@ class AudioEngine extends ChangeNotifier {
 
     channels[channel].soundfontPath = path;
     _applyChannelInstrument(channel);
+    // A channel with a dedicated synth (Android) must have it reloaded with
+    // the new soundfont; queued so it cannot race a load already under way.
+    if (_synthChannels.contains(channel)) {
+      unawaited(_enqueueChannelSynthJob(() => _provisionChannelSynth(channel)));
+    }
     _updateVocoderCaptureState();
     _saveState();
     stateNotifier.value++;
@@ -1588,15 +1633,14 @@ class AudioEngine extends ChangeNotifier {
         AudioInputFFI().keyboardProgramSelect(channel, sfId, state.bank, state.program);
       }
     } else {
-      // On Android, prefer the per-slot dedicated synth sfId.  During startup
-      // (before createKeyboardSlotSynth runs) the per-slot map is empty and we
-      // fall back to the global path-keyed sfId — both keyboards share the same
-      // synth temporarily, which is fine for audio until initAndroidKeyboardSlots
-      // creates independent instances.
-      final int? sfId = !kIsWeb && Platform.isAndroid
-          ? (_channelSlotSfId[channel] ?? _sfPathToIdMobile[state.soundfontPath!])
-          : _sfPathToIdMobile[state.soundfontPath!];
-      if (sfId != null) {
+      // On Android, prefer the channel's dedicated synth. Until it exists
+      // (startup, or while a new soundfont loads) fall back to the shared
+      // default synth; the dedicated one gets the same bank/program as soon
+      // as it is created.
+      final int sfId = !kIsWeb && Platform.isAndroid
+          ? (_channelSlotSfId[channel] ?? _sharedSfIdFor(state.soundfontPath))
+          : (_sfPathToIdMobile[state.soundfontPath!] ?? -1);
+      if (sfId != -1) {
         _midiPro.selectInstrument(
           sfId: sfId,
           channel: channel,
@@ -1673,11 +1717,11 @@ class AudioEngine extends ChangeNotifier {
       return -1;
     }
     if (!kIsWeb && Platform.isAndroid) {
-      // Prefer the per-slot dedicated synth (created by createKeyboardSlotSynth)
-      // so that GFPA effects routed to this slot's bus slot ID only affect this
-      // keyboard's audio.  Falls back to the global path-keyed sfId during the
-      // brief window between startup and initAndroidKeyboardSlots completing.
-      return _channelSlotSfId[channel] ?? (_sfPathToIdMobile[path] ?? -1);
+      // Prefer the channel's dedicated synth so that GFPA effects routed to
+      // its bus slot ID only affect this instrument. Without one (startup, a
+      // soundfont still loading, a channel no slot plays) fall back to the
+      // shared default synth.
+      return _channelSlotSfId[channel] ?? _sharedSfIdFor(path);
     }
     return (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows))
         ? (_sfPathToIdLinux[path] ?? -1)
@@ -1693,108 +1737,152 @@ class AudioEngine extends ChangeNotifier {
   /// A cannot bleed into keyboard B's audio path.
   int sfIdForPath(String path) => _sfPathToIdMobile[path] ?? -1;
 
-  /// Returns the per-slot dedicated FluidSynth bus sfId for [midiChannel] on
-  /// Android, or -1 if no dedicated instance has been created yet for that channel.
+  /// Returns the dedicated FluidSynth bus sfId for [midiChannel] on Android,
+  /// or -1 if that channel has no dedicated instance (yet).
   ///
   /// Call this from [RackState._buildKeyboardSfIds] so that each GF Keyboard
-  /// slot is routed to its own GFPA insert chain, preventing effects on one
-  /// keyboard from bleeding into another.
+  /// and Drum Generator slot is routed to its own GFPA insert chain,
+  /// preventing effects on one instrument from bleeding into another.
   int sfIdForChannel(int midiChannel) =>
       _channelSlotSfId[midiChannel] ?? -1;
 
-  /// Creates a dedicated FluidSynth instance for the GF Keyboard slot on
-  /// [midiChannel] on Android.
+  /// Declares which MIDI channels (0–15) need a dedicated synth on Android:
+  /// the channels of every GF Keyboard and Drum Generator slot in the rack.
   ///
-  /// Each call to the native [loadSoundfontFile] JNI creates a new
-  /// [fluid_synth_t] and registers it on the AAudio bus under a fresh sfId.
-  /// After this call, MIDI note events for [midiChannel] are routed to this
-  /// dedicated synth, and GFPA effects are applied only to its audio output.
+  /// Each of those channels gets its own FluidSynth instance on the audio bus,
+  /// loaded with the channel's current soundfont; channels that left the set
+  /// have theirs released. From then on, [assignSoundfontToChannel] keeps the
+  /// instance in step with the channel's soundfont on its own, so a caller
+  /// only has to call this again when slots are added, removed or moved.
   ///
-  /// Idempotent: if [midiChannel] already has a dedicated synth, this method
-  /// reuses it (no new instance is created).
-  ///
-  /// Returns the assigned sfId, or -1 on failure or non-Android platforms.
-  Future<int> createKeyboardSlotSynth(
-    int midiChannel,
-    String soundfontPath,
-  ) async {
-    if (kIsWeb || !Platform.isAndroid) return -1;
-    if (soundfontPath == kMidiControllerOnlySoundfont) return -1;
-
-    // If the slot already has a dedicated synth loaded with the same soundfont,
-    // reuse it — no work needed.
-    final existing = _channelSlotSfId[midiChannel];
-    final existingPath = _channelSlotSfPath[midiChannel];
-    if (existing != null && existingPath == soundfontPath) return existing;
-
-    // The soundfont changed — tear down the old synth before creating a new one
-    // so we don't leak FluidSynth instances on the AAudio bus.
-    if (existing != null) {
-      await _midiPro.unloadSoundfont(existing);
-      // Forget the old id right away: if the new load below fails, notes must
-      // not keep going to a synth that no longer exists.
-      _channelSlotSfId.remove(midiChannel);
-      _channelSlotSfPath.remove(midiChannel);
-      debugPrint(
-        'AudioEngine: replaced dedicated synth for ch$midiChannel '
-        '(old sfId=$existing, old path=$existingPath)',
-      );
-    }
-
-    final sfId = await _loadDedicatedSynth(midiChannel, soundfontPath);
-    if (sfId == -1) return -1;
-
-    _channelSlotSfId[midiChannel] = sfId;
-    _channelSlotSfPath[midiChannel] = soundfontPath;
-
-    // Configure the new dedicated synth with the current bank/program for this
-    // channel so it plays the correct patch immediately.
-    final state = channels[midiChannel];
-    _midiPro.selectInstrument(
-      sfId: sfId,
-      channel: midiChannel,
-      bank: state.bank,
-      program: state.program,
-    );
-
-    // Apply the user's saved gain to this new synth instance.
-    // The fluidSynthGain listener fires once during _restoreState but at that
-    // point no per-slot synths exist yet — each new instance would otherwise
-    // inherit FluidSynth's internal default instead of the saved value.
-    applyFluidSynthGain();
-
-    // Reinstall this channel's Xen tuning for the same reason as the gain
-    // above: a fresh synth starts in equal temperament, and _getSfIdForChannel
-    // now resolves to this instance rather than the one the tuning was sent to.
-    // Without this a restored microtonal scale still snaps notes (that part is
-    // pure Dart) but sounds in 12-TET, with nothing to indicate why.
-    final activeTuning = _channelTunings[midiChannel];
-    if (activeTuning != null) _sendTuning(midiChannel, activeTuning);
-
-    debugPrint(
-      'AudioEngine: created dedicated synth for ch$midiChannel '
-      '→ sfId=$sfId ($soundfontPath)',
-    );
-    return sfId;
+  /// The returned future completes once every change is in place. No-op on
+  /// other platforms, where one synth serves every channel.
+  Future<void> setAndroidSynthChannels(Set<int> wanted) {
+    if (kIsWeb || !Platform.isAndroid) return Future<void>.value();
+    _synthChannels = Set.unmodifiable(wanted);
+    return _enqueueChannelSynthJob(_reconcileChannelSynths);
   }
 
-  /// Loads a fresh FluidSynth instance for the keyboard on [midiChannel].
+  /// Runs [job] after every dedicated-synth change queued before it.
+  ///
+  /// Loading a soundfont takes a few hundred milliseconds, and several callers
+  /// (project load, slot added, soundfont picked) can ask for the same channel
+  /// within that window. Run concurrently, two jobs would both see the old
+  /// synth, both load a new one, and leave one orphaned on the audio bus.
+  /// Chaining them makes each job start from the state the previous one left.
+  Future<void> _enqueueChannelSynthJob(Future<void> Function() job) {
+    _channelSynthQueue = _channelSynthQueue.then((_) => job()).catchError(
+      (Object e) => debugPrint('AudioEngine: channel synth job failed: $e'),
+    );
+    return _channelSynthQueue;
+  }
+
+  /// Brings the dedicated synths in line with [_synthChannels]: releases the
+  /// ones no slot plays through any more, then provisions every wanted one.
+  Future<void> _reconcileChannelSynths() async {
+    final stale = _channelSlotSfId.keys
+        .where((channel) => !_synthChannels.contains(channel))
+        .toList();
+    for (final channel in stale) {
+      await _releaseChannelSynth(channel);
+    }
+    for (final channel in _synthChannels) {
+      await _provisionChannelSynth(channel);
+    }
+  }
+
+  /// Makes the dedicated synth of [channel] play the channel's current
+  /// soundfont: nothing to do when it already does, a fresh instance when the
+  /// soundfont changed, none at all when the channel has no soundfont to play
+  /// (MIDI-controller-only, vocoder, Riff and other non-FluidSynth modes).
+  Future<void> _provisionChannelSynth(int channel) async {
+    final path = channels[channel].soundfontPath;
+    final playable = path != null && loadedSoundfonts.contains(path);
+    if (!playable) {
+      await _releaseChannelSynth(channel);
+      return;
+    }
+    if (_channelSlotSfPath[channel] == path) return;
+
+    // Each FluidSynth instance is bound to a single soundfont file, so a
+    // soundfont change means tearing the old instance down first.
+    await _releaseChannelSynth(channel);
+    final sfId = await _loadDedicatedSynth(channel, path);
+    if (sfId == -1) return;
+
+    _channelSlotSfId[channel] = sfId;
+    _channelSlotSfPath[channel] = path;
+
+    // Select the channel's bank/program on the new instance so it plays the
+    // right patch from its first note.
+    _applyChannelInstrument(channel);
+
+    // A new instance starts at FluidSynth's internal gain, not the user's.
+    applyFluidSynthGain();
+
+    // It also starts in equal temperament: reinstall the channel's Xen scale,
+    // otherwise notes still snap to it (that part is pure Dart) but sound in
+    // 12-TET, with nothing to indicate why.
+    final activeTuning = _channelTunings[channel];
+    if (activeTuning != null) _sendTuning(channel, activeTuning);
+
+    debugPrint('AudioEngine: dedicated synth for ch$channel → sfId=$sfId ($path)');
+    channelSynthsRevision.value++;
+  }
+
+  /// Unloads the dedicated synth of [channel], if it has one.
+  ///
+  /// The maps are cleared before the unload so no note is sent to an instance
+  /// that is going away; until a new one exists, the channel falls back to the
+  /// shared default synth (see [_sharedSfIdFor]).
+  Future<void> _releaseChannelSynth(int channel) async {
+    final sfId = _channelSlotSfId.remove(channel);
+    final path = _channelSlotSfPath.remove(channel);
+    if (sfId == null) return;
+    await _midiPro.unloadSoundfont(sfId);
+    debugPrint('AudioEngine: released synth for ch$channel (sfId=$sfId, $path)');
+    channelSynthsRevision.value++;
+  }
+
+  /// Loads a fresh FluidSynth instance for the dedicated synth of [channel].
   ///
   /// Returns its sfId, or -1 when the native side refused it — most notably
-  /// when the shared audio bus has no free source slot left. In that case the
-  /// channel keeps no dedicated synth, so [_getSfIdForChannel] falls back to
-  /// the library's shared synth for [soundfontPath]: the keyboard still
+  /// when the audio bus has no free source slot left. The channel then keeps
+  /// no dedicated synth and falls back to the shared default synth: it still
   /// sounds, only without its own insert-effect chain.
-  Future<int> _loadDedicatedSynth(int midiChannel, String soundfontPath) async {
+  Future<int> _loadDedicatedSynth(int channel, String soundfontPath) async {
     try {
       return await _midiPro.loadSoundfontFile(filePath: soundfontPath);
     } on PlatformException catch (e) {
       debugPrint(
-        'AudioEngine: no dedicated synth for ch$midiChannel, '
+        'AudioEngine: no dedicated synth for ch$channel, '
         'falling back to the shared one ($e)',
       );
       return -1;
     }
+  }
+
+  /// Whether [path] is the bundled default soundfont.
+  ///
+  /// On Android it is the only soundfont that keeps a shared synth on the
+  /// audio bus (see [loadSoundfont]).
+  bool _isDefaultSoundfont(String path) =>
+      p.basename(path) == kDefaultSoundfontFileName;
+
+  /// The mobile synth to use for a channel on [path] when the channel has no
+  /// dedicated synth: the shared synth of [path] if there is one, the shared
+  /// default synth otherwise, or -1 before any soundfont is loaded.
+  ///
+  /// On Android only the default soundfont has a shared synth, so a channel
+  /// whose dedicated synth is still loading — or could not be created — plays
+  /// its bank/program on the default soundfont rather than staying silent.
+  int _sharedSfIdFor(String? path) {
+    final own = path == null ? null : _sfPathToIdMobile[path];
+    if (own != null) return own;
+    for (final entry in _sfPathToIdMobile.entries) {
+      if (_isDefaultSoundfont(entry.key)) return entry.value;
+    }
+    return -1;
   }
 
   /// Plays a short metronome click on GM percussion channel 9.
@@ -1810,8 +1898,9 @@ class AudioEngine extends ChangeNotifier {
         AudioInputFFI().keyboardNoteOff(percChannel, note);
       });
     } else {
-      // On mobile use any loaded soundfont; channel 9 follows GM percussion in most SF2 files.
-      final int sfId = _sfPathToIdMobile.isNotEmpty ? _sfPathToIdMobile.values.first : -1;
+      // On mobile prefer the default soundfont (the only shared synth on
+      // Android); channel 9 follows GM percussion in most SF2 files.
+      final int sfId = _sharedSfIdFor(null);
       if (sfId != -1) {
         // Android hot path: direct FFI into libnative-lib.so to bypass the
         // method-channel round-trips. See the `gfNativeNoteOn` doc comment
@@ -3205,6 +3294,7 @@ class AudioEngine extends ChangeNotifier {
     _sfPathToIdLinux.clear();
     _channelSlotSfId.clear();
     _channelSlotSfPath.clear();
+    _synthChannels = const {};
     sf2Presets.clear();
     for (int i = 0; i < 16; i++) {
       channels[i] = ChannelState();
