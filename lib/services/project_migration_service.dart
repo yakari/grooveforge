@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.2.0';
+  static const String currentVersion = '2.3.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -20,6 +20,7 @@ class ProjectMigrationService {
     if (isOlderThan(version, '2.0.0')) _migrateFromV1ToV2(data);
     if (isOlderThan(version, '2.1.0')) _migrateLooperCables(data);
     if (isOlderThan(version, '2.2.0')) _migrateSongForm(data);
+    if (isOlderThan(version, '2.3.0')) _migrateMidiFxChains(data);
 
     data['version'] = currentVersion;
     return true;
@@ -38,6 +39,108 @@ class ProjectMigrationService {
     }
     return false;
   }
+
+  // ── 2.2.0 → 2.3.0: MIDI FX chains are drawn with cables ─────────────────
+
+  /// The bundled MIDI FX. A user's own MIDI FX is recognised by the
+  /// descriptor text the project carries ([_isMidiFxEntry]).
+  static const _bundledMidiFx = {
+    'com.grooveforge.arpeggiator',
+    'com.grooveforge.chord',
+    'com.grooveforge.gate',
+    'com.grooveforge.harmonizer',
+    'com.grooveforge.microtone',
+    'com.grooveforge.transposer',
+    'com.grooveforge.velocity_curve',
+  };
+
+  /// Turns the MIDI FX that one instrument fed side by side into a chain of
+  /// cables, in the order they ran.
+  ///
+  /// MIDI FX had no MIDI OUT: every FX fed by an instrument ran on its
+  /// notes one after the other, in rack order, and the result came back to
+  /// the instrument. Now each FX's output follows its MIDI OUT cable, and
+  /// two FX fed by the same instrument run side by side. So for each
+  /// instrument feeding several FX, the first keeps its cable from the
+  /// instrument, and each next one is fed by the one before instead. The
+  /// last one's MIDI OUT stays free, so its output still comes back to the
+  /// instrument: the project sounds as it did.
+  static void _migrateMidiFxChains(Map<String, dynamic> data) {
+    final plugins =
+        (data['plugins'] as List<dynamic>? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    final graph = data['audioGraph'] as Map<String, dynamic>?;
+    if (graph == null) return;
+    final cables =
+        (graph['connections'] as List<dynamic>? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    final fx = plugins.where(_isMidiFxEntry).toList();
+    if (fx.length < 2) return;
+    for (final source in plugins) {
+      final fed = fx.where((f) => _feeds(source, f, cables)).toList();
+      for (var i = 1; i < fed.length; i++) {
+        _chainAfter(source, fed[i - 1], fed[i], cables);
+      }
+    }
+    graph['connections'] = cables;
+  }
+
+  /// Whether the raw plugin entry [p] is a MIDI FX.
+  static bool _isMidiFxEntry(Map<String, dynamic> p) {
+    if (p['type'] != 'gfpa') return false;
+    if (_bundledMidiFx.contains(p['pluginId'])) return true;
+    final source = p['descriptor'];
+    return source is String &&
+        RegExp(r'^type:\s*"?midi_?fx"?\s*$', multiLine: true).hasMatch(source);
+  }
+
+  /// Whether [source] fed the MIDI FX [fx]: by a MIDI cable, or by being
+  /// named in the FX's `targetSlotIds` (the setup from before cables).
+  static bool _feeds(
+    Map<String, dynamic> source,
+    Map<String, dynamic> fx,
+    List<Map<String, dynamic>> cables,
+  ) {
+    final id = source['id'];
+    if (id == fx['id']) return false;
+    final targets = fx['targetSlotIds'];
+    if (targets is List && targets.contains(id)) return true;
+    return cables.any((c) => _isMidiCable(c, id, fx['id']));
+  }
+
+  /// Moves [next] from [source]'s MIDI OUT to [previous]'s: [next] now runs
+  /// on what [previous] puts out.
+  static void _chainAfter(
+    Map<String, dynamic> source,
+    Map<String, dynamic> previous,
+    Map<String, dynamic> next,
+    List<Map<String, dynamic>> cables,
+  ) {
+    cables.removeWhere((c) => _isMidiCable(c, source['id'], next['id']));
+    final targets = next['targetSlotIds'];
+    if (targets is List) targets.remove(source['id']);
+    if (cables.any((c) => _isMidiCable(c, previous['id'], next['id']))) return;
+    cables.add({
+      'fromSlotId': previous['id'],
+      'fromPort': 'midiOut',
+      'toSlotId': next['id'],
+      'toPort': 'midiIn',
+    });
+  }
+
+  /// Whether the raw cable [c] runs from [fromId]'s MIDI OUT to [toId]'s
+  /// MIDI IN.
+  static bool _isMidiCable(
+    Map<String, dynamic> c,
+    Object? fromId,
+    Object? toId,
+  ) =>
+      c['fromSlotId'] == fromId &&
+      c['fromPort'] == 'midiOut' &&
+      c['toSlotId'] == toId &&
+      c['toPort'] == 'midiIn';
 
   // ── 2.1.0 → 2.2.0: the song form belongs to the project ──────────────────
 

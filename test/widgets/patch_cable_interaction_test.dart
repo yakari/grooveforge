@@ -8,6 +8,7 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -382,6 +383,46 @@ void main() {
       ]);
 
       await gesture.up();
+      await tester.pump();
+    });
+  });
+
+  testWidgets('holding the + side of a cabled output pulls out one more cable',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      final output = _jack('slot-0', AudioPortId.midiOut);
+      // Just right of the circle, where the "+" badge pokes out.
+      final plusSide = tester.getTopRight(output) + const Offset(2, 6);
+      final gesture = await tester.startGesture(plusSide);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+
+      // Both cables stay in; a new one hangs from the output.
+      expect(patch.graph.connections, hasLength(2));
+      expect(patch.drag.anchorSlotId, 'slot-0');
+      expect(patch.drag.anchorPort, AudioPortId.midiOut);
+
+      await gesture.up();
+      await tester.pump();
+    });
+  });
+
+  testWidgets('Shift + hold on a cabled jack pulls out one more cable',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      final input = _jack('slot-1', AudioPortId.midiIn);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      final gesture = await tester.startGesture(tester.getCenter(input));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+
+      // The cable into slot-1 stays; a new one hangs from its input.
+      expect(patch.graph.connections, hasLength(2));
+      expect(patch.drag.anchorSlotId, 'slot-1');
+      expect(patch.drag.anchorPort, AudioPortId.midiIn);
+
+      await gesture.up();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pump();
     });
   });

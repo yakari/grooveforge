@@ -82,7 +82,7 @@ class ProjectService extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const String _formatVersion = '2.2.0';
+  static const String _formatVersion = '2.3.0';
 
   /// Direct reference to the CC mapping service, set once at startup.
   ///

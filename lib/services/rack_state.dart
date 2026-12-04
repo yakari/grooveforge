@@ -326,6 +326,8 @@ class RackState extends ChangeNotifier {
   /// Arp-generated events carry the correct MIDI channel in their status byte
   /// (inherited from the original user note-on), so `e.midiChannel` is used
   /// directly to route them to the engine rather than looking up slot channels.
+  /// That is for the notes that come back to their source; those sent down
+  /// the FX's MIDI OUT cables play on the channel of the instrument there.
   void _tickMidiFx() {
     final transport = GFTransportContext(
       bpm: _transport.bpm,
@@ -343,7 +345,13 @@ class RackState extends ChangeNotifier {
       if (slot != null && slot.state['__bypass'] == true) continue;
       final plugin = entry.value;
       final events = plugin.processMidi(const [], transport);
-      for (final e in events) {
+      if (events.isEmpty) continue;
+      // The generated notes follow the FX's MIDI OUT cables, as played notes
+      // do ([_sendMidiFxOutput]); only what reaches the end of a chain comes
+      // back here, to the channel it was played on.
+      final back = <TimestampedMidiEvent>[];
+      _sendMidiFxOutput(entry.key, events, transport, back);
+      for (final e in back) {
         // e.midiChannel is the 0-based channel nibble from the status byte.
         final ch = e.midiChannel;
         if (e.isNoteOn) {
@@ -3094,7 +3102,8 @@ class RackState extends ChangeNotifier {
     return _applyMidiFxFromSlots({sourceSlotId}, events, transport);
   }
 
-  /// Pipes [events] through every MIDI FX fed by one of [sourceSlotIds].
+  /// Pipes [events] played by one of [sourceSlotIds] through the MIDI FX
+  /// that slot feeds, and returns what the source itself should play.
   ///
   /// An FX is fed by a slot in either of two ways:
   /// - a MIDI cable from the slot's MIDI OUT to the FX's MIDI IN (the usual,
@@ -3102,24 +3111,149 @@ class RackState extends ChangeNotifier {
   /// - the FX names the slot in [GFpaPluginInstance.targetSlotIds] (the
   ///   older setup, from before cables).
   ///
-  /// The FX run in rack order, top to bottom, which is what the user sees.
-  /// FX switched off with their power button are skipped.
+  /// From there the FX form a graph: each FX's output follows its own MIDI
+  /// OUT cables, into further FX (a chain: transposer, then arpeggiator) or
+  /// into instruments, which play it on their own channel. An FX with
+  /// nothing on its MIDI OUT is the end of its chain, and its output goes
+  /// back to the instrument the notes came from: that is the return path,
+  /// with no cable to draw.
+  ///
+  /// The source plays what comes back. When no chain comes back (every one
+  /// ends on another instrument), the source plays its own notes as they
+  /// were: a keyboard playing chords while Riff plays their arpeggio.
+  ///
+  /// FX switched off with their power button pass the notes through
+  /// unchanged, so a chain behind them keeps playing.
   List<TimestampedMidiEvent> _applyMidiFxFromSlots(
     Set<String> sourceSlotIds,
     List<TimestampedMidiEvent> events,
     GFTransportContext transport,
   ) {
     if (sourceSlotIds.isEmpty) return events;
-    var current = events;
-    for (final p in _plugins.whereType<GFpaPluginInstance>()) {
-      if (!_isFedBy(p, sourceSlotIds)) continue;
-      if (p.state['__bypass'] == true) continue;
-      final plugin = _midiFxInstances[p.id];
-      if (plugin == null) continue;
-      current = plugin.processMidi(current, transport);
+    final back = <TimestampedMidiEvent>[];
+    var comesBack = false;
+    for (final fx in _plugins.whereType<GFpaPluginInstance>()) {
+      if (!_midiFxInstances.containsKey(fx.id)) continue;
+      if (!_isFedBy(fx, sourceSlotIds)) continue;
+      _runMidiFx(fx, events, transport, back);
+      comesBack = comesBack || _midiFxChainComesBack(fx.id);
     }
-    return current;
+    return comesBack ? back : events;
   }
+
+  /// Runs [events] through the MIDI FX [fx], then sends its output on
+  /// ([_sendMidiFxOutput]). What reaches the end of a chain is added to
+  /// [back], for the instrument the notes came from.
+  void _runMidiFx(
+    GFpaPluginInstance fx,
+    List<TimestampedMidiEvent> events,
+    GFTransportContext transport,
+    List<TimestampedMidiEvent> back,
+  ) {
+    final plugin = _midiFxInstances[fx.id];
+    // Switched off, or not built yet: the FX is a plain wire.
+    final passThrough = plugin == null || fx.state['__bypass'] == true;
+    final out = passThrough ? events : plugin.processMidi(events, transport);
+    _sendMidiFxOutput(fx.id, out, transport, back);
+  }
+
+  /// Sends what the MIDI FX [fxId] put out down its MIDI OUT cables: into
+  /// the next FX of the chain, or onto instruments, which play it on their
+  /// own channel. With no cable on its MIDI OUT, the output goes to [back]:
+  /// the instrument the notes came from plays it.
+  ///
+  /// The patch view refuses cables that close a loop, so the walk always
+  /// ends.
+  void _sendMidiFxOutput(
+    String fxId,
+    List<TimestampedMidiEvent> out,
+    GFTransportContext transport,
+    List<TimestampedMidiEvent> back,
+  ) {
+    var plugged = false;
+    for (final cable in _audioGraph.connectionsFrom(fxId)) {
+      if (cable.fromPort != AudioPortId.midiOut) continue;
+      plugged = true;
+      // An FX that put out nothing (an arpeggiator waiting for its next
+      // step) has nothing to pass on. Its cables still count as plugged.
+      if (out.isEmpty) continue;
+      final target = _findById(cable.toSlotId);
+      if (target is GFpaPluginInstance && isMidiFxSlot(target)) {
+        _runMidiFx(target, out, transport, back);
+      } else if (target != null && playsMidiNotes(target)) {
+        _playMidiFxOutputOn(target, out);
+      }
+    }
+    if (!plugged) back.addAll(out);
+  }
+
+  /// Whether the chain that starts at the MIDI FX [fxId] comes back to the
+  /// instrument feeding it: some branch ends on an FX with nothing on its
+  /// MIDI OUT.
+  ///
+  /// Read from the cables, not from the notes: an arpeggiator puts out
+  /// nothing at a note-on, and its keyboard must not play that note
+  /// meanwhile just because nothing came back yet.
+  bool _midiFxChainComesBack(String fxId) {
+    var plugged = false;
+    for (final cable in _audioGraph.connectionsFrom(fxId)) {
+      if (cable.fromPort != AudioPortId.midiOut) continue;
+      plugged = true;
+      final target = _findById(cable.toSlotId);
+      final isFx = target is GFpaPluginInstance && isMidiFxSlot(target);
+      if (isFx && _midiFxChainComesBack(target.id)) return true;
+    }
+    return !plugged;
+  }
+
+  /// Plays the [events] a MIDI FX sent down a cable on the instrument
+  /// [target], on [target]'s channel: notes, pitch bends and controllers.
+  /// The notes are reported to the MIDI Looper under [target], which is
+  /// where they sound.
+  void _playMidiFxOutputOn(
+    PluginInstance target,
+    List<TimestampedMidiEvent> events,
+  ) {
+    final ch = (target.midiChannel - 1).clamp(0, 15);
+    for (final e in events) {
+      if (target is Vst3PluginInstance) {
+        _playMidiFxEventOnVst3(target.id, e);
+      } else if (e.isNoteOn) {
+        _engine.playNote(channel: ch, key: e.data1, velocity: e.data2);
+      } else if (e.isNoteOff) {
+        _engine.stopNote(channel: ch, key: e.data1);
+      } else if (e.isPitchBend) {
+        _engine.setPitchBend(channel: ch, value: e.pitchBendValue);
+      } else if ((e.status & 0xF0) == 0xB0) {
+        _engine.setControlChange(
+          channel: ch,
+          controller: e.data1,
+          value: e.data2,
+        );
+      }
+    }
+  }
+
+  /// [_playMidiFxOutputOn] for a VST3 instrument, which takes its notes
+  /// from the plugin host rather than from the engine's channels.
+  void _playMidiFxEventOnVst3(String slotId, TimestampedMidiEvent e) {
+    if (e.isNoteOn) {
+      vst3NoteOn(slotId, e.data1, e.data2);
+    } else if (e.isNoteOff) {
+      vst3NoteOff(slotId, e.data1);
+    } else if (e.isPitchBend) {
+      VstHostService.instance.pitchBend(slotId, 0, e.pitchBendValue);
+    } else if ((e.status & 0xF0) == 0xB0) {
+      VstHostService.instance.controlChange(slotId, 0, e.data1, e.data2);
+    }
+  }
+
+  /// Whether [slot] is a MIDI FX: a descriptor plugin that transforms
+  /// notes (arpeggiator, harmonizer, transposer, …), as opposed to an
+  /// instrument, an audio effect or a harmony module (Jam Mode, Xen).
+  bool isMidiFxSlot(GFpaPluginInstance slot) =>
+      GFPluginRegistry.instance.findById(slot.pluginId)
+          is GFMidiDescriptorPlugin;
 
   /// Whether the slot [fx] takes MIDI from one of [sourceSlotIds], by
   /// cable or by [GFpaPluginInstance.targetSlotIds].
@@ -3230,14 +3364,37 @@ class RackState extends ChangeNotifier {
   List<PluginInstance> get loopableInstruments =>
       _plugins.where(isLoopableInstrument).toList();
 
-  /// The MIDI FX slots that transform what [slotId] plays, in the order
-  /// they run (rack order). Shown on the looper's back panel so the user
-  /// sees that a track was recorded "via Harmonizer".
-  List<GFpaPluginInstance> midiFxFeeding(String slotId) => _plugins
-      .whereType<GFpaPluginInstance>()
-      .where((fx) => _midiFxInstances.containsKey(fx.id))
-      .where((fx) => _isFedBy(fx, {slotId}))
-      .toList();
+  /// The MIDI FX slots that transform what [slotId] plays: those it feeds,
+  /// then the ones further down their chains, in the order the notes reach
+  /// them. Shown on the looper's back panel so the user sees that a track
+  /// was recorded "via Transposer, Harmonizer".
+  List<GFpaPluginInstance> midiFxFeeding(String slotId) {
+    final found = <GFpaPluginInstance>[];
+    final direct = _plugins
+        .whereType<GFpaPluginInstance>()
+        .where((fx) => _midiFxInstances.containsKey(fx.id))
+        .where((fx) => _isFedBy(fx, {slotId}));
+    for (final fx in direct) {
+      _collectMidiFxChain(fx, found);
+    }
+    return found;
+  }
+
+  /// Adds [fx] to [found], then every MIDI FX down its MIDI OUT cables.
+  void _collectMidiFxChain(
+    GFpaPluginInstance fx,
+    List<GFpaPluginInstance> found,
+  ) {
+    if (found.contains(fx)) return;
+    found.add(fx);
+    for (final cable in _audioGraph.connectionsFrom(fx.id)) {
+      if (cable.fromPort != AudioPortId.midiOut) continue;
+      final next = _findById(cable.toSlotId);
+      if (next is GFpaPluginInstance && isMidiFxSlot(next)) {
+        _collectMidiFxChain(next, found);
+      }
+    }
+  }
 
   /// Plays a note-on on the VST3 instrument [slotId] and reports it to the
   /// looper, like [AudioEngine.playNote] does for the other instruments.

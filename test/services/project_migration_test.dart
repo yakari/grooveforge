@@ -182,4 +182,39 @@ void main() {
       expect((p as Map).containsKey('songForm'), isFalse);
     }
   });
+  test('MIDI FX fed side by side become a chain, in rack order', () {
+    Map<String, dynamic> fx(String id, String pluginId, {List<String>? targets}) => {
+          'type': 'gfpa',
+          'id': id,
+          'pluginId': pluginId,
+          'midiChannel': 0,
+          if (targets != null) 'targetSlotIds': targets,
+        };
+    final data = _project([
+      _keyboard('kb', 1),
+      fx('tr', 'com.grooveforge.transposer'),
+      fx('harm', 'com.grooveforge.harmonizer'),
+      // Fed the old way, by naming the keyboard.
+      fx('arp', 'com.grooveforge.arpeggiator', targets: ['kb']),
+      _keyboard('kb2', 2),
+    ], [
+      // Drawn in another order than the rack's.
+      _cable('kb', 'harm'),
+      _cable('kb', 'tr'),
+      _cable('kb', 'kb2'),
+    ], {})
+      ..['version'] = '2.2.0';
+
+    ProjectMigrationService.migrate(data);
+
+    final cables = _connections(data)
+        .map((c) => '${c['fromSlotId']}>${c['toSlotId']}')
+        .toSet();
+    // The first FX keeps the keyboard; each next one follows the one
+    // before; the last one's MIDI OUT stays free. The instrument cable is
+    // left alone.
+    expect(cables, {'kb>tr', 'tr>harm', 'harm>arp', 'kb>kb2'});
+    final arp = (data['plugins'] as List).firstWhere((p) => p['id'] == 'arp');
+    expect(arp['targetSlotIds'], isEmpty);
+  });
 }

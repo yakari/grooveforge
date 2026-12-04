@@ -472,7 +472,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchDrawBody =>
-      'Appuyez longuement sur une prise libre et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur. Vous pouvez partir de l\'un ou l\'autre bout : de l\'entrée, pour ajouter un deuxième câble à une sortie déjà prise.';
+      'Appuyez longuement sur une prise libre et glissez. Les prises qui acceptent le câble s\'allument. Relâchez sur l\'une d\'elles pour brancher, ailleurs pour annuler. Une sortie ne se branche que sur une entrée de la même couleur. Une prise qui a déjà un câble affiche un petit + : appuyez longuement de ce côté de la prise pour en tirer un câble de plus (sur ordinateur, Maj + appui long n\'importe où sur la prise marche aussi).';
 
   @override
   String get guidePatchDisconnectTitle => 'Déplacer ou retirer un câble';
@@ -556,7 +556,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideMidiFxBody =>
-      'Les MIDI FX modifient les notes entre le clavier et son son. Harmoniseur ajoute jusqu\'à quatre voix à ce que vous jouez ; avec Verrou gamme, elles restent dans la gamme en cours. Chord Expand transforme une note en accord. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.';
+      'Les MIDI FX modifient les notes entre le clavier et son son. Harmoniseur ajoute jusqu\'à quatre voix à ce que vous jouez ; avec Verrou gamme, elles restent dans la gamme en cours. Chord Expand transforme une note en accord. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.\nCâblez le MIDI OUT d\'un clavier dans le MIDI IN d\'un FX. Pour enchaîner des FX, câblez le MIDI OUT de l\'un dans le MIDI IN du suivant. Laissé libre, le MIDI OUT du dernier FX renvoie les notes au clavier. Câblé vers un autre instrument, c\'est lui qui joue le résultat, et le clavier joue vos notes telles quelles. Deux FX câblés au même clavier jouent en parallèle.';
 
   @override
   String get guideMidiTitle => 'Brancher un contrôleur';

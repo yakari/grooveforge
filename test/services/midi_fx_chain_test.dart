@@ -58,22 +58,23 @@ void main() {
   List<int> noteOns(List<TimestampedMidiEvent> events) =>
       [for (final e in events) if (e.isNoteOn) e.data1];
 
-  test('screen and controller run the MIDI FX in rack order', () async {
+  test('screen and controller run the MIDI FX in the order of their cables',
+      () async {
     final engine = AudioEngine();
     final graph = AudioGraph();
     final rack = RackState(engine, TransportEngine(), graph);
     rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb', midiChannel: 1));
-    // Rack order: transposer above harmonizer.
-    rack.addPlugin(GFpaPluginInstance(
-        id: 'tr', pluginId: 'com.grooveforge.transposer', midiChannel: 0));
+    // Rack order: harmonizer above transposer, the opposite of the chain.
     rack.addPlugin(GFpaPluginInstance(
         id: 'harm', pluginId: 'com.grooveforge.harmonizer', midiChannel: 0));
+    rack.addPlugin(GFpaPluginInstance(
+        id: 'tr', pluginId: 'com.grooveforge.transposer', midiChannel: 0));
     await Future<void>.delayed(Duration.zero);
     lockCMajor(engine, 0);
 
-    // Cables drawn in the opposite order to the rack.
-    graph.connect('kb', AudioPortId.midiOut, 'harm', AudioPortId.midiIn);
+    // keyboard → transposer → harmonizer, whose free MIDI OUT comes back.
     graph.connect('kb', AudioPortId.midiOut, 'tr', AudioPortId.midiIn);
+    graph.connect('tr', AudioPortId.midiOut, 'harm', AudioPortId.midiIn);
 
     setFx(rack, 'tr', 0, 25 / 48); // +1 semitone (range -24..24)
 
@@ -96,6 +97,68 @@ void main() {
     // a fifth snapped into C major (G# 68 → G 67). Harmonizer first would
     // give 61, 65, 68.
     expect(screen, [61, 65, 67]);
+    rack.dispose();
+  });
+
+  test('two MIDI FX fed by the same keyboard run side by side', () async {
+    final engine = AudioEngine();
+    final graph = AudioGraph();
+    final rack = RackState(engine, TransportEngine(), graph);
+    rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb', midiChannel: 1));
+    rack.addPlugin(GFpaPluginInstance(
+        id: 'up1', pluginId: 'com.grooveforge.transposer', midiChannel: 0));
+    rack.addPlugin(GFpaPluginInstance(
+        id: 'up2', pluginId: 'com.grooveforge.transposer', midiChannel: 0));
+    await Future<void>.delayed(Duration.zero);
+    graph.connect('kb', AudioPortId.midiOut, 'up1', AudioPortId.midiIn);
+    graph.connect('kb', AudioPortId.midiOut, 'up2', AudioPortId.midiIn);
+    setFx(rack, 'up1', 0, 25 / 48); // +1
+    setFx(rack, 'up2', 0, 26 / 48); // +2
+
+    final played = noteOns(rack.applyMidiFxToNote(
+      sourceSlotId: 'kb',
+      channel: 0,
+      note: 60,
+      velocity: 100,
+      transport: transport,
+    ));
+
+    // Each one transposes the keyboard's note; in series it would be 63.
+    expect(played, [61, 62]);
+    rack.dispose();
+  });
+
+  test('an FX cabled on to another instrument plays there, and the keyboard '
+      'keeps its own notes', () async {
+    final engine = AudioEngine();
+    final graph = AudioGraph();
+    final rack = RackState(engine, TransportEngine(), graph);
+    rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb', midiChannel: 1));
+    rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb2', midiChannel: 2));
+    rack.addPlugin(GFpaPluginInstance(
+        id: 'tr', pluginId: 'com.grooveforge.transposer', midiChannel: 0));
+    await Future<void>.delayed(Duration.zero);
+    // Muted: the note is still reported, without reaching the synth.
+    engine.channels[1].isMuted.value = true;
+    final voiced = <(String, int)>[];
+    rack.onSlotNoteVoiced = (slotId, status, key, velocity) {
+      if (status & 0xF0 == 0x90 && velocity > 0) voiced.add((slotId, key));
+    };
+
+    graph.connect('kb', AudioPortId.midiOut, 'tr', AudioPortId.midiIn);
+    graph.connect('tr', AudioPortId.midiOut, 'kb2', AudioPortId.midiIn);
+    setFx(rack, 'tr', 0, 31 / 48); // +7: a fifth above
+
+    final kept = noteOns(rack.applyMidiFxToNote(
+      sourceSlotId: 'kb',
+      channel: 0,
+      note: 60,
+      velocity: 100,
+      transport: transport,
+    ));
+
+    expect(kept, [60], reason: 'nothing comes back: the keyboard plays C');
+    expect(voiced, [('kb2', 67)], reason: 'kb2 plays the transposed G');
     rack.dispose();
   });
 

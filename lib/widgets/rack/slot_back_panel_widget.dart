@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../models/autotune_pitch.dart';
 import '../../models/harmonizer_voicing.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
-    show GFEffectPlugin, GFPluginRegistry;
+    show GFEffectPlugin, GFMidiDescriptorPlugin, GFPluginRegistry;
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -192,6 +192,10 @@ class SlotBackPanelWidget extends StatelessWidget {
       // Everything else: MIDI FX and instruments.
       final ports = [
         AudioPortId.midiIn,
+        // A MIDI FX's output can go on down a cable: into the next FX of a
+        // chain, or onto another instrument. Left free, it goes back to the
+        // instrument that played the notes.
+        if (registered is GFMidiDescriptorPlugin) AudioPortId.midiOut,
         AudioPortId.audioOutL,
         AudioPortId.audioOutR,
       ];
@@ -761,7 +765,8 @@ class _JackWidgetState extends State<_JackWidget>
       // is small to look at but not to touch.
       behavior: HitTestBehavior.opaque,
       // A hold on a jack with a cable unplugs it and hands its free end to
-      // the finger; on a free jack it pulls out a new cable.
+      // the finger; on a free jack it pulls out a new cable. On a cabled
+      // jack, a hold on its "+" side (or with Shift held) pulls out one more.
       onLongPressStart: (details) => _hold(context, details.globalPosition),
       child: Opacity(
         opacity: isDimmed ? 0.3 : 1.0,
@@ -782,14 +787,35 @@ class _JackWidgetState extends State<_JackWidget>
                   key: widget.jackKey,
                   width: circle,
                   height: circle,
-                  child: AnimatedBuilder(
-                    animation: _pulseAnim,
-                    builder:
-                        (context, child) => _JackCircle(
-                          color: widget.port.color,
-                          isConnected: isConnected,
-                          pulseScale: isCompatible ? _pulseAnim.value : 1.0,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: AnimatedBuilder(
+                          animation: _pulseAnim,
+                          builder:
+                              (context, child) => _JackCircle(
+                                color: widget.port.color,
+                                isConnected: isConnected,
+                                pulseScale:
+                                    isCompatible ? _pulseAnim.value : 1.0,
+                              ),
                         ),
+                      ),
+                      // The "+" on a cabled jack: a hold on this side
+                      // pulls out one more cable instead of unplugging.
+                      // Hidden during a drag, where it would only clutter
+                      // the jacks lighting up.
+                      if (isConnected && !isDragActive)
+                        Positioned(
+                          right: -_plusBadgeOffset(compact),
+                          top: -_plusBadgeOffset(compact),
+                          child: _PlusBadge(
+                            color: widget.port.color,
+                            size: compact ? 10 : 12,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 SizedBox(height: compact ? 2 : 4),
@@ -826,10 +852,23 @@ class _JackWidgetState extends State<_JackWidget>
         .any((c) => c.toPort == widget.port);
   }
 
+  /// How far the "+" badge pokes out of the jack circle's top-right corner.
+  static double _plusBadgeOffset(bool compact) => compact ? 4 : 5;
+
   /// A hold on this jack: unplugs its last cable if it has one, or pulls a
   /// new cable out of it.
+  ///
+  /// A jack takes several cables (one keyboard feeding two instruments, two
+  /// controllers into one MIDI IN), so a cabled jack also needs a way to
+  /// pull out one more without unplugging the last. That is a hold on its
+  /// "+" side, right of the circle's centre, or a hold with Shift down on a
+  /// computer. A wrong guess costs little either way: an unplugged cable
+  /// dropped back on its jack goes back in, and a new cable dropped
+  /// anywhere else is gone.
   void _hold(BuildContext context, Offset globalPosition) {
-    if (_unplug(context, globalPosition)) return;
+    if (!_wantsNewCable(globalPosition) && _unplug(context, globalPosition)) {
+      return;
+    }
     context.read<PatchDragController>().startDrag(
       widget.slotId,
       widget.port,
@@ -862,11 +901,53 @@ class _JackWidgetState extends State<_JackWidget>
     return true;
   }
 
+  /// Whether a hold starting at [globalPosition] asks for one more cable
+  /// rather than for the last one to come out: Shift is down, or the hold
+  /// starts on the "+" side of the jack.
+  bool _wantsNewCable(Offset globalPosition) {
+    if (HardwareKeyboard.instance.isShiftPressed) return true;
+    final box = widget.jackKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final local = box.globalToLocal(globalPosition);
+    // The "+" sits on the circle's top-right corner. A finger is wider
+    // than the badge, so the circle's right quarter counts, and the
+    // padding beside it.
+    return local.dx > box.size.width * 0.75;
+  }
+
   /// Whether [cable] is plugged into this very jack.
   bool _plugsHere(PatchCable cable) =>
       widget.port.isInput
           ? cable.toSlotId == widget.slotId && cable.toPort == widget.port
           : cable.fromSlotId == widget.slotId && cable.fromPort == widget.port;
+}
+
+// ── "+" badge ─────────────────────────────────────────────────────────────────
+
+/// The small "+" on a cabled jack's corner: a hold there pulls out one more
+/// cable instead of unplugging the last one. Drawn only; the jack's own
+/// gesture detector decides from where the hold starts.
+class _PlusBadge extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _PlusBadge({required this.color, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF12121E),
+          border: Border.all(color: color, width: 1),
+        ),
+        child: Icon(Icons.add, size: size - 3, color: color),
+      ),
+    );
+  }
 }
 
 // ── Jack circle painter ───────────────────────────────────────────────────────

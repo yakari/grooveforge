@@ -10,6 +10,8 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ### Ajouté
 - Stylophone : glissez vers le haut ou le bas sur la bande pour un vibrato, comme sur le clavier.
 - Réglages du clavier : une marge entre les touches et la barre de défilement (aucune, petite, normale, grande).
+- MIDI FX : une prise MIDI OUT, pour enchaîner les FX par câble ou envoyer leur sortie vers un autre instrument ; laissée libre, les notes reviennent au clavier. Les anciens projets sont recâblés en chaîne, même son.
+- Vue de câblage : une prise câblée affiche un petit + ; maintenez ce côté (ou Maj + appui long sur ordinateur) pour en tirer un câble de plus.
 
 ### Corrigé
 - Stylophone : glisser verticalement sur la bande faisait défiler le rack.

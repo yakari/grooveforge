@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Stylophone: swipe up or down on the strip for vibrato, like on the keyboard.
 - Keyboard settings: a gap between the keys and the scroll bar (none, small, normal, large).
+- MIDI FX: a MIDI OUT jack, to chain FX by cable or send their output to another instrument; left free, the notes go back to the keyboard. Older projects are rewired as chains, same sound.
+- Cable view: a cabled socket shows a small +; hold that side (or Shift + hold on a computer) to draw one more cable from it.
 
 ### Fixed
 - Stylophone: swiping vertically on the strip scrolled the rack.
