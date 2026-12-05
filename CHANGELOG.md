@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyboard: it went back to middle C after being scrolled out of view.
 - Android: a second source cabled into an effect played dry while looking connected; the patch view now refuses it and says to add another effect.
 - Android: with several keyboards and soundfonts, one keyboard could stay silent while still lighting up.
+- Android: with the 3-button navigation bar, the bottom of the Song form and Direct USB help panels was hidden under it.
 
 ## [3.9.2] - 2026-12-02
 

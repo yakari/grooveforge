@@ -109,7 +109,16 @@ class UsbDirectOutputHelp extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          // Android 15+ draws the app edge-to-edge, and a modal bottom sheet
+          // does not keep its content clear of the 3-button navigation bar:
+          // without the system inset the Close button sits under it. Inside a
+          // dialog the inset is already consumed, so this adds nothing there.
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: Align(
             alignment: Alignment.centerRight,
             child: FilledButton(

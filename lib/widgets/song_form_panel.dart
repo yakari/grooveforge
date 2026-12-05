@@ -60,7 +60,16 @@ class _SongFormPanelBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, showClose ? 16 : 0, 16, 16),
+      // The bottom system inset keeps the last rows clear of Android's
+      // 3-button navigation bar: the app runs edge-to-edge and a modal bottom
+      // sheet does not pad for it. Inside the dialog the inset is already
+      // consumed, so this adds nothing there.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        showClose ? 16 : 0,
+        16,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
