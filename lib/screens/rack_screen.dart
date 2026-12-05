@@ -87,6 +87,17 @@ class RackScreen extends StatefulWidget {
 }
 
 class _RackScreenState extends State<RackScreen> {
+  /// The rack screen whose callbacks are currently installed on the shared
+  /// [AudioEngine], [RackState] and [AudioLooperEngine].
+  ///
+  /// When a rack screen is replaced (the shell rebuilding it under another
+  /// parent), Flutter runs the new screen's [initState] *before* the old
+  /// screen's [dispose]. If the old screen cleared the callbacks
+  /// unconditionally, it would wipe the ones the new screen had just
+  /// installed, and every CC mapping aimed at a module, the transport or a
+  /// global action would go silent while MIDI learn kept working.
+  static _RackScreenState? _callbackOwner;
+
   void Function()? _toastListener;
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<MidiDevice>? _newDeviceSubscription;
@@ -246,6 +257,9 @@ class _RackScreenState extends State<RackScreen> {
     final ccMappingService = context.read<CcMappingService>();
 
     _engine.ccMappingService = ccMappingService;
+
+    // From here on this screen owns the shared callbacks; see _callbackOwner.
+    _callbackOwner = this;
 
     // Looper recording and playback are wired in main.dart
     // (connectLooperToRack): the looper has no cables to follow.
@@ -484,15 +498,7 @@ class _RackScreenState extends State<RackScreen> {
     }
     _engine.inputDeviceDisconnected.removeListener(_onInputDeviceDisconnected);
     _transportEngine.removeListener(_onTransportChanged);
-    _engine.onLooperSystemAction = null;
-    _engine.onSlotParamCc = null;
-    _engine.onTransportCc = null;
-    _engine.onGlobalCc = null;
-    _engine.onSwapSlots = null;
-    _engine.onAudioLooperSystemAction = null;
-    _rackState.onDrumPatternCycle = null;
-    _rackState.onAudioLooperParamCc = null;
-    context.read<AudioLooperEngine>().onMemoryCapExceeded = null;
+    _releaseSharedCallbacks();
     _transportDebounce?.cancel();
     _swapDebounce?.cancel();
     _autoScrollTimer?.cancel();
@@ -506,6 +512,23 @@ class _RackScreenState extends State<RackScreen> {
     // outlives the screen.
     if (widget.patchViewVisible == null) _isPatchView.dispose();
     super.dispose();
+  }
+
+  /// Clears the callbacks this screen installed on shared services, but only
+  /// if no newer rack screen has installed its own since (see
+  /// [_callbackOwner]).
+  void _releaseSharedCallbacks() {
+    if (!identical(_callbackOwner, this)) return;
+    _callbackOwner = null;
+    _engine.onLooperSystemAction = null;
+    _engine.onSlotParamCc = null;
+    _engine.onTransportCc = null;
+    _engine.onGlobalCc = null;
+    _engine.onSwapSlots = null;
+    _engine.onAudioLooperSystemAction = null;
+    _rackState.onDrumPatternCycle = null;
+    _rackState.onAudioLooperParamCc = null;
+    context.read<AudioLooperEngine>().onMemoryCapExceeded = null;
   }
 
   /// Called when the [TransportEngine] state changes.

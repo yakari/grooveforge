@@ -40,6 +40,15 @@ class _MainShellState extends State<MainShell> {
   /// shell — without this, back from an open tune would leave the app.
   final GlobalKey<NavigatorState> _rehearsalNav = GlobalKey<NavigatorState>();
 
+  /// Keeps the rack screen alive across layout switches.
+  ///
+  /// Phone portrait puts the tabs straight in the Scaffold body, every other
+  /// layout puts them in a Row beside a NavigationRail. Rotating the phone or
+  /// folding/unfolding a foldable crosses that line, and without a key the
+  /// rack screen would be thrown away and rebuilt, losing its scroll position
+  /// and briefly its CC mapping callbacks.
+  final GlobalKey _rackKey = GlobalKey();
+
   /// Whether the rack is showing its back panel.
   ///
   /// Owned here rather than inside the rack so a system back gesture can close
@@ -177,7 +186,7 @@ class _MainShellState extends State<MainShell> {
         final body = IndexedStack(
           index: _index,
           children: [
-            RackScreen(patchViewVisible: _rackPatchView),
+            RackScreen(key: _rackKey, patchViewVisible: _rackPatchView),
             NavigatorPopHandler(
               enabled: _index == 1,
               onPopWithResult: (_) {
