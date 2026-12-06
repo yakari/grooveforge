@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,13 +64,24 @@ class MidiService {
   /// Whether the background reconnect scan currently holds the scan.
   bool _reconnectScanActive = false;
 
-  /// Ends the background reconnect scan if the device never shows up, so a
-  /// controller left at home does not keep the radio scanning forever.
-  Timer? _reconnectScanTimer;
+  /// When the background reconnect scan last (re)started the platform scan.
+  DateTime? _reconnectScanStartedAt;
 
-  /// When the last background reconnect scan started, to avoid restarting
-  /// one on every MIDI setup event.
-  DateTime? _lastReconnectScanStart;
+  /// Periodically checks whether the last used Bluetooth controller is
+  /// connected, and keeps a scan running while it is not. A controller is
+  /// often switched on long after the app, so a single search window at
+  /// startup is not enough.
+  Timer? _bleWatchTimer;
+
+  /// Prevents overlapping runs of [_checkBluetoothReconnect].
+  bool _checkingBluetooth = false;
+
+  /// Whether the app is in the foreground. The reconnect search pauses in
+  /// the background so a forgotten app does not keep the radio busy.
+  bool _appInForeground = true;
+
+  /// Follows the app going to the background and coming back.
+  AppLifecycleListener? _lifecycleListener;
 
   /// Device type the plugin reports for a device found by a BLE scan.
   static const String bleDeviceType = 'BLE';
@@ -82,8 +94,13 @@ class MidiService {
   /// a Bluetooth controller can be searched for again at startup.
   static const String _lastDeviceTypeKey = 'last_midi_device_type';
 
-  /// How long the background reconnect scan runs before giving up.
-  static const Duration _reconnectScanDuration = Duration(seconds: 60);
+  /// How often the reconnect watch checks the last Bluetooth controller.
+  static const Duration _bleWatchInterval = Duration(seconds: 10);
+
+  /// How long a background scan runs before it is restarted. Android
+  /// silently downgrades a scan running for 30 minutes to a mode that
+  /// reports almost nothing, so it is renewed well before that.
+  static const Duration _scanRefreshInterval = Duration(minutes: 5);
 
   /// Guards against concurrent [connect] calls
   bool _isConnecting = false;
@@ -122,6 +139,33 @@ class MidiService {
     });
     
     _tryAutoConnect();
+    _startBluetoothWatch();
+  }
+
+  /// Starts the periodic reconnect watch for Bluetooth controllers and
+  /// pauses it while the app is in the background.
+  void _startBluetoothWatch() {
+    if (!supportsBluetooth) return;
+    _lifecycleListener = AppLifecycleListener(
+      onStateChange: _onAppLifecycleChanged,
+    );
+    _bleWatchTimer = Timer.periodic(
+      _bleWatchInterval,
+      (_) => _checkBluetoothReconnect(),
+    );
+  }
+
+  /// Pauses the reconnect search in the background and runs a check as
+  /// soon as the app is back, so the controller reconnects right away.
+  void _onAppLifecycleChanged(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground == _appInForeground) return;
+    _appInForeground = foreground;
+    if (!foreground) {
+      _endReconnectScan();
+      return;
+    }
+    unawaited(_checkBluetoothReconnect());
   }
 
   void _setHangFlagSync(bool value) {
@@ -204,7 +248,9 @@ class MidiService {
     final lastDeviceName = prefs.getString('last_midi_device_name');
 
     if (fromSetupEvent) {
-      _searchAgainIfBluetoothDeviceLost(devs, lastDeviceName, prefs);
+      // React at once when a Bluetooth controller drops out, rather than
+      // at the next tick of the reconnect watch.
+      unawaited(_checkBluetoothReconnect());
     }
 
     for (var device in devs) {
@@ -279,7 +325,7 @@ class MidiService {
     final lastDeviceType = prefs.getString(_lastDeviceTypeKey);
     final lastIsPresent = devs.any((d) => d.name == lastDeviceName);
     if (!lastIsPresent && _isBluetoothType(lastDeviceType)) {
-      await _startReconnectScan();
+      await _checkBluetoothReconnect();
       return;
     }
 
@@ -300,18 +346,65 @@ class MidiService {
   static bool _isBluetoothType(String? type) =>
       type == bleDeviceType || type == bondedDeviceType;
 
-  /// Starts a background scan when the last used controller was a
-  /// Bluetooth one and has just vanished (switched off, out of range), so
-  /// it reconnects by itself when it comes back.
-  void _searchAgainIfBluetoothDeviceLost(
-    List<MidiDevice> devs,
-    String? lastDeviceName,
-    SharedPreferences prefs,
-  ) {
-    if (lastDeviceName == null) return;
-    if (!_isBluetoothType(prefs.getString(_lastDeviceTypeKey))) return;
-    if (devs.any((d) => d.name == lastDeviceName)) return;
-    unawaited(_startReconnectScan());
+  /// Keeps the last used Bluetooth controller connected.
+  ///
+  /// While it is not connected, a background scan runs (renewed every
+  /// [_scanRefreshInterval]); when the scan has found it but connecting
+  /// did not happen or failed, connecting is retried here. Once it is
+  /// connected, or the last device is not a Bluetooth one, the scan stops.
+  Future<void> _checkBluetoothReconnect() async {
+    if (!supportsBluetooth || _checkingBluetooth || _isConnecting) return;
+    _checkingBluetooth = true;
+    try {
+      await _checkBluetoothReconnectOnce();
+    } catch (e) {
+      debugPrint('MidiService: Bluetooth reconnect check failed: $e');
+    } finally {
+      _checkingBluetooth = false;
+    }
+  }
+
+  /// One pass of [_checkBluetoothReconnect].
+  Future<void> _checkBluetoothReconnectOnce() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lastName = prefs.getString('last_midi_device_name');
+    final wantsBluetooth = lastName != null &&
+        _isBluetoothType(prefs.getString(_lastDeviceTypeKey)) &&
+        !_blacklistedDeviceNames.contains(lastName);
+    if (!wantsBluetooth || !_appInForeground) {
+      _endReconnectScan();
+      return;
+    }
+
+    final devs = await _midiCommand.devices ?? [];
+    final matches = devs.where((d) => d.name == lastName);
+    if (matches.any((d) => d.connected)) {
+      _endReconnectScan();
+      return;
+    }
+
+    // Found by the scan but not connected yet: the setup listener only
+    // tries once per discovery, so retry here (connect() is guarded
+    // against overlapping attempts and [_isRecentAttempt] adds a backoff).
+    if (matches.isNotEmpty && !_isRecentAttempt(lastName)) {
+      debugPrint('MidiService: Reconnecting Bluetooth device $lastName');
+      try {
+        await connect(matches.first);
+        return;
+      } catch (e) {
+        debugPrint('MidiService: Bluetooth reconnect failed: $e');
+      }
+    }
+
+    await _startReconnectScan();
+  }
+
+  /// Whether a connection to [deviceName] was attempted in the last 15
+  /// seconds, so a device that refuses is not hammered.
+  bool _isRecentAttempt(String deviceName) {
+    final last = _lastConnectAttemptTime;
+    if (last == null || _lastConnectAttemptDevice != deviceName) return false;
+    return DateTime.now().difference(last) < const Duration(seconds: 15);
   }
 
   /// Whether this platform can discover Bluetooth LE MIDI devices from
@@ -402,35 +495,45 @@ class MidiService {
     return BleScanStatus.scanning;
   }
 
-  /// Scans in the background for the last used Bluetooth controller, for
-  /// at most [_reconnectScanDuration]. Never prompts for a permission: if
-  /// it is missing, the user has to open the device picker anyway.
+  /// Makes sure a background scan is looking for the last used Bluetooth
+  /// controller, renewing it when it has run for [_scanRefreshInterval].
+  /// Never prompts for a permission: if it is missing, the user has to
+  /// open the device picker anyway.
   Future<void> _startReconnectScan() async {
-    if (!supportsBluetooth || _reconnectScanActive) return;
-    final now = DateTime.now();
-    final last = _lastReconnectScanStart;
-    if (last != null && now.difference(last) < _reconnectScanDuration * 2) {
+    if (_reconnectScanActive) {
+      _refreshReconnectScanIfOld();
       return;
     }
     if (Platform.isAndroid && !await Permission.bluetoothConnect.isGranted) {
       return;
     }
-    _lastReconnectScanStart = now;
     _reconnectScanActive = true;
     final status = await startBluetoothScan();
     if (status != BleScanStatus.scanning) {
+      // Bluetooth off, typically: the next watch tick tries again.
       _reconnectScanActive = false;
       return;
     }
+    _reconnectScanStartedAt = DateTime.now();
     debugPrint('MidiService: Background scan for the last Bluetooth device');
-    _reconnectScanTimer = Timer(_reconnectScanDuration, _endReconnectScan);
   }
 
-  /// Ends the background reconnect scan, either because the device was
-  /// found and connected or because it did not show up in time.
+  /// Restarts the platform scan once it has run for [_scanRefreshInterval].
+  /// Skipped while the device picker also scans, since restarting would
+  /// briefly empty the list it shows.
+  void _refreshReconnectScanIfOld() {
+    final started = _reconnectScanStartedAt;
+    if (started == null || _bleScanHolders != 1) return;
+    if (DateTime.now().difference(started) < _scanRefreshInterval) return;
+    debugPrint('MidiService: Renewing the background Bluetooth scan');
+    _reconnectScanStartedAt = DateTime.now();
+    unawaited(_midiCommand.startScanningForBluetoothDevices().catchError((_) {}));
+  }
+
+  /// Ends the background reconnect scan: the device is connected, the app
+  /// went to the background, or the last device is no longer a Bluetooth
+  /// one.
   void _endReconnectScan() {
-    _reconnectScanTimer?.cancel();
-    _reconnectScanTimer = null;
     if (!_reconnectScanActive) return;
     _reconnectScanActive = false;
     stopBluetoothScan();
@@ -466,7 +569,12 @@ class MidiService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('last_midi_device_id', device.id);
       await prefs.setString('last_midi_device_name', device.name);
-      await prefs.setString(_lastDeviceTypeKey, device.type);
+      // Once open, Android lists a BLE device as a plain one keyed by its
+      // MAC address; remember it as Bluetooth so it is searched for again.
+      await prefs.setString(
+        _lastDeviceTypeKey,
+        isBluetoothDevice(device) ? bleDeviceType : device.type,
+      );
 
       _setHangFlagSync(false);
       // The controller is open; the plugin keeps it open after the scan
@@ -491,7 +599,8 @@ class MidiService {
 
   void dispose() {
     _pollingTimer?.cancel();
-    _reconnectScanTimer?.cancel();
+    _bleWatchTimer?.cancel();
+    _lifecycleListener?.dispose();
     _devicesChangedController.close();
     _rxSubscription?.cancel();
     _setupSubscription?.cancel();
