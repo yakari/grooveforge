@@ -1,0 +1,13 @@
+Ajouté
+- MIDI FX : une prise MIDI OUT pour les enchaîner par câble
+- Câbles : maintenez le + ou double appui maintenu pour un câble de plus
+- Riff : réaccordé par Xen pour les gammes microtonales
+- Stylophone : glissez vers le haut ou le bas pour un vibrato
+
+Modifié
+- Prises ACCORD, GAMME et TUNE fusionnées dans MIDI
+
+Corrigé
+- Barre de défilement du clavier qui sautait seule
+- Mappings CC perdus après rotation ou pliage du téléphone
+- Un clavier pouvait rester muet avec plusieurs soundfonts

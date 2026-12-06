@@ -1,0 +1,13 @@
+Added
+- MIDI FX: a MIDI OUT jack to chain them by cable
+- Cables: hold the + to draw one more cable, or double tap and hold
+- Riff: retuned by Xen for microtonal scales
+- Stylophone: swipe up or down for vibrato
+
+Changed
+- CHORD, SCALE and TUNE jacks merged into MIDI
+
+Fixed
+- Keyboard scroll bar jumping on its own
+- CC mappings lost after rotating or folding the phone
+- A keyboard could stay silent with several soundfonts
