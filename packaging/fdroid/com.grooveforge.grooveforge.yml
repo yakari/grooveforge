@@ -12,9 +12,9 @@ RepoType: git
 Repo: https://github.com/yakari/grooveforge.git
 
 Builds:
-  - versionName: 3.9.2
-    versionCode: 831
-    commit: e861aa3c1fdd59d7a56b989792995671300b562b
+  - versionName: 3.9.3
+    versionCode: 841
+    commit: 0e39671337e1b95650dda57e438253546eaee229
     submodules: true
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     srclibs:
@@ -47,9 +47,9 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
     ndk: r28c
 
-  - versionName: 3.9.2
-    versionCode: 832
-    commit: e861aa3c1fdd59d7a56b989792995671300b562b
+  - versionName: 3.9.3
+    versionCode: 842
+    commit: 0e39671337e1b95650dda57e438253546eaee229
     submodules: true
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     srclibs:
@@ -82,9 +82,9 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
     ndk: r28c
 
-  - versionName: 3.9.2
-    versionCode: 833
-    commit: e861aa3c1fdd59d7a56b989792995671300b562b
+  - versionName: 3.9.3
+    versionCode: 843
+    commit: 0e39671337e1b95650dda57e438253546eaee229
     submodules: true
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     srclibs:
@@ -124,5 +124,5 @@ VercodeOperation:
   - '%c * 10 + 2'
   - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 3.9.2
-CurrentVersionCode: 833
+CurrentVersion: 3.9.3
+CurrentVersionCode: 843
