@@ -364,6 +364,168 @@ button:focus-visible {
 }
 
 /**
+ * Grouped navigation (Learn, Modules, Extend).
+ * Wide screens: each group is a button opening a small drop-down, on hover,
+ * on click (js/nav.js) or, without JavaScript, on keyboard focus.
+ * Phones: the whole nav is already folded behind "Menu", so the groups are
+ * listed expanded under a small heading.
+ */
+.nav-group-toggle {
+  font: inherit;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  padding: 0.35rem 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Small chevron after the label, pointing down when closed. */
+.nav-group-toggle::after {
+  content: "";
+  width: 0.38em;
+  height: 0.38em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.15em) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.nav-group-toggle:hover,
+.nav-group-toggle[aria-expanded="true"] {
+  color: var(--cyan);
+}
+
+.nav-group.is-current > .nav-group-toggle,
+.site-nav a[aria-current="page"] {
+  color: var(--text);
+}
+
+.nav-menu a[aria-current="page"] {
+  color: var(--cyan);
+}
+
+@media (min-width: 901px) {
+  .site-nav {
+    flex-wrap: nowrap;
+    gap: 0 1.4rem;
+  }
+
+  .nav-group {
+    position: relative;
+  }
+
+  .nav-menu {
+    position: absolute;
+    top: 100%;
+    left: -0.85rem;
+    min-width: 13rem;
+    /* Top padding bridges the gap to the button so hover is not lost. */
+    padding: 0.5rem 0 0;
+    display: none;
+    flex-direction: column;
+    z-index: 10;
+  }
+
+  /* The visible panel sits inside the padded box. */
+  .nav-menu::before {
+    content: "";
+    position: absolute;
+    inset: 0.5rem 0 0;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    z-index: -1;
+  }
+
+  .nav-menu a {
+    padding: 0.55rem 0.85rem;
+    white-space: nowrap;
+  }
+
+  .nav-menu a:first-child {
+    margin-top: 0.3rem;
+  }
+
+  .nav-menu a:last-child {
+    margin-bottom: 0.3rem;
+  }
+
+  .nav-menu a:hover {
+    background: rgba(0, 229, 255, 0.06);
+  }
+
+  .nav-group-toggle[aria-expanded="true"] + .nav-menu,
+  .site-nav:not(.has-js) .nav-group-toggle:focus-visible + .nav-menu,
+  .nav-menu:focus-within {
+    display: flex;
+  }
+
+  .nav-group-toggle[aria-expanded="true"]::after {
+    transform: translateY(0.1em) rotate(-135deg);
+  }
+}
+
+/* Hover opening only where a real pointer can hover. */
+@media (min-width: 901px) and (hover: hover) {
+  .nav-group:hover > .nav-menu {
+    display: flex;
+  }
+}
+
+/* `.site-nav a` sets a bare padding; give the call-to-action its pill back. */
+.site-nav .nav-cta {
+  padding: 0.45rem 1rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  /* The base .site-nav rule comes later in this file and centres items;
+     the folded phone menu reads as a left-aligned list. */
+  .site-nav {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .site-nav .nav-cta {
+    justify-content: center;
+  }
+
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    margin-top: 0.4rem;
+  }
+
+  /* On phones the button is just a heading: its links are always listed. */
+  .nav-group-toggle {
+    pointer-events: none;
+    padding: 0.35rem 0.35rem 0.1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan-dim);
+  }
+
+  .nav-group-toggle::after {
+    display: none;
+  }
+
+  .nav-menu {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nav-toggle-input:checked ~ .site-nav {
+    max-height: min(80vh, 560px);
+  }
+}
+
+/**
  * Homepage emphasis — learning / practice story (Jam, MIDI, rhythm + looper).
  */
 .learn-strip {

@@ -7,6 +7,7 @@
   <title>GrooveForge — MIDI FX</title>
   <link rel="icon" type="image/png" href="../../assets/icon.png">
   <link rel="stylesheet" href="../../css/site.css">
+  <script src="../../js/nav.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -26,15 +27,30 @@
         <label for="gf-nav-menu" class="nav-toggle-label">Menu</label>
       </div>
       <nav class="site-nav" aria-label="Navigation principale">
-        <a href="../guide/">Guide</a>
-        <a href="../song/">Construire un morceau</a>
-        <a href="../rehearsals/">Répétitions</a>
-        <a href="../modules/">Modules</a>
-        <a href="../midi-fx/">MIDI FX</a>
-        <a href="../vst/">VST3</a>
-        <a href="../gfdrum/">Patterns (.gfdrum)</a>
-        <a href="../gfpd/">Descripteurs (.gfpd)</a>
-        <a href="../features/">Toutes les fonctionnalités</a>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-learn">Apprendre</button>
+          <div class="nav-menu" id="nav-learn">
+            <a href="../guide/">Guide</a>
+            <a href="../song/">Construire un morceau</a>
+            <a href="../rehearsals/">Répétitions</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-modules">Modules</button>
+          <div class="nav-menu" id="nav-modules">
+            <a href="../modules/">Modules intégrés</a>
+            <a href="../midi-fx/">MIDI FX</a>
+            <a href="../vst/">Plugins VST3</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-extend">Étendre</button>
+          <div class="nav-menu" id="nav-extend">
+            <a href="../gfdrum/">Patterns rythmiques (.gfdrum)</a>
+            <a href="../gfpd/">Descripteurs de plugins (.gfpd)</a>
+          </div>
+        </div>
+        <a href="../features/">Fonctionnalités</a>
         <a href="../../demo/" class="nav-cta">Démo web</a>
       </nav>
     </div>

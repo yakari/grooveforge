@@ -45,6 +45,7 @@ website/                        ← static HTML site (EN)
   features/index.html           ← loads docs/site/features.md via fetch()
   privacy/index.html            ← loads docs/site/privacy.md via fetch()
   css/site.css                  ← shared stylesheet
+  js/nav.js                     ← header drop-down menus (shared)
   fr/                           ← French mirror of the entire site
     index.html
     features/index.html         ← loads docs/site/features.fr.md via fetch()
@@ -119,7 +120,7 @@ News on the homepage lives in `website/index.html` and `website/fr/index.html`.
 
 1. Create `website/<slug>/index.html` — copy an existing page as a template.
 2. Create `website/fr/<slug>/index.html` — French equivalent.
-3. Add a nav link in **all** existing `<nav class="site-nav">` blocks (both EN and FR).
+3. Add a nav link in **all** existing `<nav class="site-nav">` blocks (both EN and FR). Put it inside the right `.nav-menu` group (Learn / Modules / Extend) rather than as a new top-level item: the header only holds the groups, All features and the demo button. Each page also loads `js/nav.js` (drop-down toggling, current-page highlight) from its `<head>`.
 4. If the page loads Markdown, place the source at `docs/site/<slug>.md` and `docs/site/<slug>.fr.md`, and add a `fetch()` call to both HTML files.
 5. Update the GitHub Actions workflow (`web_deploy.yml`) to copy the new Markdown files if needed.
 

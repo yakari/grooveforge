@@ -7,6 +7,7 @@
   <title>GrooveForge — Getting started</title>
   <link rel="icon" type="image/png" href="../assets/icon.png">
   <link rel="stylesheet" href="../css/site.css">
+  <script src="../js/nav.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,14 +27,29 @@
         <label for="gf-nav-menu" class="nav-toggle-label">Menu</label>
       </div>
       <nav class="site-nav" aria-label="Primary">
-        <a href="../guide/">Guide</a>
-        <a href="../song/">Make a song</a>
-        <a href="../rehearsals/">Rehearsals</a>
-        <a href="../modules/">Modules</a>
-        <a href="../midi-fx/">MIDI FX</a>
-        <a href="../vst/">VST3</a>
-        <a href="../gfdrum/">Rhythmic patterns</a>
-        <a href="../gfpd/">Plugin descriptors</a>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-learn">Learn</button>
+          <div class="nav-menu" id="nav-learn">
+            <a href="../guide/">Guide</a>
+            <a href="../song/">Make a song</a>
+            <a href="../rehearsals/">Rehearsals</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-modules">Modules</button>
+          <div class="nav-menu" id="nav-modules">
+            <a href="../modules/">Built-in modules</a>
+            <a href="../midi-fx/">MIDI FX</a>
+            <a href="../vst/">VST3 plugins</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-extend">Extend</button>
+          <div class="nav-menu" id="nav-extend">
+            <a href="../gfdrum/">Rhythmic patterns (.gfdrum)</a>
+            <a href="../gfpd/">Plugin descriptors (.gfpd)</a>
+          </div>
+        </div>
         <a href="../features/">All features</a>
         <a href="../demo/" class="nav-cta">Try web demo</a>
       </nav>
