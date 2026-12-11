@@ -1,0 +1,165 @@
+spec: "1.0"
+id: "com.grooveforge.wah"
+name: "Wah"
+version: "1.1.0"
+type: effect
+
+# The wah effect sweeps a resonant bandpass filter up and down, recreating the
+# characteristic "wah-wah" vowel sound of a guitar wah pedal.
+# In Auto mode an LFO does the sweeping; it can run freely or lock its rate to
+# the host BPM. In Manual mode the Pedal parameter does it instead — assign it
+# to an expression pedal or a CC knob to play the wah by hand.
+# Either way the sweep covers Depth × 2 octaves either side of Center.
+
+parameters:
+  - id: center
+    paramId: 0
+    name: "Center"
+    min: 200.0
+    max: 4000.0
+    default: 1200.0
+    unit: "Hz"
+  - id: resonance
+    paramId: 1
+    name: "Reso"
+    min: 0.5
+    max: 20.0
+    default: 5.0
+  - id: rate
+    paramId: 2
+    name: "Rate"
+    min: 0.1
+    max: 10.0
+    default: 1.0
+    unit: "Hz"
+  - id: depth
+    paramId: 3
+    name: "Depth"
+    min: 0.0
+    max: 1.0
+    default: 0.8
+  - id: waveform
+    paramId: 4
+    name: "Wave"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Tri", "Saw"]
+  - id: bpm_sync
+    paramId: 5
+    name: "BPM"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: beat_div
+    paramId: 6
+    name: "Div"
+    min: 0.0
+    max: 5.0
+    default: 2.0
+    type: selector
+    options: ["2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
+  - id: mix
+    paramId: 7
+    name: "Mix"
+    min: 0.0
+    max: 100.0
+    default: 100.0
+    unit: "%"
+  - id: mode
+    paramId: 8
+    name: "Mode"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["Auto", "Manual"]
+  - id: pedal
+    paramId: 9
+    name: "Pedal"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
+
+graph:
+  nodes:
+    - id: in
+      type: audio_in
+    - id: wah
+      type: wah_filter
+      params:
+        center:    { param: center }
+        resonance: { param: resonance }
+        rate:      { param: rate }
+        depth:     { param: depth }
+        waveform:  { param: waveform }
+        bpmSync:   { param: bpm_sync }
+        beatDiv:   { param: beat_div }
+        mode:      { param: mode }
+        pedal:     { param: pedal }
+    - id: mix_nd
+      type: wet_dry
+      params:
+        mix: { param: mix }
+    - id: out
+      type: audio_out
+
+  connections:
+    - from: in.out
+      to: [wah.in, mix_nd.dry]
+    - from: wah.out
+      to: mix_nd.wet
+    - from: mix_nd.out
+      to: out.in
+
+ui:
+  # A front panel (the sweep and the output) and a fine-tuning panel (the
+  # filter itself). Wide screens lay each card's blocks side by side; phones
+  # show one card per tab. See GFUiLayout.panel. What the current mode
+  # ignores is hidden: the pedal in Auto, the LFO in Manual, the rate when
+  # the BPM sets it.
+  layout: panel
+  groups:
+    - label: "Wah"
+      blocks:
+        # Mode sits on top: it decides what the rest of the block shows.
+        - label: "Sweep"
+          captions:
+            - when: { param: mode, atLeast: 1 }
+              text: "The Pedal opens and closes the filter by hand. In Auto, the LFO sweeps it."
+          controls:
+            - param: mode
+              label: "Mode"
+            - param: bpm_sync
+              label: "BPM sync"
+              visibleWhen: { param: mode, atMost: 0 }
+            - param: beat_div
+              label: "Division"
+              visibleWhen:
+                - { param: mode, atMost: 0 }
+                - { param: bpm_sync, atLeast: 1 }
+            - param: pedal
+              visibleWhen: { param: mode, atLeast: 1 }
+            - param: rate
+              visibleWhen:
+                - { param: mode, atMost: 0 }
+                - { param: bpm_sync, atMost: 0 }
+            # Depth sets the sweep's width in both modes.
+            - param: depth
+        - label: "Output"
+          controls:
+            - param: mix
+            - type: vumeter
+              source: out
+
+    - label: "Filter"
+      zone: fine
+      controls:
+        - param: center
+        - param: resonance
+        - param: waveform
+          label: "Wave"
+          visibleWhen: { param: mode, atMost: 0 }

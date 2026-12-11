@@ -1,0 +1,213 @@
+spec: "1.0"
+id: "com.grooveforge.amp"
+name: "Amp"
+version: "1.0.0"
+type: effect
+
+# A guitar amp in one slot: a drive pedal, the amp itself (preamp and its
+# Bass / Middle / Treble tone stack) and the speaker cabinet. Each of the three
+# sections has its own on/off switch, which can be put on a footswitch or a
+# pad through the CC mappings.
+#
+# The DSP is native only (gfpa_dsp.cpp, AmpEffect, which drives
+# native_audio/gf_amp.c), like the Autotune: the graph below is a
+# pass-through so the descriptor still loads everywhere.
+
+# ─── Parameters ────────────────────────────────────────────────────────────
+# Physical units throughout; the host converts from the normalised knob
+# position before sending them to the native DSP.
+parameters:
+  # ── Drive pedal ──
+  - id: drive_on
+    paramId: 0
+    name: "Drive"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Overdrive: a Tube Screamer-style circuit, mid-focused, keeps the low end
+  # clean. Distortion: the whole band into a hard clipper.
+  # Order matches gf_amp_drive_mode in native_audio/gf_amp.h.
+  - id: drive_mode
+    paramId: 1
+    name: "Type"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["Overdrive", "Distortion"]
+
+  - id: drive
+    paramId: 2
+    name: "Drive"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
+
+  - id: drive_tone
+    paramId: 3
+    name: "Tone"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
+
+  # ── Amp: preamp and tone stack ──
+  - id: amp_on
+    paramId: 4
+    name: "Amp"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # The tone stack circuit: US is the classic American tweed bass amp, Brit
+  # the British stack, AC the British combo. Order matches gf_amp_model.
+  - id: amp_model
+    paramId: 5
+    name: "Model"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["US", "Brit", "AC"]
+
+  - id: gain
+    paramId: 6
+    name: "Gain"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+
+  - id: bass
+    paramId: 7
+    name: "Bass"
+    min: 0.0
+    max: 10.0
+    default: 5.0
+
+  - id: middle
+    paramId: 8
+    name: "Middle"
+    min: 0.0
+    max: 10.0
+    default: 5.0
+
+  - id: treble
+    paramId: 9
+    name: "Treble"
+    min: 0.0
+    max: 10.0
+    default: 5.0
+
+  # ── Cabinet ──
+  - id: cab_on
+    paramId: 10
+    name: "Cab"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # Order matches gf_amp_cab. "IR" plays the impulse response loaded with
+  # the panel's "Load IR" button (stored in the slot state under __cabIr);
+  # with none loaded it sounds like the 2x12. The panel matches the option
+  # by its text, so do not rename it.
+  - id: cab_type
+    paramId: 11
+    name: "Cabinet"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["1x12", "2x12", "4x12", "IR"]
+
+  # ── Output ──
+  - id: level
+    paramId: 12
+    name: "Level"
+    min: -24.0
+    max: 12.0
+    default: 0.0
+    unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
+    display: value
+
+# ─── Graph ─────────────────────────────────────────────────────────────────
+graph:
+  nodes:
+    - id: in
+      type: audio_in
+    - id: out
+      type: audio_out
+  connections:
+    - from: in.out
+      to: out.in
+
+# ─── UI ────────────────────────────────────────────────────────────────────
+ui:
+  # A front panel (the drive pedal and the amp, what is reached for during
+  # a song) and a fine-tuning panel (the cabinet, set once). Wide screens lay
+  # each card's blocks side by side, and show the cabinet beside the front
+  # cards when it fits; phones show one card per tab. The layout
+  # was agreed on interactive mockups; see GFUiLayout.panel. A section that
+  # is switched off keeps its knobs visible and live, so it can be set up
+  # before it is switched on.
+  layout: panel
+  groups:
+    - label: "Drive"
+      controls:
+        - param: drive_on
+          label: "Drive"
+        - param: drive_mode
+          label: "Type"
+        - param: drive
+          label: "Drive"
+        - param: drive_tone
+          label: "Tone"
+
+    - label: "Amp"
+      blocks:
+        - controls:
+            - param: amp_on
+              label: "Amp"
+            - param: amp_model
+              label: "Model"
+        # Gain then the tone stack, as on a real amp: one row on a phone,
+        # two rows of two on a desktop to keep the card narrow.
+        - label: "Preamp"
+          knobsPerRow: 2
+          controls:
+            - param: gain
+              label: "Gain"
+            - param: bass
+              label: "Bass"
+            - param: middle
+              label: "Middle"
+            - param: treble
+              label: "Treble"
+        # On a desktop, under the model (block 0) rather than beside the
+        # preamp: the card stays narrow and the cabinet gets the room. A
+        # phone keeps the signal order: preamp, then output.
+        - label: "Output"
+          below: 0
+          controls:
+            - param: level
+              label: "Level"
+            - type: vumeter
+              source: out
+
+    # The host ends this card with the row that loads an IR file.
+    - label: "Cab"
+      zone: fine
+      captions:
+        - text: "One, two or four 12-inch speakers, or IR: a real cabinet's response, loaded from a file."
+      controls:
+        - param: cab_on
+          label: "Cab"
+        - param: cab_type
+          label: "Speakers"

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Step by step: lay out a song's verses and choruses, write their chords, and let the drums, the bass, the MIDI Looper and Jam Mode play the same song.">
+  <title>GrooveForge — Make a song</title>
+  <link rel="icon" type="image/png" href="../assets/icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+  <script src="../js/nav.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <input type="checkbox" id="gf-nav-menu" class="nav-toggle-input">
+      <a class="brand" href="../">
+        <img src="../assets/icon.png" width="40" height="40" alt="">
+        GrooveForge
+      </a>
+      <div class="header-triggers">
+        <span class="lang-switch" aria-label="Language">
+          <span class="lang-current" aria-current="true">EN</span>
+          <span class="lang-sep" aria-hidden="true">·</span>
+          <a href="../fr/song/" hreflang="fr">FR</a>
+        </span>
+        <label for="gf-nav-menu" class="nav-toggle-label">Menu</label>
+      </div>
+      <nav class="site-nav" aria-label="Primary">
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-learn">Learn</button>
+          <div class="nav-menu" id="nav-learn">
+            <a href="../guide/">Guide</a>
+            <a href="../song/">Make a song</a>
+            <a href="../rehearsals/">Rehearsals</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-modules">Modules</button>
+          <div class="nav-menu" id="nav-modules">
+            <a href="../modules/">Built-in modules</a>
+            <a href="../midi-fx/">MIDI FX</a>
+            <a href="../vst/">VST3 plugins</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-extend">Extend</button>
+          <div class="nav-menu" id="nav-extend">
+            <a href="../gfdrum/">Rhythmic patterns (.gfdrum)</a>
+            <a href="../gfpd/">Plugin descriptors (.gfpd)</a>
+          </div>
+        </div>
+        <a href="../features/">All features</a>
+        <a href="../demo/" class="nav-cta">Try web demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <div class="page-hero">
+      <h1>Make a song</h1>
+      <p class="lead">A GrooveForge project is one song. Lay out its verses and choruses once, write their chords,
+        and the drums, the bass, the looper and Jam Mode all play that same song with you.</p>
+    </div>
+
+    <h2 id="one-song">One song, shared by every module</h2>
+    <p>
+      The <strong>song form</strong> is the map of your song: a row of blocks such as <span class="ui">Verse</span>,
+      <span class="ui">Chorus</span> or <span class="ui">Bridge</span>, each a number of bars long, and the chords of each section.
+      It belongs to the project, not to a module. Open it with the blocks button in the transport bar, next to the tempo.
+      Every module that follows the song also shows a small strip of the form: tap it to open the same editor.
+    </p>
+
+    <figure class="signal-flow">
+      <svg class="flow-v" viewBox="0 0 300 470" role="img" aria-labelledby="song-flow-title-v">
+        <title id="song-flow-title-v">The song form feeds the Drum Generator, the MIDI Looper, the Bass Generator and Jam Mode.</title>
+        <path class="wire-song" d="M150 66 V86 H30 V432 H60 M30 162 H60 M30 252 H60 M30 342 H60"/>
+        <g class="node"><rect x="40" y="2" width="220" height="64" rx="10"/><text x="150" y="29">Song form</text><text class="sub" x="150" y="49">blocks and chords</text></g>
+        <g class="node"><rect x="60" y="130" width="220" height="64" rx="10"/><text x="170" y="157">Drum Generator</text><text class="sub" x="170" y="177">plays each block</text></g>
+        <g class="node"><rect x="60" y="220" width="220" height="64" rx="10"/><text x="170" y="247">MIDI Looper</text><text class="sub" x="170" y="267">one loop per section</text></g>
+        <g class="node"><rect x="60" y="310" width="220" height="64" rx="10"/><text x="170" y="337">Bass Generator</text><text class="sub" x="170" y="357">plays the chords</text></g>
+        <g class="node"><rect x="60" y="400" width="220" height="64" rx="10"/><text x="170" y="427">Jam Mode</text><text class="sub" x="170" y="447">keeps you in key</text></g>
+      </svg>
+      <svg class="flow-h" viewBox="0 0 760 220" role="img" aria-labelledby="song-flow-title">
+        <title id="song-flow-title">The song form feeds the Drum Generator, the MIDI Looper, the Bass Generator and Jam Mode.</title>
+        <path class="wire-song" d="M380 66 V108 M87 108 H672 M87 108 V150 M282 108 V150 M477 108 V150 M672 108 V150"/>
+        <g class="node"><rect x="250" y="2" width="260" height="64" rx="10"/><text x="380" y="29">Song form</text><text class="sub" x="380" y="49">blocks and chords</text></g>
+        <g class="node"><rect x="2" y="150" width="170" height="64" rx="10"/><text x="87" y="177">Drum Generator</text><text class="sub" x="87" y="197">plays each block</text></g>
+        <g class="node"><rect x="197" y="150" width="170" height="64" rx="10"/><text x="282" y="177">MIDI Looper</text><text class="sub" x="282" y="197">one loop per section</text></g>
+        <g class="node"><rect x="392" y="150" width="170" height="64" rx="10"/><text x="477" y="177">Bass Generator</text><text class="sub" x="477" y="197">plays the chords</text></g>
+        <g class="node"><rect x="587" y="150" width="170" height="64" rx="10"/><text x="672" y="177">Jam Mode</text><text class="sub" x="672" y="197">keeps you in key</text></g>
+      </svg>
+    </figure>
+
+    <p>Three rules explain almost everything:</p>
+    <ul>
+      <li><strong>Every block of the same type is the same section.</strong> Write the chorus chords once and record the chorus once:
+        every chorus of the song plays them.</li>
+      <li><strong>Chords repeat to fill their block.</strong> Four bars of chords fill an eight-bar verse twice.
+        A grid longer than its block is cut at the block's end.</li>
+      <li><strong>An <span class="ui">Ending</span> block ends the song.</strong> Without one, the form loops for as long as you play.
+        With one, the drums play their ending and stop the transport.</li>
+    </ul>
+
+    <figure class="song-strip">
+      <ol aria-label="A pop song form">
+        <li class="blk-verse"><span class="kind">Verse</span><span class="chords">Am F C G</span></li>
+        <li class="blk-chorus"><span class="kind">Chorus</span><span class="chords">C G Am F</span></li>
+        <li class="blk-verse"><span class="kind">Verse</span><span class="chords">Am F C G</span></li>
+        <li class="blk-chorus"><span class="kind">Chorus</span><span class="chords">C G Am F</span></li>
+        <li class="blk-bridge"><span class="kind">Bridge</span><span class="chords">F G Em Am</span></li>
+        <li class="blk-chorus"><span class="kind">Chorus</span><span class="chords">C G Am F</span></li>
+        <li class="blk-ending"><span class="kind">Ending</span><span class="chords">C</span></li>
+      </ol>
+      <figcaption>The Pop template, with the chords used as an example on this page. You write the verse chords once, the chorus chords once,
+        and every verse and chorus plays them.</figcaption>
+    </figure>
+
+    <ul class="recipe-index" aria-label="Steps">
+      <li><a href="#form">1. Lay out the form</a></li>
+      <li><a href="#drums">2. Add the drummer</a></li>
+      <li><a href="#chords">3. Write the chords</a></li>
+      <li><a href="#bass">4. Add a bass line</a></li>
+      <li><a href="#record">5. Record your parts</a></li>
+      <li><a href="#jam">6. Improvise in key</a></li>
+      <li><a href="#play">7. Play it and save it</a></li>
+      <li><a href="#good-to-know">Good to know</a></li>
+    </ul>
+
+    <section class="recipe" id="form">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-form.mp4" poster="../clips/song-form.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Switching the song form on, opening Templates, then the Chorus block"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>1. Lay out the form</h2>
+        <p class="recipe-goal">Decide what comes after what, and how long each part lasts.</p>
+        <ol>
+          <li>Set the tempo and the time signature in the transport bar. Blocks are counted in bars, so these come first.</li>
+          <li>Tap the blocks button in the transport bar. The <span class="ui">Song form</span> panel opens.</li>
+          <li>Switch <span class="ui">Song form</span> on. The first time, it starts from a pop song: verse, chorus, verse, chorus, bridge, chorus, ending.</li>
+          <li>For another shape, open <span class="ui">Templates</span>: pop, rock, blues (three 12-bar choruses) or jam (one verse that loops).</li>
+          <li>Tap <span class="ui">+</span> to add a block. Tap a block to set its <span class="ui">Type</span>, its number of <span class="ui">Bars</span>,
+            its <span class="ui">Groove</span> and the <span class="ui">Fill at the end</span>. Long-press a block to drag it elsewhere.</li>
+        </ol>
+        <p class="recipe-result">The line under the blocks gives the number of bars and how long the song lasts at the current tempo.</p>
+        <p class="recipe-note">The form also shows as a strip under the transport bar, with a cursor where the song is. Tap a block to go there:
+          stopped, <span class="ui">Play</span> counts in and starts at it; playing, the song moves there at the next bar.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="drums">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-drums.mp4" poster="../clips/song-drums.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Switching the Drum Generator on, then opening the song form while it plays"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>2. Add the drummer</h2>
+        <p class="recipe-goal">A drummer who knows where the chorus starts.</p>
+        <ol>
+          <li>Tap <span class="ui">+</span> and pick <span class="ui">Drum Generator</span>.</li>
+          <li>Pick a <span class="ui">Style</span>, from bossa nova to metal.</li>
+          <li>Switch <span class="ui">Active</span> on and press play in the transport bar.</li>
+        </ol>
+        <p class="recipe-result">The drums follow the form: a lighter groove in the intro, a fill at the end of the blocks that ask for one,
+          a crash at the start of the next, and the style's ending to finish. The block being played lights up in the form.</p>
+        <p class="recipe-note"><span class="ui">Count-in</span> gives you one or two bars before the first block.
+          More on the drummer's controls on the <a href="../modules/#drum-generator">Modules page</a>.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="chords">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-chords.mp4" poster="../clips/song-chords.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Typing C, G, Am and F in the chorus grid, then removing the extra bars"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>3. Write the chords</h2>
+        <p class="recipe-goal">Type the chords of each section once. The bass and Jam Mode read them.</p>
+        <ol>
+          <li>In the <span class="ui">Song form</span> panel, tap a block, for example the first <span class="ui">Chorus</span>.
+            Under its settings is the grid <span class="ui">Chords of every Chorus block</span>, one box per bar.</li>
+          <li>Tap a bar and type its chord: <code>C</code>, <code>Am7</code>, <code>F#m7b5</code>, <code>G/B</code>…
+            If GrooveForge cannot read it, it tells you.</li>
+          <li>Two chords in one bar? Set <span class="ui">Chords per bar</span> to 2, or one per beat. An empty box keeps the chord before it.</li>
+          <li>Tap a <span class="ui">Verse</span> block and write its chords too, then the other sections.</li>
+        </ol>
+        <p class="recipe-result">Every chorus now has these chords. While the song plays, the bar being played lights up in the grid.</p>
+        <p class="recipe-note">The grid starts with one box per bar of the block. For a shorter grid that repeats, like the four chords above in an eight-bar chorus,
+          long-press the boxes you do not need to remove them. Rather play the chords than type them?
+          Record them first, then <a href="#detect">let GrooveForge read them</a>.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="bass">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-bass.mp4" poster="../clips/song-bass.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding the Bass Generator, picking Walking and Follow the kick, then playing"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>4. Add a bass line</h2>
+        <p class="recipe-goal">A bass player who reads the chords you wrote, so you do not have to play the bass part.</p>
+        <ol>
+          <li>Add the instrument the bass will play on: a <span class="ui">Riff</span>, or a keyboard with a bass sound picked in its patch menu.</li>
+          <li>Tap <span class="ui">+</span> and pick <span class="ui">Bass Generator</span>.</li>
+          <li>Under <span class="ui">Plays on</span>, pick that instrument. If the rack has a Riff, it is already picked.</li>
+          <li>Pick a style and switch <span class="ui">Active</span> on.</li>
+        </ol>
+        <table>
+          <thead>
+            <tr><th>Style</th><th>What it plays</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="ui">Root</span></td><td>The chord's root note, held until the next chord. Simple and solid.</td></tr>
+            <tr><td><span class="ui">Root and fifth</span></td><td>The root, then the fifth, half a bar each. Country, folk, marches.</td></tr>
+            <tr><td><span class="ui">Octaves</span></td><td>The root low and high in eighth notes. Disco, dance, rock.</td></tr>
+            <tr><td><span class="ui">Walking</span></td><td>One note per beat that walks into the next chord, never quite the same twice. Jazz and swing.</td></tr>
+            <tr><td><span class="ui">Arpeggio</span></td><td>The notes of the chord one after the other, in one of four <span class="ui">Pattern</span>s.</td></tr>
+          </tbody>
+        </table>
+        <p class="recipe-result">The bass plays the chords of each block, in time with the drums. With <span class="ui">Follow the kick</span>,
+          it plays when the Drum Generator's kick plays, like a bass player locked with the drummer.</p>
+        <p class="recipe-note">The bass rests where no chord is written. <span class="ui">Octave</span> moves it lower or higher.
+          Its notes are not recorded by the MIDI Looper, so you can change its style at any time.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="record">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-looper.mp4" poster="../clips/song-looper.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Recording the chorus: the looper waits for it, records it whole, then plays it"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>5. Record your parts, section by section</h2>
+        <p class="recipe-goal">Play the chorus once: it comes back in every chorus.</p>
+        <p>
+          The MIDI Looper records the notes you play, not the sound. It needs no cables: it listens to every instrument in the rack,
+          gives each instrument you play its own track, and replays that track on the same instrument.
+          With a song form, it records <strong>sections</strong> instead of a loop of a few bars.
+        </p>
+        <ol>
+          <li>Tap <span class="ui">+</span> and pick <span class="ui">MIDI Looper</span>. It goes to the top of the rack.</li>
+          <li>Set <span class="ui">Section</span> to the one you want to record, for example <span class="ui">Chorus</span>.</li>
+          <li>Press the record button. If the transport is stopped, it starts: do not press play as well, that would stop it.</li>
+          <li>The looper shows <span class="ui">WAIT CHORUS</span> until the next chorus starts, then <span class="ui">REC CHORUS</span>.
+            Play your part: it records the whole block, then stops by itself.</li>
+          <li>Set <span class="ui">Section</span> to <span class="ui">Verse</span> and do the same.</li>
+        </ol>
+        <p class="recipe-result">Each section plays its own loop in all of its blocks. A section with no loop stays silent:
+          leave the bridge empty and it is yours for a solo.</p>
+        <p class="recipe-note">
+          Under the buttons, the looper says how long it waits, in bars and seconds. A chorus far into the song?
+          Tap that section in the strip under the transport bar: the song starts there after the count-in, drums and bass included, and the looper records it.
+          <span class="ui">Next block</span> records whichever block comes next. <span class="ui">Free loop</span> ignores the form:
+          you start and stop the recording yourself, and the loop plays all along the song.
+          <span class="ui">Rec</span> chooses whether the next recording takes every instrument you play or only one.
+        </p>
+      </div>
+    </section>
+
+    <h3 id="detect">Read the chords from a loop</h3>
+    <p>Played the chords instead of typing them? GrooveForge can write the grid for you.</p>
+    <ol>
+      <li>Record a section in the MIDI Looper, as above.</li>
+      <li>Open the <span class="ui">Song form</span> panel and tap a block of that section.</li>
+      <li>Tap <span class="ui">Detect from the loop</span>. If chords were already written there, confirm with <span class="ui">Replace</span>.</li>
+    </ol>
+    <p class="recipe-result">The grid fills with the chords it heard, one or two per bar. Check them: the same notes can have several names
+      (<code>Am7</code> and <code>C6</code> have the same four notes). Tap any bar to fix it.</p>
+    <p class="recipe-note">Detection only runs when you ask. Recording a new loop never changes the chords you wrote.</p>
+
+    <section class="recipe" id="jam">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../clips/song-jam.mp4" poster="../clips/song-jam.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding Jam Mode with Song chord grid as master: the scale follows the chords"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>6. Improvise in key</h2>
+        <p class="recipe-goal">Solo over the song without a wrong note, even if nobody plays the chords.</p>
+        <ol>
+          <li>Tap <span class="ui">+</span> and pick <span class="ui">Jam Mode</span>.</li>
+          <li>Under <span class="ui">MASTER</span>, pick <span class="ui">Song chord grid</span>.</li>
+          <li>Under <span class="ui">TARGETS</span>, add the keyboard you improvise on.</li>
+          <li>Switch it on with <span class="ui">ON</span> and pick a <span class="ui">SCALE TYPE</span>, such as <span class="ui">Pentatonic</span> or <span class="ui">Blues</span>.</li>
+        </ol>
+        <p class="recipe-result">Every key you press lands in the scale of the chord being played, and the scale moves with the chords as the song goes on.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="play">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <img src="../clips/song-rack.jpg" width="540" height="1236" loading="lazy" alt="The rack of the finished song, every module folded: MIDI Looper, keyboard, Drum Generator, Riff and Bass Generator.">
+          <figcaption>The whole band, folded</figcaption>
+        </figure>
+      </div>
+      <div>
+    <h2>7. Play it and save it</h2>
+    <ol>
+      <li>Press play. After the count-in, if any, the song starts at its first block, and every module follows the form.</li>
+      <li>Tap the folder icon, then <span class="ui">Save As…</span>.</li>
+    </ol>
+    <p class="recipe-result">The <code>.gf</code> file keeps the form, the chords, the loops and every module. Open it later and the song is ready to play.</p>
+      </div>
+    </section>
+
+    <h2 id="good-to-know">Good to know</h2>
+    <ul>
+      <li><strong>Change the tempo at any time.</strong> Blocks are counted in bars: the song gets faster or slower, and everything stays in place.</li>
+      <li><strong>Switch the song form off</strong> to jam without a structure. The drummer goes back to phrases ending with a fill,
+        the looper records free loops, and the bass waits for a form with chords.</li>
+      <li><strong>One form per project.</strong> For another song, start a new project.</li>
+    </ul>
+
+    <p><a href="../guide/">← Guide</a> · <a href="../modules/">Built-in modules →</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <p><a href="https://github.com/yakari/grooveforge">GitHub</a> · <a href="../privacy/">Privacy</a></p>
+  </footer>
+  <script>
+    /*
+     * Clips play while they are on screen and pause when they leave it, so a
+     * long page does not decode a dozen videos at once. Without JavaScript, or
+     * when the reader prefers reduced motion, the native controls stay and
+     * nothing starts by itself.
+     */
+    (function () {
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !('IntersectionObserver' in window)) return;
+      var clips = document.querySelectorAll('.clip video');
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var video = entry.target;
+          if (entry.isIntersecting) {
+            var playing = video.play();
+            if (playing && playing.catch) playing.catch(function () {});
+          } else {
+            video.pause();
+          }
+        });
+      }, { threshold: 0.5 });
+      clips.forEach(function (video) {
+        video.removeAttribute('controls');
+        video.preload = 'metadata';
+        // Tap to pause or resume.
+        video.addEventListener('click', function () {
+          if (video.paused) { video.play(); } else { video.pause(); }
+        });
+        observer.observe(video);
+      });
+    })();
+  </script>
+</body>
+</html>

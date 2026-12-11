@@ -1,0 +1,451 @@
+spec: "1.0"
+id: "com.grooveforge.riff"
+name: "Riff"
+version: "1.0.0"
+type: instrument
+
+# Riff: a guitar simulated string by string (native_audio/gf_riff.h) rather
+# than played from recordings: an electric, or a folk or classical acoustic. It is an instrument played from MIDI —
+# a keyboard, MIDI FX or the looper — and is usually cabled into the Amp.
+#
+# The guitar is native only (gfpa_riff.cpp behind the GFPA DSP handle): the
+# knobs below travel the same path as an effect's, so they are saved with the
+# project and can be put on CC like any effect's. Every one of them acts on
+# strings that are already ringing, so a pedal or a ribbon can play them.
+
+# ─── Parameters ────────────────────────────────────────────────────────────
+# Physical units throughout; the host converts from the normalised knob
+# position before sending them to the native DSP. The native side matches
+# them by id (gfpa_riff_slot_set_param), so do not rename them.
+parameters:
+  # ── Picking hand ──
+  # How hard the side of the picking hand rests on the strings: from ringing
+  # freely to the tight "chug" of metal rhythm parts.
+  - id: palm_mute
+    paramId: 0
+    name: "Palm mute"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # Where the string is picked: near the bridge (thin, snappy) to over the
+  # neck (round, warm).
+  - id: pick_pos
+    paramId: 1
+    name: "Pick position"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+
+  # From a soft fingertip to a hard pick.
+  - id: attack
+    paramId: 2
+    name: "Attack"
+    min: 0.0
+    max: 100.0
+    default: 70.0
+    unit: "%"
+
+  # ── Guitar ──
+  # Which guitar: an electric heard through its pickups, or an acoustic heard
+  # through its wooden body, with steel (Folk) or nylon (Classical) strings.
+  # Order matches gf_riff_guitar in native_audio/gf_riff.h.
+  - id: guitar
+    paramId: 21
+    name: "Guitar"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["Electric", "Folk", "Classical"]
+
+  # Acoustic guitars: how much of the body is heard, from the bridge alone
+  # (an under-saddle pickup) to a full, booming body (a microphone close to
+  # it).
+  - id: body
+    paramId: 22
+    name: "Body"
+    min: 0.0
+    max: 100.0
+    default: 60.0
+    unit: "%"
+
+  # ── Pickups ──
+  # Order matches gf_riff_pickup in native_audio/gf_riff.h.
+  - id: pickup
+    paramId: 3
+    name: "Pickup"
+    min: 0.0
+    max: 3.0
+    default: 2.0
+    type: selector
+    options: ["Neck", "Middle", "Bridge", "Neck+Bridge"]
+
+  - id: pickup_type
+    paramId: 4
+    name: "Pickup type"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: selector
+    options: ["Single coil", "Humbucker"]
+
+  # The guitar's own tone knob: dark to bright. On an acoustic guitar, how
+  # bright its top sounds.
+  - id: tone
+    paramId: 5
+    name: "Tone"
+    min: 0.0
+    max: 100.0
+    default: 70.0
+    unit: "%"
+
+  # ── Strings ──
+  # How long the strings ring: about 2 s on the low E at 0, 20 s at 100.
+  - id: sustain
+    paramId: 6
+    name: "Sustain"
+    min: 0.0
+    max: 100.0
+    default: 70.0
+    unit: "%"
+
+  # Semitones a full pitch-bend reaches. 2 is a whole-tone bend.
+  - id: bend_range
+    paramId: 7
+    name: "Bend range"
+    min: 1.0
+    max: 12.0
+    default: 2.0
+    unit: "st"
+    display: value
+
+  # ── Fretting hand ──
+  # Hammer-ons and pull-offs: while on, a note played on its own close to the
+  # last one slurs on the same string instead of being picked again. Meant to
+  # be held on a pad (CC, absolute mode: pressed = on); a pad sending MIDI
+  # CC 68, the standard legato pedal, works without any mapping.
+  - id: legato
+    paramId: 9
+    name: "Legato"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Keyboard legato: a note whose key goes down while the previous one, alone,
+  # is still held slurs on its string; a note played detached is picked. Needs
+  # no pad, as on most guitar instruments (Shreddage, Ample, Strum).
+  - id: legato_overlap
+    paramId: 10
+    name: "Overlap legato"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Fret-hand mute: the fretting hand rests on the strings without pressing
+  # them, and every note is a dead note, the short "chk" of funk rhythm
+  # playing. Turning it on also stops what rings. Meant for a pad, like the
+  # palm mute's switch.
+  - id: fret_mute
+    paramId: 15
+    name: "Fret mute"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Ghost notes: keys played softer than this velocity are dead notes, struck
+  # firmly; harder keys ring. Funk on a keyboard with no pad. 0 = off.
+  - id: ghost_velocity
+    paramId: 16
+    name: "Ghost note velocity"
+    min: 0.0
+    max: 127.0
+    default: 0.0
+    display: value
+    zeroLabel: "Off"
+
+  # How much longer the strings ring while the sustain pedal is down than
+  # when the keys are only held: x1 at 0 (the pedal just holds released
+  # strings), about x6 at 50, x40 at 100 (endless, a sustainer).
+  - id: pedal_sustain
+    paramId: 11
+    name: "Pedal sustain"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
+
+  # ── Feedback ──
+  # The amp's sound driving the strings back (larsen): a held string's
+  # harmonic blooms in about a second and holds while the note is held or
+  # pedalled. Damped by the palm mute and by letting go. Meant for a CC
+  # slider or an expression pedal.
+  - id: feedback
+    paramId: 12
+    name: "Feedback"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # Which harmonic blooms. Order matches k_fb_harm in native_audio/gf_riff.c.
+  - id: fb_harmonic
+    paramId: 13
+    name: "Feedback harmonic"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["Root", "Octave", "Oct+5th", "2 Oct"]
+
+  # ── Noises ──
+  # The pick's own noises on every picked note: the click as the string
+  # slips off it, its scrape along the string (a whine on the wound strings)
+  # and, on a string still ringing, the rattle against it. 0 = none.
+  # Hammer-ons and pull-offs never have them, which is what makes a slur
+  # sound slurred.
+  - id: pick_noise
+    paramId: 14
+    name: "Pick noise"
+    min: 0.0
+    max: 100.0
+    default: 50.0
+    unit: "%"
+
+  # Strings slapping the frets: a guitar with a low action, a worn neck, or
+  # a clumsy hand. A little buzzes only hard notes at their attack; more
+  # reaches softer notes and lasts longer. Each note's buzz fades as it dies
+  # away. 0 = a well set-up guitar.
+  - id: fret_buzz
+    paramId: 17
+    name: "Fret buzz"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # The fretting hand's noises: the squeak of fingers sliding along the
+  # wound strings as the hand moves to a new position, and the tick of a
+  # finger lifting off a fretted note. 0 = none.
+  - id: finger_noise
+    paramId: 18
+    name: "Finger noise"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+
+  # The hand's position along the neck, for a ribbon or a slider: moving it
+  # squeaks, louder and higher the faster it moves. A jump (a finger landing
+  # on a ribbon) is silent. Scaled by Finger noise.
+  - id: finger_slide
+    paramId: 19
+    name: "Slide"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # The hand squeaks now and then on its own, once every key is let go
+  # after a held fretted note on a wound string. Off: only the Slide
+  # control squeaks.
+  - id: slide_auto
+    paramId: 20
+    name: "Slide auto"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # Only the noises are heard: the strings are still played, silently, so
+  # the pick, the fret buzz and the fingers follow the notes. A layer over a
+  # sampled guitar (a soundfont) played from the same keyboard.
+  - id: noises_only
+    paramId: 23
+    name: "Noises only"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Plays the slides, finger noises and pick attacks recorded on a real
+  # guitar instead of synthesizing them, once the Yamaha FG460s pack is
+  # loaded (Preferences, Sound library). The rattle and the fret buzz stay
+  # synthesized: they follow the string's own motion. Without the pack, the
+  # synthesized noises play.
+  - id: noise_samples
+    paramId: 24
+    name: "Recorded noises"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Recorded strings, on the acoustic guitars only: the Folk plays the
+  # Yamaha FG460s pack, the Classical the FreePats nylon pack, once loaded.
+  # The strings are the pack's recorded notes, played by Riff's hands
+  # (bends, slides, hammer-ons and damping follow); the modelled strings
+  # then only make their noises. Without the pack, or on the electric
+  # guitar, the modelled strings play. The panel shows it as a choice,
+  # Strings: Simulated | Recorded.
+  - id: hd
+    paramId: 25
+    name: "HD"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # ── Output ──
+  - id: level
+    paramId: 8
+    name: "Level"
+    min: -24.0
+    max: 12.0
+    default: 0.0
+    unit: "dB"
+    display: value
+    # The knob's arc grows either way from 0 dB.
+    center: 0.0
+
+# ─── UI ────────────────────────────────────────────────────────────────────
+ui:
+  # A front panel (what is played during a song: the hands and the guitar)
+  # and a collapsible fine-tuning panel (set once). Wide screens lay each
+  # card's blocks side by side; phones show one card per tab. The layout was
+  # agreed on interactive mockups; see GFUiLayout.panel.
+  layout: panel
+  groups:
+    - label: "Play"
+      controls:
+        - param: palm_mute
+          label: "Palm mute"
+        - param: attack
+          label: "Attack"
+        - param: tone
+          label: "Tone"
+        # The module's output, up front so the row holds four knobs.
+        - param: level
+          label: "Level"
+        - param: legato
+          label: "Legato"
+        - param: legato_overlap
+          label: "Overlap"
+        - param: fret_mute
+          label: "Fret mute"
+
+    - label: "Guitar"
+      blocks:
+        # Strings sits right under Guitar, above the Pickups / Body blocks
+        # it hides, so nothing moves under the finger that switched it.
+        - controls:
+            - param: guitar
+              label: "Guitar"
+            - param: hd
+              type: selector
+              label: "Strings"
+              options: ["Simulated", "Recorded"]
+              # The electric guitar has no recordings.
+              lockedWhen:
+                when: { param: guitar, atMost: 0 }
+                value: 0
+          captions:
+            - when: { param: guitar, atMost: 0 }
+              text: "The electric guitar has no recordings: its strings are always simulated."
+            - when: { param: hd, atLeast: 1 }
+              text: "Notes recorded on a real guitar, very realistic, played by Riff's hands: bends, slides, hammer-ons and damping follow. Needs the sound pack, in Preferences › Sound library."
+            - text: "Riff simulates every string. Switch to Recorded for the sound of a real guitar."
+
+        - label: "Pickups"
+          visibleWhen: { param: guitar, atMost: 0 }
+          controls:
+            - param: pickup
+              label: "Pickup"
+            - param: pickup_type
+              label: "Type"
+
+        # The body shapes the simulated acoustic strings only: recorded
+        # strings already carry their guitar's body.
+        - label: "Body"
+          visibleWhen:
+            - { param: guitar, atLeast: 1 }
+            - { param: hd, atMost: 0 }
+          captions:
+            - text: "From the bridge alone (an under-saddle pickup) to a full, round body (a microphone up close)."
+          controls:
+            - param: body
+              label: "Body"
+
+    - label: "Hands"
+      zone: fine
+      captions:
+        - text: "Ghosts: notes played softer than this threshold become dead notes. Off = never."
+      controls:
+        - param: pick_pos
+          label: "Pick pos."
+        - param: ghost_velocity
+          label: "Ghosts"
+        - param: bend_range
+          label: "Bend"
+
+    - label: "Noises"
+      zone: fine
+      blocks:
+        - label: "Volumes"
+          captions:
+            - text: "The volume of each noise, 0 = none."
+          controls:
+            - param: pick_noise
+              label: "Pick"
+            - param: fret_buzz
+              label: "Buzz"
+            - param: finger_noise
+              label: "Fingers"
+
+        - label: "Sliding hand"
+          captions:
+            - text: "The hand's position along the neck, for a ribbon or a slider: when it moves, the wound strings squeak. Its volume follows Fingers."
+          controls:
+            - param: finger_slide
+              label: "Position"
+            - param: slide_auto
+              label: "Slide auto"
+              caption: "The hand also squeaks on its own when a held note on a wound string is let go."
+
+        - label: "Source"
+          captions:
+            - when: { param: noise_samples, atLeast: 1 }
+              text: "Slides, fingers and pick attacks recorded on a real guitar. The buzz and the rattle stay synthesized: they follow the string's motion. Needs the Yamaha FG460s pack."
+            - text: "Riff synthesizes every noise. Switch to Recorded for the slides and fingers of a real guitar."
+          controls:
+            - param: noise_samples
+              type: selector
+              label: "Noises"
+              options: ["Synthesized", "Recorded"]
+            - param: noises_only
+              label: "Noises only"
+              caption: "The strings play silently and only their noises come out: to dress a soundfont guitar played from the same keyboard."
+
+    - label: "Feedback"
+      zone: fine
+      blocks:
+        - label: "Ringing"
+          captions:
+            - text: "Sustain: from 2 s to 20 s on the low E. Pedal sus.: how many times longer the strings ring with the pedal down."
+          controls:
+            - param: sustain
+              label: "Sustain"
+            - param: pedal_sustain
+              label: "Pedal sus."
+
+        - label: "Howl"
+          controls:
+            - param: feedback
+              label: "Feedback"
+            - param: fb_harmonic
+              label: "Harmonic"

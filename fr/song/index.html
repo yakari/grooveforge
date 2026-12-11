@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Pas à pas : posez les couplets et les refrains d'un morceau, écrivez leurs accords, et laissez la batterie, la basse, le Looper MIDI et le Mode Jam jouer le même morceau.">
+  <title>GrooveForge — Construire un morceau</title>
+  <link rel="icon" type="image/png" href="../../assets/icon.png">
+  <link rel="stylesheet" href="../../css/site.css">
+  <script src="../../js/nav.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <input type="checkbox" id="gf-nav-menu" class="nav-toggle-input">
+      <a class="brand" href="../">
+        <img src="../../assets/icon.png" width="40" height="40" alt="">
+        GrooveForge
+      </a>
+      <div class="header-triggers">
+        <span class="lang-switch" aria-label="Langue">
+          <a href="../../song/" hreflang="en">EN</a>
+          <span class="lang-sep" aria-hidden="true">·</span>
+          <span class="lang-current" aria-current="true">FR</span>
+        </span>
+        <label for="gf-nav-menu" class="nav-toggle-label">Menu</label>
+      </div>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-learn">Apprendre</button>
+          <div class="nav-menu" id="nav-learn">
+            <a href="../guide/">Guide</a>
+            <a href="../song/">Construire un morceau</a>
+            <a href="../rehearsals/">Répétitions</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-modules">Modules</button>
+          <div class="nav-menu" id="nav-modules">
+            <a href="../modules/">Modules intégrés</a>
+            <a href="../midi-fx/">MIDI FX</a>
+            <a href="../vst/">Plugins VST3</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-extend">Étendre</button>
+          <div class="nav-menu" id="nav-extend">
+            <a href="../gfdrum/">Patterns rythmiques (.gfdrum)</a>
+            <a href="../gfpd/">Descripteurs de plugins (.gfpd)</a>
+          </div>
+        </div>
+        <a href="../features/">Fonctionnalités</a>
+        <a href="../../demo/" class="nav-cta">Démo web</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <div class="page-hero">
+      <h1>Construire un morceau</h1>
+      <p class="lead">Un projet GrooveForge, c'est un morceau. Posez ses couplets et ses refrains une fois, écrivez leurs accords,
+        et la batterie, la basse, le looper et le Mode Jam jouent ce même morceau avec vous.</p>
+    </div>
+
+    <h2 id="one-song">Un seul morceau, partagé par tous les modules</h2>
+    <p>
+      La <strong>grille du morceau</strong> en est le plan : une rangée de blocs comme <span class="ui">Couplet</span>,
+      <span class="ui">Refrain</span> ou <span class="ui">Pont</span>, chacun long de quelques mesures, et les accords de chaque partie.
+      Elle appartient au projet, pas à un module. Ouvrez-la avec le bouton à blocs de la barre de transport, à côté du tempo.
+      Chaque module qui suit le morceau affiche aussi une petite bande de la grille : touchez-la pour ouvrir le même éditeur.
+    </p>
+
+    <figure class="signal-flow">
+      <svg class="flow-v" viewBox="0 0 300 470" role="img" aria-labelledby="song-flow-title-v">
+        <title id="song-flow-title-v">La grille du morceau alimente le Générateur de batterie, le Looper MIDI, le Générateur de basse et le Mode Jam.</title>
+        <path class="wire-song" d="M150 66 V86 H30 V432 H60 M30 162 H60 M30 252 H60 M30 342 H60"/>
+        <g class="node"><rect x="40" y="2" width="220" height="64" rx="10"/><text x="150" y="29">Grille du morceau</text><text class="sub" x="150" y="49">blocs et accords</text></g>
+        <g class="node"><rect x="60" y="130" width="220" height="64" rx="10"/><text x="170" y="157">Générateur de batterie</text><text class="sub" x="170" y="177">joue chaque bloc</text></g>
+        <g class="node"><rect x="60" y="220" width="220" height="64" rx="10"/><text x="170" y="247">Looper MIDI</text><text class="sub" x="170" y="267">une boucle par partie</text></g>
+        <g class="node"><rect x="60" y="310" width="220" height="64" rx="10"/><text x="170" y="337">Générateur de basse</text><text class="sub" x="170" y="357">joue les accords</text></g>
+        <g class="node"><rect x="60" y="400" width="220" height="64" rx="10"/><text x="170" y="427">Mode Jam</text><text class="sub" x="170" y="447">vous garde dans la gamme</text></g>
+      </svg>
+      <svg class="flow-h" viewBox="0 0 760 220" role="img" aria-labelledby="song-flow-title">
+        <title id="song-flow-title">La grille du morceau alimente le Générateur de batterie, le Looper MIDI, le Générateur de basse et le Mode Jam.</title>
+        <path class="wire-song" d="M380 66 V108 M87 108 H672 M87 108 V150 M282 108 V150 M477 108 V150 M672 108 V150"/>
+        <g class="node"><rect x="250" y="2" width="260" height="64" rx="10"/><text x="380" y="29">Grille du morceau</text><text class="sub" x="380" y="49">blocs et accords</text></g>
+        <g class="node"><rect x="2" y="150" width="170" height="64" rx="10"/><text x="87" y="177">Batterie</text><text class="sub" x="87" y="197">joue chaque bloc</text></g>
+        <g class="node"><rect x="197" y="150" width="170" height="64" rx="10"/><text x="282" y="177">Looper MIDI</text><text class="sub" x="282" y="197">une boucle par partie</text></g>
+        <g class="node"><rect x="392" y="150" width="170" height="64" rx="10"/><text x="477" y="177">Basse</text><text class="sub" x="477" y="197">joue les accords</text></g>
+        <g class="node"><rect x="587" y="150" width="170" height="64" rx="10"/><text x="672" y="177">Mode Jam</text><text class="sub" x="672" y="197">garde dans la gamme</text></g>
+      </svg>
+    </figure>
+
+    <p>Trois règles expliquent presque tout :</p>
+    <ul>
+      <li><strong>Tous les blocs d'un même type sont la même partie.</strong> Écrivez les accords du refrain une fois, enregistrez le refrain une fois :
+        tous les refrains du morceau les jouent.</li>
+      <li><strong>Les accords se répètent pour remplir leur bloc.</strong> Quatre mesures d'accords remplissent deux fois un couplet de huit mesures.
+        Une grille plus longue que son bloc s'arrête à la fin du bloc.</li>
+      <li><strong>Un bloc <span class="ui">Fin</span> termine le morceau.</strong> Sans lui, la grille tourne en boucle tant que vous jouez.
+        Avec lui, la batterie joue sa fin et arrête le transport.</li>
+    </ul>
+
+    <figure class="song-strip">
+      <ol aria-label="Une grille de morceau pop">
+        <li class="blk-verse"><span class="kind">Couplet</span><span class="chords">Am F C G</span></li>
+        <li class="blk-chorus"><span class="kind">Refrain</span><span class="chords">C G Am F</span></li>
+        <li class="blk-verse"><span class="kind">Couplet</span><span class="chords">Am F C G</span></li>
+        <li class="blk-chorus"><span class="kind">Refrain</span><span class="chords">C G Am F</span></li>
+        <li class="blk-bridge"><span class="kind">Pont</span><span class="chords">F G Em Am</span></li>
+        <li class="blk-chorus"><span class="kind">Refrain</span><span class="chords">C G Am F</span></li>
+        <li class="blk-ending"><span class="kind">Fin</span><span class="chords">C</span></li>
+      </ol>
+      <figcaption>Le modèle Pop, avec les accords qui servent d'exemple sur cette page. Vous écrivez les accords du couplet une fois, ceux du refrain une fois,
+        et chaque couplet et chaque refrain les jouent.</figcaption>
+    </figure>
+
+    <ul class="recipe-index" aria-label="Étapes">
+      <li><a href="#form">1. Poser la grille</a></li>
+      <li><a href="#drums">2. Ajouter le batteur</a></li>
+      <li><a href="#chords">3. Écrire les accords</a></li>
+      <li><a href="#bass">4. Ajouter une basse</a></li>
+      <li><a href="#record">5. Enregistrer vos parties</a></li>
+      <li><a href="#jam">6. Improviser dans la gamme</a></li>
+      <li><a href="#play">7. Jouer et enregistrer</a></li>
+      <li><a href="#good-to-know">Bon à savoir</a></li>
+    </ul>
+
+    <section class="recipe" id="form">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-form.mp4" poster="../../clips/song-form.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Activer la grille du morceau, ouvrir les modèles, puis le bloc Refrain"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>1. Poser la grille</h2>
+        <p class="recipe-goal">Décidez de l'ordre des parties et de leur longueur.</p>
+        <ol>
+          <li>Réglez le tempo et la signature rythmique dans la barre de transport. Les blocs se comptent en mesures : ces réglages viennent d'abord.</li>
+          <li>Touchez le bouton à blocs de la barre de transport. Le panneau <span class="ui">Grille du morceau</span> s'ouvre.</li>
+          <li>Activez <span class="ui">Grille du morceau</span>. La première fois, elle part d'un morceau pop : couplet, refrain, couplet, refrain, pont, refrain, fin.</li>
+          <li>Pour une autre forme, ouvrez <span class="ui">Modèles</span> : pop, rock, blues (trois grilles de 12) ou jam (un couplet qui tourne en boucle).</li>
+          <li>Touchez <span class="ui">+</span> pour ajouter un bloc. Touchez un bloc pour régler son <span class="ui">Type</span>, son nombre de <span class="ui">Mesures</span>,
+            son <span class="ui">Groove</span> et le <span class="ui">Fill à la fin</span>. Gardez le doigt appuyé sur un bloc pour le déplacer.</li>
+        </ol>
+        <p class="recipe-result">La ligne sous les blocs donne le nombre de mesures et la durée du morceau au tempo actuel.</p>
+        <p class="recipe-note">La grille apparaît aussi en barre sous la barre de transport, avec un curseur là où en est le morceau. Touchez un bloc pour y aller :
+          à l'arrêt, <span class="ui">Play</span> fait le décompte et démarre à ce bloc ; en lecture, le morceau y saute à la mesure suivante.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="drums">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-drums.mp4" poster="../../clips/song-drums.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Activer le Générateur de batterie, puis ouvrir la grille pendant la lecture"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>2. Ajouter le batteur</h2>
+        <p class="recipe-goal">Un batteur qui sait où commence le refrain.</p>
+        <ol>
+          <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Générateur de batterie</span>.</li>
+          <li>Choisissez un <span class="ui">Style</span>, de la bossa nova au metal.</li>
+          <li>Activez <span class="ui">Actif</span> et lancez la lecture dans la barre de transport.</li>
+        </ol>
+        <p class="recipe-result">La batterie suit la grille : un groove plus léger dans l'intro, un fill à la fin des blocs qui en demandent un,
+          une crash au début du suivant, et la fin du style pour conclure. Le bloc en cours s'allume dans la grille.</p>
+        <p class="recipe-note"><span class="ui">Décompte</span> vous laisse une ou deux mesures avant le premier bloc.
+          Les autres réglages du batteur sont sur la <a href="../modules/#drum-generator">page Modules</a>.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="chords">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-chords.mp4" poster="../../clips/song-chords.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Taper C, G, Am et F dans la grille du refrain, puis retirer les mesures en trop"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>3. Écrire les accords</h2>
+        <p class="recipe-goal">Tapez une fois les accords de chaque partie. La basse et le Mode Jam les lisent.</p>
+        <ol>
+          <li>Dans le panneau <span class="ui">Grille du morceau</span>, touchez un bloc, par exemple le premier <span class="ui">Refrain</span>.
+            Sous ses réglages se trouve la grille <span class="ui">Accords de tous les blocs Refrain</span>, une case par mesure.</li>
+          <li>Touchez une mesure et tapez son accord : <code>C</code>, <code>Am7</code>, <code>F#m7b5</code>, <code>G/B</code>…
+            Si GrooveForge ne sait pas le lire, il vous le dit.</li>
+          <li>Deux accords dans une mesure ? Réglez <span class="ui">Accords par mesure</span> sur 2, ou un par temps. Une case vide garde l'accord précédent.</li>
+          <li>Touchez un bloc <span class="ui">Couplet</span> et écrivez aussi ses accords, puis ceux des autres parties.</li>
+        </ol>
+        <p class="recipe-result">Tous les refrains ont maintenant ces accords. Pendant la lecture, la mesure jouée s'allume dans la grille.</p>
+        <p class="recipe-note">La grille démarre avec une case par mesure du bloc. Pour une grille plus courte qui se répète, comme les quatre accords ci-dessus dans un refrain de huit mesures,
+          retirez les cases en trop par un appui long. Vous préférez jouer les accords plutôt que les taper ?
+          Enregistrez-les d'abord, puis <a href="#detect">laissez GrooveForge les lire</a>.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="bass">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-bass.mp4" poster="../../clips/song-bass.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Ajouter le Générateur de basse, choisir Walking et Suivre la grosse caisse, puis lancer la lecture"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>4. Ajouter une basse</h2>
+        <p class="recipe-goal">Un bassiste qui lit les accords que vous avez écrits : vous n'avez pas à jouer la basse.</p>
+        <ol>
+          <li>Ajoutez l'instrument sur lequel la basse va jouer : un <span class="ui">Riff</span>, ou un clavier avec un son de basse choisi dans son menu de sons.</li>
+          <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Générateur de basse</span>.</li>
+          <li>Sous <span class="ui">Joue sur</span>, choisissez cet instrument. Si le rack contient un Riff, il est déjà choisi.</li>
+          <li>Choisissez un style et activez <span class="ui">Actif</span>.</li>
+        </ol>
+        <table>
+          <thead>
+            <tr><th>Style</th><th>Ce qu'il joue</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="ui">Fondamentale</span></td><td>La fondamentale de l'accord, tenue jusqu'à l'accord suivant. Simple et solide.</td></tr>
+            <tr><td><span class="ui">Fondamentale et quinte</span></td><td>La fondamentale puis la quinte, une demi-mesure chacune. Country, folk, marches.</td></tr>
+            <tr><td><span class="ui">Octaves</span></td><td>La fondamentale en grave et en aigu, en croches. Disco, dance, rock.</td></tr>
+            <tr><td><span class="ui">Walking</span></td><td>Une note par temps qui marche vers l'accord suivant, jamais tout à fait pareille. Jazz et swing.</td></tr>
+            <tr><td><span class="ui">Arpège</span></td><td>Les notes de l'accord l'une après l'autre, selon l'un des quatre <span class="ui">Motif</span>s.</td></tr>
+          </tbody>
+        </table>
+        <p class="recipe-result">La basse joue les accords de chaque bloc, en place avec la batterie. Avec <span class="ui">Suivre la grosse caisse</span>,
+          elle joue quand la grosse caisse du Générateur de batterie joue, comme un bassiste calé sur le batteur.</p>
+        <p class="recipe-note">La basse se tait là où aucun accord n'est écrit. <span class="ui">Octave</span> la descend ou la monte.
+          Le Looper MIDI n'enregistre pas ses notes : vous pouvez changer son style à tout moment.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="record">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-looper.mp4" poster="../../clips/song-looper.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Enregistrer le refrain : le looper l'attend, l'enregistre en entier, puis le rejoue"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>5. Enregistrer vos parties, partie par partie</h2>
+        <p class="recipe-goal">Jouez le refrain une fois : il revient dans chaque refrain.</p>
+        <p>
+          Le Looper MIDI enregistre les notes que vous jouez, pas le son. Il n'a besoin d'aucun câble : il écoute tous les instruments du rack,
+          donne une piste à chaque instrument que vous jouez, et rejoue cette piste sur le même instrument.
+          Avec une grille du morceau, il enregistre des <strong>parties</strong> plutôt qu'une boucle de quelques mesures.
+        </p>
+        <ol>
+          <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Looper MIDI</span>. Il se place en haut du rack.</li>
+          <li>Réglez <span class="ui">Section</span> sur la partie à enregistrer, par exemple <span class="ui">Refrain</span>.</li>
+          <li>Appuyez sur le bouton d'enregistrement. Si le transport est arrêté, il démarre : n'appuyez pas en plus sur lecture, ce qui l'arrêterait.</li>
+          <li>Le looper affiche <span class="ui">ATT. REFRAIN</span> jusqu'au début du prochain refrain, puis <span class="ui">REC REFRAIN</span>.
+            Jouez votre partie : il enregistre le bloc entier, puis s'arrête tout seul.</li>
+          <li>Réglez <span class="ui">Section</span> sur <span class="ui">Couplet</span> et recommencez.</li>
+        </ol>
+        <p class="recipe-result">Chaque partie joue sa boucle dans tous ses blocs. Une partie sans boucle reste muette :
+          laissez le pont vide, il est à vous pour un solo.</p>
+        <p class="recipe-note">
+          Sous les boutons, le looper indique combien de temps il attend, en mesures et en secondes. Un refrain loin dans le morceau ?
+          Touchez cette section dans la barre sous la barre de transport : le morceau démarre là après le décompte, batterie et basse comprises, et le looper l'enregistre.
+          <span class="ui">Bloc suivant</span> enregistre le bloc qui vient, quel qu'il soit. <span class="ui">Boucle libre</span> ignore la grille :
+          vous lancez et arrêtez l'enregistrement vous-même, et la boucle joue tout au long du morceau.
+          <span class="ui">Rec</span> choisit si le prochain enregistrement prend tous les instruments que vous jouez, ou un seul.
+        </p>
+      </div>
+    </section>
+
+    <h3 id="detect">Lire les accords d'une boucle</h3>
+    <p>Vous avez joué les accords au lieu de les taper ? GrooveForge peut écrire la grille pour vous.</p>
+    <ol>
+      <li>Enregistrez une partie dans le Looper MIDI, comme ci-dessus.</li>
+      <li>Ouvrez le panneau <span class="ui">Grille du morceau</span> et touchez un bloc de cette partie.</li>
+      <li>Touchez <span class="ui">Détecter depuis la boucle</span>. Si des accords y étaient déjà écrits, confirmez avec <span class="ui">Remplacer</span>.</li>
+    </ol>
+    <p class="recipe-result">La grille se remplit des accords entendus, un ou deux par mesure. Vérifiez-les : les mêmes notes peuvent porter plusieurs noms
+      (<code>Am7</code> et <code>C6</code> ont les mêmes quatre notes). Touchez une mesure pour la corriger.</p>
+    <p class="recipe-note">La détection ne se lance que si vous le demandez. Enregistrer une nouvelle boucle ne change jamais les accords que vous avez écrits.</p>
+
+    <section class="recipe" id="jam">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/song-jam.mp4" poster="../../clips/song-jam.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Ajouter le Mode Jam avec la grille d'accords du morceau comme maître : la gamme suit les accords"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>6. Improviser dans la gamme</h2>
+        <p class="recipe-goal">Improvisez sur le morceau sans fausse note, même si personne ne joue les accords.</p>
+        <ol>
+          <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Mode Jam</span>.</li>
+          <li>Sous <span class="ui">MASTER</span>, choisissez <span class="ui">Grille d'accords du morceau</span>.</li>
+          <li>Sous <span class="ui">CIBLES</span>, ajoutez le clavier sur lequel vous improvisez.</li>
+          <li>Allumez-le avec <span class="ui">ON</span> et choisissez un <span class="ui">TYPE DE GAMME</span>, par exemple <span class="ui">Pentatonique</span> ou <span class="ui">Blues</span>.</li>
+        </ol>
+        <p class="recipe-result">Chaque touche jouée tombe dans la gamme de l'accord en cours, et la gamme change avec les accords au fil du morceau.</p>
+      </div>
+    </section>
+
+    <section class="recipe" id="play">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <img src="../../clips/song-rack.jpg" width="540" height="1236" loading="lazy" alt="Le rack du morceau terminé, tous les modules repliés : Looper MIDI, clavier, Générateur de batterie, Riff et Générateur de basse.">
+          <figcaption>Tout le groupe, replié</figcaption>
+        </figure>
+      </div>
+      <div>
+    <h2>7. Jouer et enregistrer</h2>
+    <ol>
+      <li>Lancez la lecture. Après le décompte, s'il y en a un, le morceau démarre à son premier bloc et chaque module suit la grille.</li>
+      <li>Touchez l'icône dossier, puis <span class="ui">Enregistrer sous…</span>.</li>
+    </ol>
+    <p class="recipe-result">Le fichier <code>.gf</code> garde la grille, les accords, les boucles et tous les modules. Rouvrez-le plus tard : le morceau est prêt à jouer.</p>
+      </div>
+    </section>
+
+    <h2 id="good-to-know">Bon à savoir</h2>
+    <ul>
+      <li><strong>Changez le tempo quand vous voulez.</strong> Les blocs se comptent en mesures : le morceau va plus vite ou plus lentement, et tout reste en place.</li>
+      <li><strong>Désactivez la grille du morceau</strong> pour jammer sans structure. Le batteur revient à des phrases terminées par un fill,
+        le looper enregistre des boucles libres, et la basse attend une grille avec des accords.</li>
+      <li><strong>Une grille par projet.</strong> Pour un autre morceau, créez un nouveau projet.</li>
+    </ul>
+
+    <p><a href="../guide/">← Guide</a> · <a href="../modules/">Modules intégrés →</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <p><a href="https://github.com/yakari/grooveforge">GitHub</a> · <a href="../privacy/">Confidentialité</a></p>
+  </footer>
+  <script>
+    /*
+     * Clips play while they are on screen and pause when they leave it, so a
+     * long page does not decode a dozen videos at once. Without JavaScript, or
+     * when the reader prefers reduced motion, the native controls stay and
+     * nothing starts by itself.
+     */
+    (function () {
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !('IntersectionObserver' in window)) return;
+      var clips = document.querySelectorAll('.clip video');
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var video = entry.target;
+          if (entry.isIntersecting) {
+            var playing = video.play();
+            if (playing && playing.catch) playing.catch(function () {});
+          } else {
+            video.pause();
+          }
+        });
+      }, { threshold: 0.5 });
+      clips.forEach(function (video) {
+        video.removeAttribute('controls');
+        video.preload = 'metadata';
+        // Tap to pause or resume.
+        video.addEventListener('click', function () {
+          if (video.paused) { video.play(); } else { video.pause(); }
+        });
+        observer.observe(video);
+      });
+    })();
+  </script>
+</body>
+</html>
