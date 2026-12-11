@@ -288,7 +288,46 @@ class LooperEngine extends ChangeNotifier {
   /// recorded per section of the song form.
   LooperEngine(this._transport, {this.song}) {
     // The section choices and the state sentence depend on the form.
-    song?.addListener(notifyListeners);
+    song?.addListener(_onSongChanged);
+    _seenJumps = song?.jumpCount ?? 0;
+  }
+
+  /// The song's [SongStructure.jumpCount] last seen, to notice a jump.
+  int _seenJumps = 0;
+
+  /// The song changed: after a jump during playback, a section pass that
+  /// waits looks for its section again from the new place, and one that
+  /// records gives up (its block was cut short).
+  void _onSongChanged() {
+    final song = this.song;
+    if (song != null && song.jumpCount != _seenJumps) {
+      _seenJumps = song.jumpCount;
+      for (final s in _sessions.values) {
+        _followJump(s, song);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Re-aims or drops the section pass of [s] after a jump of [song].
+  void _followJump(LooperSession s, SongStructure song) {
+    if (s.state == LooperState.recordingSection) {
+      s.passBuffers.clear();
+      _cancelSectionWait(s);
+      return;
+    }
+    if (s.state != LooperState.waitingForSection) return;
+    final target = song.nextBlockStart(
+      _transport.positionInBeats,
+      kind: s.recordKind,
+      tolerance: _kBarBoundaryTolerance,
+    );
+    if (target == null) {
+      s.noBlockAhead = true;
+      _cancelSectionWait(s);
+      return;
+    }
+    s.passBlock = target;
   }
 
   /// Whether the project has an active song form, so loops can belong to
@@ -817,27 +856,6 @@ class LooperEngine extends ChangeNotifier {
   double get _previewFromBeat => _transport.isPlaying
       ? _transport.positionInBeats
       : SongStructure.songStartBeat;
-
-  /// Whether [recordSectionNow] can skip ahead for [s]: the transport is
-  /// stopped and the block to record is not the song's first one, so the
-  /// song can start at it instead of playing everything before.
-  bool canRecordSectionNow(LooperSession s) {
-    if (_transport.isPlaying || s.state != LooperState.idle) return false;
-    final target = sectionPassPreview(s);
-    return target != null && target.block > 0;
-  }
-
-  /// Records the section of [s] without playing the song up to it: the
-  /// song starts at that block (after the usual count-in, see
-  /// [SongStructure.startAtBlock]) and the pass records it. The drums, the
-  /// bass and the chords start there too.
-  void recordSectionNow(String slotId) {
-    final s = _requireSession(slotId);
-    final song = this.song;
-    if (song == null || !canRecordSectionNow(s)) return;
-    song.startAtBlock(sectionPassPreview(s)!.block);
-    recordSection(slotId);
-  }
 
   /// Whole bars left before the block a section pass waits for, rounded
   /// up; null outside a wait.
@@ -1863,7 +1881,7 @@ class LooperEngine extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
-    song?.removeListener(notifyListeners);
+    song?.removeListener(_onSongChanged);
     inputActivity.dispose();
     super.dispose();
   }

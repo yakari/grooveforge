@@ -153,8 +153,6 @@ void main() {
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 4),
         DrumSongBlock(kind: DrumBlockKind.chorus, bars: 2),
       ]);
-      final startBars = DrumFormArranger.barsBefore(1, form, pattern);
-      expect(startBars, 4);
       final plans = [
         for (var bar = 0; bar < 4; bar++)
           DrumArranger.planBar(
@@ -163,7 +161,7 @@ void main() {
             pattern: pattern,
             seed: 7,
             form: form,
-            startBars: startBars,
+            formOffset: 4, // the verse's 4 bars
           ),
       ];
       expect([for (final p in plans) p.blockIndex], [1, 1, 0, 0]);
@@ -481,6 +479,56 @@ void main() {
         const DrumFormPosition(1, 1),
       });
       expect(position.value, isNull);
+    });
+
+    /// The blocks the drums go through while [run] plays, in order.
+    Future<List<DrumFormPosition>> positionsWhile(Future<void> Function() run) async {
+      final seen = <DrumFormPosition>[];
+      final position = engine.formPositionFor('drums')!;
+      void record() {
+        final p = position.value;
+        if (p != null && (seen.isEmpty || seen.last != p)) seen.add(p);
+      }
+      position.addListener(record);
+      await run();
+      position.removeListener(record);
+      return seen;
+    }
+
+    test('a song started at a block plays from it', () async {
+      engine.setSongForm(formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 2, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.ending),
+      ]));
+      engine.song.startAtBlock(1);
+      final seen = await positionsWhile(() async {
+        transport.play();
+        await waitFor(() => !transport.isPlaying);
+      });
+      expect(seen.first, const DrumFormPosition(1, 0), reason: 'no verse');
+      expect(seen.map((p) => p.block).toSet(), {1, 2});
+      expect(engine.song.startBlock, 0, reason: 'back to the start on stop');
+    });
+
+    test('a jump during playback lands on the next bar', () async {
+      engine.setSongForm(formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 4, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.ending),
+      ]));
+      final position = engine.formPositionFor('drums')!;
+      final seen = await positionsWhile(() async {
+        transport.play();
+        // Half-way through the first verse bar, jump to the chorus.
+        await waitFor(() => position.value == const DrumFormPosition(0, 0));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        engine.song.jumpToBlock(1);
+        await waitFor(() => !transport.isPlaying);
+      });
+      expect(seen.take(2), const [DrumFormPosition(0, 0), DrumFormPosition(1, 0)],
+          reason: 'the rest of the verse is skipped from the next bar');
+      expect(audio.hits, greaterThan(0));
     });
 
     test('with "stop the transport" off, the drums go quiet but the song '

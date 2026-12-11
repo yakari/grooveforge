@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:flutter/material.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart' show GFPanelZone;
@@ -14,11 +13,9 @@ import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
-import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_editor.dart' show blockColor;
 import '../song_form_link.dart';
-import '../song_form_panel.dart' show showSongFormPanel;
 import 'looper_labels.dart';
 import 'slot_cc_bindings.dart';
 
@@ -158,7 +155,7 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
           ),
         ),
       ],
-      // With the song form on, the strip in the display opens its editor;
+      // With the song form on, the strip under the transport bar shows it;
       // the link stays here only while the form is off, so it can still be
       // switched on from the looper.
       footer: engine.sectionsActive ? null : (_) => const SongFormLink(),
@@ -414,10 +411,6 @@ class _LoopDisplay extends StatelessWidget {
                 height: compact ? 1.3 : 1.4,
               ),
             ),
-          if (s != null && engine.sectionsActive) ...[
-            SizedBox(height: compact ? 0 : 2),
-            _SongFormLine(song: engine.song!, session: s, engine: engine),
-          ],
         ],
       ),
     );
@@ -449,179 +442,6 @@ class _LoopDisplay extends StatelessWidget {
     if (longest == null || current == null) return null;
     return l10n.looperLcdBar(current + 1, longest.barCount(engine.beatsPerBar));
   }
-}
-
-/// The song form in one thin line under the display: each block in its
-/// section's colour and as wide as its bars, a cursor where the song is,
-/// and the block a section pass waits for or records outlined.
-/// Rebuilt on each beat of the transport. Tapping it opens the song-form
-/// editor, so it doubles as the looper's link to the form.
-class _SongFormLine extends StatelessWidget {
-  final SongStructure song;
-  final LooperSession session;
-
-  /// Says which block a section pass records or would record.
-  final LooperEngine engine;
-
-  const _SongFormLine({
-    required this.song,
-    required this.session,
-    required this.engine,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final transport = context.read<TransportEngine>();
-    return Tooltip(
-      message: AppLocalizations.of(context)!.songFormTitle,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          key: const ValueKey('looperSongFormLine'),
-          // Opaque with vertical padding: the 10 px strip alone is too thin
-          // a target for a finger.
-          behavior: HitTestBehavior.opaque,
-          onTap: () => showSongFormPanel(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: _strip(transport),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The painted strip, repainted on each beat of [transport] and when it
-  /// starts or stops.
-  Widget _strip(TransportEngine transport) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([transport.beatCount, transport]),
-      builder: (context, _) => SizedBox(
-        height: 10,
-        width: double.infinity,
-        child: CustomPaint(
-          painter: _SongFormPainter(
-            blocks: [for (final b in song.form.blocks) song.blockBars(b)],
-            colors: [for (final b in song.form.blocks) blockColor(b.kind)],
-            kinds: [for (final b in song.form.blocks) b.kind],
-            // Every block of the chosen section stays bright; the one a
-            // pass records, or would record, is outlined.
-            focusKind: engine.recordsSections(session) ? session.recordKind : null,
-            // Stopped, the cursor waits where the next Play starts the song.
-            cursorBar: transport.isPlaying
-                ? _cursorBar(transport.positionInBeats)
-                : song.startBars.toDouble(),
-            passBlock: engine.sectionPassPreview(session)?.block,
-            passColor: session.state == LooperState.recordingSection
-                ? _kRecColor
-                : _kArmedColor,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Where the song is, in bars from the start of the form (fractional),
-  /// or null during the count-in and after the ending. A form without an
-  /// ending loops, so the cursor wraps back to its start.
-  double? _cursorBar(double beat) {
-    final total = song.formBars;
-    if (total <= 0) return null;
-    final fromStart = (beat - SongStructure.songStartBeat) / song.barBeats -
-        song.countInBars;
-    if (fromStart < 0) return null;
-    // A song started further in (SongStructure.startAtBlock) is that many
-    // bars into the form from its first bar.
-    final bar = fromStart + song.startBars;
-    if (song.form.hasEnding) return bar >= total ? null : bar;
-    return bar % total;
-  }
-}
-
-/// Paints [_SongFormLine]: the blocks as rounded segments, the pass block
-/// outlined in [passColor], and a white cursor at [cursorBar].
-class _SongFormPainter extends CustomPainter {
-  /// Bars of each block, in form order.
-  final List<int> blocks;
-
-  /// Colour of each block's section.
-  final List<Color> colors;
-
-  /// Section of each block, in form order.
-  final List<DrumBlockKind> kinds;
-
-  /// The section a pass records: its blocks are not dimmed. Null: only
-  /// [passBlock] stays bright.
-  final DrumBlockKind? focusKind;
-
-  /// Cursor position in bars from the form's start, or null to hide it.
-  final double? cursorBar;
-
-  /// Index of the block a section pass targets, or null.
-  final int? passBlock;
-  final Color passColor;
-
-  _SongFormPainter({
-    required this.blocks,
-    required this.colors,
-    required this.kinds,
-    required this.focusKind,
-    required this.cursorBar,
-    required this.passBlock,
-    required this.passColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final total = blocks.fold<int>(0, (sum, b) => sum + b);
-    if (total <= 0) return;
-    final perBar = size.width / total;
-    // The segments sit in the middle of the line, the cursor spans it.
-    const barTop = 2.0;
-    final barHeight = size.height - 4;
-    var x = 0.0;
-    for (var i = 0; i < blocks.length; i++) {
-      final w = blocks[i] * perBar;
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x + 1, barTop, (w - 2).clamp(1, double.infinity), barHeight),
-        const Radius.circular(2),
-      );
-      final dimmed = passBlock != null && i != passBlock && kinds[i] != focusKind;
-      canvas.drawRRect(
-        rect,
-        Paint()..color = colors[i].withValues(alpha: dimmed ? 0.45 : 0.9),
-      );
-      if (i == passBlock) {
-        canvas.drawRRect(
-          rect.inflate(1),
-          Paint()
-            ..color = passColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-      }
-      x += w;
-    }
-    final cursor = cursorBar;
-    if (cursor == null) return;
-    final cx = (cursor * perBar).clamp(1.0, size.width - 1);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(cx - 1, 0, 2, size.height),
-        const Radius.circular(1),
-      ),
-      Paint()..color = Colors.white,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SongFormPainter old) =>
-      old.cursorBar != cursorBar ||
-      old.passBlock != passBlock ||
-      old.passColor != passColor ||
-      old.focusKind != focusKind ||
-      !listEquals(old.blocks, blocks) ||
-      !listEquals(old.colors, colors);
 }
 
 /// One dot per beat of the bar, the current one lit while the looper plays.
@@ -818,30 +638,7 @@ class _PedalRowState extends State<_PedalRow> {
             style: const TextStyle(color: _kArmedColor, fontSize: 12),
           ),
         ),
-        if (widget.engine.canRecordSectionNow(s)) _nowButton(),
       ],
-    );
-  }
-
-  /// "Start here": skips the song up to the section and records it after
-  /// the count-in, instead of waiting through every block before it.
-  Widget _nowButton() {
-    final l10n = widget.l10n;
-    return Tooltip(
-      message: l10n.looperRecSectionNowTooltip,
-      child: TextButton.icon(
-        key: const ValueKey('looperRecSectionNow'),
-        onPressed: () => widget.engine.recordSectionNow(widget.slotId),
-        icon: const Icon(Icons.skip_next_rounded, size: 18),
-        label: Text(l10n.looperRecSectionNow),
-        style: TextButton.styleFrom(
-          foregroundColor: _kRecColor,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          minimumSize: const Size(0, 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ),
     );
   }
 

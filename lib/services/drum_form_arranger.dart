@@ -41,16 +41,6 @@ class DrumFormArranger {
   static int blockBars(DrumSongBlock block, DrumPatternData pattern) =>
       block.kind == DrumBlockKind.ending ? endingBars(pattern) : block.bars;
 
-  /// Bars of the blocks of [form] before block [block], with [pattern]: how
-  /// far into the form a song started at that block begins.
-  static int barsBefore(int block, DrumSongForm form, DrumPatternData pattern) {
-    var bars = 0;
-    for (var i = 0; i < block && i < form.blocks.length; i++) {
-      bars += blockBars(form.blocks[i], pattern);
-    }
-    return bars;
-  }
-
   /// Total length of one pass through [form], in bars.
   static int formBars(DrumSongForm form, DrumPatternData pattern) =>
       form.blocks.fold(0, (sum, b) => sum + blockBars(b, pattern));

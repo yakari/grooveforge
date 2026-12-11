@@ -546,7 +546,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideLoopersBody =>
-      'Le Looper MIDI enregistre les notes jouées et les répète en boucle. Il n\'a pas besoin de câbles : il écoute tous les instruments du rack, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Retournez le rack pour voir ce qu\'il écoute. Avec une grille du morceau (bouton des blocs dans la barre de transport), choisissez une section à côté de Rec : le looper enregistre en entier le prochain bloc de cette section et le rejoue dans chaque bloc de cette section. Sous les boutons, le looper indique combien de temps il attend ; Démarrer ici saute directement à cette section, après le décompte. Stop coupe les boucles ; un deuxième appui arrête le transport, que suivent la batterie et la basse. Le Looper Audio enregistre le son, et permet aussi l\'overdub et la lecture à l\'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d\'abord un instrument ou une Entrée live.';
+      'Le Looper MIDI enregistre les notes jouées et les répète en boucle. Il n\'a pas besoin de câbles : il écoute tous les instruments du rack, après leurs MIDI FX, et donne à chaque instrument joué sa propre piste, rejouée sur cet instrument. Retournez le rack pour voir ce qu\'il écoute. Avec une grille du morceau (bouton des blocs dans la barre de transport), choisissez une section à côté de Rec : le looper enregistre en entier le prochain bloc de cette section et le rejoue dans chaque bloc de cette section. Sous les boutons, le looper indique combien de temps il attend ; pour avancer, touchez cette section dans la barre de song form sous la barre de transport. Stop coupe les boucles ; un deuxième appui arrête le transport, que suivent la batterie et la basse. Le Looper Audio enregistre le son, et permet aussi l\'overdub et la lecture à l\'envers.\nLes deux attendent la mesure suivante pour enregistrer et arrondissent la boucle à des mesures entières, pour que les boucles restent calées entre elles.\nLe Looper Audio enregistre ce qui arrive sur son AUDIO IN : branchez-y d\'abord un instrument ou une Entrée live.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -2868,6 +2868,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get drumGeneratorCardSound => 'Son';
+
+  @override
+  String get songFormStripTooltip =>
+      'Touchez un bloc pour y aller : à l\'arrêt, Play démarre le morceau à ce bloc ; en lecture, le morceau y saute à la mesure suivante';
 
   @override
   String get songFormTitle => 'Grille du morceau';
@@ -5873,13 +5877,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get looperSectionWaitNow => 'Commence tout de suite';
-
-  @override
-  String get looperRecSectionNow => 'Démarrer ici';
-
-  @override
-  String get looperRecSectionNowTooltip =>
-      'Démarre le morceau à cette section et l\'enregistre après le décompte, sans jouer ce qui la précède';
 
   @override
   String get looperStopTransport => 'Arrêter le transport';

@@ -103,17 +103,55 @@ class SongStructure extends ChangeNotifier {
   /// beginning). Not saved: it lasts until the transport stops.
   int _startBlock = 0;
 
+  /// How many bars into the form the song is, compared with a song played
+  /// from its first block: [_offsetBefore] for the song bars before
+  /// [_jumpBar], [_offsetAfter] from it on. Starting at a block sets both;
+  /// a jump during playback (see [jumpToBlock]) moves the song from a bar
+  /// on, and the bars already played keep the old offset.
+  int _offsetBefore = 0;
+  int _offsetAfter = 0;
+  int _jumpBar = 0;
+
+  /// The block a jump during playback goes to (see [pendingJumpBlock]).
+  int _jumpTarget = 0;
+
+  /// The block a jump goes to while it waits for the next bar, or null
+  /// when no jump is waiting.
+  int? get pendingJumpBlock {
+    if (!_transport.isPlaying || _jumpBar == 0) return null;
+    final bar = ((_transport.positionInBeats - songStartBeat) / barBeats + 1e-9)
+        .floor();
+    return bar < _jumpBar ? _jumpTarget : null;
+  }
+
+  /// Counts the jumps made during playback, so a module can tell that the
+  /// song moved under it (a looper recording a block gives that take up).
+  int get jumpCount => _jumpCount;
+  int _jumpCount = 0;
+
   /// Index of the block the song starts at, after the count-in.
   int get startBlock => _startBlock;
 
-  /// Bars of the blocks the song skips by starting at [startBlock].
-  int get startBars {
+  /// Bars of the blocks before block [block] of the form.
+  int barsBefore(int block) {
     var bars = 0;
-    for (var i = 0; i < _startBlock && i < _form.blocks.length; i++) {
+    for (var i = 0; i < block && i < _form.blocks.length; i++) {
       bars += blockBars(_form.blocks[i]);
     }
     return bars;
   }
+
+  /// How many bars into the form song bar [bar] (count-in included) is
+  /// moved by a start at a block or a jump. Drum generators add it to
+  /// their own bar count.
+  int formOffsetAt(int bar) => bar >= _jumpBar ? _offsetAfter : _offsetBefore;
+
+  /// Where song bar [bar] (count-in included) falls in the form, in bars
+  /// from the form's first bar; negative during the count-in.
+  int _formBarOf(int bar) => bar - countInBars + formOffsetAt(bar);
+
+  /// Bars into the form at which the next Play starts the song.
+  int get startBars => barsBefore(_startBlock);
 
   /// Makes the next Play start the song at block [block] (after the usual
   /// count-in), so a section deep in the form can be reached at once. Only
@@ -122,16 +160,52 @@ class SongStructure extends ChangeNotifier {
   /// chords, the loopers) follows it.
   void startAtBlock(int block) {
     if (_transport.isPlaying) return;
-    final clamped = block.clamp(0, _form.blocks.isEmpty ? 0 : _form.blocks.length - 1);
-    if (clamped == _startBlock) return;
+    final clamped =
+        block.clamp(0, _form.blocks.isEmpty ? 0 : _form.blocks.length - 1);
+    if (clamped == _startBlock && _offsetAfter == startBars) return;
     _startBlock = clamped;
+    _offsetBefore = _offsetAfter = barsBefore(clamped);
+    _jumpBar = 0;
+    notifyListeners();
+  }
+
+  /// Moves the song to block [block]: stopped, the next Play starts there
+  /// ([startAtBlock]); playing, the song goes on at that block from the
+  /// next bar, so the drums never cut a bar in half. During the count-in
+  /// the song simply starts at that block.
+  void jumpToBlock(int block) {
+    if (block < 0 || block >= _form.blocks.length) return;
+    if (!_transport.isPlaying) {
+      startAtBlock(block);
+      return;
+    }
+    final barBeats = this.barBeats;
+    final bar =
+        ((_transport.positionInBeats - songStartBeat) / barBeats + 1e-9).floor();
+    final next = bar + 1;
+    final target = barsBefore(block);
+    if (next <= countInBars) {
+      // The form has not started yet: it starts at that block.
+      _offsetBefore = _offsetAfter = target;
+      _jumpBar = 0;
+    } else {
+      _offsetBefore = formOffsetAt(bar);
+      // Song bar [next] lands on the target block's first bar.
+      _offsetAfter = target - (next - countInBars);
+      _jumpBar = next;
+      _jumpTarget = block;
+    }
+    _jumpCount++;
     notifyListeners();
   }
 
   /// Back to the beginning once the transport stops.
   void _onTransportChanged() {
-    if (_transport.isPlaying || _startBlock == 0) return;
+    if (_transport.isPlaying) return;
+    if (_startBlock == 0 && _offsetBefore == 0 && _offsetAfter == 0) return;
     _startBlock = 0;
+    _offsetBefore = _offsetAfter = 0;
+    _jumpBar = 0;
     notifyListeners();
   }
 
@@ -150,7 +224,11 @@ class SongStructure extends ChangeNotifier {
   /// Replaces the song form.
   void setForm(DrumSongForm form) {
     _form = form;
-    if (_startBlock >= form.blocks.length) _startBlock = 0;
+    if (_startBlock >= form.blocks.length) {
+      _startBlock = 0;
+      _offsetBefore = _offsetAfter = 0;
+      _jumpBar = 0;
+    }
     notifyListeners();
     onDataChanged?.call();
   }
@@ -221,6 +299,8 @@ class SongStructure extends ChangeNotifier {
   void reset() {
     _form = const DrumSongForm();
     _startBlock = 0;
+    _offsetBefore = _offsetAfter = 0;
+    _jumpBar = 0;
     _chords.clear();
     notifyListeners();
     onDataChanged?.call();
@@ -256,9 +336,10 @@ class SongStructure extends ChangeNotifier {
   /// The block at song bar [bar] (count-in included), or null.
   SongSpot? _spotOfBar(int bar, double barBeats) {
     if (bar < countInBars) return null;
-    // Bars into the form, counting the blocks skipped by [startBlock].
-    final rel = bar - countInBars + startBars;
+    // Bars into the form, counting a start further in or a jump.
+    final rel = _formBarOf(bar);
     final total = formBars;
+    if (rel < 0) return null;
     if (total <= 0) return null;
     if (_form.hasEnding && rel >= total) return null;
     // A form without an ending loops: find the bar within one pass.
@@ -296,12 +377,12 @@ class SongStructure extends ChangeNotifier {
     final from = ((beat - tolerance - songStartBeat) / barBeats).ceil();
     // Two passes cover every block of a looping form; an ending form has
     // fewer bars than that before it stops.
-    final formEnd = countInBars + formBars - startBars;
-    final last = countInBars + 2 * formBars;
-    for (var bar = from < 0 ? 0 : from; bar <= last; bar++) {
+    final first = from < 0 ? 0 : from;
+    final last = first + countInBars + 2 * formBars;
+    for (var bar = first; bar <= last; bar++) {
       final spot = _spotOfBar(bar, barBeats);
       if (spot == null) {
-        if (_form.hasEnding && bar >= formEnd) return null;
+        if (_form.hasEnding && _formBarOf(bar) >= formBars) return null;
         continue; // count-in
       }
       if (spot.bar != 0) continue;

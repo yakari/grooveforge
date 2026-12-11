@@ -36,6 +36,7 @@ import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/looper_slot_ui.dart';
 import 'package:grooveforge/widgets/song_form_editor.dart' show blockKindLabel;
 import 'package:grooveforge/widgets/song_form_link.dart';
+import 'package:grooveforge/widgets/song_form_strip.dart';
 
 /// Builds the panel inside the providers it reads, runs [body], then tears
 /// the tree down.
@@ -94,7 +95,14 @@ Future<void> withLooperPanel(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(child: LooperSlotUI(plugin: slot)),
+          // The transport bar's song form strip above the looper, as in
+          // the rack screen; it shows nothing while the form is off.
+          body: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [const SongFormStrip(), LooperSlotUI(plugin: slot)],
+            ),
+          ),
         ),
       ),
     ),
@@ -289,24 +297,47 @@ void main() {
           find.text('Starts in ${wait.bars} bars · ${wait.seconds.round()} s'),
           findsOneWidget,
         );
-        // Stopped, with the chorus further in: Start here skips to it.
-        expect(find.byKey(const ValueKey('looperRecSectionNow')), findsOneWidget);
       });
     });
 
-    testWidgets('one song form strip: the display one once the form is on', (
+    testWidgets('tapping a block of the strip starts the song there', (
+      tester,
+    ) async {
+      await withLooperPanel(tester, width: 1280, body: (looper, s) async {
+        final song = looper.song!;
+        song.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
+        looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
+        await tester.pump();
+        final chorus =
+            song.form.blocks.indexWhere((b) => b.kind == DrumBlockKind.chorus);
+        expect(chorus, greaterThan(0));
+
+        // The middle of the first chorus, on the strip.
+        final strip = tester.getRect(find.byKey(const ValueKey('songFormStrip')));
+        final before = song.barsBefore(chorus);
+        final mid = before + song.blockBars(song.form.blocks[chorus]) / 2;
+        await tester.tapAt(Offset(
+          strip.left + strip.width * mid / song.formBars,
+          strip.center.dy,
+        ));
+        await tester.pump();
+        expect(song.startBlock, chorus);
+        // The looper's Rec no longer waits for the blocks before it.
+        expect(find.text('Starts right away'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the song form link shows only while the form is off', (
       tester,
     ) async {
       await withLooperPanel(tester, width: 1280, body: (looper, s) async {
         // Form off: the link in Recording is the way to switch it on.
         expect(find.byType(SongFormLink), findsOneWidget);
-        expect(find.byKey(const ValueKey('looperSongFormLine')), findsNothing);
 
         looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
         await tester.pump();
-        // Form on: only the display strip, which opens the editor itself.
+        // Form on: the strip under the transport bar shows it.
         expect(find.byType(SongFormLink), findsNothing);
-        expect(find.byKey(const ValueKey('looperSongFormLine')), findsOneWidget);
       });
     });
 

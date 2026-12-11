@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/song_structure.dart';
 import '../services/transport_engine.dart';
 import 'song_form_panel.dart';
+import 'song_form_strip.dart';
 import '../l10n/app_localizations.dart';
 
 /// Transport bar with play/stop, BPM (tap-to-type, scroll-wheel, ± hold-to-repeat),
@@ -105,13 +106,20 @@ class _TransportBarState extends State<TransportBar>
         builder: (context, transport, child) {
           final isPlaying = transport.isPlaying;
           // Below 500 dp the single-row layout overflows — switch to two rows.
-          return LayoutBuilder(
+          final controls = LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 500;
               return compact
                   ? _buildCompact(context, transport, isPlaying, l10n)
                   : _buildWide(context, transport, isPlaying, l10n);
             },
+          );
+          // The song form under the controls, when the project has one:
+          // where the song is, and a tap to go to a block.
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [controls, const SongFormStrip()],
           );
         },
       ),

@@ -249,22 +249,46 @@ void main() {
       expect(sec().state, LooperState.playing);
     });
 
-    test('Start here skips the song to the section and records it', () {
+    test('a song moved to a block while stopped starts there', () {
       transport.playing = false;
       sectioned.setRecordTarget(_looperId,
           free: false, kind: DrumBlockKind.chorus);
-      // Stopped: the chorus is 2 bars after Play.
       expect(sectioned.sectionPassWait(sec())!.bars, 2);
-      expect(sectioned.canRecordSectionNow(sec()), isTrue);
+      song.jumpToBlock(1); // the chorus
+      expect(sectioned.sectionPassWait(sec())!.bars, 0);
 
-      sectioned.recordSectionNow(_looperId);
+      sectioned.recordSection(_looperId);
       expect(transport.playing, isTrue);
-      expect(song.startBlock, 1);
-      expect(sec().state, LooperState.waitingForSection);
-      // The chorus now starts on the first bar.
       expect(sec().passBlock!.block, 1);
       expect(sec().passBlock!.startBeat, 1.0);
-      expect(sectioned.canRecordSectionNow(sec()), isFalse);
+    });
+
+    test('a jump while playing re-aims a waiting section pass', () {
+      sectioned.setRecordTarget(_looperId,
+          free: false, kind: DrumBlockKind.chorus);
+      transport.position = 2.0; // first bar of the verse
+      sectioned.looperButtonPress(_looperId);
+      expect(sec().passBlock!.startBeat, 9.0);
+
+      song.jumpToBlock(1); // the chorus, from the next bar
+      expect(song.pendingJumpBlock, 1);
+      expect(song.spotAt(5.0)!.kind, DrumBlockKind.chorus);
+      expect(sec().state, LooperState.waitingForSection);
+      expect(sec().passBlock!.startBeat, 5.0);
+      // The bar already playing keeps its block.
+      expect(song.spotAt(2.0)!.kind, DrumBlockKind.verse);
+    });
+
+    test('a jump drops a section pass that is recording', () {
+      sectioned.setRecordTarget(_looperId,
+          free: false, kind: DrumBlockKind.chorus);
+      transport.position = 2.0;
+      sectioned.looperButtonPress(_looperId);
+      playInto('kb1', 60, 9.0); // the chorus starts: recording
+      expect(sec().state, LooperState.recordingSection);
+      song.jumpToBlock(0);
+      expect(sec().state, isNot(LooperState.recordingSection));
+      expect(sec().passBlock, isNull);
     });
 
     test('by default the pass takes whichever block comes next', () {

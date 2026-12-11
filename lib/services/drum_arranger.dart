@@ -112,15 +112,16 @@ class DrumArranger {
   /// that two takes do not sound identical.
   ///
   /// When [form] is active the bars after the count-in follow it block by
-  /// block (see [DrumFormArranger]), [startBars] into it when the song
-  /// starts further in; otherwise they are arranged in phrases.
+  /// block (see [DrumFormArranger]), moved [formOffset] bars into it when
+  /// the song started further in or jumped (see
+  /// SongStructure.formOffsetAt); otherwise they are arranged in phrases.
   static DrumBarPlan planBar({
     required int bar,
     required DrumStructureConfig config,
     required DrumPatternData pattern,
     required int seed,
     DrumSongForm form = const DrumSongForm(),
-    int startBars = 0,
+    int formOffset = 0,
   }) {
     final introBars = introBarCount(config, pattern);
     if (bar < introBars) {
@@ -136,7 +137,7 @@ class DrumArranger {
     final rel = bar - introBars;
     if (form.isActive) {
       return DrumFormArranger.planBar(
-        rel: rel + startBars,
+        rel: rel + formOffset,
         afterCountIn: introBars > 0,
         form: form,
         config: config,
