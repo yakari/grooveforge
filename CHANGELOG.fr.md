@@ -7,7 +7,11 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ## [X.x.x]
 
+### Ajouté
+- Mode d'affichage compact (Préférences > Affichage) : potards plus petits qui affichent leur bulle agrandie pendant qu'on les tourne, sélecteurs plus petits avec leur libellé sur la même ligne, onglets et en-têtes réduits, contrôles qui partagent leurs lignes au lieu de s'étirer sur toute la carte, explications regroupées derrière un seul « ? » (classées par carte et par bloc) et réglages du contrôleur MIDI (pédale MIDI comprise) derrière un bouton CC dans l'en-tête de chaque module, et pistes du MIDI Looper sur une seule ligne fine avec Mute et À l'envers en icônes. Les barres du haut se replient sur la ligne du transport.
+
 ### Modifié
+- Le Mode Jam nomme les modules qu'il suit comme le rack (leur nom de module, ou celui que vous leur avez donné) au lieu d'un nom de soundfont coupé à 12 caractères, et affiche le patch d'un clavier à côté dans la liste des modules.
 - L'Harmoniseur MIDI revient dans les MIDI FX intégrés : il ajoute des notes d'harmonie que l'instrument joue avec son propre son, et prend ses intervalles sur les accords d'un clavier. L'effet audio s'appelle maintenant Harmoniseur audio, et la description de chacun et le guide disent lequel choisir.
 
 ### Corrigé

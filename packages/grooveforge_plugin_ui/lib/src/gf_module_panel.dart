@@ -59,7 +59,22 @@ class GFPanelMetrics {
     required this.segmentHeight,
     required this.labelFont,
     required this.valueFont,
+    this.compact = false,
+    this.cardGap = 14,
+    this.cardPadding = 16,
+    this.blockGap = 32,
+    this.stackGap = 18,
+    this.tabHeight = 40,
+    this.tabFont = 13,
   });
+
+  /// The metrics for a [wide] or narrow panel in [context]: compact ones
+  /// when the user turned compact display on ([GFCompact]).
+  static GFPanelMetrics of(BuildContext context, {required bool wide}) {
+    final compact = GFCompact.of(context);
+    if (wide) return compact ? wideCompact : wideScreen;
+    return compact ? phoneCompact : phone;
+  }
 
   /// Desktop and tablet: room for everything at once.
   static const wideScreen = GFPanelMetrics._(
@@ -91,8 +106,70 @@ class GFPanelMetrics {
     valueFont: 12,
   );
 
+  /// Compact display mode, on a wide screen: smaller knobs and selectors and
+  /// tighter cards, so several modules fit one screen. Targets drop to
+  /// 28-30 px, which a mouse or a careful finger still hits.
+  static const wideCompact = GFPanelMetrics._(
+    wide: true,
+    knob: 40,
+    fader: 90,
+    knobRowGap: 6,
+    blockPadding: 0,
+    partGap: 6,
+    padHeight: 30,
+    segmentHeight: 28,
+    labelFont: 11,
+    valueFont: 10,
+    compact: true,
+    cardGap: 8,
+    cardPadding: 8,
+    blockGap: 16,
+    stackGap: 8,
+    tabHeight: 30,
+    tabFont: 12,
+  );
+
+  /// Compact display mode on a phone: see [wideCompact].
+  static const phoneCompact = GFPanelMetrics._(
+    wide: false,
+    knob: 40,
+    fader: 96,
+    knobRowGap: 4,
+    blockPadding: 4,
+    partGap: 6,
+    padHeight: 30,
+    segmentHeight: 28,
+    labelFont: 11,
+    valueFont: 10,
+    compact: true,
+    cardGap: 8,
+    cardPadding: 8,
+    blockGap: 16,
+    stackGap: 8,
+    tabHeight: 30,
+    tabFont: 12,
+  );
+
   /// Whether this is the wide-screen layout (cards side by side).
   final bool wide;
+
+  /// Whether these are compact display mode's metrics. Knobs then show the
+  /// enlarged bubble while dragged (their readout is small), and captions
+  /// fold into a "?" button.
+  final bool compact;
+
+  /// Gap between two cards, and a card's inner padding.
+  final double cardGap;
+  final double cardPadding;
+
+  /// Gap between blocks side by side, and between blocks stacked in one
+  /// column.
+  final double blockGap;
+  final double stackGap;
+
+  /// Height and font size of a phone's tabs.
+  final double tabHeight;
+  final double tabFont;
 
   /// Knob diameter, the same for every knob of every card: knobs of
   /// different sizes side by side look like a mistake. A phone's knobs are
@@ -239,14 +316,14 @@ class _ShownCard {
 }
 
 class _GFModulePanelState extends State<GFModulePanel> {
-  /// Gap between blocks side by side, and between blocks stacked in one
-  /// column.
-  static const _blockGap = 32.0;
-  static const _stackGap = 18.0;
+  /// The metrics of the current build: wide or narrow, standard or compact.
+  /// Set at the top of [build]; the layout helpers read their gaps from it.
+  GFPanelMetrics _m = GFPanelMetrics.wideScreen;
 
-  /// Gap between cards, and a card's inner padding.
-  static const _cardGap = 14.0;
-  static const _cardPadding = 16.0;
+  double get _blockGap => _m.blockGap;
+  double get _stackGap => _m.stackGap;
+  double get _cardGap => _m.cardGap;
+  double get _cardPadding => _m.cardPadding;
 
   /// Width of a card's outline, inside its width like its padding.
   static const _cardBorder = 1.0;
@@ -271,9 +348,9 @@ class _GFModulePanelState extends State<GFModulePanel> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        return _usesCards(context, width)
-            ? _buildWide(width)
-            : _buildNarrow(width);
+        final wide = _usesCards(context, width);
+        _m = GFPanelMetrics.of(context, wide: wide);
+        return wide ? _buildWide(width) : _buildNarrow(width);
       },
     );
   }
@@ -308,7 +385,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
   /// Front cards, then the fine-tuning bar and, when open, its cards; or
   /// every card at once when the fine ones fit beside the front ones.
   Widget _buildWide(double width) {
-    const metrics = GFPanelMetrics.wideScreen;
+    final metrics = _m;
     var front = _cards(GFPanelZone.front, metrics, width);
     var fine = _cards(GFPanelZone.fine, metrics, width);
     if (_fineFitsBeside(front, fine, width)) {
@@ -332,10 +409,10 @@ class _GFModulePanelState extends State<GFModulePanel> {
       children: [
         ..._cardRows(front, width),
         if (fine.isNotEmpty) ...[
-          if (front.isNotEmpty) const SizedBox(height: 10),
+          if (front.isNotEmpty) SizedBox(height: _m.compact ? 6 : 10),
           _fineTuningBar(fine),
           if (_memory.fineOpen) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: _m.compact ? 6 : 10),
             ..._cardRows(fine, width),
           ],
         ],
@@ -371,7 +448,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
     final rows = _packRows(needs, width);
     return [
       for (var r = 0; r < rows.length; r++) ...[
-        if (r > 0) const SizedBox(height: _cardGap),
+        if (r > 0) SizedBox(height: _cardGap),
         _cardRow([for (final i in rows[r]) cards[i]], width),
       ],
     ];
@@ -391,7 +468,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
   /// redesign set out to remove; the even arrangement pairs Hands with
   /// Feedback and gives Noises its own row. A panel has a handful of cards,
   /// so trying every arrangement costs at most a few thousand steps.
-  static List<List<int>> _packRows(List<double> needs, double width) {
+  List<List<int>> _packRows(List<double> needs, double width) {
     if (needs.length > _maxCardsForBestPacking) {
       return _packFirstFit(needs, width);
     }
@@ -436,7 +513,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
   /// An arrangement's cost: its row count first, by far, then the sum of
   /// each row's squared empty width, which favours even rows over one full
   /// row and one nearly empty.
-  static double _packScore(List<double> used, double width, int rowCount) {
+  double _packScore(List<double> used, double width, int rowCount) {
     var slack = 0.0;
     for (final u in used) {
       final empty = width - u;
@@ -447,7 +524,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
 
   /// Each card in the first row with room for it; the fallback for panels
   /// with too many cards to try every arrangement.
-  static List<List<int>> _packFirstFit(List<double> needs, double width) {
+  List<List<int>> _packFirstFit(List<double> needs, double width) {
     final rows = <List<int>>[];
     final used = <double>[];
     for (var i = 0; i < needs.length; i++) {
@@ -465,7 +542,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
 
   /// Index of the first row whose [used] width leaves room for a card
   /// [need]ing that much in [width], or null when none does.
-  static int? _firstRowWithRoom(List<double> used, double need, double width) {
+  int? _firstRowWithRoom(List<double> used, double need, double width) {
     for (var r = 0; r < used.length; r++) {
       if (used[r] + _cardGap + need <= width) return r;
     }
@@ -484,7 +561,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
     final widths = _cardWidths(needs, width - _cardGap * (cards.length - 1));
     final children = <Widget>[];
     for (var i = 0; i < cards.length; i++) {
-      if (i > 0) children.add(const SizedBox(width: _cardGap));
+      if (i > 0) children.add(SizedBox(width: _cardGap));
       children.add(SizedBox(
         width: widths[i],
         child: _wideCard(cards[i], widths[i]),
@@ -504,7 +581,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
   /// plus its share of the slack, at most [_maxCardGrowth] more. A row whose
   /// cards need more than [free] shrinks them all alike, and their blocks
   /// then wrap.
-  static List<double> _cardWidths(List<double> needs, double free) {
+  List<double> _cardWidths(List<double> needs, double free) {
     final total = needs.fold(0.0, (a, b) => a + b);
     if (total >= free) return [for (final n in needs) free * n / total];
     final slack = free - total;
@@ -567,7 +644,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
   /// How many of a card's columns go on each line: all on one when their
   /// [mins] fit [inner] side by side, else balanced lines of as many of the
   /// widest as fit.
-  static List<int> _blockLines(List<double> mins, double inner) {
+  List<int> _blockLines(List<double> mins, double inner) {
     final total = mins.fold(0.0, (a, b) => a + b);
     if (total + _blockGap * (mins.length - 1) <= inner) return [mins.length];
     final widest = mins.reduce((a, b) => a > b ? a : b);
@@ -595,7 +672,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < mins.length; i++) ...[
-          if (i > 0) const SizedBox(width: _blockGap),
+          if (i > 0) SizedBox(width: _blockGap),
           // Exact widths, not flex: a block lays its knobs out for the
           // width it is told, and flex rounding would make it narrower.
           SizedBox(
@@ -614,7 +691,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var k = 0; k < column.length; k++) ...[
-          if (k > 0) const SizedBox(height: _stackGap),
+          if (k > 0) SizedBox(height: _stackGap),
           card.blocks[column[k]].builder(context, width),
         ],
       ],
@@ -635,7 +712,9 @@ class _GFModulePanelState extends State<GFModulePanel> {
     var start = 0;
     for (final count in lines) {
       final end = start + count;
-      if (children.isNotEmpty) children.add(const SizedBox(height: 12));
+      if (children.isNotEmpty) {
+        children.add(SizedBox(height: _m.compact ? 6 : 12));
+      }
       children.add(_blockLine(
         card,
         columns.sublist(start, end),
@@ -645,11 +724,16 @@ class _GFModulePanelState extends State<GFModulePanel> {
       start = end;
     }
     final footer = card.card.footer?.call(context);
-    if (footer != null) children.addAll([const SizedBox(height: 12), footer]);
-    return Container(
+    if (footer != null) {
+      children.addAll([SizedBox(height: _m.compact ? 6 : 12), footer]);
+    }
+    // The card's name heads its explanations in the module's help dialog.
+    return GFHelpSection(
+      title: card.card.title,
+      child: Container(
       padding: EdgeInsets.fromLTRB(
         _cardPadding,
-        untitled ? _cardPadding : 12,
+        untitled || _m.compact ? _cardPadding : 12,
         _cardPadding,
         _cardPadding,
       ),
@@ -662,6 +746,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
       ),
+      ),
     );
   }
 
@@ -669,9 +754,9 @@ class _GFModulePanelState extends State<GFModulePanel> {
   Widget _cardHeading(GFPanelCard card) {
     return Text(
       card.title.toUpperCase(),
-      style: const TextStyle(
-        color: Color(0xFF9D9DB0),
-        fontSize: 11,
+      style: TextStyle(
+        color: const Color(0xFF9D9DB0),
+        fontSize: _m.compact ? 10 : 11,
         letterSpacing: 0.9,
         fontWeight: FontWeight.w600,
       ),
@@ -690,7 +775,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
         borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => _memory.fineOpen = !open),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: BoxConstraints(minHeight: _m.compact ? 30 : 44),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
@@ -736,7 +821,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
 
   /// One tab per card, front cards first; a single card needs no tabs.
   Widget _buildNarrow(double width) {
-    const metrics = GFPanelMetrics.phone;
+    final metrics = _m;
     final cards = [
       ..._cards(GFPanelZone.front, metrics, width),
       ..._cards(GFPanelZone.fine, metrics, width),
@@ -749,7 +834,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (header != null) ...[header, const SizedBox(height: 8)],
+        if (header != null) ...[header, SizedBox(height: _m.compact ? 4 : 8)],
         if (cards.length > 1) _tabBar(cards, selected),
         for (var i = 0; i < lines.length; i++)
           Container(
@@ -759,7 +844,8 @@ class _GFModulePanelState extends State<GFModulePanel> {
                 : const BoxDecoration(
                     border: Border(top: BorderSide(color: Color(0xFF262631))),
                   ),
-            child: lines[i],
+            // The tab's name heads its explanations in the help dialog.
+            child: GFHelpSection(title: selected.card.title, child: lines[i]),
           ),
         ...[selected.card.footer?.call(context)].whereType<Widget>(),
       ],
@@ -828,17 +914,17 @@ class _GFModulePanelState extends State<GFModulePanel> {
       child: InkWell(
         onTap: () => setState(() => _memory.tab = card.id),
         child: Container(
-          // 40 px rather than Material's 48: the tabs sit between the
-          // module's header and its content, and every pixel there pushes
-          // the controls down a phone screen.
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          // 40 px rather than Material's 48 (30 in compact mode): the tabs
+          // sit between the module's header and its content, and every
+          // pixel there pushes the controls down a phone screen.
+          constraints: BoxConstraints(minHeight: _m.tabHeight),
+          padding: EdgeInsets.symmetric(horizontal: _m.compact ? 10 : 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
                 color: selected ? Colors.orange : Colors.transparent,
-                width: 3,
+                width: _m.compact ? 2 : 3,
               ),
             ),
           ),
@@ -846,7 +932,7 @@ class _GFModulePanelState extends State<GFModulePanel> {
             card.title,
             style: TextStyle(
               color: selected ? Colors.white : const Color(0xFF9D9DB0),
-              fontSize: 13,
+              fontSize: _m.tabFont,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),

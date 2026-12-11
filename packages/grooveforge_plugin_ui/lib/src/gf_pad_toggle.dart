@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'gf_compact.dart';
+
 /// An on/off pad with a LED: the panel layout's widget for every switch.
 ///
 /// A switch drawn as a knob looks turnable and is not, so a `.gfpd` toggle
@@ -44,9 +46,16 @@ class GFPadToggle extends StatelessWidget {
   /// The accent shared with the knobs' glowing arc.
   static const defaultAccent = Colors.orange;
 
+  /// Height of a pad in compact mode.
+  static const compactHeight = 32.0;
+
   @override
   Widget build(BuildContext context) {
     final on = value && enabled;
+    // Compact mode: a plain pad, its sentence handed to the module's "?"
+    // (a GFHelpText under a GFHelpScope draws nothing).
+    final compact = GFCompact.of(context);
+    final showCaption = caption != null && !compact;
     return Semantics(
       toggled: on,
       enabled: enabled,
@@ -67,18 +76,33 @@ class GFPadToggle extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             onTap: enabled ? () => onChanged(!value) : null,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
+              constraints: BoxConstraints(
+                minHeight: compact ? compactHeight : minHeight,
+              ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: caption == null ? 0 : 10,
+                  horizontal: compact ? 10 : 12,
+                  vertical: showCaption ? 10 : 0,
                 ),
-                child: caption == null ? _labelRow(on) : _withCaption(on),
+                child: showCaption ? _withCaption(on) : _compactRow(on),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// The plain pad's row; in compact mode it also carries the caption as
+  /// help, which a module's "?" gathers.
+  Widget _compactRow(bool on) {
+    if (caption == null) return _labelRow(on);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: _labelRow(on)),
+        GFHelpText(caption!, title: label),
+      ],
     );
   }
 

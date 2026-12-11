@@ -293,12 +293,7 @@ class _GFpaXenSlotUIState extends State<GFpaXenSlotUI> {
   }
 
   /// A sentence explaining the control above it.
-  static Widget _caption(String text) {
-    return Text(
-      text,
-      style: const TextStyle(color: _kCaption, fontSize: 12, height: 1.5),
-    );
-  }
+  static Widget _caption(String text) => GFHelpText(text, color: _kCaption);
 
   /// Every note held on the [sources] right now.
   static Set<int> _held(List<ValueListenable<Set<int>>> sources) =>

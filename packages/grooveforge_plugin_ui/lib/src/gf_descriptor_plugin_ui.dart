@@ -10,6 +10,7 @@ import 'gf_dropdown_selector.dart';
 import 'gf_interval_bar.dart';
 import 'gf_pad_toggle.dart';
 import 'gf_segmented_choice.dart';
+import 'gf_compact.dart';
 
 part 'gf_module_panel.dart';
 part 'gf_panel_view.dart';

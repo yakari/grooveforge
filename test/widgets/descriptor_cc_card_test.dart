@@ -55,6 +55,7 @@ void main() {
     String name,
     double width, {
     CcMappingService? cc,
+    bool compact = false,
     Future<void> Function()? body,
   }) async {
     final descriptor = descriptors[name]!;
@@ -74,6 +75,7 @@ void main() {
           Provider<CcMappingService>.value(value: cc ?? CcMappingService()),
         ],
         child: MaterialApp(
+          builder: (context, child) => GFCompact(compact: compact, child: child!),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -156,6 +158,47 @@ void main() {
       });
     }
   }
+
+  // Compact display mode: every module still lays out at a phone, an
+  // unfolded Fold and a desktop width; the MIDI controller card is gone (the
+  // slot header's CC button opens the list), and no explanation is printed
+  // in full, only its "?" button.
+  for (final width in [1280.0, 700.0, 360.0]) {
+    for (final name in _files) {
+      testWidgets('$name: compact at $width px', (tester) async {
+        await withPanel(tester, name, width, compact: true, body: () async {
+          expect(tester.takeException(), isNull);
+          await openFineTuning(tester);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(SlotCcBindings), findsNothing);
+          expect(find.text('MIDI controller'), findsNothing);
+          for (final help in tester.widgetList<GFHelpText>(
+            find.byType(GFHelpText),
+          )) {
+            expect(find.text(help.text), findsNothing,
+                reason: 'the sentence is behind its "?"');
+          }
+        });
+      });
+    }
+  }
+
+  testWidgets('compact: a "?" opens its explanation in a dialog', (
+    tester,
+  ) async {
+    // The Amp explains its mode under the selector.
+    await withPanel(tester, 'amp', 1280, compact: true, body: () async {
+      final button = find.byType(GFHelpButton).first;
+      final text = tester.widget<GFHelpButton>(button).text!;
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await settle(tester);
+      expect(find.text(text), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await settle(tester);
+      expect(find.text(text), findsNothing);
+    });
+  });
 
   testWidgets('beside a single untitled card, the card keeps its heading', (
     tester,

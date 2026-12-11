@@ -171,6 +171,23 @@ void main() {
       );
     });
 
+    testWidgets('a renamed module is listed by its rack name, uncut', (
+      tester,
+    ) async {
+      await withJamPanel(
+        tester,
+        width: 1280,
+        wired: true,
+        body: (rack, engine, jam) async {
+          // The Jam used to show a soundfont's file name cut to 12
+          // characters ("default_soun…"), whatever the room.
+          rack.renamePlugin('kb2', 'Electric piano lead');
+          await tester.pumpAndSettle();
+          expect(find.text('Electric piano lead'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('Add a module lists what can follow', (tester) async {
       await withJamPanel(tester, width: 1280, body: (rack, engine, jam) async {
         await tester.tap(find.text('Add a module'));

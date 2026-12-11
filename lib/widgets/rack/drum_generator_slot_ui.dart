@@ -307,7 +307,7 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
       size: m.knob,
       labelFontSize: m.labelFont,
       valueFontSize: m.valueFont,
-      zoomOnDrag: false,
+      zoomOnDrag: m.compact,
       onChanged: onChanged,
     );
   }
@@ -357,16 +357,7 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
   }
 
   /// A sentence explaining a setting, in the panel's caption style.
-  static Widget _caption(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: Color(0xFF9D9DB0),
-        fontSize: 12,
-        height: 1.45,
-      ),
-    );
-  }
+  static Widget _caption(String text) => GFHelpText(text);
 }
 
 // ── Play ──────────────────────────────────────────────────────────────────────

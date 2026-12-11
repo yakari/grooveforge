@@ -6319,4 +6319,26 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get jamSourceCard => 'Source';
+
+  @override
+  String get displaySection => 'Affichage';
+
+  @override
+  String get compactModeTitle => 'Mode compact';
+
+  @override
+  String get compactModeSubtitle =>
+      'Des contrôles plus petits et des modules plus serrés, pour en voir davantage à l\'écran. Les explications se replient dans un bouton ?, les réglages du contrôleur MIDI s\'ouvrent depuis l\'en-tête du module, et les barres du haut se replient.';
+
+  @override
+  String get rackTopFold => 'Replier les barres du haut';
+
+  @override
+  String get rackTopUnfold => 'Déplier les barres du haut';
+
+  @override
+  String get rackCcChip => 'CC';
+
+  @override
+  String get rackHelpTooltip => 'Comment marche ce module';
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -88,10 +89,13 @@ class _LiveInputSourceSlotUIState extends State<LiveInputSourceSlotUI> {
         color: _kBg,
         border: Border(top: BorderSide(color: _kBorder, width: 0.5)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: GFCompact.of(context)
+          ? const EdgeInsets.fromLTRB(10, 4, 4, 2)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
+          if (GFCompact.of(context)) return _buildCompact(engine, wide);
           return wide ? _buildWide(engine) : _buildNarrow(engine);
         },
       ),
@@ -117,6 +121,32 @@ class _LiveInputSourceSlotUIState extends State<LiveInputSourceSlotUI> {
               child: _LevelMeter(slotId: widget.plugin.id, engine: engine),
             ),
             const SizedBox(width: 12),
+            _MonitorMuteToggle(plugin: widget.plugin, engine: engine),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Compact mode: the device, then the gain, the meter (on a wide screen)
+  /// and the monitor on one line; a phone draws the meter as a thin bar
+  /// under the device.
+  Widget _buildCompact(LiveInputSourceEngine engine, bool wide) {
+    final meter = _LevelMeter(slotId: widget.plugin.id, engine: engine);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DeviceRow(plugin: widget.plugin, engine: engine),
+        if (!wide) ...[const SizedBox(height: 4), meter],
+        Row(
+          children: [
+            Expanded(child: _GainSlider(plugin: widget.plugin, engine: engine)),
+            if (wide) ...[
+              const SizedBox(width: 12),
+              SizedBox(width: 140, child: meter),
+              const SizedBox(width: 4),
+            ],
             _MonitorMuteToggle(plugin: widget.plugin, engine: engine),
           ],
         ),
@@ -212,11 +242,15 @@ class _InputLabel extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 12),
         ),
-        Text(
-          l10n.liveInputDeviceHint,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white38, fontSize: 10),
-        ),
+        // Compact mode hands the hint to the module's "?".
+        if (GFCompact.of(context))
+          GFHelpText(l10n.liveInputDeviceHint)
+        else
+          Text(
+            l10n.liveInputDeviceHint,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white38, fontSize: 10),
+          ),
       ],
     );
   }

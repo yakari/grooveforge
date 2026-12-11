@@ -2278,5 +2278,12 @@
   "stilettoOctDown": "−{count} oct",
   "stilettoBits": "{count} bits",
   "stilettoVolume": "Volume",
-  "jamSourceCard": "Source"
+  "jamSourceCard": "Source",
+  "displaySection": "Affichage",
+  "compactModeTitle": "Mode compact",
+  "compactModeSubtitle": "Des contrôles plus petits et des modules plus serrés, pour en voir davantage à l'écran. Les explications se replient dans un bouton ?, les réglages du contrôleur MIDI s'ouvrent depuis l'en-tête du module, et les barres du haut se replient.",
+  "rackTopFold": "Replier les barres du haut",
+  "rackTopUnfold": "Déplier les barres du haut",
+  "rackCcChip": "CC",
+  "rackHelpTooltip": "Comment marche ce module"
 }

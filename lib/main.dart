@@ -17,6 +17,8 @@ import 'services/looper_engine.dart';
 import 'services/looper_rack_bridge.dart';
 import 'services/midi_service.dart';
 import 'services/locale_provider.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
+import 'services/display_density.dart';
 import 'services/patch_drag_controller.dart';
 import 'services/project_service.dart';
 import 'services/rack_state.dart';
@@ -170,6 +172,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<LocaleProvider>(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider<DisplayDensity>(create: (_) => DisplayDensity()),
         Provider<CcMappingService>(create: (_) => CcMappingService()),
         Provider<MidiService>(create: (_) => MidiService()),
         ChangeNotifierProvider<CustomScaleLibrary>.value(value: customScales),
@@ -320,8 +323,13 @@ class GrooveForgeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localeProvider = Provider.of<LocaleProvider>(context);
+    final compact = context.watch<DisplayDensity>().compact;
 
     return MaterialApp(
+      // Every screen, dialog and module panel reads the display density
+      // from this scope (GFCompact.of).
+      builder: (context, child) =>
+          GFCompact(compact: compact, child: child ?? const SizedBox.shrink()),
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       locale: localeProvider.locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

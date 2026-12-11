@@ -122,12 +122,12 @@ class _AudioLooperSlotUIState extends State<AudioLooperSlotUI> {
                   metrics: m,
                   // A phone puts Volume beside Reverse rather than on a
                   // row of its own.
-                  volume: m.wide
+                  volume: m.wide && !m.compact
                       ? null
                       : _VolumeKnob(clip: clip, slotId: slotId, metrics: m),
                 ),
               ),
-              if (m.wide)
+              if (m.wide && !m.compact)
                 GFPanelBlock(
                   index: 1,
                   minWidth: m.knobCellWidth + 20,
@@ -141,7 +141,9 @@ class _AudioLooperSlotUIState extends State<AudioLooperSlotUI> {
             id: 'pedal',
             title: l10n.looperPedalCard,
             zone: GFPanelZone.fine,
-            blocks: (m, _) => [
+            // Compact mode reaches these bindings from the header's CC
+            // button.
+            blocks: (m, _) => m.compact ? const [] : [
               GFPanelBlock(
                 minWidth: 280,
                 builder: (context, width) => SlotCcBindings(
@@ -186,8 +188,11 @@ class _AudioLoopDeck extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _WaveformDisplay(clip: clip, height: wide ? 96 : 76),
-        SizedBox(height: wide ? 10 : 8),
+        _WaveformDisplay(
+          clip: clip,
+          height: GFCompact.of(context) ? 52 : (wide ? 96 : 76),
+        ),
+        SizedBox(height: GFCompact.of(context) ? 6 : (wide ? 10 : 8)),
         _AudioPedalRow(clip: clip, slotId: slotId, wide: wide),
       ],
     );
@@ -509,7 +514,8 @@ class _AudioPedalRowState extends State<_AudioPedalRow> {
     final state = widget.clip?.state ?? AudioLooperState.idle;
     final hasAudio = (widget.clip?.lengthFrames ?? 0) > 0;
     final (icon, color, label) = _pedalAction(state, hasAudio, l10n);
-    final height = widget.wide ? 52.0 : 46.0;
+    final dense = GFCompact.of(context);
+    final height = dense ? 32.0 : (widget.wide ? 52.0 : 46.0);
     return Row(
       children: [
         Expanded(
@@ -528,7 +534,7 @@ class _AudioPedalRowState extends State<_AudioPedalRow> {
           label: l10n.audioLooperTooltipStop,
           color: Colors.white70,
           height: height,
-          iconOnly: !widget.wide,
+          iconOnly: !widget.wide || dense,
           onTap: state == AudioLooperState.idle
               ? null
               : () => engine.stop(widget.slotId),
@@ -544,7 +550,7 @@ class _AudioPedalRowState extends State<_AudioPedalRow> {
             color: _confirming ? _kRecColor : Colors.white54,
             height: height,
             warning: _confirming,
-            iconOnly: !widget.wide && !_confirming,
+            iconOnly: (!widget.wide || dense) && !_confirming,
             onTap: hasAudio ? () => _onClear(engine) : null,
           ),
         ),
@@ -671,19 +677,35 @@ class _AudioLooperSettings extends StatelessWidget {
       enabled: hasAudio,
       onChanged: (_) => engine.toggleReversed(slotId),
     );
+    final barSync = GFPadToggle(
+      value: clip?.barSyncEnabled ?? true,
+      label: l10n.audioLooperBarSync,
+      caption: l10n.audioLooperBarSyncCaption,
+      minHeight: m.padHeight,
+      onChanged: (_) => engine.toggleBarSync(slotId),
+    );
+    // Compact mode: the source, the two pads and the volume flow on as few
+    // lines as fit, the pads at their own width.
+    if (m.compact) {
+      return Wrap(
+        spacing: 12,
+        runSpacing: m.partGap,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _SourceSelector(looperSlotId: slotId, metrics: m),
+          barSync,
+          reverse,
+          if (volume case final knob?) knob,
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         _SourceSelector(looperSlotId: slotId, metrics: m),
         SizedBox(height: m.partGap),
-        GFPadToggle(
-          value: clip?.barSyncEnabled ?? true,
-          label: l10n.audioLooperBarSync,
-          caption: l10n.audioLooperBarSyncCaption,
-          minHeight: m.padHeight,
-          onChanged: (_) => engine.toggleBarSync(slotId),
-        ),
+        barSync,
         SizedBox(height: m.partGap),
         if (volume case final knob?)
           Row(

@@ -956,7 +956,7 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
       size: m.knob,
       labelFontSize: m.labelFont,
       valueFontSize: m.valueFont,
-      zoomOnDrag: false,
+      zoomOnDrag: m.compact,
       onChanged: (v) => _setDutyCycle(v, rack),
     );
   }
@@ -976,7 +976,7 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
       size: m.knob,
       labelFontSize: m.labelFont,
       valueFontSize: m.valueFont,
-      zoomOnDrag: false,
+      zoomOnDrag: m.compact,
       onChanged: onChanged,
     );
   }
@@ -1021,14 +1021,8 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
   }
 
   /// A sentence explaining the controls above it.
-  static Widget _caption(GFPanelMetrics m, String text) => Text(
-        text,
-        style: TextStyle(
-          color: const Color(0xFF9D9DB0),
-          fontSize: m.labelFont,
-          height: 1.45,
-        ),
-      );
+  static Widget _caption(GFPanelMetrics m, String text) =>
+      GFHelpText(text, fontSize: m.labelFont);
 
   /// A block's parts, one under the other with the panel's gap.
   static Widget _parts(GFPanelMetrics m, List<Widget> children) {

@@ -16,6 +16,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../l10n/app_localizations.dart';
 import '../services/locale_provider.dart';
+import '../services/display_density.dart';
 import '../services/audio_input_ffi.dart';
 import 'latency_probe_screen.dart';
 import 'usb_audio_debug_screen.dart';
@@ -208,6 +209,31 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     ),
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // ======== DISPLAY SECTION ========
+            Text(
+              loc.displaySection,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.tealAccent,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Consumer<DisplayDensity>(
+                builder: (context, density, _) => _ResponsivePreferenceRow(
+                  icon: const Icon(Icons.density_small, color: Colors.tealAccent),
+                  title: loc.compactModeTitle,
+                  subtitle: loc.compactModeSubtitle,
+                  trailing: Switch(
+                    value: density.compact,
+                    onChanged: density.setCompact,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 32),

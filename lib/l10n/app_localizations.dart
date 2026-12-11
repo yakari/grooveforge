@@ -11167,6 +11167,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source'**
   String get jamSourceCard;
+
+  /// No description provided for @displaySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get displaySection;
+
+  /// No description provided for @compactModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact mode'**
+  String get compactModeTitle;
+
+  /// Subtitle of the compact display switch in Preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded.'**
+  String get compactModeSubtitle;
+
+  /// No description provided for @rackTopFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold the top bars'**
+  String get rackTopFold;
+
+  /// No description provided for @rackTopUnfold.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfold the top bars'**
+  String get rackTopUnfold;
+
+  /// Short label of the header button that opens a module's MIDI controller (CC) list, in compact mode.
+  ///
+  /// In en, this message translates to:
+  /// **'CC'**
+  String get rackCcChip;
+
+  /// Tooltip and dialog title of the compact mode's ? button in a module header, which gathers the panel's explanations.
+  ///
+  /// In en, this message translates to:
+  /// **'How this module works'**
+  String get rackHelpTooltip;
 }
 
 class _AppLocalizationsDelegate

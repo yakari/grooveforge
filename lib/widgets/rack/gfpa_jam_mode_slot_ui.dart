@@ -18,6 +18,7 @@ import '../../plugins/gf_jam_mode_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/rack_state.dart';
 import '../song_form_link.dart';
+import 'gfpa_label.dart';
 import 'slot_cc_bindings.dart';
 
 // ─── Design tokens ───────────────────────────────────────────────────────────
@@ -302,7 +303,8 @@ class GFpaJamModeSlotUI extends StatelessWidget {
       id: 'cc',
       title: l10n.jamCcCard,
       zone: GFPanelZone.fine,
-      blocks: (m, _) => [
+      // Compact mode: the slot header's CC button opens the list instead.
+      blocks: (m, _) => m.compact ? const [] : [
         GFPanelBlock(
           minWidth: 280,
           builder: (context, width) => SlotCcBindings(
@@ -332,16 +334,8 @@ class GFpaJamModeSlotUI extends StatelessWidget {
   }
 
   /// A sentence explaining the control above it.
-  static Widget _caption(GFPanelMetrics m, String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        color: const Color(0xFF9D9DB0),
-        fontSize: m.labelFont,
-        height: 1.45,
-      ),
-    );
-  }
+  static Widget _caption(GFPanelMetrics m, String text) =>
+      GFHelpText(text, fontSize: m.labelFont);
 }
 
 // ─── Display ──────────────────────────────────────────────────────────────────
@@ -625,6 +619,35 @@ class _TargetList extends StatelessWidget {
 
   /// One module: its channel badge (none for an audio effect), its name,
   /// and the button that stops it following the scale.
+  /// A driven module's name, then the patch it plays in a muted tone when
+  /// the row has room for it.
+  Widget _targetName(BuildContext context, PluginInstance target) {
+    final patch = _patchName(context, target);
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            _shortName(context, target),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFECECF3), fontSize: 13),
+          ),
+        ),
+        if (patch != null) ...[
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              patch,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF8E8EA2), fontSize: 12),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _targetRow(
     BuildContext context,
     PluginInstance target,
@@ -659,14 +682,7 @@ class _TargetList extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
-          Expanded(
-            child: Text(
-              _shortName(context, target),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFFECECF3), fontSize: 13),
-            ),
-          ),
+          Expanded(child: _targetName(context, target)),
           IconButton(
             tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
             onPressed: () => rack.removeJamModeTarget(plugin.id, target.id),
@@ -1139,21 +1155,22 @@ String _slotLabel(BuildContext context, PluginInstance s,
   return '$channel$separator${_shortName(context, s)}';
 }
 
-/// Short display name of a rack slot: the soundfont file name for a
-/// keyboard (truncated to 12 characters), otherwise the plugin's own name.
-String _shortName(BuildContext context, PluginInstance s) {
-  final l10n = AppLocalizations.of(context)!;
-  // A name the user chose beats anything derived from the module.
-  final custom = s.customName;
-  if (custom != null && custom.isNotEmpty) return custom;
-  if (s is GrooveForgeKeyboardPlugin) {
-    final sf = s.soundfontPath;
-    if (sf == null) return s.displayName;
-    if (sf == kMidiControllerOnlySoundfont) {
-      return l10n.rackSlotKeyboardMidiOnlyShort;
-    }
-    final file = sf.split('/').last;
-    return file.length > 12 ? '${file.substring(0, 12)}…' : file;
-  }
-  return s.displayName;
+/// Display name of a rack slot: the name on its rack header (the one the
+/// user chose, else the module's own), so the Jam names a module the way
+/// the rack does.
+String _shortName(BuildContext context, PluginInstance s) =>
+    gfpaSlotHeaderName(AppLocalizations.of(context)!, s);
+
+/// The patch a keyboard [s] plays ("Piano 1"), read from its soundfont's
+/// presets; null for another module, a MIDI-only keyboard or a soundfont
+/// whose presets are not loaded yet.
+String? _patchName(BuildContext context, PluginInstance s) {
+  if (s is! GrooveForgeKeyboardPlugin || s.midiChannel <= 0) return null;
+  final engine = context.read<AudioEngine>();
+  final index = s.midiChannel - 1;
+  if (index >= engine.channels.length) return null;
+  final state = engine.channels[index];
+  final path = state.soundfontPath;
+  if (path == null || path == kMidiControllerOnlySoundfont) return null;
+  return engine.sf2Presets[path]?[state.bank]?[state.program];
 }

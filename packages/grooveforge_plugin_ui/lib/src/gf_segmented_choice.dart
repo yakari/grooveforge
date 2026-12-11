@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'gf_compact.dart';
+
 /// A segmented choice between two to four options, as wide as its parent
 /// allows: the panel layout's widget for a short list of options and for a
 /// switch between two modes.
@@ -42,12 +44,49 @@ class GFSegmentedChoice extends StatelessWidget {
   /// across a whole desktop card.
   final double maxWidth;
 
+  /// Narrowest a segment gets in compact mode, so "1" stays a fingertip.
+  static const _compactSegmentMinWidth = 30.0;
+
+  /// Width of the compact selector: every segment as wide as the longest
+  /// option needs, so the selector hugs its options instead of spanning the
+  /// card ("1 2 3 4" leaves room on its line for the next control) while a
+  /// long name ("Neck+Bridge") still shows whole.
+  double _compactWidth(BuildContext context) {
+    var widest = 0.0;
+    for (final option in options) {
+      final painter = TextPainter(
+        // The app's own font, as the segment draws it: the engine's
+        // default font measures narrower and cut "The bass note".
+        text: TextSpan(
+          text: option,
+          style: DefaultTextStyle.of(context).style.merge(
+                const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+        ),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    // 8 px of segment padding, 4 px of slack for rounding and the
+    // selected option's bolder weight.
+    final segment = (widest + 12).clamp(_compactSegmentMinWidth, maxWidth);
+    // Segments, the 2 px gaps between them and the 2 px frame padding.
+    return options.length * segment + (options.length - 1) * 2 + 4 + 2;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final compact = GFCompact.of(context);
+    final width = compact
+        ? _compactWidth(context).clamp(0.0, maxWidth)
+        : maxWidth;
     final selector = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints(maxWidth: width),
       child: Container(
-        padding: const EdgeInsets.all(3),
+        padding: EdgeInsets.all(compact ? 2 : 3),
         decoration: BoxDecoration(
           color: const Color(0xFF12121A),
           borderRadius: BorderRadius.circular(8),
@@ -64,15 +103,42 @@ class GFSegmentedChoice extends StatelessWidget {
       ),
     );
     if (label == null) return selector;
+    // Compact mode puts the label on the selector's line, to its left, as
+    // long as both fit; a long choice in a narrow card wraps under its
+    // label rather than cutting its options short. (A Wrap, not a
+    // LayoutBuilder: panel cards measure their intrinsic height.)
+    if (compact) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            label!,
+            style: const TextStyle(color: Color(0xFF9D9DB0), fontSize: 11),
+          ),
+          selector,
+        ],
+      );
+    }
+    return _stacked(selector, fontSize: 12, gap: 6);
+  }
+
+  /// [label] above [selector], [gap] px apart.
+  Widget _stacked(
+    Widget selector, {
+    required double fontSize,
+    required double gap,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label!,
-          style: const TextStyle(color: Color(0xFF9D9DB0), fontSize: 12),
+          style: TextStyle(color: const Color(0xFF9D9DB0), fontSize: fontSize),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: gap),
         selector,
       ],
     );

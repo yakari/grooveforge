@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -174,8 +175,9 @@ class RackSlotWidget extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 100),
       curve: Curves.easeInOut,
-      // A clear gap between modules, so each reads as its own unit.
-      margin: const EdgeInsets.only(bottom: 10),
+      // A clear gap between modules, so each reads as its own unit; a
+      // tighter one in compact display mode.
+      margin: EdgeInsets.only(bottom: GFCompact.of(context) ? 6 : 10),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: isFlashing
@@ -187,8 +189,11 @@ class RackSlotWidget extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: Stack(
-        children: [
+      // Compact mode gathers the panel's explanations into one "?" in the
+      // header, instead of a line of help under each control.
+      child: GFHelpScope(
+        child: Stack(
+          children: [
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -203,7 +208,8 @@ class RackSlotWidget extends StatelessWidget {
           // The family's stripe down the module's whole left edge: where a
           // module starts and ends, and what kind it is.
           RackFamilyStripe(color: family),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -430,12 +436,17 @@ class _SlotHeader extends StatelessWidget {
         rack.setCollapsed(plugin.id, collapsed: !collapsed);
 
     final family = rackSlotFamilyFor(plugin).color;
+    // Compact display mode (a preference), not to be confused with the
+    // narrow-screen layout below: a thinner band, a smaller name, and the
+    // CC button shown in the band whatever the width.
+    final dense = GFCompact.of(context);
+    final ccInBand = dense && _hasCcParams(context, plugin);
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < compactBreakpoint;
       // The header is a band tinted with the module's family colour, set
       // apart from the panel under it by a line of the same colour.
       return Container(
-        padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+        padding: EdgeInsets.fromLTRB(6, dense ? 0 : 3, 8, dense ? 0 : 3),
         decoration: rackHeaderBand(family),
         child: Row(
           children: [
@@ -468,7 +479,7 @@ class _SlotHeader extends StatelessWidget {
                     gfpaSlotHeaderName(l10n, plugin),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 15,
+                      fontSize: dense ? 13 : 15,
                       // A switched-off module's name dims with its button.
                       color: on == false ? Colors.white38 : Colors.white,
                     ),
@@ -477,6 +488,13 @@ class _SlotHeader extends StatelessWidget {
                 ),
               ),
             ),
+
+            // ── Compact mode: the MIDI controller list, which the panel no
+            // longer shows as a card, opens from here.
+            if (ccInBand) _ccButton(context, l10n),
+
+            // ── Compact mode: every explanation of the panel, in one dialog.
+            if (dense) GFHelpScopeButton(tooltip: l10n.rackHelpTooltip),
 
             // ── On/off, for the modules that have one. Kept out of the ⋮
             // menu on phones: it is played live, like a footswitch.
@@ -531,7 +549,7 @@ class _SlotHeader extends StatelessWidget {
           onPressed: () => showKeyboardConfigDialog(context, plugin),
         ),
       ],
-      if (_hasCcParams(plugin)) ...[
+      if (_hasCcParams(context, plugin) && !GFCompact.of(context)) ...[
         const SizedBox(width: 4),
         IconButton(
           icon: Icon(
@@ -577,7 +595,9 @@ class _SlotHeader extends StatelessWidget {
     AppLocalizations l10n,
     RackState rack,
   ) {
-    final hasCc = _hasCcParams(plugin);
+    // In compact mode the CC button sits in the band, not in the menu.
+    final hasCc =
+        _hasCcParams(context, plugin) && !GFCompact.of(context);
     final mapped = hasCc && _hasCcMappings(context, plugin);
     return PopupMenuButton<_HeaderAction>(
       padding: EdgeInsets.zero,
@@ -641,13 +661,50 @@ class _SlotHeader extends StatelessWidget {
   }
 
   /// Returns true if this plugin type has CC-controllable parameters in
-  /// [CcParamRegistry].
-  bool _hasCcParams(PluginInstance p) {
+  /// [CcParamRegistry] that the header should offer a button for.
+  bool _hasCcParams(BuildContext context, PluginInstance p) {
     final pluginId = _pluginIdForCcRegistry(p);
+    if (pluginId == null) return false;
     // A panel with its own MIDI controller card lists the same bindings
-    // beside its controls; the header button would only repeat it.
-    if (pluginId == null || panelHasCcCard(pluginId)) return false;
+    // beside its controls; the header button would only repeat it. Compact
+    // mode drops that card, so the button comes back.
+    if (panelHasCcCard(pluginId) && !GFCompact.of(context)) return false;
     return CcParamRegistry.forPluginId(pluginId)?.isNotEmpty ?? false;
+  }
+
+  /// The compact mode's CC button: a small "CC" chip, blue when the module
+  /// has mappings, that opens the module's MIDI controller list.
+  Widget _ccButton(BuildContext context, AppLocalizations l10n) {
+    final mapped = _hasCcMappings(context, plugin);
+    return Tooltip(
+      message: l10n.looperCcAssign,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => _showSlotCcAssign(context, plugin),
+        child: Container(
+          height: 24,
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0xFF20202A),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: mapped ? Colors.blueAccent : const Color(0xFF363644),
+            ),
+          ),
+          child: Text(
+            l10n.rackCcChip,
+            style: TextStyle(
+              color: mapped ? Colors.blueAccent : const Color(0xFFB9B9C8),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Returns true if the CC mapping service currently has any [SlotParamTarget]

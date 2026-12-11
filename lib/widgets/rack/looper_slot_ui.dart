@@ -198,7 +198,8 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
       id: 'pedal',
       title: l10n.looperPedalCard,
       zone: GFPanelZone.fine,
-      blocks: (m, _) => [
+      // Compact mode reaches these bindings from the header's CC button.
+      blocks: (m, _) => m.compact ? const [] : [
         GFPanelBlock(
           minWidth: _kPedalBlockWidth,
           builder: (context, width) => SlotCcBindings(
@@ -230,6 +231,9 @@ const double _kPedalBlockWidth = 280;
 /// wide screen gives it two (instrument and bars, then the controls) and a
 /// phone stacks its parts.
 const double _kTrackRowOneLine = 1080;
+
+/// The same in compact mode, whose Mute and Reverse are icons.
+const double _kTrackRowOneLineCompact = 700;
 
 /// How a track row arranges its parts, by the room it has.
 enum _TrackLayout { oneLine, twoLines, stacked }
@@ -267,7 +271,7 @@ class _LoopDeck extends StatelessWidget {
           session: session,
           engine: engine,
           l10n: l10n,
-          compact: !wide,
+          compact: !wide || GFCompact.of(context),
         ),
         SizedBox(height: wide ? 10 : 8),
         _PedalRow(
@@ -284,14 +288,7 @@ class _LoopDeck extends StatelessWidget {
         // Stop silences the loops, not the song: the drum and bass modules
         // follow the same transport, so it keeps running until it is
         // stopped from the transport bar.
-        Text(
-          l10n.looperTransportCaption,
-          style: TextStyle(
-            color: const Color(0xFF9D9DB0),
-            fontSize: wide ? 12 : 11,
-            height: 1.4,
-          ),
-        ),
+        GFHelpText(l10n.looperTransportCaption, fontSize: wide ? 12 : 11),
       ],
     );
   }
@@ -659,7 +656,8 @@ class _PedalRowState extends State<_PedalRow> {
       sectionRec: sectionRec,
       l10n: l10n,
     );
-    final height = widget.wide ? 52.0 : 46.0;
+    final dense = GFCompact.of(context);
+    final height = dense ? 32.0 : (widget.wide ? 52.0 : 46.0);
     // Play needs no word: its triangle says it, and the room goes to the
     // section Rec beside it.
     final playOnly = label == l10n.looperPedalPlay;
@@ -681,7 +679,7 @@ class _PedalRowState extends State<_PedalRow> {
     final stop = _PedalButton(
       icon: Icons.stop_rounded,
       label: stopsTransport ? l10n.looperStopTransport : l10n.looperStop,
-      iconOnly: !widget.wide,
+      iconOnly: !widget.wide || dense,
       color: Colors.white70,
       height: height,
       onTap: s == null ? null : () => widget.engine.stopPressed(widget.slotId),
@@ -901,14 +899,7 @@ class _RecordSettings extends StatelessWidget {
           onChanged: (i) => engine.setQuantize(slotId, LoopQuantize.values[i]),
         ),
         const SizedBox(height: 6),
-        Text(
-          l10n.looperQuantizeCaption,
-          style: TextStyle(
-            color: const Color(0xFF9D9DB0),
-            fontSize: m.labelFont,
-            height: 1.45,
-          ),
-        ),
+        GFHelpText(l10n.looperQuantizeCaption, fontSize: m.labelFont),
       ],
     );
   }
@@ -1056,7 +1047,8 @@ class _TrackListState extends State<_TrackList> {
         metrics: metrics,
         layout: !metrics.wide
             ? _TrackLayout.stacked
-            : widget.width >= _kTrackRowOneLine
+            : widget.width >=
+                    (metrics.compact ? _kTrackRowOneLineCompact : _kTrackRowOneLine)
                 ? _TrackLayout.oneLine
                 : _TrackLayout.twoLines,
         unfolded: _unfolded == track.id,
@@ -1162,7 +1154,10 @@ class _TrackRow extends StatelessWidget {
       track: track,
       engine: engine,
       l10n: l10n,
-      showChannel: layout != _TrackLayout.stacked || unfolded,
+      // Compact rows stay one name high: the channel shows when unfolded.
+      showChannel: metrics.compact
+          ? unfolded
+          : layout != _TrackLayout.stacked || unfolded,
     );
     final bars = _BarStrip(
       track: track,
@@ -1177,11 +1172,23 @@ class _TrackRow extends StatelessWidget {
       l10n: l10n,
       expand: layout == _TrackLayout.stacked,
     );
+    final dense = metrics.compact;
     final delete = IconButton(
       tooltip: l10n.looperTrackDelete,
       onPressed: () => engine.removeTrack(slotId, track.id),
-      icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFF9D9DB0)),
+      constraints: dense
+          ? const BoxConstraints.tightFor(width: 30, height: 30)
+          : null,
+      padding: dense ? EdgeInsets.zero : null,
+      icon: Icon(
+        Icons.delete_outline,
+        size: dense ? 18 : 20,
+        color: const Color(0xFF9D9DB0),
+      ),
     );
+    if (dense && layout == _TrackLayout.oneLine) {
+      return _compactLine(source, bars, volume, delete);
+    }
     return Opacity(
       opacity: track.muted ? 0.6 : 1,
       child: Container(
@@ -1237,6 +1244,60 @@ class _TrackRow extends StatelessWidget {
     );
   }
 
+  /// Compact mode's row on a wide screen: everything on one thin line,
+  /// Mute and Reverse as icons.
+  Widget _compactLine(
+    Widget source,
+    Widget bars,
+    Widget volume,
+    Widget delete,
+  ) {
+    return Opacity(
+      opacity: track.muted ? 0.6 : 1,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 2, 2, 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A22),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0xFF2A2A36)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(width: 160, child: source),
+            const SizedBox(width: 10),
+            Expanded(child: bars),
+            const SizedBox(width: 10),
+            volume,
+            const SizedBox(width: 6),
+            _muteIcon(),
+            _reverseIcon(),
+            const SizedBox(width: 6),
+            _speedChoice(26),
+            delete,
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Mute as a barred speaker, lit while the track is silent.
+  Widget _muteIcon() => _TrackIconToggle(
+        icon: Icons.volume_off,
+        on: track.muted,
+        color: const Color(0xFFF87171),
+        tooltip: l10n.looperMute,
+        onTap: () => engine.toggleMute(slotId, track.id),
+      );
+
+  /// Reverse as an arrows icon, lit while the track plays backwards.
+  Widget _reverseIcon() => _TrackIconToggle(
+        icon: Icons.swap_horiz,
+        on: track.reversed,
+        color: const Color(0xFFC084FC),
+        tooltip: l10n.looperReverse,
+        onTap: () => engine.toggleReverse(slotId, track.id),
+      );
+
   /// A phone's row: the instrument, Mute and the fold arrow, then the bars
   /// and what differs from the defaults; unfolded, reverse, speed, delete
   /// and volume under them.
@@ -1254,13 +1315,19 @@ class _TrackRow extends StatelessWidget {
           children: [
             Expanded(child: source),
             const SizedBox(width: 8),
-            SizedBox(width: 84, child: _muteToggle(36)),
+            if (metrics.compact)
+              _muteIcon()
+            else
+              SizedBox(width: 84, child: _muteToggle(36)),
             IconButton(
               tooltip: unfolded ? l10n.looperTrackFold : l10n.looperTrackUnfold,
               onPressed: onToggleUnfolded,
               // As tall as the Mute pad, not Material's 48 px, so the row
               // stays one pad high.
-              constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+              constraints: BoxConstraints.tightFor(
+                width: metrics.compact ? 32 : 40,
+                height: metrics.compact ? 30 : 36,
+              ),
               padding: EdgeInsets.zero,
               icon: Icon(
                 unfolded ? Icons.expand_less : Icons.expand_more,
@@ -1285,9 +1352,15 @@ class _TrackRow extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _reverseToggle(40)),
-              const SizedBox(width: 8),
-              SizedBox(width: 132, child: _speedChoice(40)),
+              if (metrics.compact) ...[
+                _reverseIcon(),
+                const Spacer(),
+                _speedChoice(28),
+              ] else ...[
+                Expanded(child: _reverseToggle(40)),
+                const SizedBox(width: 8),
+                SizedBox(width: 132, child: _speedChoice(40)),
+              ],
               delete,
             ],
           ),
@@ -1364,6 +1437,59 @@ class _TrackRow extends StatelessWidget {
       );
 }
 
+/// A track's on/off as a small icon button, for compact mode: tinted with
+/// [color] while [on].
+class _TrackIconToggle extends StatelessWidget {
+  final IconData icon;
+  final bool on;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _TrackIconToggle({
+    required this.icon,
+    required this.on,
+    required this.color,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: on,
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 16,
+          child: Container(
+            width: 30,
+            height: 28,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? color.withValues(alpha: 0.18) : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: on ? color : const Color(0xFF363644),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: on ? color : const Color(0xFF9D9DB0),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A short value in a folded phone row's summary, such as a speed or a
 /// volume.
 class _SummaryText extends StatelessWidget {
@@ -1429,7 +1555,9 @@ class _TrackSourceButton extends StatelessWidget {
           ),
       ],
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: showChannel ? 40 : 36),
+        constraints: BoxConstraints(
+          minHeight: GFCompact.of(context) ? 26 : (showChannel ? 40 : 36),
+        ),
         child: Row(
           children: [
             _SectionStripe(

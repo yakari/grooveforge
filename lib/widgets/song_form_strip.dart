@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -35,6 +36,9 @@ class SongFormStrip extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final transport = context.read<TransportEngine>();
+    // Compact display mode draws a thin line; the touch area around it
+    // stays tall enough for a finger.
+    final dense = GFCompact.of(context);
     return Tooltip(
       message: AppLocalizations.of(context)!.songFormStripTooltip,
       waitDuration: const Duration(milliseconds: 600),
@@ -52,7 +56,7 @@ class SongFormStrip extends StatelessWidget {
               constraints.maxWidth,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: EdgeInsets.symmetric(vertical: dense ? 4 : 6),
               // Repainted on each beat, and when the transport starts or
               // stops (the cursor goes back to where Play starts).
               child: ListenableBuilder(
@@ -62,7 +66,7 @@ class SongFormStrip extends StatelessWidget {
                   context.read<LooperEngine>(),
                 ]),
                 builder: (context, _) => SizedBox(
-                  height: 12,
+                  height: dense ? 6 : 12,
                   width: double.infinity,
                   child: CustomPaint(
                     painter: _painter(context, song, transport),

@@ -28,19 +28,21 @@ void main() {
   final descriptors = <String, GFPluginDescriptor>{};
   setUpAll(() async {
     await _loadRoboto();
-    for (final name in ['riff', 'amp']) {
+    for (final name in ['riff', 'amp', 'audio_harmonizer']) {
       descriptors[name] = GFDescriptorLoader.parse(
           await rootBundle.loadString('assets/plugins/$name.gfpd'))!;
     }
   });
 
   /// Renders the panel of [name] in a window [width] px wide, with the
-  /// labels the app shows in [locale].
+  /// labels the app shows in [locale], in the compact display mode when
+  /// [compact] is true.
   Future<void> pumpPanel(
     WidgetTester tester,
     String name,
     double width, {
     Locale locale = const Locale('en'),
+    bool compact = false,
   }) async {
     tester.view.physicalSize = Size(width, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -50,6 +52,10 @@ void main() {
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => GFCompact(
+        compact: compact,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: Scaffold(
         body: SingleChildScrollView(
           child: Builder(builder: (ctx) {
@@ -74,6 +80,18 @@ void main() {
       .map((p) => p.text.toPlainText())
       .toList();
 
+  // Compact mode: "Number of voices" and its 1-4 selector on one line, as
+  // a user asked, measured with the app's real font.
+  testWidgets('compact: a selector\'s label shares its line', (tester) async {
+    await pumpPanel(tester, 'audio_harmonizer', 390, compact: true);
+    expect(tester.takeException(), isNull);
+    final label = tester.getRect(find.text('Number of voices'));
+    final one = tester.getRect(find.text('1').first);
+    expect((label.center.dy - one.center.dy).abs(), lessThan(4),
+        reason: 'label and segments on one line');
+    expect(one.left, greaterThan(label.right));
+  });
+
   for (final name in ['riff', 'amp']) {
     for (final width in [360.0, 768.0, 1280.0]) {
       testWidgets('$name: no label is cut at $width px', (tester) async {
@@ -88,6 +106,18 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(truncatedTexts(tester), isEmpty);
       });
+      // Compact selectors hug their options: they must still fit the
+      // longest one ("Neck+Bridge", "Manche+Chev.").
+      for (final locale in const [Locale('en'), Locale('fr')]) {
+        testWidgets(
+            '$name: compact, no ${locale.languageCode} label is cut '
+            'at $width px', (tester) async {
+          await pumpPanel(tester, name, width,
+              locale: locale, compact: true);
+          expect(tester.takeException(), isNull);
+          expect(truncatedTexts(tester), isEmpty);
+        });
+      }
     }
   }
 }

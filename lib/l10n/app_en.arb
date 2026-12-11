@@ -3385,5 +3385,17 @@
   "stilettoBits": "{count} bits",
   "@stilettoBits": {"placeholders": {"count": {"type": "int"}}},
   "stilettoVolume": "Volume",
-  "jamSourceCard": "Source"
+  "jamSourceCard": "Source",
+  "displaySection": "Display",
+  "compactModeTitle": "Compact mode",
+  "compactModeSubtitle": "Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded.",
+  "@compactModeSubtitle": {"description": "Subtitle of the compact display switch in Preferences."},
+  "rackTopFold": "Fold the top bars",
+  "rackTopUnfold": "Unfold the top bars",
+  "rackCcChip": "CC",
+  "rackHelpTooltip": "How this module works",
+  "@rackHelpTooltip": {
+    "description": "Tooltip and dialog title of the compact mode's ? button in a module header, which gathers the panel's explanations."
+  },
+  "@rackCcChip": {"description": "Short label of the header button that opens a module's MIDI controller (CC) list, in compact mode."}
 }

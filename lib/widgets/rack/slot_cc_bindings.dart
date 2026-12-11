@@ -49,7 +49,9 @@ GFPanelCard? slotCcCard({
     title: title,
     zone: GFPanelZone.fine,
     givesWay: true,
-    blocks: (m, panelWidth) => [
+    // Compact mode leaves the list to the slot header's CC button, which
+    // opens it in a dialog: the card would cost a tab or a card's height.
+    blocks: (m, panelWidth) => m.compact ? const [] : [
       GFPanelBlock(
         // A long list (the Riff's thirty-odd) takes a row of its own and
         // spreads into columns rather than running down the screen.
@@ -168,7 +170,7 @@ class _SlotCcBindingsState extends State<SlotCcBindings> {
           ]),
           const SizedBox(height: _kRowGap),
           if (widget.caption != null) ...[
-            SizedBox(height: m.partGap - 8),
+            SizedBox(height: (m.partGap - 8).clamp(0.0, double.infinity)),
             Text(
               widget.caption!,
               style: TextStyle(

@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [X.x.x]
 
+### Added
+- Compact display mode (Preferences > Display): smaller knobs that show their enlarged bubble while turned, smaller selectors with their label on the same line, smaller tabs and headers, controls sharing their lines instead of stretching across the card, the explanations gathered behind one "?" (headed by card and block) and the MIDI controller settings (MIDI pedal included) behind a CC button in each module's header, and MIDI Looper tracks on one thin line with Mute and Reverse as icons. The top bars fold down to the transport line.
+
 ### Changed
+- Jam Mode names the modules it follows as the rack does (their module name, or the one you gave them) instead of a soundfont file name cut to 12 characters, and shows a keyboard's patch beside it in the Modules list.
 - The MIDI Harmonizer is back in Built-in MIDI FX: it adds harmony notes that the instrument plays in its own sound, and takes its intervals from a keyboard's chords. The audio effect is now called Audio Harmonizer, and each one's description and the guide say which to pick.
 
 ### Fixed

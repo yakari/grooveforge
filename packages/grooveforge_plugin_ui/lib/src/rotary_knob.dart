@@ -165,13 +165,19 @@ class _RotaryKnobState extends State<RotaryKnob> {
                                 ),
                                 const SizedBox(width: 6),
                               ],
-                              Text(
-                                widget.label,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.8,
+                              // A long label ("Sub-oscillator") must not push
+                              // the 140 px bubble open: it ends with "…".
+                              Flexible(
+                                child: Text(
+                                  widget.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.8,
+                                  ),
                                 ),
                               ),
                             ],
@@ -360,12 +366,11 @@ class _KnobPainter extends CustomPainter {
     final startAngle = math.pi * 0.75;
     final sweepAngle = math.pi * 1.5;
 
-    final trackPaint =
-        Paint()
-          ..color = Colors.black54
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.0
-          ..strokeCap = StrokeCap.round;
+    final trackPaint = Paint()
+      ..color = Colors.black54
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.0
+      ..strokeCap = StrokeCap.round;
 
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius - 2),
@@ -376,13 +381,12 @@ class _KnobPainter extends CustomPainter {
     );
 
     // LED Indicator strip (Glowing orange)
-    final activePaint =
-        Paint()
-          ..color = Colors.orange
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.0
-          ..strokeCap = StrokeCap.round
-          ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2.0);
+    final activePaint = Paint()
+      ..color = Colors.orange
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2.0);
 
     // The arc runs from the origin to the value, on whichever side of the
     // origin the value lies.
@@ -421,21 +425,19 @@ class _KnobPainter extends CustomPainter {
       transform: GradientRotation(math.pi / 4),
     );
 
-    final metalPaint =
-        Paint()
-          ..shader = metalGradient.createShader(
-            Rect.fromCircle(center: center, radius: innerRadius),
-          )
-          ..style = PaintingStyle.fill;
+    final metalPaint = Paint()
+      ..shader = metalGradient.createShader(
+        Rect.fromCircle(center: center, radius: innerRadius),
+      )
+      ..style = PaintingStyle.fill;
 
     canvas.drawCircle(center, innerRadius, metalPaint);
 
     // Top rim highlight for realistic bevel
-    final innerBevelPaint =
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.15)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0;
+    final innerBevelPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
     canvas.drawCircle(center, innerRadius, innerBevelPaint);
 
     // Draw the indicator mark on the metal knob
@@ -449,22 +451,20 @@ class _KnobPainter extends CustomPainter {
       center.dy + math.sin(currentAngle) * (innerRadius * 0.8),
     );
 
-    final indicatorPaint =
-        Paint()
-          ..color = Colors.orange
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 2.0;
+    final indicatorPaint = Paint()
+      ..color = Colors.orange
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.0;
 
     canvas.drawLine(lineStart, lineEnd, indicatorPaint);
 
     // A small black line shadow next to indicator for depth
-    final shadowIndicatorPaint =
-        Paint()
-          ..color = Colors.black54
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 2.0;
+    final shadowIndicatorPaint = Paint()
+      ..color = Colors.black54
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.0;
 
     canvas.drawLine(
       lineStart.translate(1, 1),

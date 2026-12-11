@@ -208,8 +208,8 @@ class _GFPanelViewState extends State<_GFPanelView> {
     final stacked = controls.where(_isInterval).length > 1;
     var most = 0;
     for (var i = 0; i < controls.length; i++) {
-      final heads = _isInterval(controls[i]) ||
-          (stacked && _isSegmented(controls[i]));
+      final heads =
+          _isInterval(controls[i]) || (stacked && _isSegmented(controls[i]));
       if (!heads) continue;
       var end = i + 1;
       while (end < controls.length && _isKnob(controls[end])) {
@@ -299,6 +299,21 @@ class _GFPanelViewState extends State<_GFPanelView> {
   /// caption before its first wide pad (a pad with its own sentence), or at
   /// the end.
   Widget _block(
+    _VisibleCard card,
+    _VisibleBlock visible,
+    double width,
+    GFPanelMetrics metrics,
+  ) {
+    final name = _blockName(card.group, visible);
+    final block = metrics.compact
+        ? _compactBlock(card, visible, metrics)
+        : _standardBlock(card, visible, width, metrics);
+    // The block's name heads its explanations in the module's help dialog.
+    return name == null ? block : GFHelpSubsection(title: name, child: block);
+  }
+
+  /// A block in the standard look (see [_block]).
+  Widget _standardBlock(
     _VisibleCard card,
     _VisibleBlock visible,
     double width,
@@ -413,18 +428,134 @@ class _GFPanelViewState extends State<_GFPanelView> {
     );
   }
 
+  /// A block in compact mode: its subtitle, then its controls flowing like
+  /// words in a paragraph, as many to a line as fit. Knobs, pads (whose
+  /// sentences go to the module's "?") and selectors share lines instead
+  /// of each taking the card's width; only what needs a line of its own
+  /// (an interval bar, a table of dropdowns) still takes it.
+  Widget _compactBlock(
+    _VisibleCard card,
+    _VisibleBlock visible,
+    GFPanelMetrics metrics,
+  ) {
+    final subtitle = _blockSubtitle(card.group, visible);
+    final caption = _blockCaption(card.group, visible);
+    final items = _compactItems(visible.controls, metrics);
+    if (caption != null) items.add(caption);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (subtitle != null) ...[subtitle, SizedBox(height: metrics.partGap)],
+        Wrap(
+          spacing: 12,
+          runSpacing: metrics.partGap,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: items,
+        ),
+      ],
+    );
+  }
+
+  /// The flowing items of a compact block, one per control, except the
+  /// groups that keep a line together (see [_block]).
+  List<Widget> _compactItems(
+    List<GFDescriptorControl> controls,
+    GFPanelMetrics metrics,
+  ) {
+    final stacked = controls.where(_isInterval).length > 1;
+    final items = <Widget>[];
+    var i = 0;
+    while (i < controls.length) {
+      final ctrl = controls[i];
+      // An interval bar and its knobs, or a stacked selector and its knobs,
+      // keep their line as in the standard look.
+      if (_isInterval(ctrl) || (stacked && _isSegmented(ctrl))) {
+        var end = i + 1;
+        while (end < controls.length && _isKnob(controls[end])) {
+          end++;
+        }
+        if (_isInterval(ctrl)) {
+          items.add(_intervalRow(ctrl, controls.sublist(i + 1, end), metrics,
+              stacked: stacked));
+          i = end;
+          continue;
+        }
+        if (end > i + 1) {
+          items.add(_stackedRow(
+            _selector(ctrl, metrics),
+            controls.sublist(i + 1, end),
+            metrics,
+          ));
+          i = end;
+          continue;
+        }
+      }
+      // Dropdowns in a row still line up in a table.
+      if (_isDropdown(ctrl)) {
+        var end = i + 1;
+        while (end < controls.length && _isDropdown(controls[end])) {
+          end++;
+        }
+        items.add(end - i > 1
+            ? _dropdownTable(controls.sublist(i, end), metrics)
+            : _selector(ctrl, metrics));
+        i = end;
+        continue;
+      }
+      items.add(_compactItem(ctrl, metrics));
+      i++;
+    }
+    return items;
+  }
+
+  /// One control flowing in a compact block, at its natural width.
+  Widget _compactItem(GFDescriptorControl ctrl, GFPanelMetrics metrics) {
+    if (_isMeter(ctrl)) {
+      return SizedBox(
+        width: _meterCellWidth,
+        child: Center(
+          child: GFVuMeter(
+            controller: _host.vuController,
+            height: metrics.knob,
+            width: _meterWidth,
+          ),
+        ),
+      );
+    }
+    if (_isDialCell(ctrl)) {
+      final control = _isFader(ctrl)
+          ? _fader(ctrl, metrics)
+          : _knob(ctrl, metrics.knob, metrics);
+      return SizedBox(
+        width: _knobCellWidth(metrics.knob, metrics),
+        child: Center(child: control),
+      );
+    }
+    if (ctrl.type == GFControlType.toggle) return _pad(ctrl, metrics);
+    if (ctrl.type == GFControlType.selector) return _selector(ctrl, metrics);
+    // Buttons keep their rack look.
+    return _host._buildControl(context, ctrl, _descriptor);
+  }
+
+  /// The block's translated name, or null when it has none.
+  String? _blockName(GFDescriptorControlGroup group, _VisibleBlock visible) {
+    final label = visible.block.label;
+    if (label == null) return null;
+    return _host._resolve(
+      GFLabelKind.block,
+      '${gfLabelSlug(group.label)}.${visible.index}',
+      _host._inLanguage(label, (code) => visible.block.labelIn(code) ?? label),
+    );
+  }
+
   /// The block's subtitle, or null when it has none.
   Widget? _blockSubtitle(
     GFDescriptorControlGroup group,
     _VisibleBlock visible,
   ) {
-    final label = visible.block.label;
-    if (label == null) return null;
-    final text = _host._resolve(
-      GFLabelKind.block,
-      '${gfLabelSlug(group.label)}.${visible.index}',
-      _host._inLanguage(label, (code) => visible.block.labelIn(code) ?? label),
-    );
+    final text = _blockName(group, visible);
+    if (text == null) return null;
     return Text(
       text,
       style: const TextStyle(
@@ -452,15 +583,8 @@ class _GFPanelViewState extends State<_GFPanelView> {
     return _captionText(text);
   }
 
-  /// A caption's look.
-  static Widget _captionText(String text) => Text(
-        text,
-        style: const TextStyle(
-          color: Color(0xFF9D9DB0),
-          fontSize: 12,
-          height: 1.45,
-        ),
-      );
+  /// A caption: the sentence, or in compact mode a "?" that opens it.
+  static Widget _captionText(String text) => GFHelpText(text);
 
   // ── Runs of controls ──────────────────────────────────────────────────────
 
@@ -687,7 +811,9 @@ class _GFPanelViewState extends State<_GFPanelView> {
       valueFontSize: metrics.valueFont,
       enabled: !_frozen(ctrl, locked),
       // Large, with its value always printed: no bubble needed.
-      zoomOnDrag: false,
+      // Compact knobs print a small readout: the bubble shows it while
+      // dragging. Standard ones are large enough to read under the finger.
+      zoomOnDrag: metrics.compact,
       onChanged: (v) => _setRaw(param, v),
     );
   }
@@ -844,7 +970,7 @@ class _GFPanelViewState extends State<_GFPanelView> {
       detailLabel: readout?.detail,
       tooltip: readout?.tooltip,
       enabled: !_frozen(ctrl, locked),
-      compact: !metrics.wide,
+      compact: !metrics.wide || metrics.compact,
       onChanged: (v) => _setRaw(param, v),
     );
     if (stacked) return bar;
@@ -950,9 +1076,8 @@ class _GFPanelViewState extends State<_GFPanelView> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 5, 10, 5),
-            child: frozen
-                ? Opacity(opacity: _frozenOpacity, child: label)
-                : label,
+            child:
+                frozen ? Opacity(opacity: _frozenOpacity, child: label) : label,
           ),
           Align(
             alignment: Alignment.centerLeft,
