@@ -349,6 +349,73 @@ class NativeBindings {
           void Function(Pointer<Void>, int, int)
       >('gfpa_riff_control_change');
 
+  /// Vocoder: start a note (gfpa_vocoder_note_on). Queued for the audio
+  /// thread; a no-op on a handle that is not a Vocoder.
+  late final void Function(Pointer<Void>, int, int) gfpaVocoderNoteOn =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32, Int32),
+          void Function(Pointer<Void>, int, int)
+      >('gfpa_vocoder_note_on');
+
+  /// Vocoder: release a note (gfpa_vocoder_note_off).
+  late final void Function(Pointer<Void>, int) gfpaVocoderNoteOff =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32),
+          void Function(Pointer<Void>, int)
+      >('gfpa_vocoder_note_off');
+
+  /// Vocoder: release every note (gfpa_vocoder_all_notes_off).
+  late final void Function(Pointer<Void>) gfpaVocoderAllNotesOff =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+      >('gfpa_vocoder_all_notes_off');
+
+  /// Vocoder: pitch bend, the 14-bit MIDI word (gfpa_vocoder_pitch_bend).
+  late final void Function(Pointer<Void>, int) gfpaVocoderPitchBend =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32),
+          void Function(Pointer<Void>, int)
+      >('gfpa_vocoder_pitch_bend');
+
+  /// Vocoder: a MIDI controller (gfpa_vocoder_control_change).
+  late final void Function(Pointer<Void>, int, int) gfpaVocoderControlChange =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Int32, Int32),
+          void Function(Pointer<Void>, int, int)
+      >('gfpa_vocoder_control_change');
+
+  /// Vocoder: microtonal tuning, 128 cents or null (gfpa_vocoder_set_tuning).
+  late final void Function(Pointer<Void>, Pointer<Double>) gfpaVocoderSetTuning =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, Pointer<Double>),
+          void Function(Pointer<Void>, Pointer<Double>)
+      >('gfpa_vocoder_set_tuning');
+
+  /// Vocoder: read the voice from the microphone through a reader function
+  /// address, or 0 for its input (gfpa_vocoder_set_mic_reader).
+  late final void Function(Pointer<Void>, int) gfpaVocoderSetMicReader =
+      lib.lookupFunction<
+          Void Function(Pointer<Void>, IntPtr),
+          void Function(Pointer<Void>, int)
+      >('gfpa_vocoder_set_mic_reader');
+
+  /// Vocoder: loudest voice sample since the last call
+  /// (gfpa_vocoder_take_input_peak).
+  late final double Function(Pointer<Void>) gfpaVocoderTakeInputPeak =
+      lib.lookupFunction<
+          Float Function(Pointer<Void>),
+          double Function(Pointer<Void>)
+      >('gfpa_vocoder_take_input_peak');
+
+  /// Vocoder: loudest output sample since the last call
+  /// (gfpa_vocoder_take_output_peak).
+  late final double Function(Pointer<Void>) gfpaVocoderTakeOutputPeak =
+      lib.lookupFunction<
+          Float Function(Pointer<Void>),
+          double Function(Pointer<Void>)
+      >('gfpa_vocoder_take_output_peak');
+
   /// Riff guitar: the address of its desktop render function
   /// (gfpa_riff_render_fn), 0 when the handle is not a Riff.
   late final int Function(Pointer<Void>) gfpaRiffRenderFn =

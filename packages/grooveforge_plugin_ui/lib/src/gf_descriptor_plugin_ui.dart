@@ -2,11 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'rotary_knob.dart';
 import 'gf_slider.dart';
+import 'gf_fader.dart';
 import 'gf_vu_meter.dart';
 import 'gf_toggle_button.dart';
 import 'gf_option_selector.dart';
 import 'gf_dropdown_selector.dart';
 import 'gf_interval_bar.dart';
+import 'gf_pad_toggle.dart';
+import 'gf_segmented_choice.dart';
+
+part 'gf_module_panel.dart';
+part 'gf_panel_view.dart';
 
 /// A parameter's value, prepared for display.
 ///
@@ -64,8 +70,25 @@ enum GFLabelKind {
   parameter,
 
   /// One entry of a selector's `options:` list. Key: `<parameter id>.<index>`,
-  /// e.g. `"pattern.2"`.
+  /// e.g. `"pattern.2"`. Also the entries of a control's own `options:`,
+  /// under the same key.
   option,
+
+  /// A block's subtitle in the panel layout. Key:
+  /// `<group slug>.<block index>`, e.g. `"noises.1"`.
+  block,
+
+  /// A caption in the panel layout. Key, for a block's caption:
+  /// `<group slug>.<block index>.<caption index>`, e.g. `"guitar.0.2"`; for a
+  /// control's own caption: the parameter id.
+  caption,
+
+  /// A parameter's word for its minimum, e.g. "Off". Key: the parameter id.
+  zeroLabel,
+
+  /// Text the panel layout draws on its own. Key: `fine_tuning` for the bar
+  /// that opens the fine-tuning panel.
+  panel,
 }
 
 /// Lets a host translate the text a descriptor panel draws.
@@ -123,6 +146,8 @@ class GFDescriptorPluginUI extends StatelessWidget {
     this.laneEnabled,
     this.labelResolver,
     this.languageCode,
+    this.groupFooters,
+    this.extraCards,
   });
 
   /// The plugin whose parameters are controlled by this UI.
@@ -161,6 +186,21 @@ class GFDescriptorPluginUI extends StatelessWidget {
   /// labels written as language maps. Null shows their default text.
   final String? languageCode;
 
+  /// Host widgets drawn at the end of a `panel` layout card, keyed by the
+  /// [gfLabelSlug] of the card's group label.
+  ///
+  /// For what a descriptor cannot declare: the Amp's cabinet card ends with
+  /// the row that loads an impulse-response file. Ignored by other layouts.
+  final Map<String, WidgetBuilder>? groupFooters;
+
+  /// Host cards drawn after the descriptor's in a `panel` layout, in a zone
+  /// of their own choosing.
+  ///
+  /// For what belongs to the host rather than to the plugin: the card that
+  /// binds the module's parameters to a hardware MIDI controller. Ignored
+  /// by other layouts.
+  final List<GFPanelCard>? extraCards;
+
   @override
   Widget build(BuildContext context) {
     final descriptor = plugin.descriptor;
@@ -171,6 +211,9 @@ class GFDescriptorPluginUI extends StatelessWidget {
         // Phase 10: when the descriptor declares groups, use the responsive
         // grouped layout. Otherwise fall back to the legacy flat layout.
         if (descriptor.groups.isNotEmpty) {
+          if (descriptor.uiLayout == GFUiLayout.panel) {
+            return _GFPanelView(host: this);
+          }
           // Lanes are a vertical stack at every width — the whole point is
           // that the groups line up under each other, so there is nothing to
           // gain from collapsing them on a phone.
@@ -748,8 +791,19 @@ class GFDescriptorPluginUI extends StatelessWidget {
         GFParamReadout(value: _signedSemitones(raw, param.unit)),
       GFParamDisplay.value =>
         GFParamReadout(value: valueWithUnit(raw, param.unit)),
+      // Without a host formatter, letter names: the package knows no
+      // player's notation.
+      GFParamDisplay.note => GFParamReadout(value: _letterNote(raw.round())),
       GFParamDisplay.none => null,
     };
+  }
+
+  /// MIDI note [note] in letter notation, middle C (60) being C4.
+  static String _letterNote(int note) {
+    const names = [
+      'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
+    ];
+    return '${names[note % 12]}${note ~/ 12 - 1}';
   }
 
   /// `120 ms` / `80 %` — the value rounded to a whole number, since these

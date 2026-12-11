@@ -9,6 +9,7 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
     show GFTransportContext, TimestampedMidiEvent;
 
 import '../l10n/app_localizations.dart';
+import '../models/audio_looper_plugin_instance.dart';
 import '../models/engine_toast.dart';
 import '../models/audio_port_id.dart';
 import '../constants/soundfont_sentinels.dart';
@@ -282,8 +283,14 @@ class _RackScreenState extends State<RackScreen> {
 
     // Wire audio looper CC actions (1015, 1016).
     final audioLooperEngine = context.read<AudioLooperEngine>();
+    // The pedal drives the first Audio Looper of the rack, in rack order,
+    // as its MIDI pedal card says.
     _engine.onAudioLooperSystemAction = (int actionCode, int ccValue) {
-      final slotId = audioLooperEngine.clips.keys.firstOrNull;
+      final slotId = _rackState.plugins
+          .whereType<AudioLooperPluginInstance>()
+          .map((p) => p.id)
+          .where(audioLooperEngine.clips.containsKey)
+          .firstOrNull;
       if (slotId == null) return;
       switch (actionCode) {
         case 1015:
@@ -714,9 +721,9 @@ class _RackScreenState extends State<RackScreen> {
       // ── Direct VST3 routing (reported to the looper by RackState) ────────
       for (final plugin in vst3Slots) {
         if (isNoteOn) {
-          _rackState.vst3NoteOn(plugin.id, note, velocity);
+          _rackState.slotNoteOn(plugin.id, note, velocity);
         } else {
-          _rackState.vst3NoteOff(plugin.id, note);
+          _rackState.slotNoteOff(plugin.id, note);
         }
       }
 
@@ -881,6 +888,10 @@ class _RackScreenState extends State<RackScreen> {
           vst3Slots: [target],
           vstSvc: vstSvc,
         );
+      } else if (rack.takesNotesBySlot(target)) {
+        // A Vocoder: pitch bend and controllers (vibrato) by slot.
+        if (command == 0xE0) rack.slotPitchBend(target.id, data2 << 7 | data1);
+        if (command == 0xB0) rack.slotControlChange(target.id, data1, data2);
       } else {
         final targetCh = (target.midiChannel - 1).clamp(0, 15);
         _dispatchExpressionToEngineChannel(
@@ -974,14 +985,14 @@ class _RackScreenState extends State<RackScreen> {
     )) {
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
       if (isNoteOn) {
-        if (target is Vst3PluginInstance) {
-          rack.vst3NoteOn(target.id, note, velocity);
+        if (rack.takesNotesBySlot(target)) {
+          rack.slotNoteOn(target.id, note, velocity);
         } else {
           engine.playNote(channel: targetCh, key: note, velocity: velocity);
         }
       } else {
-        if (target is Vst3PluginInstance) {
-          rack.vst3NoteOff(target.id, note);
+        if (rack.takesNotesBySlot(target)) {
+          rack.slotNoteOff(target.id, note);
         } else {
           engine.stopNote(channel: targetCh, key: note);
         }
@@ -1755,8 +1766,18 @@ class _RackScreenState extends State<RackScreen> {
                                         reorder: _reorder,
                                         frontLift: _frontLift,
                                         isPatchView: isPatch,
-                                        onFlipToFront:
-                                            () => _isPatchView.value = false,
+                                        onFlipToFront: () {
+                                          _logRackStateOnViewSwitch(
+                                            toBackView: false,
+                                          );
+                                          _isPatchView.value = false;
+                                        },
+                                        onFlipToBack: () {
+                                          _logRackStateOnViewSwitch(
+                                            toBackView: true,
+                                          );
+                                          _isPatchView.value = true;
+                                        },
                                       ),
                                       // Cable overlays — only active in patch view
                                       // so they never intercept front-panel touches
@@ -1911,6 +1932,9 @@ class _RackList extends StatelessWidget {
   /// Called when the user taps [FRONT] on a back panel to flip back.
   final VoidCallback onFlipToFront;
 
+  /// Turns the rack around to its back, from a module's front header.
+  final VoidCallback onFlipToBack;
+
   /// The module drag in progress; while one is, the front view collapses
   /// into [RackReorderView].
   final RackReorderController reorder;
@@ -1927,6 +1951,7 @@ class _RackList extends StatelessWidget {
     required this.jackKeys,
     required this.isPatchView,
     required this.onFlipToFront,
+    required this.onFlipToBack,
   });
 
   @override
@@ -2024,6 +2049,7 @@ class _RackList extends StatelessWidget {
                         key: slotKey,
                         plugin: plugin,
                         pianoHeight: pianoHeight,
+                        onFlipToBack: onFlipToBack,
                       ),
                     );
                   },

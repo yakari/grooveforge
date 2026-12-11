@@ -13,15 +13,9 @@ import '../services/rack_state.dart';
 
 /// Returns true for plugins that support per-slot keyboard config.
 ///
-/// Currently: [GrooveForgeKeyboardPlugin] and the GFPA Vocoder (embedded piano).
-bool _supportsKeyboardConfig(PluginInstance plugin) {
-  if (plugin is GrooveForgeKeyboardPlugin) return true;
-  if (plugin is GFpaPluginInstance &&
-      plugin.pluginId == 'com.grooveforge.vocoder') {
-    return true;
-  }
-  return false;
-}
+/// Currently only [GrooveForgeKeyboardPlugin]: no other slot shows a piano.
+bool _supportsKeyboardConfig(PluginInstance plugin) =>
+    plugin is GrooveForgeKeyboardPlugin;
 
 /// Returns the current [KeyboardDisplayConfig] for [plugin], or null.
 KeyboardDisplayConfig? _configOf(PluginInstance plugin) {

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.3.0';
+  static const String currentVersion = '2.4.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -24,6 +24,7 @@ class ProjectMigrationService {
       _migrateMidiFxChains(data);
       _dropRetiredCables(data);
     }
+    if (isOlderThan(version, '2.4.0')) _migrateVocoders(data);
 
     data['version'] = currentVersion;
     return true;
@@ -41,6 +42,146 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.3.0 → 2.4.0: the Vocoder is an effect played by cables ────────────
+
+  /// Rebuilds each old Vocoder as the cables that now do its job.
+  ///
+  /// A Vocoder used to own a MIDI channel, a keyboard of its own and the
+  /// mic. Now its voice comes in on its audio inputs and its notes on its
+  /// MIDI IN. For each one, this:
+  /// - adds a keyboard on its old channel, relaying notes only (no sound of
+  ///   its own), so a hardware controller playing that channel still plays
+  ///   the Vocoder; it takes the Vocoder's piano display settings;
+  /// - cables that keyboard into the Vocoder's MIDI IN, and moves to it what
+  ///   the Vocoder used to give or take on its MIDI jacks: its MIDI OUT
+  ///   cables, and the scale cables from Jam Mode and Xen;
+  /// - hands the keyboard the Vocoder's place as a Jam Mode master or a
+  ///   scale, tuning or MIDI FX target;
+  /// - cables the rack's Live Input into it, adding one if there is none.
+  ///   Its old audio cables are dropped: a Vocoder ignored its inputs.
+  ///
+  /// Its settings stay in its slot.
+  static void _migrateVocoders(Map<String, dynamic> data) {
+    final plugins = data['plugins'];
+    if (plugins is! List) return;
+    final vocoders = [
+      for (final p in plugins.whereType<Map<String, dynamic>>())
+        if (p['pluginId'] == 'com.grooveforge.vocoder') p,
+    ];
+    if (vocoders.isEmpty) return;
+    final graph = (data['audioGraph'] as Map<String, dynamic>?) ??
+        (data['audioGraph'] = <String, dynamic>{});
+    final cables = [
+      ...(graph['connections'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>(),
+    ];
+    graph['connections'] = cables;
+    final liveInputId = _liveInputFor(plugins);
+    for (final vocoder in vocoders) {
+      final keyboard = _keyboardFor(vocoder, plugins);
+      plugins.insert(plugins.indexOf(vocoder), keyboard);
+      _handOver(vocoder['id'], keyboard['id'], plugins, cables);
+      cables.add(_cable(keyboard['id'], 'midiOut', vocoder['id'], 'midiIn'));
+      cables.removeWhere(
+          (c) => c['toSlotId'] == vocoder['id'] && c['toPort'] != 'midiIn');
+      cables.add(_cable(liveInputId, 'audioOutL', vocoder['id'], 'audioInL'));
+      cables.add(_cable(liveInputId, 'audioOutR', vocoder['id'], 'audioInR'));
+      vocoder['midiChannel'] = 0;
+    }
+  }
+
+  /// The id of the rack's first Live Input, adding one at the top of the
+  /// rack when there is none.
+  static String _liveInputFor(List<dynamic> plugins) {
+    for (final p in plugins.whereType<Map<String, dynamic>>()) {
+      if (p['type'] == 'live_input_source') return p['id'] as String;
+    }
+    final id = _freeSlotId(plugins);
+    plugins.insert(0, {'type': 'live_input_source', 'id': id});
+    return id;
+  }
+
+  /// A keyboard on [vocoder]'s channel that relays its notes without a
+  /// sound of its own, with the Vocoder's piano display settings.
+  static Map<String, dynamic> _keyboardFor(
+    Map<String, dynamic> vocoder,
+    List<dynamic> plugins,
+  ) {
+    final state = vocoder['state'];
+    final config = state is Map ? state.remove('keyboardConfig') : null;
+    return {
+      'id': _freeSlotId(plugins),
+      'type': 'grooveforge_keyboard',
+      'midiChannel': vocoder['midiChannel'] ?? 1,
+      'state': {
+        'soundfontPath': 'midiControllerOnly',
+        'bank': 0,
+        'program': 0,
+        if (config != null) 'keyboardConfig': config,
+      },
+    };
+  }
+
+  /// Gives the keyboard [keyboardId] what the Vocoder [vocoderId] used to
+  /// give or take on its MIDI jacks, and its place in other modules' lists.
+  static void _handOver(
+    Object? vocoderId,
+    Object? keyboardId,
+    List<dynamic> plugins,
+    List<Map<String, dynamic>> cables,
+  ) {
+    final scaleSources = {
+      for (final p in plugins.whereType<Map<String, dynamic>>())
+        if (p['pluginId'] == 'com.grooveforge.jammode' ||
+            p['pluginId'] == 'com.grooveforge.xen')
+          p['id'],
+    };
+    for (var i = 0; i < cables.length; i++) {
+      final c = cables[i];
+      final fromVocoder =
+          c['fromSlotId'] == vocoderId && c['fromPort'] == 'midiOut';
+      final scaleIn = c['toSlotId'] == vocoderId &&
+          c['toPort'] == 'midiIn' &&
+          scaleSources.contains(c['fromSlotId']);
+      if (fromVocoder) cables[i] = {...c, 'fromSlotId': keyboardId};
+      if (scaleIn) cables[i] = {...c, 'toSlotId': keyboardId};
+    }
+    for (final p in plugins.whereType<Map<String, dynamic>>()) {
+      if (p['masterSlotId'] == vocoderId) p['masterSlotId'] = keyboardId;
+      final targets = p['targetSlotIds'];
+      if (targets is! List) continue;
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i] == vocoderId) targets[i] = keyboardId;
+      }
+    }
+  }
+
+  /// A raw cable from [fromId]'s [fromPort] to [toId]'s [toPort].
+  static Map<String, dynamic> _cable(
+    Object? fromId,
+    String fromPort,
+    Object? toId,
+    String toPort,
+  ) =>
+      {
+        'fromSlotId': fromId,
+        'fromPort': fromPort,
+        'toSlotId': toId,
+        'toPort': toPort,
+      };
+
+  /// A slot id no plugin of [plugins] has, in the rack's `slot-N` form.
+  static String _freeSlotId(List<dynamic> plugins) {
+    final taken = {
+      for (final p in plugins.whereType<Map<String, dynamic>>()) p['id'],
+    };
+    var n = plugins.length;
+    while (taken.contains('slot-$n')) {
+      n++;
+    }
+    return 'slot-$n';
   }
 
   // ── 2.2.0 → 2.3.0: MIDI FX chains are drawn with cables ─────────────────

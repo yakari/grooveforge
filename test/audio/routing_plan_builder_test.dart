@@ -122,7 +122,6 @@ GFpaPluginInstance _stylophone(String id) => GFpaPluginInstance(
 GFpaPluginInstance _vocoder(String id) => GFpaPluginInstance(
       id: id,
       pluginId: 'com.grooveforge.vocoder',
-      midiChannel: 1,
     );
 
 GFpaPluginInstance _reverb(String id) => GFpaPluginInstance(
@@ -205,7 +204,6 @@ void main() {
           _drums('dg'),
           _theremin('th'),
           _stylophone('st'),
-          _vocoder('vc'),
           _liveInput('li'),
           _vst3Instrument('vi'),
         ],
@@ -216,7 +214,7 @@ void main() {
       );
       expect(
         plan.sources.map((s) => s.slotId).toList(),
-        ['kb', 'dg', 'th', 'st', 'vc', 'li', 'vi'],
+        ['kb', 'dg', 'th', 'st', 'li', 'vi'],
       );
     });
 
@@ -226,6 +224,7 @@ void main() {
           _keyboard('kb'),
           _reverb('rv'),
           _harmonizer('hm'),
+          _vocoder('vc'),
           _looper('lp'),
         ],
         graph: AudioGraph(),
@@ -442,7 +441,7 @@ void main() {
 
   group('Oboe (Android) backend shape', () {
     // Fake Android resolver that mirrors the production one: keyboards /
-    // theremin / stylophone / vocoder / live input resolve to
+    // theremin / stylophone / live input resolve to
     // oboeBusSlot entries, VST3 resolves to null (not hosted on Android).
     ResolvedSource? androidFake(PluginInstance plugin) {
       if (plugin is Vst3PluginInstance) return null;
@@ -475,11 +474,6 @@ void main() {
               handle: 0,
               busSlotId: 101,
             ),
-          'com.grooveforge.vocoder' => const ResolvedSource(
-              kind: SourceKind.oboeBusSlot,
-              handle: 0,
-              busSlotId: 102,
-            ),
           _ => null,
         };
       }
@@ -493,7 +487,6 @@ void main() {
           _keyboard('kb'),
           _theremin('th'),
           _stylophone('st'),
-          _vocoder('vc'),
           _liveInput('li'),
         ],
         graph: AudioGraph(),
@@ -506,7 +499,6 @@ void main() {
       expect(byId['kb']!.busSlotId, 1);
       expect(byId['th']!.busSlotId, 100);
       expect(byId['st']!.busSlotId, 101);
-      expect(byId['vc']!.busSlotId, 102);
       expect(byId['li']!.busSlotId, 103);
     });
 
@@ -545,6 +537,22 @@ void main() {
       expect(chain.destination.kind, ChainDestinationKind.looperClip);
       expect(chain.sourceIndices, [0]);
     });
+  });
+
+  test('live input → vocoder: the vocoder runs in the live input\'s chain',
+      () {
+    final graph = _graphFromCables([_audioCable('li', 'vc')]);
+    final plan = buildRoutingPlan(
+      plugins: [_liveInput('li'), _vocoder('vc')],
+      graph: graph,
+      caps: BackendCapabilities.jack,
+      resolveSource: _fakeSourceResolver(),
+      resolveEffect: _fakeEffectResolver(),
+    );
+    expect(plan.sources.map((s) => s.slotId).toList(), ['li']);
+    final chain = plan.insertChains.single;
+    expect(chain.effects.map((e) => e.slotId).toList(), ['vc']);
+    expect(chain.destination.kind, ChainDestinationKind.masterMix);
   });
 
   group('Phase H — shared stateful-effect dedup', () {

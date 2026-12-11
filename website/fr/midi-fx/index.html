@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Effets MIDI GrooveForge : ajouter une harmonie, des accords ou un arpège à ce que vous jouez, caler le clavier sur une gamme avec Xen, et comment les câbler.">
+  <meta name="description" content="Effets MIDI GrooveForge : ajouter des accords ou un arpège à ce que vous jouez, caler le clavier sur une gamme avec Xen, et comment les câbler.">
   <title>GrooveForge — MIDI FX</title>
   <link rel="icon" type="image/png" href="../../assets/icon.png">
   <link rel="stylesheet" href="../../css/site.css">
@@ -59,7 +59,7 @@
   <main id="main" class="prose">
     <div class="page-hero">
       <h1>Effets MIDI</h1>
-      <p class="lead">Des modules qui transforment les notes que vous jouez avant qu'un instrument les entende : ajouter une harmonie, faire d'une touche un accord, jouer un arpège.</p>
+      <p class="lead">Des modules qui transforment les notes que vous jouez avant qu'un instrument les entende : faire d'une touche un accord, jouer un arpège, décaler ou filtrer des notes.</p>
     </div>
 
     <p>
@@ -72,7 +72,6 @@
 
     <ul class="recipe-index" aria-label="Effets MIDI">
       <li><a href="#connect">Brancher un effet MIDI</a></li>
-      <li><a href="#harmonizer">Harmoniseur</a></li>
       <li><a href="#chord-expand">Chord Expand</a></li>
       <li><a href="#arpeggiator">Arpégiateur</a></li>
       <li><a href="#transposer">Transposeur</a></li>
@@ -83,35 +82,24 @@
     </ul>
 
     <h2 id="connect">Brancher un effet MIDI</h2>
-    <p class="recipe-goal">Ici, un Harmoniseur ajoute deux notes au-dessus de chaque touche jouée sur le clavier.</p>
+    <p class="recipe-goal">Ici, un Chord Expand fait de chaque touche jouée sur le clavier un accord.</p>
     <ol>
-      <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Harmoniseur</span>.</li>
+      <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Chord Expand</span>.</li>
       <li>Touchez l'icône de câble en haut pour ouvrir la <span class="ui">Vue de câblage</span>.</li>
-      <li>Appuyez longuement sur la prise jaune <code>MIDI OUT</code> du clavier et glissez jusqu'au <code>MIDI IN</code> de l'Harmoniseur.</li>
+      <li>Appuyez longuement sur la prise jaune <code>MIDI OUT</code> du clavier et glissez jusqu'au <code>MIDI IN</code> du Chord Expand.</li>
       <li>Touchez la flèche retour et jouez.</li>
     </ol>
-    <p class="recipe-result">Chaque touche joue maintenant trois notes. Rien à câbler en sortie de l'Harmoniseur : c'est le clavier qui joue ce qu'il lui renvoie.</p>
+    <p class="recipe-result">Chaque touche joue maintenant un accord. Rien à câbler en sortie du Chord Expand : c'est le clavier qui joue ce qu'il lui renvoie.</p>
+    <p>Pour des voix d'harmonie, prenez l'<a href="../modules/#harmonizer">Harmoniseur</a> : il marche sur n'importe quel son, voix comprise,
+      et prend ses accords sur un clavier. L'ancien Harmoniseur MIDI n'est plus proposé ; les projets qui l'utilisent jouent toujours.</p>
     <ul>
-      <li>Ça marche avec les instruments qui ont leur propre son : le clavier avec une soundfont, le Vocodeur, le Stylophone et la Thérémine.
+      <li>Ça marche avec les instruments qui ont leur propre son : le clavier avec une soundfont, le Vocodeur, le Stiletto et la Thérémine.
         Un clavier réglé sur <span class="ui">Aucune (MIDI seulement)</span> transmet le résultat aux instruments reliés à son <code>MIDI OUT</code>.</li>
       <li>Pour mettre deux effets MIDI sur un même clavier, reliez le <code>MIDI OUT</code> du clavier à chacun d'eux.
         Ils s'appliquent de haut en bas, dans l'ordre du rack, que vous jouiez à l'écran ou sur un contrôleur.</li>
       <li>Le bouton marche/arrêt en haut d'un effet MIDI le contourne (<span class="ui">Bypass</span>). Pour l'actionner depuis un pad de votre contrôleur,
         voir <a href="../guide/#learn">Associer un bouton</a>.</li>
     </ul>
-
-    <h2 id="harmonizer">Harmoniseur</h2>
-    <p>
-      Ajoute jusqu'à quatre notes au-dessus de chaque note jouée. <span class="ui">Voix</span> règle leur nombre, et chaque voix
-      (<span class="ui">V1</span> à <span class="ui">V4</span>) son écart en demi-tons, jusqu'à deux octaves. L'affichage nomme l'intervalle :
-      +4 est une tierce majeure, +7 une quinte juste, le duo réglé par défaut.
-    </p>
-    <p>
-      Avec <span class="ui">Verrou gamme</span>, les notes d'harmonie glissent vers la note la plus proche de la gamme sur laquelle Xen ou le Mode Jam
-      a calé votre clavier : l'harmonie reste dans la tonalité. Pour régler les intervalles en jouant, reliez le <code>ACCORD OUT</code> d'un clavier
-      au <code>ACCORD IN</code> de l'Harmoniseur et tenez un accord : les notes au-dessus de la plus grave deviennent les voix.
-      Pour harmoniser une voix ou une guitare plutôt que des notes, prenez l'<a href="../modules/#audio-harmonizer">Harmoniseur Audio</a>.
-    </p>
 
     <h2 id="chord-expand">Chord Expand</h2>
     <p>

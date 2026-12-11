@@ -98,21 +98,25 @@ midi_nodes:
       velocityMode:   { param: velocity_mode }
 
 ui:
-  layout: grid
+  # One card: how keys held together become one note, then what is sent
+  # to the synth. See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Cluster"
-      controls:
-        - type: knob
-          param: chord_window
-          label: "Delay"
-        - type: selector
-          param: cluster_mode
-          label: "Mode"
-    - label: "Output"
-      controls:
-        - type: selector
-          param: bend_range
-          label: "Bend Range"
-        - type: selector
-          param: velocity_mode
-          label: "Velocity"
+    - label: "Microtone"
+      blocks:
+        - label: "Cluster"
+          captions:
+            - text: "Keys held together play one note between them: C and E give a D, C and C# a quarter tone. The delay gathers the keys of one press."
+          controls:
+            - param: chord_window
+              label: "Delay"
+            - param: cluster_mode
+              label: "Mode"
+        - label: "Output"
+          captions:
+            - text: "The bend range must match the synth's own, or the note will be off."
+          controls:
+            - param: bend_range
+              label: "Bend Range"
+            - param: velocity_mode
+              label: "Velocity"

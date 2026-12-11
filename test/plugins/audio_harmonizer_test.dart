@@ -72,7 +72,16 @@ void main() {
         'voice4_mix',
         'dry_wet',
         'scale_lock',
+        'single_note_mute',
       ]);
+    });
+
+    test('One Key Mutes is off by default', () {
+      // A melody played over a held harmony is as common as a lead line that
+      // wants the voices gone: off keeps what the module always did.
+      final p = descriptor.parameters
+          .firstWhere((p) => p.id == 'single_note_mute');
+      expect(p.defaultValue, 0.0);
     });
 
     test('default voice intervals are musically sensible', () {

@@ -495,22 +495,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(loc.micSelectionSensitivity),
+                                Text(loc.micSelectionLevel),
                               ],
-                            ),
-                            ValueListenableBuilder<double>(
-                              valueListenable: engine.vocoderInputGain,
-                              builder: (context, gain, _) {
-                                return Slider(
-                                  value: gain,
-                                  min: 0.0,
-                                  max: 20.0,
-                                  onChanged: (val) {
-                                    engine.vocoderInputGain.value = val;
-                                    engine.stateNotifier.value++;
-                                  },
-                                );
-                              },
                             ),
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 8.0),

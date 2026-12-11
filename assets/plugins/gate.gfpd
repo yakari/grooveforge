@@ -43,6 +43,7 @@ parameters:
     min: 0
     max: 127
     default: 0
+    display: note
 
   # Highest MIDI note number that may pass through (127 = G9).
   - id: max_pitch
@@ -51,6 +52,7 @@ parameters:
     min: 0
     max: 127
     default: 127
+    display: note
 
 midi_nodes:
   - id: g
@@ -62,21 +64,21 @@ midi_nodes:
       maxPitch:    { param: max_pitch }
 
 ui:
-  layout: grid
+  # One card: the velocity range, then the note range, one row of four
+  # knobs, each note printed by name, the sentence under them.
+  # See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Velocity"
-      controls:
-        - type: knob
-          param: min_velocity
-          label: "Min Vel"
-        - type: knob
-          param: max_velocity
-          label: "Max Vel"
-    - label: "Pitch"
-      controls:
-        - type: knob
-          param: min_pitch
-          label: "Min Note"
-        - type: knob
-          param: max_pitch
-          label: "Max Note"
+    - label: "Gate"
+      blocks:
+        - captions:
+            - text: "Only notes inside both ranges pass: raise the minimum velocity to drop ghost notes, narrow the notes to split the keyboard."
+          controls:
+            - param: min_velocity
+              label: "Min Vel"
+            - param: max_velocity
+              label: "Max Vel"
+            - param: min_pitch
+              label: "Min Note"
+            - param: max_pitch
+              label: "Max Note"

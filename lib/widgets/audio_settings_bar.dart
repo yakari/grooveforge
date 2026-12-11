@@ -42,12 +42,6 @@ class AudioSettingsBar extends StatelessWidget {
           const _Divider(),
           const SizedBox(width: 12),
 
-          // ── Mic sensitivity knob ─────────────────────────────────────────
-          _MicSensitivityKnob(engine: engine, l10n: l10n),
-          const SizedBox(width: 12),
-          const _Divider(),
-          const SizedBox(width: 12),
-
           // ── Mic device dropdown — takes remaining space ───────────────────
           Expanded(child: _MicDeviceDropdown(engine: engine, l10n: l10n)),
 
@@ -93,35 +87,6 @@ class _GainKnob extends StatelessWidget {
         size: 40,
         isCompact: true,
         onChanged: (val) => engine.fluidSynthGain.value = val,
-      ),
-    );
-  }
-}
-
-// ─── Mic sensitivity knob ────────────────────────────────────────────────────
-
-/// Rotary knob that controls the microphone capture gain (vocoderInputGain).
-///
-/// Range 0.0–20.0 matching the Preferences slider.
-class _MicSensitivityKnob extends StatelessWidget {
-  const _MicSensitivityKnob({required this.engine, required this.l10n});
-
-  final AudioEngine engine;
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: engine.vocoderInputGain,
-      builder: (context, gain, _) => RotaryKnob(
-        value: gain,
-        min: 0.0,
-        max: 20.0,
-        label: l10n.audioSettingsBarMicSensitivity,
-        icon: Icons.mic,
-        size: 40,
-        isCompact: true,
-        onChanged: (val) => engine.vocoderInputGain.value = val,
       ),
     );
   }

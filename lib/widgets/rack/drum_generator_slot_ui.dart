@@ -3,39 +3,34 @@ import 'dart:io';
 import '../../services/file_picker_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart' show GFPanelZone;
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/drum_generator_plugin_instance.dart';
+import '../../models/plugin_instance.dart';
 import '../../models/drum_pattern_data.dart';
 import '../../services/audio_engine.dart';
 import '../../services/drum_generator_engine.dart';
 import '../../services/drum_pattern_registry.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_link.dart';
-
-// ── Design tokens ─────────────────────────────────────────────────────────────
-
-const _kBg = Color(0xFF15151F);
-const _kPanel = Color(0xFF1C1C2A);
-const _kBorder = Color(0xFF2A2A3F);
-const _kAccent = Colors.orangeAccent;
+import 'slot_cc_bindings.dart';
 
 // ── Main widget ───────────────────────────────────────────────────────────────
 
-/// Front-panel UI for a [DrumGeneratorPluginInstance] rack slot.
+/// The panel of a [DrumGeneratorPluginInstance] rack slot, on the cards every
+/// module shares ([GFModulePanel]):
 ///
-/// Provides controls for:
-/// - Active toggle (starts/stops drum generation and transport).
-/// - Style dropdown grouped by family.
-/// - Soundfont selection.
-/// - Swing slider (pattern default or override).
-/// - Humanisation ("live drummer feel") slider.
-/// - Count-in and fill-frequency dropdowns.
-/// - Loading a custom `.gfdrum` file.
-/// - Showing the `.gfdrum` format guide.
+/// - **Drums** (front): Play, the style, Swing and Human feel; the song form
+///   at the foot of the card.
+/// - **Structure** (fine tuning): count-in, breaks, fills, crash after a
+///   fill and the dynamic build.
+/// - **Sound** (fine tuning): the soundfont and a custom `.gfdrum` pattern.
 ///
-/// Responsive: at ≥ 500 px wide, controls lay out in two columns.
+/// A wide screen shows the fine-tuning cards beside the front one when they
+/// fit; a phone shows one tab per card.
 class DrumGeneratorSlotUI extends StatefulWidget {
   /// The plugin instance this UI controls.
   final DrumGeneratorPluginInstance plugin;
@@ -62,277 +57,407 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
 
   @override
   Widget build(BuildContext context) {
-    // ListenableBuilder ensures the entire slot body rebuilds whenever the
-    // DrumGeneratorEngine notifies — this is what makes the active toggle,
-    // style dropdown, and other state-driven widgets stay in sync after the
-    // engine mutates the plugin instance (e.g. setActive, loadBuiltinPattern).
+    final l10n = AppLocalizations.of(context)!;
+    // Rebuilt whenever the engine notifies: Play, the style and the other
+    // settings stay in step when the engine changes the plugin instance.
     return ListenableBuilder(
       listenable: context.read<DrumGeneratorEngine>(),
-      builder: (context, _) => Container(
-        margin: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-        decoration: BoxDecoration(
-          color: _kBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _kBorder),
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+        child: GFModulePanel(
+          memoryKey: widget.plugin,
+          fineTuningLabel: l10n.gfpaPanelFineTuning,
+          cards: [
+            _drumsCard(l10n),
+            _structureCard(l10n),
+            _soundCard(l10n),
+            if (_ccCard(l10n) case final cc?) cc,
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 500;
-              return isWide
-                  ? _WideLayout(plugin: widget.plugin)
-                  : _NarrowLayout(plugin: widget.plugin);
-            },
+      ),
+    );
+  }
+
+  DrumGeneratorPluginInstance get _plugin => widget.plugin;
+
+  /// Width of a block holding a sentence or a menu.
+  static const _textBlockWidth = 260.0;
+
+  /// Width of the structure block: its count-in segments show "2 bars" and
+  /// "Chopsticks" whole.
+  static const _structureBlockWidth = 330.0;
+
+  // ── Cards ─────────────────────────────────────────────────────────────────
+
+  /// Drums: what is played during a song.
+  GFPanelCard _drumsCard(AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'drums',
+      title: l10n.drumGeneratorCardDrums,
+      footer: (_) => const SongFormLink(),
+      blocks: (m, _) => [
+        GFPanelBlock(
+          index: 0,
+          minWidth: _textBlockWidth,
+          builder: (context, _) => _parts(m, [
+            _PlayPad(plugin: _plugin, metrics: m),
+            _StyleMenu(plugin: _plugin),
+          ]),
+        ),
+        GFPanelBlock(
+          index: 1,
+          minWidth: 2 * m.knobCellWidth,
+          builder: (context, _) => _knobRow(m, [
+            _swingKnob(l10n, m),
+            _humanizeKnob(l10n, m),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  /// Structure: how a phrase starts, breaks and ends, set once per song.
+  GFPanelCard _structureCard(AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'structure',
+      title: l10n.drumGeneratorCardStructure,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: _structureBlockWidth,
+          builder: (context, _) => _structureBlock(context, l10n, m),
+        ),
+      ],
+    );
+  }
+
+  /// MIDI controller: start/stop, swing, feel and pattern bound to CCs.
+  GFPanelCard? _ccCard(AppLocalizations l10n) => slotCcCard(
+        slotId: _plugin.id,
+        registryId: '_drum_generator',
+        slotName: _plugin.shownName,
+        title: l10n.ccCardTitle,
+        caption: l10n.ccCardCaption,
+      );
+
+  /// Sound: the drum kit's soundfont and a pattern file of one's own.
+  GFPanelCard _soundCard(AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'sound',
+      title: l10n.drumGeneratorCardSound,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: _textBlockWidth,
+          builder: (context, _) => _parts(m, [
+            _SoundfontMenu(plugin: _plugin),
+            _caption(l10n.drumGeneratorCustomPatternCaption),
+            Row(
+              children: [
+                Flexible(child: _LoadPatternButton(plugin: _plugin)),
+                const SizedBox(width: 4),
+                const _FormatGuideButton(),
+              ],
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  /// Count-in and breaks as segments, fills as a menu, then two pads. With
+  /// a song form the form places the breaks: their choice locks and says so.
+  Widget _structureBlock(
+    BuildContext context,
+    AppLocalizations l10n,
+    GFPanelMetrics m,
+  ) {
+    final config = _plugin.structureConfig;
+    final songActive = context.watch<DrumGeneratorEngine>().song.isActive;
+    return _parts(m, [
+      GFSegmentedChoice(
+        label: l10n.drumGeneratorIntroLabel,
+        options: [
+          l10n.drumGeneratorIntroNone,
+          l10n.drumGeneratorIntroCountIn1,
+          l10n.drumGeneratorIntroCountIn2,
+          l10n.drumGeneratorIntroChopsticksShort,
+        ],
+        selectedIndex: config.introType.index,
+        segmentHeight: m.segmentHeight,
+        maxWidth: m.wide ? 420 : double.infinity,
+        onChanged: (i) => _setStructure(
+          config.copyWith(introType: DrumIntroType.values[i]),
+        ),
+      ),
+      GFSegmentedChoice(
+        label: l10n.drumGeneratorBreakLabel,
+        options: [
+          l10n.drumGeneratorBreakNone,
+          l10n.drumGeneratorBreakRare,
+          l10n.drumGeneratorBreakOccasional,
+          l10n.drumGeneratorBreakFrequent,
+        ],
+        selectedIndex: config.breakFrequency.index,
+        segmentHeight: m.segmentHeight,
+        maxWidth: m.wide ? 420 : double.infinity,
+        locked: songActive,
+        onChanged: (i) => _setStructure(
+          config.copyWith(breakFrequency: DrumBreakFrequency.values[i]),
+        ),
+      ),
+      if (songActive) _caption(l10n.drumGeneratorBreaksLocked),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: GFDropdownSelector(
+          label: l10n.drumGeneratorFillLabel,
+          options: [
+            l10n.drumGeneratorFillOff,
+            l10n.drumGeneratorFillEvery4,
+            l10n.drumGeneratorFillEvery8,
+            l10n.drumGeneratorFillEvery16,
+            l10n.drumGeneratorFillRandom,
+          ],
+          selectedIndex: config.fillFrequency.index,
+          onChanged: (i) => _setStructure(
+            config.copyWith(fillFrequency: DrumFillFrequency.values[i]),
           ),
         ),
+      ),
+      _padRow(m, [
+        GFPadToggle(
+          label: l10n.drumGeneratorCrashAfterFill,
+          value: config.crashAfterFill,
+          minHeight: m.padHeight,
+          onChanged: (v) => _setStructure(config.copyWith(crashAfterFill: v)),
+        ),
+        GFPadToggle(
+          label: l10n.drumGeneratorDynamicBuild,
+          value: config.dynamicBuild,
+          minHeight: m.padHeight,
+          onChanged: (v) => _setStructure(config.copyWith(dynamicBuild: v)),
+        ),
+      ]),
+    ]);
+  }
+
+  /// Stores a new structure and tells the engine.
+  void _setStructure(DrumStructureConfig config) {
+    _plugin.structureConfig = config;
+    context.read<DrumGeneratorEngine>().markDirty();
+  }
+
+  // ── Knobs ─────────────────────────────────────────────────────────────────
+
+  /// Swing, from the pattern's own feel ("Pattern", the far left) to heavy
+  /// swing at 75 %: the share of a beat its first half takes, as on an MPC.
+  /// The far left is no override, so a swung pattern keeps its swing.
+  Widget _swingKnob(AppLocalizations l10n, GFPanelMetrics m) {
+    final swing = _plugin.swingOverride;
+    return _knob(
+      m,
+      label: l10n.drumGeneratorSwingLabel,
+      value: swing ?? 0.5,
+      min: 0.5,
+      max: 0.75,
+      readout: swing == null
+          ? l10n.drumGeneratorSwingPattern
+          : '${(swing * 100).round()} %',
+      onChanged: (v) {
+        // A small deadband at the far left: back to the pattern's swing.
+        _plugin.swingOverride = (v - 0.5).abs() < 0.005 ? null : v;
+        context.read<DrumGeneratorEngine>().markDirty();
+      },
+    );
+  }
+
+  /// Human feel: 0 plays every hit on the grid, 100 % like a live drummer.
+  Widget _humanizeKnob(AppLocalizations l10n, GFPanelMetrics m) {
+    final amount = _plugin.humanizationAmount;
+    return _knob(
+      m,
+      label: l10n.drumGeneratorHumanizeLabel,
+      value: amount,
+      min: 0,
+      max: 1,
+      readout: '${(amount * 100).round()} %',
+      onChanged: (v) {
+        _plugin.humanizationAmount = v;
+        context.read<DrumGeneratorEngine>().markDirty();
+      },
+    );
+  }
+
+  /// A knob at the panel's size, its value printed under it.
+  Widget _knob(
+    GFPanelMetrics m, {
+    required String label,
+    required double value,
+    required double min,
+    required double max,
+    required String readout,
+    required ValueChanged<double> onChanged,
+  }) {
+    return RotaryKnob(
+      value: value,
+      min: min,
+      max: max,
+      label: label,
+      valueLabel: readout,
+      size: m.knob,
+      labelFontSize: m.labelFont,
+      valueFontSize: m.valueFont,
+      zoomOnDrag: false,
+      onChanged: onChanged,
+    );
+  }
+
+  // ── Layout helpers ────────────────────────────────────────────────────────
+
+  /// A block's parts one under the other, the panel's gap between them.
+  static Widget _parts(GFPanelMetrics m, List<Widget> parts) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          if (i > 0) SizedBox(height: m.partGap),
+          parts[i],
+        ],
+      ],
+    );
+  }
+
+  /// Knobs on one row: in their own columns on a wide screen, sharing the
+  /// row on a phone.
+  static Widget _knobRow(GFPanelMetrics m, List<Widget> knobs) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final knob in knobs)
+          m.wide
+              ? SizedBox(width: m.knobCellWidth, child: Center(child: knob))
+              : Expanded(child: Center(child: knob)),
+      ],
+    );
+  }
+
+  /// Pads side by side: wrapping on a wide screen, sharing the row on a
+  /// phone.
+  static Widget _padRow(GFPanelMetrics m, List<Widget> pads) {
+    if (m.wide) return Wrap(spacing: 8, runSpacing: 8, children: pads);
+    return Row(
+      children: [
+        for (var i = 0; i < pads.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: pads[i]),
+        ],
+      ],
+    );
+  }
+
+  /// A sentence explaining a setting, in the panel's caption style.
+  static Widget _caption(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: Color(0xFF9D9DB0),
+        fontSize: 12,
+        height: 1.45,
       ),
     );
   }
 }
 
-// ── Wide layout (≥ 500 px) ────────────────────────────────────────────────────
+// ── Play ──────────────────────────────────────────────────────────────────────
 
-/// Two-column layout for tablet/desktop form factors.
-class _WideLayout extends StatelessWidget {
+/// The pad that starts and stops the drums. Starting them while the
+/// transport is stopped starts the transport too.
+class _PlayPad extends StatelessWidget {
   final DrumGeneratorPluginInstance plugin;
+  final GFPanelMetrics metrics;
 
-  const _WideLayout({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Row 1: active toggle + style + soundfont.
-        // Both dropdowns are wrapped in Expanded so the Row provides bounded
-        // width constraints — required by DropdownButton(isExpanded: true).
-        // Style gets 3 parts, soundfont 2 parts of the shared space.
-        Row(
-          children: [
-            _ActiveToggle(plugin: plugin),
-            const SizedBox(width: 8),
-            Expanded(flex: 3, child: _StyleDropdown(plugin: plugin)),
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: _SoundfontDropdown(plugin: plugin)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // Row 2–3: sliders side by side
-        Row(
-          children: [
-            Expanded(child: _SwingSlider(plugin: plugin)),
-            const SizedBox(width: 12),
-            Expanded(child: _HumanizeSlider(plugin: plugin)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // Row 4: count-in, fill and break dropdowns
-        Row(
-          children: [
-            Expanded(child: _CountInDropdown(plugin: plugin)),
-            const SizedBox(width: 8),
-            Expanded(child: _FillDropdown(plugin: plugin)),
-            const SizedBox(width: 8),
-            Expanded(child: _BreakDropdown(plugin: plugin)),
-          ],
-        ),
-        _StructureSwitches(plugin: plugin),
-        const SizedBox(height: 8),
-        const SongFormLink(),
-        const SizedBox(height: 8),
-        // Row 5: load + format guide
-        Row(
-          children: [
-            Expanded(child: _LoadPatternButton(plugin: plugin)),
-            const SizedBox(width: 8),
-            _FormatGuideButton(plugin: plugin),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// ── Narrow layout (< 500 px) ──────────────────────────────────────────────────
-
-/// Single-column stacked layout for phone form factors.
-class _NarrowLayout extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _NarrowLayout({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            _ActiveToggle(plugin: plugin),
-            const SizedBox(width: 8),
-            Expanded(child: _StyleDropdown(plugin: plugin)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _SoundfontDropdown(plugin: plugin),
-        const SizedBox(height: 8),
-        _SwingSlider(plugin: plugin),
-        const SizedBox(height: 4),
-        _HumanizeSlider(plugin: plugin),
-        const SizedBox(height: 8),
-        _CountInDropdown(plugin: plugin),
-        const SizedBox(height: 4),
-        _FillDropdown(plugin: plugin),
-        const SizedBox(height: 4),
-        _BreakDropdown(plugin: plugin),
-        _StructureSwitches(plugin: plugin),
-        const SizedBox(height: 8),
-        const SongFormLink(),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _LoadPatternButton(plugin: plugin)),
-            const SizedBox(width: 8),
-            _FormatGuideButton(plugin: plugin),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// ── Active toggle ─────────────────────────────────────────────────────────────
-
-/// Switch that activates or deactivates the drum generator for this slot.
-///
-/// When activating while the transport is stopped, also starts the transport.
-class _ActiveToggle extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _ActiveToggle({required this.plugin});
+  const _PlayPad({required this.plugin, required this.metrics});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          l10n.drumGeneratorActiveLabel,
-          style: const TextStyle(fontSize: 12, color: Colors.white70),
-        ),
-        const SizedBox(width: 4),
-        Switch(
-          value: plugin.isActive,
-          activeThumbColor: _kAccent,
-          onChanged: (val) => _onChanged(context, val),
-        ),
-      ],
+    final pad = GFPadToggle(
+      label: l10n.drumGeneratorPlay,
+      value: plugin.isActive,
+      minHeight: metrics.padHeight,
+      onChanged: (on) => _onChanged(context, on),
     );
+    // A pad as wide as its name on a wide screen, the row on a phone.
+    return metrics.wide ? Align(alignment: Alignment.centerLeft, child: pad) : pad;
   }
 
-  void _onChanged(BuildContext context, bool val) {
-    context.read<DrumGeneratorEngine>().setActive(plugin.id, val);
-    if (val && !context.read<TransportEngine>().isPlaying) {
+  void _onChanged(BuildContext context, bool on) {
+    context.read<DrumGeneratorEngine>().setActive(plugin.id, on);
+    if (on && !context.read<TransportEngine>().isPlaying) {
       context.read<TransportEngine>().play();
     }
   }
 }
 
-// ── Style dropdown ────────────────────────────────────────────────────────────
+// ── Style ─────────────────────────────────────────────────────────────────────
 
-/// Grouped dropdown that lists all registered patterns by family.
-class _StyleDropdown extends StatelessWidget {
+/// The style menu: every registered pattern as "Family — Name", grouped by
+/// family, with the loaded custom pattern first when there is one.
+class _StyleMenu extends StatelessWidget {
   final DrumGeneratorPluginInstance plugin;
 
-  const _StyleDropdown({required this.plugin});
+  const _StyleMenu({required this.plugin});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final registry = DrumPatternRegistry.instance;
-    final patterns = registry.all;
-
-    if (patterns.isEmpty) {
+    if (registry.all.isEmpty) {
       return Text(
         l10n.drumGeneratorNoPatternsFound,
         style: const TextStyle(color: Colors.white38, fontSize: 12),
       );
     }
-
-    // Determine the displayed value.
-    final currentId = plugin.builtinPatternId;
-    final isCustom = plugin.customPatternPath != null;
-    final displayValue = isCustom ? '__custom__' : currentId;
-
-    // Build items: group by family with dividers.
-    final items = _buildDropdownItems(context, l10n, patterns, isCustom);
-
-    return DropdownButton<String>(
-      isExpanded: true,
-      value: displayValue,
-      style: const TextStyle(color: Colors.white, fontSize: 13),
-      dropdownColor: _kPanel,
-      underline: Container(height: 1, color: _kBorder),
-      hint: Text(
-        l10n.drumGeneratorStyleLabel,
-        style: const TextStyle(color: Colors.white54),
+    final custom = plugin.customPatternPath != null
+        ? context.read<DrumGeneratorEngine>().patternFor(plugin.id)
+        : null;
+    final patterns = _patternsByFamily(registry);
+    final options = [
+      // The loaded file's own name, as the bundled patterns show theirs.
+      if (plugin.customPatternPath != null)
+        custom?.name ?? l10n.drumGeneratorCustomPattern,
+      for (final p in patterns) '${_familyLabel(l10n, p.family)} — ${p.name}',
+    ];
+    final offset = plugin.customPatternPath != null ? 1 : 0;
+    final current = patterns.indexWhere((p) => p.id == plugin.builtinPatternId);
+    final selected = offset == 1 ? 0 : (current < 0 ? 0 : current);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: GFDropdownSelector(
+        label: l10n.drumGeneratorStyleLabel,
+        options: options,
+        selectedIndex: selected,
+        onChanged: (i) {
+          if (i < offset) return; // the custom pattern is already loaded
+          context
+              .read<DrumGeneratorEngine>()
+              .loadBuiltinPattern(plugin.id, patterns[i - offset].id);
+        },
       ),
-      items: items,
-      onChanged: (id) => _onChanged(context, id),
     );
   }
 
-  /// Builds the list of [DropdownMenuItem]s grouped by family.
-  List<DropdownMenuItem<String>> _buildDropdownItems(
-    BuildContext context,
-    AppLocalizations l10n,
-    List<DrumPatternData> patterns,
-    bool isCustom,
-  ) {
-    final items = <DropdownMenuItem<String>>[];
-
-    // Add custom-pattern item if one is loaded.
-    if (isCustom) {
-      // The loaded file's own name, as the bundled patterns show theirs.
-      final custom =
-          context.read<DrumGeneratorEngine>().patternFor(plugin.id);
-      items.add(DropdownMenuItem(
-        value: '__custom__',
-        child: Text(
-          custom?.name ?? l10n.drumGeneratorCustomPattern,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ));
-    }
-
-    // Group patterns by family.
-    final families = DrumPatternRegistry.instance.families;
-    for (final family in families) {
-      final familyPatterns = patterns.where((p) => p.family == family).toList();
-      for (final pattern in familyPatterns) {
-        items.add(DropdownMenuItem(
-          value: pattern.id,
-          child: Text(
-            '${_familyLabel(l10n, family)} — ${pattern.name}',
-            overflow: TextOverflow.ellipsis,
-          ),
-        ));
-      }
-    }
-
-    return items;
-  }
-
-  void _onChanged(BuildContext context, String? id) {
-    if (id == null || id == '__custom__') return;
-    context.read<DrumGeneratorEngine>().loadBuiltinPattern(plugin.id, id);
+  /// Every registered pattern, family after family.
+  static List<DrumPatternData> _patternsByFamily(DrumPatternRegistry registry) {
+    return [
+      for (final family in registry.families)
+        ...registry.all.where((p) => p.family == family),
+    ];
   }
 
   /// Returns a localised family label.
-  String _familyLabel(AppLocalizations l10n, String family) {
+  static String _familyLabel(AppLocalizations l10n, String family) {
     switch (family) {
       case 'rock':
         return l10n.drumGeneratorFamilyRock;
@@ -378,482 +503,69 @@ class _StyleDropdown extends StatelessWidget {
   }
 }
 
-// ── Soundfont dropdown ────────────────────────────────────────────────────────
+// ── Soundfont ─────────────────────────────────────────────────────────────────
 
-/// Dropdown that lists all soundfonts already loaded in the app (same list
-/// shown in the GF Keyboard slot) and lets the user pick one for this drum
-/// slot.
-///
-/// The dropdown is driven by [AudioEngine.loadedSoundfonts] so it stays in
-/// sync with any soundfonts added in Preferences without needing a file picker.
-/// When no soundfonts are loaded at all, a short hint is shown instead.
-class _SoundfontDropdown extends StatelessWidget {
+/// The soundfont menu: every soundfont already loaded in the app (the list
+/// the keyboards show), the default one first. Rebuilt when that list
+/// changes; a hint instead when there is none.
+class _SoundfontMenu extends StatelessWidget {
   final DrumGeneratorPluginInstance plugin;
 
-  const _SoundfontDropdown({required this.plugin});
+  const _SoundfontMenu({required this.plugin});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final engine = context.read<AudioEngine>();
-
-    // Rebuild this widget whenever the engine's loaded-soundfont list changes.
     return ValueListenableBuilder<int>(
       valueListenable: engine.stateNotifier,
       builder: (context, _, _) {
         final soundfonts = engine.loadedSoundfonts;
-
-        // No soundfonts loaded yet — show an informational placeholder.
         if (soundfonts.isEmpty) {
-          return Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.black26,
-              border: Border.all(color: _kBorder),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              l10n.drumGeneratorNoSoundfonts,
-              style: const TextStyle(
-                color: Colors.white38,
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-              ),
-              overflow: TextOverflow.ellipsis,
+          return Text(
+            l10n.drumGeneratorNoSoundfonts,
+            style: const TextStyle(
+              color: Colors.white38,
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
             ),
           );
         }
-
-        // Sort: default soundfont (contains 'default_soundfont.sf2') first.
-        final sorted = List<String>.from(soundfonts)
-          ..sort((a, b) {
-            final aIsDefault = a.endsWith('default_soundfont.sf2');
-            final bIsDefault = b.endsWith('default_soundfont.sf2');
-            if (aIsDefault && !bIsDefault) return -1;
-            if (!aIsDefault && bIsDefault) return 1;
-            return a.compareTo(b);
-          });
-
-        // Determine the currently selected value, falling back to the first
-        // available soundfont if the stored path is no longer in the list.
-        final currentPath = plugin.soundfontPath;
-        final effectivePath = (currentPath != null &&
-                soundfonts.contains(currentPath))
-            ? currentPath
-            : sorted.first;
-
-        return Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            border: Border.all(color: _kBorder),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              dropdownColor: _kPanel,
-              value: effectivePath,
-              icon: const Icon(
-                Icons.arrow_drop_down,
-                color: Colors.white54,
-                size: 20,
-              ),
-              style:
-                  const TextStyle(fontSize: 13, color: Colors.white70),
-              items: sorted.map((path) {
-                final isDefault = path.endsWith('default_soundfont.sf2');
-                final name = isDefault
-                    ? l10n.patchDefaultSoundfont
-                    : path
-                        .split(kIsWeb ? '/' : Platform.pathSeparator)
-                        .last;
-                return DropdownMenuItem<String>(
-                  value: path,
-                  child: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight:
-                          isDefault ? FontWeight.bold : FontWeight.normal,
-                      color: isDefault ? Colors.blue[300] : Colors.white70,
-                    ),
-                  ),
-                );
-              }).toList(),
-              onChanged: (path) {
-                if (path == null) return;
-                context
-                    .read<DrumGeneratorEngine>()
-                    .setSoundfont(plugin.id, path);
-              },
-            ),
+        final sorted = _defaultFirst(soundfonts);
+        // A stored path that is no longer loaded shows the first one.
+        final current = sorted.indexOf(plugin.soundfontPath ?? '');
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: GFDropdownSelector(
+            label: l10n.drumGeneratorSoundfontLabel,
+            options: [for (final path in sorted) _name(l10n, path)],
+            selectedIndex: current < 0 ? 0 : current,
+            onChanged: (i) => context
+                .read<DrumGeneratorEngine>()
+                .setSoundfont(plugin.id, sorted[i]),
           ),
         );
       },
     );
   }
-}
 
-// ── Swing slider ──────────────────────────────────────────────────────────────
+  /// Whether [path] is the soundfont the app ships with.
+  static bool _isDefault(String path) =>
+      path.endsWith('default_soundfont.sf2');
 
-/// Slider that overrides the pattern's swing ratio.
-///
-/// The leftmost position (0.5) is perfectly straight; the rightmost (0.75)
-/// is heavy swing.  A null override defers to the pattern default.
-class _SwingSlider extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _SwingSlider({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    // Show "Pattern default" when no override is set.
-    final isDefault = plugin.swingOverride == null;
-    final sliderValue = plugin.swingOverride ?? 0.5;
-    final ratioLabel = isDefault
-        ? l10n.drumGeneratorSwingPattern
-        : sliderValue.toStringAsFixed(2);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              l10n.drumGeneratorSwingLabel,
-              style: const TextStyle(fontSize: 11, color: Colors.white54),
-            ),
-            const Spacer(),
-            Text(
-              ratioLabel,
-              style: const TextStyle(fontSize: 11, color: Colors.orangeAccent),
-            ),
-          ],
-        ),
-        Slider(
-          value: sliderValue,
-          min: 0.5,
-          max: 0.75,
-          divisions: 25,
-          activeColor: _kAccent,
-          onChanged: (v) => _onChanged(context, v),
-          // Double-tap to reset to pattern default.
-          onChangeEnd: (v) => _onChangeEnd(context, v),
-        ),
-      ],
-    );
+  /// [soundfonts] sorted by path, the default one first.
+  static List<String> _defaultFirst(List<String> soundfonts) {
+    return List<String>.from(soundfonts)
+      ..sort((a, b) {
+        if (_isDefault(a) != _isDefault(b)) return _isDefault(a) ? -1 : 1;
+        return a.compareTo(b);
+      });
   }
 
-  void _onChanged(BuildContext context, double v) {
-    // Small deadband: if very close to 0.5, treat as "no override".
-    plugin.swingOverride = (v - 0.5).abs() < 0.005 ? null : v;
-    context.read<DrumGeneratorEngine>().markDirty();
-  }
-
-  void _onChangeEnd(BuildContext context, double v) {
-    if ((v - 0.5).abs() < 0.005) {
-      plugin.swingOverride = null;
-      context.read<DrumGeneratorEngine>().markDirty();
-    }
-  }
-}
-
-// ── Humanize slider ───────────────────────────────────────────────────────────
-
-/// Slider for the humanisation amount (0 = robotic, 1 = full live feel).
-class _HumanizeSlider extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _HumanizeSlider({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              l10n.drumGeneratorHumanizeLabel,
-              style: const TextStyle(fontSize: 11, color: Colors.white54),
-            ),
-            const Spacer(),
-            Text(
-              '${(plugin.humanizationAmount * 100).round()} %',
-              style: const TextStyle(fontSize: 11, color: Colors.orangeAccent),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            Text(
-              l10n.drumGeneratorHumanizeRobotic,
-              style: const TextStyle(fontSize: 10, color: Colors.white38),
-            ),
-            Expanded(
-              child: Slider(
-                value: plugin.humanizationAmount,
-                min: 0.0,
-                max: 1.0,
-                divisions: 20,
-                activeColor: _kAccent,
-                onChanged: (v) => _onChanged(context, v),
-              ),
-            ),
-            Text(
-              l10n.drumGeneratorHumanizeLive,
-              style: const TextStyle(fontSize: 10, color: Colors.white38),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _onChanged(BuildContext context, double v) {
-    plugin.humanizationAmount = v;
-    context.read<DrumGeneratorEngine>().markDirty();
-  }
-}
-
-// ── Count-in dropdown ─────────────────────────────────────────────────────────
-
-/// Dropdown that selects the count-in style (none / 1 bar / 2 bars / chopsticks).
-class _CountInDropdown extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _CountInDropdown({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.drumGeneratorIntroLabel,
-          style: const TextStyle(fontSize: 11, color: Colors.white54),
-        ),
-        DropdownButton<DrumIntroType>(
-          isExpanded: true,
-          value: plugin.structureConfig.introType,
-          dropdownColor: _kPanel,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          underline: Container(height: 1, color: _kBorder),
-          items: [
-            DropdownMenuItem(
-              value: DrumIntroType.none,
-              child: Text(l10n.drumGeneratorIntroNone),
-            ),
-            DropdownMenuItem(
-              value: DrumIntroType.countIn1,
-              child: Text(l10n.drumGeneratorIntroCountIn1),
-            ),
-            DropdownMenuItem(
-              value: DrumIntroType.countIn2,
-              child: Text(l10n.drumGeneratorIntroCountIn2),
-            ),
-            DropdownMenuItem(
-              value: DrumIntroType.chopsticks,
-              child: Text(l10n.drumGeneratorIntroChopsticks(_chopstickHits(context))),
-            ),
-          ],
-          onChanged: (val) => _onChanged(context, val),
-        ),
-      ],
-    );
-  }
-
-  /// How many clicks the count-in plays: the pattern's own count (a waltz
-  /// counts three), or four before a pattern has loaded.
-  int _chopstickHits(BuildContext context) {
-    final pattern = context.read<DrumGeneratorEngine>().patternFor(plugin.id);
-    return pattern?.sections['intro']?.countInHits ?? 4;
-  }
-
-  void _onChanged(BuildContext context, DrumIntroType? val) {
-    if (val == null) return;
-    plugin.structureConfig = plugin.structureConfig.copyWith(introType: val);
-    context.read<DrumGeneratorEngine>().markDirty();
-  }
-}
-
-// ── Fill dropdown ─────────────────────────────────────────────────────────────
-
-/// Dropdown that selects how often fill bars occur.
-class _FillDropdown extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _FillDropdown({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.drumGeneratorFillLabel,
-          style: const TextStyle(fontSize: 11, color: Colors.white54),
-        ),
-        DropdownButton<DrumFillFrequency>(
-          isExpanded: true,
-          value: plugin.structureConfig.fillFrequency,
-          dropdownColor: _kPanel,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          underline: Container(height: 1, color: _kBorder),
-          items: [
-            DropdownMenuItem(
-              value: DrumFillFrequency.off,
-              child: Text(l10n.drumGeneratorFillOff),
-            ),
-            DropdownMenuItem(
-              value: DrumFillFrequency.every4,
-              child: Text(l10n.drumGeneratorFillEvery4),
-            ),
-            DropdownMenuItem(
-              value: DrumFillFrequency.every8,
-              child: Text(l10n.drumGeneratorFillEvery8),
-            ),
-            DropdownMenuItem(
-              value: DrumFillFrequency.every16,
-              child: Text(l10n.drumGeneratorFillEvery16),
-            ),
-            DropdownMenuItem(
-              value: DrumFillFrequency.random,
-              child: Text(l10n.drumGeneratorFillRandom),
-            ),
-          ],
-          onChanged: (val) => _onChanged(context, val),
-        ),
-      ],
-    );
-  }
-
-  void _onChanged(BuildContext context, DrumFillFrequency? val) {
-    if (val == null) return;
-    plugin.structureConfig = plugin.structureConfig.copyWith(fillFrequency: val);
-    context.read<DrumGeneratorEngine>().markDirty();
-  }
-}
-
-// ── Break dropdown ────────────────────────────────────────────────────────────
-
-/// Dropdown that selects how often a phrase opens with the pattern's break.
-class _BreakDropdown extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _BreakDropdown({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final labels = {
-      DrumBreakFrequency.none: l10n.drumGeneratorBreakNone,
-      DrumBreakFrequency.rare: l10n.drumGeneratorBreakRare,
-      DrumBreakFrequency.occasional: l10n.drumGeneratorBreakOccasional,
-      DrumBreakFrequency.frequent: l10n.drumGeneratorBreakFrequent,
-    };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.drumGeneratorBreakLabel,
-          style: const TextStyle(fontSize: 11, color: Colors.white54),
-        ),
-        DropdownButton<DrumBreakFrequency>(
-          isExpanded: true,
-          value: plugin.structureConfig.breakFrequency,
-          dropdownColor: _kPanel,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          underline: Container(height: 1, color: _kBorder),
-          items: [
-            for (final entry in labels.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-          ],
-          // With a song form the breaks are the form's own blocks, so the
-          // random breaks are off and this setting is greyed out.
-          onChanged: context.watch<DrumGeneratorEngine>().song.isActive
-              ? null
-              : (val) => _onChanged(context, val),
-        ),
-      ],
-    );
-  }
-
-  void _onChanged(BuildContext context, DrumBreakFrequency? val) {
-    if (val == null) return;
-    plugin.structureConfig =
-        plugin.structureConfig.copyWith(breakFrequency: val);
-    context.read<DrumGeneratorEngine>().markDirty();
-  }
-}
-
-// ── Crash and build switches ──────────────────────────────────────────────────
-
-/// Two switches: a crash cymbal after each fill, and phrases that build up.
-///
-/// A [Wrap] rather than a [Row], so the two fit side by side on a tablet and
-/// stack on a narrow phone without overflowing.
-class _StructureSwitches extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _StructureSwitches({required this.plugin});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final config = plugin.structureConfig;
-    return Wrap(
-      spacing: 16,
-      children: [
-        _switch(
-          context,
-          label: l10n.drumGeneratorCrashAfterFill,
-          value: config.crashAfterFill,
-          onChanged: (v) => config.copyWith(crashAfterFill: v),
-        ),
-        _switch(
-          context,
-          label: l10n.drumGeneratorDynamicBuild,
-          value: config.dynamicBuild,
-          onChanged: (v) => config.copyWith(dynamicBuild: v),
-        ),
-      ],
-    );
-  }
-
-  /// One labelled switch. [onChanged] returns the new config to store.
-  Widget _switch(
-    BuildContext context, {
-    required String label,
-    required bool value,
-    required DrumStructureConfig Function(bool) onChanged,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Switch(
-          value: value,
-          activeThumbColor: _kAccent,
-          onChanged: (v) {
-            plugin.structureConfig = onChanged(v);
-            context.read<DrumGeneratorEngine>().markDirty();
-          },
-        ),
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70)),
-      ],
-    );
+  /// A soundfont's name: its file name, or "Default soundfont".
+  static String _name(AppLocalizations l10n, String path) {
+    if (_isDefault(path)) return l10n.patchDefaultSoundfont;
+    return path.split(kIsWeb ? '/' : Platform.pathSeparator).last;
   }
 }
 
@@ -871,11 +583,11 @@ class _LoadPatternButton extends StatelessWidget {
 
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        foregroundColor: _kAccent,
-        side: const BorderSide(color: _kBorder),
+        foregroundColor: Colors.orangeAccent,
+        side: const BorderSide(color: Color(0xFF2A2A3F)),
       ),
       icon: const Icon(Icons.file_open, size: 16),
-      label: Text(l10n.drumGeneratorLoadPattern),
+      label: Text(l10n.drumGeneratorLoadPattern, overflow: TextOverflow.ellipsis),
       onPressed: () => _pickPattern(context),
     );
   }
@@ -916,9 +628,7 @@ class _LoadPatternButton extends StatelessWidget {
 
 /// Button that shows the `.gfdrum` format guide in an AlertDialog.
 class _FormatGuideButton extends StatelessWidget {
-  final DrumGeneratorPluginInstance plugin;
-
-  const _FormatGuideButton({required this.plugin});
+  const _FormatGuideButton();
 
   @override
   Widget build(BuildContext context) {

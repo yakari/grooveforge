@@ -13,7 +13,6 @@ import '../plugins/gf_keyboard_plugin.dart';
 import '../plugins/gf_jam_mode_plugin.dart';
 import '../plugins/gf_stylophone_plugin.dart';
 import '../plugins/gf_theremin_plugin.dart';
-import '../plugins/gf_vocoder_plugin.dart';
 import '../services/song_structure.dart';
 import '../services/audio_engine.dart';
 import '../services/audio_graph.dart';
@@ -126,22 +125,15 @@ class _SplashScreenState extends State<SplashScreen> {
       } else if (plugin is LooperPluginInstance) {
         looperEngine.ensureSession(plugin.id);
       } else if (plugin is GFpaPluginInstance) {
-        // Global-singleton monophonic instruments + vocoder must exist on
+        // Global-singleton monophonic instruments must exist on
         // the native side as soon as the project is loaded — the rack is
         // a lazy list, so the slot widget's initState may never fire. See
         // [NativeInstrumentController] for the full rationale.
-        //
-        // For the vocoder on Android, this registers `vocoder_bus_render`
-        // on Oboe slot 102 so GFPA effects and the audio looper can cable
-        // into it. On desktop the call is a no-op because playback goes
-        // through the VstHost master-render list instead.
         switch (plugin.pluginId) {
           case 'com.grooveforge.stylophone':
             NativeInstrumentController.instance.onStylophoneAdded(plugin);
           case 'com.grooveforge.theremin':
             NativeInstrumentController.instance.onThereminAdded(plugin);
-          case 'com.grooveforge.vocoder':
-            NativeInstrumentController.instance.onVocoderAdded();
         }
       } else if (plugin is LiveInputSourcePluginInstance) {
         // Register the mic passthrough on the shared Oboe bus (Android)
@@ -295,7 +287,6 @@ class _SplashScreenState extends State<SplashScreen> {
   void _registerBuiltinGfpaPlugins(AudioEngine engine) {
     final registry = GFPluginRegistry.instance;
     registry.register(GFKeyboardPlugin(engine));
-    registry.register(GFVocoderPlugin(engine));
     registry.register(GFJamModePlugin(engine));
     // Fun instruments — each is a pure-Dart GFPA shell that routes to
     // the FluidSynth channel assigned to its rack slot.

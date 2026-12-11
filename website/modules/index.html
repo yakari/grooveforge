@@ -77,7 +77,7 @@
       <li><a href="#keyboard">GrooveForge Keyboard</a></li>
       <li><a href="#vocoder">Vocoder</a></li>
       <li><a href="#riff">Riff</a></li>
-      <li><a href="#stylophone">Stylophone</a></li>
+      <li><a href="#stiletto">Stiletto</a></li>
       <li><a href="#theremin">Theremin</a></li>
     </ul>
     <p><strong>Scales, drums and loops</strong></p>
@@ -98,7 +98,7 @@
       <li><a href="#eq">4-Band EQ</a></li>
       <li><a href="#compressor">Compressor</a></li>
       <li><a href="#chorus">Chorus / Flanger</a></li>
-      <li><a href="#audio-harmonizer">Audio Harmonizer</a></li>
+      <li><a href="#harmonizer">Harmonizer</a></li>
       <li><a href="#autotune">Autotune</a></li>
       <li><a href="#amp">Amp</a></li>
     </ul>
@@ -127,14 +127,17 @@
 
     <h2 id="vocoder">Vocoder</h2>
     <p>
-      Makes a synth talk. Hold notes on its keyboard and speak or sing into the microphone: the synth takes the shape of your voice.
-      It listens to the input chosen in <span class="ui">Preferences</span>. Wear headphones, or the microphone hears the speaker.
-      Apps only.
+      Makes a synth talk. Hold notes on a keyboard and speak or sing into the microphone: the synth takes the shape of your voice.
+      It is an effect: the voice comes in on its <code>AUDIO IN</code>, the notes on its <code>MIDI IN</code>.
+      Added from the menu, it comes cabled to a <a href="#live-input">Live Input</a> (one is added if the rack has none) and to your first keyboard; its panel says what is missing otherwise.
+      Wear headphones, or the microphone hears the speaker. Apps only.
     </p>
     <p>
       Pick the synth sound with <span class="ui">Saw</span>, <span class="ui">Square</span> or <span class="ui">Choral</span>.
       <span class="ui">Harmony</span> drops the synth and moves your own voice to the notes you hold.
-      Like the keyboard, it has <code>MIDI IN</code>, <code>MIDI OUT</code>, <code>SCALE IN</code> and <code>TUNE IN</code>, and plays through the speakers without a cable.
+      It plays the notes of the keyboard cabled into it, in that keyboard's scale and tuning, microtones from Xen included.
+      Anything can do the talking instead of a voice: cable a loop or a guitar into its <code>AUDIO IN</code>.
+      Projects from earlier versions are rebuilt this way when opened: a keyboard on the Vocoder's old channel, relaying your controller, plays it.
     </p>
 
     <section class="recipe" id="riff">
@@ -169,27 +172,32 @@
       </div>
     </section>
 
-    <h2 id="stylophone">Stylophone</h2>
+    <h2 id="stiletto">Stiletto</h2>
     <p>
-      A 25-key metal strip: touch or slide along it to play, one note at a time. Sliding from key to key glides without a click.
-      <span class="ui">SQR</span>, <span class="ui">SAW</span>, <span class="ui">SIN</span> and <span class="ui">TRI</span> pick the waveform,
-      <span class="ui">VIB</span> adds vibrato, and the octave buttons move the strip up or down. <span class="ui">ARP</span>,
-      <span class="ui">DUTY</span>, <span class="ui">NOISE</span>, <span class="ui">CRUSH</span> and <span class="ui">SUB</span> give it an
-      8-bit game sound.
+      A pocket stylus synth: a metal keyboard in a case with a chrome grille. Touch or slide along it to play, one note at a time;
+      sliding from key to key glides without a click, and moving your finger up or down adds vibrato. On a phone or tablet the
+      reflections on the metal follow how you tilt it. The octave buttons move the keyboard, and <span class="ui">Span</span> shows
+      one or two octaves: one gives wider keys on a phone.
     </p>
     <p>
-      Its <code>MIDI OUT</code> can play another instrument. Press <span class="ui">MUTE</span> to silence the Stylophone itself while it keeps sending notes.
+      <span class="ui">Sound</span> picks the waveform (square, sawtooth, sine, triangle), the duty cycle of the square and the vibrato.
+      <span class="ui">8-bit effects</span> add noise, a sub-oscillator, a coarser resolution and a very fast arpeggio, as on old game consoles,
+      with its chord and its rate (50 Hz Europe, 60 Hz Japan and USA).
+    </p>
+    <p>
+      Its <code>MIDI OUT</code> can play another instrument. <span class="ui">Mute the sound</span> silences the Stiletto itself while it keeps sending notes.
+      The Stiletto was called Stylophone before; older projects open unchanged.
     </p>
 
     <h2 id="theremin">Theremin</h2>
     <p>
-      Play without keys. In <span class="ui">PAD</span> mode, slide up and down for pitch and left and right for volume.
-      In <span class="ui">CAM</span> mode (Android, iOS and macOS), the front camera measures how far your hand is: closer plays higher.
+      Play without keys. With <span class="ui">Touch</span> input, slide up and down the pad for pitch and left and right for volume.
+      With <span class="ui">Camera</span> input (Android, iOS and macOS), the front camera measures how far your hand is: closer plays higher.
       The camera image is not saved or sent anywhere; see the <a href="../privacy/">privacy policy</a>.
     </p>
     <p>
-      <span class="ui">BASE</span> sets the lowest note, <span class="ui">RANGE</span> the span in octaves, <span class="ui">VIB</span> the vibrato
-      and <span class="ui">HEIGHT</span> the size of the pad. Like the Stylophone, it has a <code>MIDI OUT</code> and a <span class="ui">MUTE</span> button.
+      <span class="ui">Sound</span> sets the lowest note, the span in octaves and the vibrato; the pad's height is under <span class="ui">Fine tuning</span>.
+      Like the Stiletto, it has a <code>MIDI OUT</code> and a <span class="ui">Mute the sound</span> button.
     </p>
 
     <h2 id="jam-mode">Jam Mode</h2>
@@ -199,7 +207,7 @@
     </p>
     <ol>
       <li>Under <span class="ui">MASTER</span>, pick the keyboard you play chords on.</li>
-      <li>Under <span class="ui">TARGETS</span>, tap <span class="ui">Add</span> and pick the keyboards (or vocoders) to lock.</li>
+      <li>Under <span class="ui">TARGETS</span>, tap <span class="ui">Add</span> and pick the keyboards to lock.</li>
       <li>Switch the module on with its round <span class="ui">ON</span> button and pick a <span class="ui">SCALE TYPE</span>, such as Blues or Dorian.</li>
     </ol>
     <p>
@@ -311,7 +319,7 @@
     <h2 id="live-input">Live Input</h2>
     <p>
       Brings a microphone, a guitar or any line input into the rack. Cable its <code>AUDIO OUT L/R</code> into an effect,
-      such as the Autotune, the Amp or the Audio Harmonizer, or into the Audio Looper. Apps only.
+      such as the Autotune, the Amp or the Harmonizer, or into the Audio Looper. Apps only.
     </p>
     <p>
       The input itself is chosen in <span class="ui">Preferences › Audio Input</span>. On the module, <span class="ui">Gain</span>
@@ -372,25 +380,30 @@
       lower <span class="ui">Delay</span> and raise <span class="ui">FB</span>.
     </p>
 
-    <section class="recipe" id="audio-harmonizer">
+    <section class="recipe" id="harmonizer">
       <div class="recipe-clips">
         <figure class="clip">
-          <video src="../clips/add-effect.mp4" poster="../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding an Audio Harmonizer and cabling the keyboard into it"></video>
+          <video src="../clips/add-effect.mp4" poster="../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding a Harmonizer and cabling the keyboard into it"></video>
         </figure>
       </div>
       <div>
-        <h3>Audio Harmonizer</h3>
+        <h3>Harmonizer</h3>
         <p class="recipe-goal">Adds up to four pitch-shifted copies of any sound: sing one note, hear a chord.</p>
         <p>
-          Cable an instrument or a Live Input into it. <span class="ui">Voices</span> sets how many copies play.
+          It works on audio, so put it after any sound: a <a href="#live-input">Live Input</a> for a voice or a guitar,
+          a keyboard playing a soundfont, Riff, the Amp. <span class="ui">Voices</span> sets how many copies play.
           Each voice (<span class="ui">V1</span> to <span class="ui">V4</span>) has an interval, up to two octaves up or down,
           and a <span class="ui">Level</span>. <span class="ui">Dry/Wet</span> balances your own sound against the harmony.
         </p>
         <p>
-          <span class="ui">Scale Lock</span> keeps the harmony inside a scale. It needs to know which one: cable the
-          <code>SCALE OUT</code> of Xen or Jam Mode into the harmonizer's <code>SCALE IN</code>.
-          To set the intervals by playing, cable a keyboard's <code>CHORD OUT</code> into its <code>CHORD IN</code> and hold a chord:
-          the lowest note stands for your voice, and the notes above it become the voices.
+          Set the intervals by hand, or by playing: cable a keyboard's <code>MIDI OUT</code> into the Harmonizer's <code>MIDI IN</code>
+          (or pick the keyboard in <span class="ui">Chords from</span>) and hold a chord. The lowest note stands for your sound,
+          and the notes above it become the voices. A single key changes nothing, so you can play a melody over the last chord.
+          Turn on <span class="ui">One Key Mutes</span> and a single key leaves only your sound instead, until the next chord.
+        </p>
+        <p>
+          <span class="ui">Scale Lock</span> keeps the voices inside a scale: cable the <code>MIDI OUT</code> of Xen or Jam Mode
+          into the Harmonizer's <code>MIDI IN</code>, or pick the module in <span class="ui">Scale from</span>.
         </p>
       </div>
     </section>

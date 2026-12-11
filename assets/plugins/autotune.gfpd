@@ -67,6 +67,8 @@ parameters:
     default: 0
     unit: "%"
     display: value
+    # 0 leaves every note alone: the knob says so.
+    zeroLabel: { en: "Off", fr: "Off" }
 
   # Only corrects notes that are already near a scale note. Slides, scoops
   # and deliberate blue notes further away pass through untouched.
@@ -78,6 +80,8 @@ parameters:
     default: 0
     unit: "%"
     display: value
+    # 0 corrects every note, near or far: Flex-Tune is off.
+    zeroLabel: { en: "Off", fr: "Off" }
 
   # Fixed shift after correction. An octave down is the monster, an octave up
   # the chipmunk.
@@ -115,41 +119,40 @@ graph:
 
 # ─── UI ────────────────────────────────────────────────────────────────────
 ui:
-  layout: lanes
+  # The notes and the correction up front: what is set for a song and
+  # backed off by ear. The voice (transpose and mix) under fine tuning.
+  # Wide screens show the cards side by side when they fit; phones show
+  # one card per tab. See GFUiLayout.panel. While a scale cable sets the
+  # notes, the host locks Key and Scale (GFDescriptorPluginUI.laneEnabled),
+  # and the pitch display above the panel says why.
+  layout: panel
   groups:
     - label: "Notes"
       controls:
-        - type: selector
-          param: key
+        - param: key
           label: "Key"
-        - type: selector
-          param: scale
+        - param: scale
           label: "Scale"
 
     - label: "Tune"
+      captions:
+        - text: "Retune at 0 ms is the robot, from 50 ms a singer simply in tune; Humanize spares the vibrato of held notes, Flex the slides far from the scale."
       controls:
-        - type: knob
-          param: strength
+        - param: strength
           label: "Strength"
-          size: small
-        - type: knob
-          param: retune
+        - param: retune
           label: "Retune"
-          size: small
-        - type: knob
-          param: humanize
+        - param: humanize
           label: "Humanize"
-          size: small
-        - type: knob
-          param: flex_tune
+        - param: flex_tune
           label: "Flex"
-          size: small
 
     - label: "Voice"
+      zone: fine
       controls:
+        # A semitone ruler naming the interval, the Mix knob on its right.
         - type: interval
           param: transpose
-        - type: knob
-          param: mix
+          label: "Transpose"
+        - param: mix
           label: "Mix"
-          size: small

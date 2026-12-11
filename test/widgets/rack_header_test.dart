@@ -19,6 +19,7 @@ import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/cc_target_labels.dart';
+import 'package:grooveforge/widgets/rack/rack_slot_family.dart';
 import 'package:grooveforge/widgets/rack_slot_widget.dart';
 
 /// Pumps a real keyboard module [width] dp wide, runs [body], tears down.
@@ -26,6 +27,7 @@ Future<void> withKeyboardSlot(
   WidgetTester tester, {
   required double width,
   required Future<void> Function(RackState rack, AudioEngine engine) body,
+  VoidCallback? onFlipToBack,
 }) async {
   final engine = AudioEngine();
   final rack = RackState(engine, TransportEngine(), AudioGraph());
@@ -52,7 +54,11 @@ Future<void> withKeyboardSlot(
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: SingleChildScrollView(
-          child: RackSlotWidget(plugin: keyboard, pianoHeight: 140),
+          child: RackSlotWidget(
+            plugin: keyboard,
+            pianoHeight: 140,
+            onFlipToBack: onFlipToBack,
+          ),
         ),
       ),
     ),
@@ -69,6 +75,39 @@ Future<void> withKeyboardSlot(
 }
 
 void main() {
+  testWidgets('the cable button turns the rack around, even on a phone',
+      (tester) async {
+    var flips = 0;
+    await withKeyboardSlot(
+      tester,
+      // The Fold 6's cover screen.
+      width: 380,
+      onFlipToBack: () => flips++,
+      body: (rack, engine) async {
+        final button = find.byIcon(Icons.cable_outlined);
+        expect(button, findsOneWidget);
+        // The name still keeps the room it had before the button
+        // (180 dp at this width), give or take the button's 28 dp.
+        expect(
+          tester.getSize(find.text('GrooveForge Keyboard')).width,
+          greaterThan(150),
+        );
+        await tester.tap(button);
+        expect(flips, 1);
+      },
+    );
+  });
+
+  testWidgets('no cable button without a way to the back', (tester) async {
+    await withKeyboardSlot(
+      tester,
+      width: 1280,
+      body: (rack, engine) async {
+        expect(find.byIcon(Icons.cable_outlined), findsNothing);
+      },
+    );
+  });
+
   testWidgets('on a phone the name gets the row', (tester) async {
     await withKeyboardSlot(tester, width: 400, body: (rack, engine) async {
       final name = find.text('GrooveForge Keyboard');
@@ -133,7 +172,7 @@ void main() {
       Color? iconColor() => tester
           .widget<Icon>(find.byIcon(Icons.piano_outlined).first)
           .color;
-      expect(iconColor(), Colors.deepPurpleAccent);
+      expect(iconColor(), RackSlotFamily.instrument.color);
 
       engine.channels[0].activeNotes.value = {60};
       await tester.pump(const Duration(milliseconds: 200));
@@ -141,7 +180,7 @@ void main() {
 
       engine.channels[0].activeNotes.value = {};
       await tester.pump(const Duration(milliseconds: 200));
-      expect(iconColor(), Colors.deepPurpleAccent);
+      expect(iconColor(), RackSlotFamily.instrument.color);
     });
   });
 

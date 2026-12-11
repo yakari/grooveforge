@@ -8,7 +8,7 @@ import '../l10n/app_localizations.dart';
 ///
 /// Exposed so a screen can open the guide on the page that concerns it: the
 /// Rehearse tab opens it on [rehearsals], the rack on [start].
-enum UserGuideTab { start, modules, cables, midi, rehearsals, tips }
+enum UserGuideTab { start, modules, cables, midi, rehearsals }
 
 /// A modal dialog holding the user guide.
 ///
@@ -88,7 +88,6 @@ class _UserGuideModalState extends State<UserGuideModal> {
                     const _CablesTab(),
                     const _MidiTab(),
                     const _RehearsalsTab(),
-                    const _TipsTab(),
                   ],
                 ),
               ),
@@ -134,7 +133,7 @@ class _UserGuideModalState extends State<UserGuideModal> {
 
   /// Icon-only tabs.
   ///
-  /// Six labels do not fit the dialog width: they were clipped to "FEA",
+  /// Five labels do not fit the dialog width: they were clipped to "FEA",
   /// "MID", "SOU", which identifies nothing. Each icon keeps its translated
   /// label as a tooltip, so the wording is still reachable on long-press and
   /// still announced to screen readers.
@@ -151,7 +150,6 @@ class _UserGuideModalState extends State<UserGuideModal> {
         // The same icon the Rehearse tab itself uses in the shell, so the
         // guide page and the thing it describes look alike.
         tab(l10n.guideTabRehearsals, Icons.groups_outlined),
-        tab(l10n.guideTabTips, Icons.music_note),
       ],
       indicatorColor: Colors.blueAccent,
       labelColor: Colors.blueAccent,
@@ -371,10 +369,14 @@ class _ModulesTab extends StatelessWidget {
         ..._detail(l10n.guideLoopersTitle, l10n.guideLoopersBody),
         ..._detail(l10n.guideMidiFxTitle, l10n.guideMidiFxBody),
         ..._detail(l10n.guideVocoderTitle, l10n.guideVocoderBody),
+        ..._detail(l10n.guideHarmonizerTitle, l10n.guideHarmonizerBody),
         _buildInfoBox(l10n.guideVocoderNote),
         const SizedBox(height: 24),
         ..._detail(l10n.guideThereminTitle, l10n.guideThereminBody),
         ..._detail(l10n.guideJamModeTitle, l10n.guideJamModeBody),
+        // A few ideas for players who have never improvised, next to the
+        // module that keeps them in a scale.
+        ..._detail(l10n.guideTipsTitle, l10n.guideTipsBody),
       ],
     );
   }
@@ -433,7 +435,6 @@ class _ModulesTab extends StatelessWidget {
   List<Widget> _midiFxList(AppLocalizations l10n) {
     return [
       _buildGroupLabel(l10n.rackAddMidiFxSectionLabel),
-      _buildFeatureItem(Icons.music_note, l10n.rackAddHarmonizer, l10n.rackAddHarmonizerSubtitle),
       _buildFeatureItem(Icons.piano, l10n.rackAddChordExpand, l10n.rackAddChordExpandSubtitle),
       _buildFeatureItem(Icons.auto_awesome, l10n.rackAddArpeggiator, l10n.rackAddArpeggiatorSubtitle),
       _buildFeatureItem(Icons.swap_vert, l10n.rackAddTransposer, l10n.rackAddTransposerSubtitle),
@@ -662,23 +663,6 @@ class _RehearsalsTab extends StatelessWidget {
         _buildParagraph(l10n.guideRehearsalHotspotBody),
         const SizedBox(height: 10),
         _buildInfoBox(l10n.guideRehearsalHotspotNote),
-      ],
-    );
-  }
-}
-
-/// A few ideas for players who have never improvised.
-class _TipsTab extends StatelessWidget {
-  const _TipsTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
-      children: [
-        _buildSectionTitle(l10n.guideTipsTitle),
-        _buildParagraph(l10n.guideTipsBody),
       ],
     );
   }

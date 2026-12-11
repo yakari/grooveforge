@@ -116,38 +116,50 @@ graph:
       to: out.in
 
 ui:
+  # A front panel (the sweep and the output) and a fine-tuning panel (the
+  # filter itself). Wide screens lay each card's blocks side by side; phones
+  # show one card per tab. See GFUiLayout.panel. What the current mode
+  # ignores is hidden: the pedal in Auto, the LFO in Manual, the rate when
+  # the BPM sets it.
+  layout: panel
   groups:
+    - label: "Wah"
+      blocks:
+        # Mode sits on top: it decides what the rest of the block shows.
+        - label: "Sweep"
+          captions:
+            - when: { param: mode, atLeast: 1 }
+              text: "The Pedal opens and closes the filter by hand. In Auto, the LFO sweeps it."
+          controls:
+            - param: mode
+              label: "Mode"
+            - param: bpm_sync
+              label: "BPM sync"
+              visibleWhen: { param: mode, atMost: 0 }
+            - param: beat_div
+              label: "Division"
+              visibleWhen:
+                - { param: mode, atMost: 0 }
+                - { param: bpm_sync, atLeast: 1 }
+            - param: pedal
+              visibleWhen: { param: mode, atLeast: 1 }
+            - param: rate
+              visibleWhen:
+                - { param: mode, atMost: 0 }
+                - { param: bpm_sync, atMost: 0 }
+            # Depth sets the sweep's width in both modes.
+            - param: depth
+        - label: "Output"
+          controls:
+            - param: mix
+            - type: vumeter
+              source: out
+
     - label: "Filter"
+      zone: fine
       controls:
-        - type: knob
-          param: center
-        - type: knob
-          param: resonance
-        - type: knob
-          param: depth
-    - label: "Sweep"
-      controls:
-        - type: selector
-          param: mode
-          label: "Mode"
-        - type: knob
-          param: pedal
-    - label: "LFO"
-      controls:
-        - type: knob
-          param: rate
-        - type: selector
-          param: waveform
+        - param: center
+        - param: resonance
+        - param: waveform
           label: "Wave"
-        - type: toggle
-          param: bpm_sync
-          label: "BPM"
-        - type: selector
-          param: beat_div
-          label: "Div"
-    - label: "Output"
-      controls:
-        - type: knob
-          param: mix
-        - type: vumeter
-          source: out
+          visibleWhen: { param: mode, atMost: 0 }

@@ -22,7 +22,8 @@ const String kJamSongMaster = 'song';
 /// Serialised as `"type": "gfpa"` in `.gf` project files.
 class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
   /// Returns a descriptor for the GFPA instruments that produce audio
-  /// (theremin, stylophone, vocoder, Riff), or `null` for any other
+  /// (theremin, stylophone, Riff). The vocoder is an
+  /// effect: it processes the audio cabled into it, or `null` for any other
   /// `pluginId` (effects, MIDI FX, and unrecognised slots). The plan
   /// builder uses `null` as the "skip — this is not a source" signal.
   @override
@@ -31,8 +32,6 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
           const AudioSourceDescriptor(kind: AudioSourceKind.theremin),
         'com.grooveforge.stylophone' =>
           const AudioSourceDescriptor(kind: AudioSourceKind.stylophone),
-        'com.grooveforge.vocoder' =>
-          const AudioSourceDescriptor(kind: AudioSourceKind.vocoder),
         kRiffPluginId =>
           const AudioSourceDescriptor(kind: AudioSourceKind.riff),
         _ => null,
@@ -63,20 +62,16 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
   /// For [GFMidiFxPlugin] slots: the rack slots whose notes get transformed.
   /// Multiple targets are supported — each target channel has its notes snapped
   /// independently. Becomes MIDI cables in Phase 5.
+  ///
+  /// For Xen: the slots it both locks to its scale and retunes to its
+  /// intonation. One list, not one per half: a maqam played locked but in
+  /// equal temperament, or retuned but free to hit any key, is not the
+  /// scale, so the two always go to the same slots.
   List<String> targetSlotIds;
 
   /// For [GFMidiFxPlugin] slots: the rack slot that drives chord / scale
   /// detection. Becomes a MIDI cable in Phase 5.
   String? masterSlotId;
-
-  /// For Xen slots: the rack slots whose synth gets microtonally retuned.
-  ///
-  /// Kept separate from [targetSlotIds] because Xen's two stages are patched
-  /// on separate jacks — `scaleOut` locks a keyboard to the scale's keys,
-  /// `tuningOut` retunes them. A player can want either without the other, so
-  /// the two target lists are genuinely independent rather than one list with
-  /// a flag.
-  List<String> tuningTargetSlotIds;
 
   /// When true, this slot is rendered in a pinned panel below the transport
   /// bar for quick access without scrolling to its rack slot.
@@ -102,14 +97,12 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
     this.midiChannel = 0,
     Map<String, dynamic>? state,
     List<String>? targetSlotIds,
-    List<String>? tuningTargetSlotIds,
     this.masterSlotId,
     this.pinned = false,
     this.keyboardConfig,
     this.descriptorSource,
   })  : state = state ?? {},
-        targetSlotIds = targetSlotIds ?? [],
-        tuningTargetSlotIds = tuningTargetSlotIds ?? [];
+        targetSlotIds = targetSlotIds ?? [];
 
   // ─── PluginInstance ───────────────────────────────────────────────────────
 
@@ -125,7 +118,7 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
       case 'com.grooveforge.xen':
         return 'Xen';
       case 'com.grooveforge.stylophone':
-        return 'Stylophone';
+        return 'Stiletto';
       case 'com.grooveforge.theremin':
         return 'Theremin';
       default:
@@ -149,8 +142,6 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
         'pluginId': pluginId,
         'midiChannel': midiChannel,
         if (targetSlotIds.isNotEmpty) 'targetSlotIds': targetSlotIds,
-        if (tuningTargetSlotIds.isNotEmpty)
-          'tuningTargetSlotIds': tuningTargetSlotIds,
         if (masterSlotId != null) 'masterSlotId': masterSlotId,
         if (pinned) 'pinned': true,
         if (descriptorSource != null) 'descriptor': descriptorSource,
@@ -174,11 +165,15 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
       targetSlotIds = old != null ? [old] : [];
     }
 
-    // Absent in every project saved before Xen existed — an empty list is the
-    // correct reading, not a missing value.
+    // Xen used to keep the slots it retunes apart from those it locks. It
+    // now always does both to the same slots: a slot in either list joins
+    // the one list.
     final tuningList = json['tuningTargetSlotIds'];
-    final tuningTargetSlotIds =
-        tuningList is List ? List<String>.from(tuningList) : <String>[];
+    if (tuningList is List) {
+      for (final id in tuningList.whereType<String>()) {
+        if (!targetSlotIds.contains(id)) targetSlotIds.add(id);
+      }
+    }
 
     final stateMap = Map<String, dynamic>.from(
       (json['state'] as Map<String, dynamic>?) ?? {},
@@ -194,7 +189,6 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
       midiChannel: (json['midiChannel'] as num?)?.toInt() ?? 0,
       state: stateMap,
       targetSlotIds: targetSlotIds,
-      tuningTargetSlotIds: tuningTargetSlotIds,
       masterSlotId: json['masterSlotId'] as String?,
       pinned: (json['pinned'] as bool?) ?? false,
       keyboardConfig:
@@ -209,7 +203,6 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
     int? midiChannel,
     Map<String, dynamic>? state,
     List<String>? targetSlotIds,
-    List<String>? tuningTargetSlotIds,
     String? masterSlotId,
     bool clearMasterSlot = false,
     bool? pinned,
@@ -222,8 +215,6 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
         midiChannel: midiChannel ?? this.midiChannel,
         state: state ?? Map.from(this.state),
         targetSlotIds: targetSlotIds ?? List.from(this.targetSlotIds),
-        tuningTargetSlotIds:
-            tuningTargetSlotIds ?? List.from(this.tuningTargetSlotIds),
         masterSlotId: clearMasterSlot ? null : (masterSlotId ?? this.masterSlotId),
         pinned: pinned ?? this.pinned,
         keyboardConfig: clearKeyboardConfig

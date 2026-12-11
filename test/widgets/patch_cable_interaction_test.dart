@@ -51,6 +51,7 @@ Future<void> withPatch(
   WidgetTester tester,
   Future<void> Function(PatchHarness patch) body, {
   bool inLanes = true,
+  VoidCallback? onFlipToFront,
 }) async {
   final graph = AudioGraph();
   final rack = RackState(AudioEngine(), TransportEngine(), graph);
@@ -102,7 +103,7 @@ Future<void> withPatch(
               reorder: reorder,
               backSlotKeys: panelKeys,
               jackKeys: jackKeys,
-              onFlipToFront: () {},
+              onFlipToFront: onFlipToFront ?? () {},
             ),
             Positioned.fill(
               child: ListenableBuilder(
@@ -266,8 +267,9 @@ void main() {
   testWidgets('a tap on a module name puts its cables in focus',
       (tester) async {
     await withPatch(tester, (patch) async {
-      // Each keyboard is called "GROOVEFORGE KEYBOARD" on its back panel.
-      final names = find.text('GROOVEFORGE KEYBOARD');
+      // Each keyboard is called "GrooveForge Keyboard" on its back panel,
+      // as on its front.
+      final names = find.text('GrooveForge Keyboard');
       await tester.tap(names.at(1));
       await tester.pump();
       expect(patch.focus.value, 'slot-1');
@@ -276,6 +278,54 @@ void main() {
       await tester.tap(names.at(1));
       await tester.pump();
       expect(patch.focus.value, isNull, reason: 'a second tap releases it');
+    });
+  });
+
+  testWidgets('each back header has a button back to the front',
+      (tester) async {
+    var flips = 0;
+    await withPatch(tester, onFlipToFront: () => flips++, (patch) async {
+      final buttons = find.byIcon(Icons.view_agenda_outlined);
+      expect(buttons, findsNWidgets(3));
+      await tester.tap(buttons.first);
+      expect(flips, 1);
+    });
+  });
+
+  testWidgets('the × on a back header removes the module, after asking',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      final close = find.byIcon(Icons.close);
+      expect(close, findsNWidgets(3));
+      await tester.tap(close.at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove'), findsOneWidget, reason: 'it asks first');
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(patch.rack.plugins.map((p) => p.id), ['slot-0', 'slot-2']);
+    });
+  });
+
+  testWidgets('folded on one line, the buttons stay at the end of it',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      patch.rack.setCollapsed('slot-1', collapsed: true);
+      await tester.pumpAndSettle();
+      final panel = find.byWidgetPredicate(
+          (w) => w is SlotBackPanelWidget && w.plugin.id == 'slot-1');
+      Rect inPanel(IconData icon) => tester.getRect(
+          find.descendant(of: panel, matching: find.byIcon(icon)));
+      // The keyboard's last jack, folded: its audio output R.
+      final lastJack = tester.getRect(
+          find.descendant(of: panel, matching: find.text('R')));
+      final flip = inPanel(Icons.view_agenda_outlined);
+      final close = inPanel(Icons.close);
+      expect(close.left, greaterThan(flip.left), reason: '× comes last');
+      expect(flip.left, greaterThan(lastJack.right),
+          reason: 'after the jacks');
+      // Only the band's padding and the button's own margin after it.
+      expect(tester.getRect(panel).right - close.right, lessThan(32),
+          reason: 'at the end of the line');
     });
   });
 
@@ -355,6 +405,33 @@ void main() {
       expect(ends.toSlotId, 'slot-0');
       expect(_plug(patch, ends), isA<PatchCycleRefusal>());
       expect(patch.graph.connections, hasLength(2));
+
+      await gesture.up();
+      await tester.pump();
+    });
+  });
+
+  testWidgets('a cable in hand dims every jack it cannot go into',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      indexJacks(tester);
+      double opacityOf(String slotId, AudioPortId port) => tester
+          .widget<Opacity>(find
+              .ancestor(of: _jack(slotId, port), matching: find.byType(Opacity))
+              .first)
+          .opacity;
+
+      final gesture = await tester
+          .startGesture(tester.getCenter(_jack('slot-0', AudioPortId.midiIn)));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      expect(patch.drag.anchorPort, AudioPortId.midiIn);
+
+      // An input never takes an input, nor a MIDI cable an audio jack.
+      expect(opacityOf('slot-1', AudioPortId.midiIn), lessThan(1));
+      expect(opacityOf('slot-1', AudioPortId.audioOutL), lessThan(1));
+      // The outputs it can go to stay lit, and so does the jack holding it.
+      expect(opacityOf('slot-1', AudioPortId.midiOut), 1);
+      expect(opacityOf('slot-0', AudioPortId.midiIn), 1);
 
       await gesture.up();
       await tester.pump();

@@ -78,7 +78,7 @@
       <li><a href="#keyboard">GrooveForge Keyboard</a></li>
       <li><a href="#vocoder">Vocodeur</a></li>
       <li><a href="#riff">Riff</a></li>
-      <li><a href="#stylophone">Stylophone</a></li>
+      <li><a href="#stiletto">Stiletto</a></li>
       <li><a href="#theremin">Thérémine</a></li>
     </ul>
     <p><strong>Gammes, batterie et boucles</strong></p>
@@ -99,7 +99,7 @@
       <li><a href="#eq">EQ 4 bandes</a></li>
       <li><a href="#compressor">Compresseur</a></li>
       <li><a href="#chorus">Chorus / Flanger</a></li>
-      <li><a href="#audio-harmonizer">Harmoniseur Audio</a></li>
+      <li><a href="#harmonizer">Harmoniseur</a></li>
       <li><a href="#autotune">Autotune</a></li>
       <li><a href="#amp">Ampli</a></li>
     </ul>
@@ -128,14 +128,17 @@
 
     <h2 id="vocoder">Vocodeur</h2>
     <p>
-      Fait parler un synthé. Tenez des notes sur son clavier et parlez ou chantez dans le micro : le synthé prend la forme de votre voix.
-      Il écoute l'entrée choisie dans les <span class="ui">Préférences</span>. Mettez un casque, sinon le micro capte le haut-parleur.
-      Applis uniquement.
+      Fait parler un synthé. Tenez des notes sur un clavier et parlez ou chantez dans le micro : le synthé prend la forme de votre voix.
+      C'est un effet : la voix arrive sur son <code>AUDIO IN</code>, les notes sur son <code>MIDI IN</code>.
+      Ajouté depuis le menu, il arrive câblé à un <a href="#live-input">Live Input</a> (ajouté si le rack n'en a pas) et à votre premier clavier ; sinon, son panneau dit ce qui manque.
+      Mettez un casque, sinon le micro capte le haut-parleur. Applis uniquement.
     </p>
     <p>
       Choisissez le son du synthé avec <span class="ui">Dent de scie</span>, <span class="ui">Carrée</span> ou <span class="ui">Choral</span>.
       <span class="ui">Harmonie</span> retire le synthé et déplace votre propre voix sur les notes tenues.
-      Comme le clavier, il a <code>MIDI IN</code>, <code>MIDI OUT</code>, <code>GAMME IN</code> et <code>TUNE IN</code>, et joue dans les haut-parleurs sans câble.
+      Il joue les notes du clavier câblé sur lui, dans la gamme et l'accordage de ce clavier, micro-intervalles de Xen compris.
+      N'importe quel son peut parler à la place de la voix : câblez une boucle ou une guitare sur son <code>AUDIO IN</code>.
+      Les projets des versions précédentes sont reconstruits ainsi à l'ouverture : un clavier sur l'ancien canal du Vocodeur, qui relaie votre contrôleur, le joue.
     </p>
 
     <section class="recipe" id="riff">
@@ -171,27 +174,32 @@
       </div>
     </section>
 
-    <h2 id="stylophone">Stylophone</h2>
+    <h2 id="stiletto">Stiletto</h2>
     <p>
-      Une bande métallique de 25 touches : touchez-la ou glissez dessus pour jouer, une note à la fois. En glissant d'une touche à l'autre,
-      le son passe sans clic. <span class="ui">SQR</span>, <span class="ui">SAW</span>, <span class="ui">SIN</span> et <span class="ui">TRI</span>
-      choisissent la forme d'onde, <span class="ui">VIB</span> ajoute du vibrato, et les boutons d'octave décalent la bande.
-      <span class="ui">ARP</span>, <span class="ui">DUTY</span>, <span class="ui">NOISE</span>, <span class="ui">CRUSH</span> et
-      <span class="ui">SUB</span> lui donnent un son de console 8 bits.
+      Un synthé de poche à stylet : un clavier métallique dans un boîtier à grille chromée. Touchez-le ou glissez dessus pour jouer,
+      une note à la fois ; en glissant d'une touche à l'autre le son passe sans clic, et monter ou descendre le doigt ajoute du vibrato.
+      Sur téléphone ou tablette, les reflets du métal suivent l'inclinaison de l'appareil. Les boutons d'octave décalent le clavier, et
+      <span class="ui">Étendue</span> affiche une ou deux octaves : une seule donne des touches plus larges sur téléphone.
     </p>
     <p>
-      Son <code>MIDI OUT</code> peut faire jouer un autre instrument. <span class="ui">MUTE</span> coupe le son du Stylophone, qui continue d'envoyer les notes.
+      <span class="ui">Son</span> choisit la forme d'onde (carrée, dent de scie, sinus, triangle), le rapport cyclique de la carrée et le vibrato.
+      <span class="ui">Effets 8 bits</span> ajoute du bruit, un sous-oscillateur, une résolution réduite et un arpège très rapide, comme sur les
+      vieilles consoles, avec son accord et sa cadence (50 Hz Europe, 60 Hz Japon et USA).
+    </p>
+    <p>
+      Son <code>MIDI OUT</code> peut faire jouer un autre instrument. <span class="ui">Couper le son</span> fait taire le Stiletto, qui continue d'envoyer les notes.
+      Le Stiletto s'appelait Stylophone ; les anciens projets s'ouvrent sans changement.
     </p>
 
     <h2 id="theremin">Thérémine</h2>
     <p>
-      On en joue sans touches. En mode <span class="ui">PAD</span>, glissez de haut en bas pour la hauteur et de gauche à droite pour le volume.
-      En mode <span class="ui">CAM</span> (Android, iOS et macOS), la caméra frontale mesure la distance de votre main : plus elle est proche,
+      On en joue sans touches. Avec l'entrée <span class="ui">Tactile</span>, glissez sur le pad de haut en bas pour la hauteur et de gauche à droite pour le volume.
+      Avec l'entrée <span class="ui">Caméra</span> (Android, iOS et macOS), la caméra frontale mesure la distance de votre main : plus elle est proche,
       plus c'est aigu. L'image n'est ni enregistrée ni envoyée ; voir la <a href="../privacy/">politique de confidentialité</a>.
     </p>
     <p>
-      <span class="ui">BASE</span> règle la note la plus grave, <span class="ui">ÉTENDUE</span> l'étendue en octaves, <span class="ui">VIB</span> le vibrato
-      et <span class="ui">HAUTEUR</span> la taille du pad. Comme le Stylophone, elle a un <code>MIDI OUT</code> et un bouton <span class="ui">MUTE</span>.
+      <span class="ui">Son</span> règle la note la plus grave, l'étendue en octaves et le vibrato ; la hauteur du pad est dans <span class="ui">Réglages fins</span>.
+      Comme le Stiletto, elle a un <code>MIDI OUT</code> et un bouton <span class="ui">Couper le son</span>.
     </p>
 
     <h2 id="jam-mode">Mode Jam</h2>
@@ -201,7 +209,7 @@
     </p>
     <ol>
       <li>Sous <span class="ui">MASTER</span>, choisissez le clavier sur lequel vous jouez les accords.</li>
-      <li>Sous <span class="ui">CIBLES</span>, touchez <span class="ui">Ajouter</span> et choisissez les claviers (ou vocodeurs) à caler.</li>
+      <li>Sous <span class="ui">CIBLES</span>, touchez <span class="ui">Ajouter</span> et choisissez les claviers à caler.</li>
       <li>Allumez le module avec son bouton rond <span class="ui">ON</span> et choisissez un <span class="ui">TYPE DE GAMME</span>, par exemple Blues ou Dorien.</li>
     </ol>
     <p>
@@ -314,7 +322,7 @@
     <h2 id="live-input">Live Input</h2>
     <p>
       Fait entrer un micro, une guitare ou n'importe quelle entrée ligne dans le rack. Reliez ses <code>AUDIO OUT L/R</code> à un effet,
-      comme l'Autotune, l'Ampli ou l'Harmoniseur Audio, ou au Looper Audio. Applis uniquement.
+      comme l'Autotune, l'Ampli ou l'Harmoniseur, ou au Looper Audio. Applis uniquement.
     </p>
     <p>
       L'entrée elle-même se choisit dans <span class="ui">Préférences › Entrée Audio</span>. Sur le module, <span class="ui">Gain</span>
@@ -375,25 +383,30 @@
       baissez <span class="ui">Délai</span> et montez <span class="ui">FB</span>.
     </p>
 
-    <section class="recipe" id="audio-harmonizer">
+    <section class="recipe" id="harmonizer">
       <div class="recipe-clips">
         <figure class="clip">
-          <video src="../../clips/add-effect.mp4" poster="../../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Ajouter un Harmoniseur Audio et y câbler le clavier"></video>
+          <video src="../../clips/add-effect.mp4" poster="../../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Ajouter un Harmoniseur et y câbler le clavier"></video>
         </figure>
       </div>
       <div>
-        <h3>Harmoniseur Audio</h3>
+        <h3>Harmoniseur</h3>
         <p class="recipe-goal">Ajoute jusqu'à quatre copies transposées de n'importe quel son : chantez une note, entendez un accord.</p>
         <p>
-          Câblez-y un instrument ou un Live Input. <span class="ui">Voix</span> règle le nombre de copies.
+          Il travaille sur l'audio : placez-le après n'importe quel son, un <a href="#live-input">Live Input</a> pour une voix ou une guitare,
+          un clavier qui joue une soundfont, Riff, l'Ampli. <span class="ui">Voix</span> règle le nombre de copies.
           Chaque voix (<span class="ui">V1</span> à <span class="ui">V4</span>) a son intervalle, jusqu'à deux octaves vers le haut ou le bas,
           et son <span class="ui">Niveau</span>. <span class="ui">Dry/Wet</span> dose votre son d'origine face à l'harmonie.
         </p>
         <p>
-          <span class="ui">Verrou gamme</span> garde l'harmonie dans une gamme. Encore faut-il lui dire laquelle : reliez le
-          <code>GAMME OUT</code> de Xen ou du Mode Jam au <code>GAMME IN</code> de l'harmoniseur.
-          Pour régler les intervalles en jouant, reliez le <code>ACCORD OUT</code> d'un clavier à son <code>ACCORD IN</code> et tenez un accord :
-          la note la plus grave représente votre voix, et les notes au-dessus deviennent les voix.
+          Réglez les intervalles à la main, ou en jouant : reliez le <code>MIDI OUT</code> d'un clavier au <code>MIDI IN</code> de l'Harmoniseur
+          (ou choisissez le clavier dans <span class="ui">Accords de</span>) et tenez un accord. La note la plus grave représente votre son,
+          et les notes au-dessus deviennent les voix. Une touche seule ne change rien : vous pouvez jouer une mélodie sur le dernier accord.
+          Activez <span class="ui">Note seule muette</span> et une touche seule ne laisse plus que votre son, jusqu'à l'accord suivant.
+        </p>
+        <p>
+          <span class="ui">Verrou gamme</span> garde les voix dans une gamme : reliez le <code>MIDI OUT</code> de Xen ou du Mode Jam
+          au <code>MIDI IN</code> de l'Harmoniseur, ou choisissez le module dans <span class="ui">Gamme venant de</span>.
         </p>
       </div>
     </section>

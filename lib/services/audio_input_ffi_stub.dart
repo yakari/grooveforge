@@ -1,8 +1,8 @@
 // Web-only stub for AudioInputFFI — selected when dart.library.js_interop is
 // available (i.e., Flutter web and Wasm targets).
 //
-// All Vocoder methods are no-ops (the native C vocoder is unavailable in a
-// browser sandbox). Stylophone and Theremin are delegated to the Web Audio
+// Microphone capture methods are no-ops (unavailable in a browser
+// sandbox). Stylophone and Theremin are delegated to the Web Audio
 // oscillator bridge exposed as window.grooveForgeOscillator by
 // web/js/grooveforge_audio.js.
 
@@ -20,6 +20,7 @@ extension type _GFOscillator._(JSObject _) implements JSObject {
   external void styloNoteOff();
   external void styloSetWaveform(JSNumber waveform);
   external void styloSetVibrato(JSNumber depth);
+  external void styloSetVolume(JSNumber volume);
 
   external void thereminStart();
   external void thereminStop();
@@ -34,8 +35,8 @@ external _GFOscillator? get _gfOscillator;
 
 /// Web stub that mirrors the [AudioInputFFI] public API.
 ///
-/// Vocoder operations are silently ignored — the browser has no native microphone
-/// capture pipeline compatible with the native vocoder DSP. Stylophone and
+/// Capture operations are silently ignored — the browser has no native
+/// microphone capture pipeline. Stylophone and
 /// Theremin operations are forwarded to the Web Audio oscillator bridge so that
 /// those instruments produce real sound in the browser.
 class AudioInputFFI {
@@ -51,7 +52,7 @@ class AudioInputFFI {
   /// Returns the JS oscillator bridge, or null if not yet initialised.
   _GFOscillator? get _osc => _gfOscillator;
 
-  // ── Capture / Vocoder (all no-ops on web) ──────────────────────────────
+  // ── Capture (all no-ops on web) ──────────────────────────────
 
   /// Not supported on web — returns false.
   bool startCapture() => false;
@@ -61,23 +62,6 @@ class AudioInputFFI {
 
   /// Not supported on web — returns 0.0.
   double getInputPeakLevel() => 0.0;
-
-  /// Not supported on web — returns 0.0.
-  double getOutputPeakLevel() => 0.0;
-
-  /// Not supported on web — no-op.
-  void playNote({required int key, required int velocity}) {}
-
-  /// Not supported on web — no-op.
-  void stopNote({required int key}) {}
-
-  /// Not supported on web — no-op.
-  void setVocoderParameters({
-    int waveform = 0,
-    double noiseMix = 0.05,
-    double envRelease = 0.02,
-    double bandwidth = 0.2,
-  }) {}
 
   /// Not supported on web — returns 0.
   int getCaptureDeviceCount() => 0;
@@ -92,12 +76,6 @@ class AudioInputFFI {
     int androidDeviceId,
     int androidOutputDeviceId,
   ) {}
-
-  /// Not supported on web — returns 0.0.
-  double getVocoderInputPeak() => 0.0;
-
-  /// Not supported on web — returns 0.0.
-  double getVocoderOutputPeak() => 0.0;
 
   // ── Live Input Source — all no-ops on web. ─────────────────────────────
 
@@ -122,6 +100,9 @@ class AudioInputFFI {
   /// Not supported on web — returns 0.
   int liveInputBusRenderFnAddr() => 0;
 
+  /// No microphone reader on this platform.
+  int micReadFnAddr() => 0;
+
   /// Not supported on web — no-op.
   void setLatencyDebug({required bool enabled}) {}
 
@@ -130,15 +111,6 @@ class AudioInputFFI {
 
   /// Not supported on web — reports healthy (0).
   int getEngineHealth() => 0;
-
-  /// Not supported on web — no-op.
-  void setGateThreshold(double threshold) {}
-
-  /// Not supported on web — no-op.
-  void pitchBend(int rawValue) {}
-
-  /// Not supported on web — no-op.
-  void controlChange(int cc, int value) {}
 
   // ── Theremin — forwarded to Web Audio oscillator ───────────────────────
 
@@ -166,12 +138,10 @@ class AudioInputFFI {
   /// No-op on web — capture mode and bus routing are Android-only.
   void thereminSetCaptureMode({required bool enabled}) {}
   void styloSetCaptureMode({required bool enabled}) {}
-  void vocoderSetCaptureMode({required bool enabled}) {}
 
   /// Returns 0 on web — bus render function addresses are Android-only.
   int thereminBusRenderFnAddr() => 0;
   int styloBusRenderFnAddr() => 0;
-  int vocoderBusRenderFnAddr() => 0;
 
   // ── Stylophone — forwarded to Web Audio oscillator ─────────────────────
 
@@ -195,6 +165,9 @@ class AudioInputFFI {
 
   /// Sets vibrato depth [0.0, 1.0] (LFO modulates oscillator frequency by ±15 Hz at depth 1).
   void styloSetVibrato(double depth) => _osc?.styloSetVibrato(depth.toJS);
+
+  /// Sets the output gain: 0 is silent, 1 the level before the knob existed.
+  void styloSetVolume(double volume) => _osc?.styloSetVolume(volume.toJS);
 
   // ── Stylophone chiptune — no-ops on web (not yet supported) ───────────
 

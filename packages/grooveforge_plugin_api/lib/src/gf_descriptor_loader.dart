@@ -1,5 +1,6 @@
 import 'package:yaml/yaml.dart';
 import 'gf_localized_text.dart';
+import 'gf_panel_layout.dart';
 import 'gf_plugin.dart';
 import 'gf_plugin_descriptor.dart';
 import 'gf_plugin_type.dart';
@@ -131,7 +132,7 @@ class GFDescriptorLoader {
     final parameters = _parseParameters(doc['parameters']);
     final (nodes, connections) = _parseGraph(doc['graph']);
     final midiNodes = _parseMidiNodes(doc['midi_nodes']);
-    final (uiLayout, controls, groups) = _parseUi(doc['ui']);
+    final (uiLayout, controls, groups) = _parseUi(doc['ui'], parameters);
 
     return GFPluginDescriptor(
       specVersion: specVersion,
@@ -173,8 +174,11 @@ class GFDescriptorLoader {
         'integer' => GFParamDisplay.integer,
         'interval' => GFParamDisplay.interval,
         'value' => GFParamDisplay.value,
+        'note' => GFParamDisplay.note,
         _ => GFParamDisplay.none,
       };
+      final hasZeroLabel = m['zeroLabel'] != null;
+      final (zeroLabel, localizedZeroLabel) = _text(m, 'zeroLabel');
       return GFDescriptorParameter(
         id: _str(m, 'id'),
         paramId: _int(m, 'paramId'),
@@ -188,6 +192,9 @@ class GFDescriptorLoader {
         options: opts,
         localizedOptions: localizedOpts,
         display: display,
+        center: (m['center'] as num?)?.toDouble(),
+        zeroLabel: hasZeroLabel ? zeroLabel : null,
+        localizedZeroLabel: localizedZeroLabel,
       );
     }).toList(growable: false);
   }
@@ -293,36 +300,124 @@ class GFDescriptorLoader {
   // ── UI ────────────────────────────────────────────────────────────────────
 
   static (GFUiLayout, List<GFDescriptorControl>, List<GFDescriptorControlGroup>)
-      _parseUi(dynamic raw) {
+      _parseUi(dynamic raw, List<GFDescriptorParameter> parameters) {
     if (raw is! YamlMap) return (GFUiLayout.row, const [], const []);
 
     final layout = switch (_str(raw, 'layout', fallback: 'row')) {
       'grid' => GFUiLayout.grid,
       'lanes' => GFUiLayout.lanes,
+      'panel' => GFUiLayout.panel,
       _ => GFUiLayout.row,
     };
-    final controls = _parseControls(raw['controls']);
-    final groups = _parseGroups(raw['groups']);
+    // Controls may leave out `type:` and let the parameter decide, so the
+    // parser needs the parameters at hand.
+    final paramsById = {for (final p in parameters) p.id: p};
+    final controls = _parseControls(raw['controls'], paramsById);
+    final groups = _parseGroups(raw['groups'], paramsById);
     return (layout, controls, groups);
   }
 
   /// Parse the `groups:` list into [GFDescriptorControlGroup]s.
   ///
-  /// Each group has a `label:` string and a `controls:` list (same format as
-  /// the top-level `ui: controls:` list). When groups are present the flat
-  /// `controls:` list should be omitted from the `.gfpd` file.
-  static List<GFDescriptorControlGroup> _parseGroups(dynamic raw) {
+  /// Each group has a `label:` and either a `controls:` list (same format as
+  /// the top-level `ui: controls:` list) or a `blocks:` list splitting it
+  /// into several blocks. When groups are present the flat `controls:` list
+  /// should be omitted from the `.gfpd` file.
+  static List<GFDescriptorControlGroup> _parseGroups(
+    dynamic raw,
+    Map<String, GFDescriptorParameter> paramsById,
+  ) {
     if (raw is! YamlList) return const [];
-    return raw.map<GFDescriptorControlGroup>((item) {
+    return raw
+        .map<GFDescriptorControlGroup>(
+            (item) => _parseGroup(item as YamlMap, paramsById))
+        .toList(growable: false);
+  }
+
+  /// Parse one group.
+  ///
+  /// A group written with `blocks:` also gets every block's controls, in
+  /// order, as its flat [GFDescriptorControlGroup.controls]: the layouts
+  /// that know nothing of blocks (`row`, `grid`, `lanes`) still draw all of
+  /// them.
+  static GFDescriptorControlGroup _parseGroup(
+    YamlMap m,
+    Map<String, GFDescriptorParameter> paramsById,
+  ) {
+    final (label, localizedLabel) = _text(m, 'label');
+    final blocks = _parseBlocks(m['blocks'], paramsById);
+    final controls = blocks.isEmpty
+        ? _parseControls(m['controls'], paramsById)
+        : [for (final block in blocks) ...block.controls];
+    return GFDescriptorControlGroup(
+      label: label,
+      localizedLabel: localizedLabel,
+      controls: List.unmodifiable(controls),
+      activeWhen: _parseActiveWhen(m['activeWhen']),
+      zone: _str(m, 'zone') == 'fine' ? GFPanelZone.fine : GFPanelZone.front,
+      blocks: _withGroupCaptions(blocks, m, controls),
+    );
+  }
+
+  /// A group without `blocks:` may still carry `caption:` / `captions:` for
+  /// its single implicit block; turn them into that block so the caption is
+  /// not lost. Returns [blocks] unchanged otherwise.
+  static List<GFDescriptorBlock> _withGroupCaptions(
+    List<GFDescriptorBlock> blocks,
+    YamlMap group,
+    List<GFDescriptorControl> controls,
+  ) {
+    if (blocks.isNotEmpty) return blocks;
+    final captions = _parseCaptions(group);
+    if (captions.isEmpty) return const [];
+    return [GFDescriptorBlock(controls: controls, captions: captions)];
+  }
+
+  /// Parse a group's `blocks:` list; empty when there is none.
+  static List<GFDescriptorBlock> _parseBlocks(
+    dynamic raw,
+    Map<String, GFDescriptorParameter> paramsById,
+  ) {
+    if (raw is! YamlList) return const [];
+    return raw.map<GFDescriptorBlock>((item) {
       final m = item as YamlMap;
+      // A block's subtitle is optional: absent stays null, not "".
+      final hasLabel = m['label'] != null;
       final (label, localizedLabel) = _text(m, 'label');
-      return GFDescriptorControlGroup(
-        label: label,
+      return GFDescriptorBlock(
+        label: hasLabel ? label : null,
         localizedLabel: localizedLabel,
-        controls: _parseControls(m['controls']),
-        activeWhen: _parseActiveWhen(m['activeWhen']),
+        controls: _parseControls(m['controls'], paramsById),
+        captions: _parseCaptions(m),
+        visibleWhen: _parseCondition(m['visibleWhen']),
+        below: m['below'] == true || m['below'] is int,
+        belowBlock: m['below'] is int ? m['below'] as int : null,
+        knobsPerRow: m['knobsPerRow'] is int ? m['knobsPerRow'] as int : null,
       );
     }).toList(growable: false);
+  }
+
+  /// Parse a block's captions: a single `caption:` text, or a `captions:`
+  /// list of `{when: <condition>, text: <text>}` entries where the first
+  /// applicable one is shown. An entry without `when` always applies.
+  static List<GFCaption> _parseCaptions(YamlMap m) {
+    if (m['caption'] != null) {
+      final (text, localized) = _text(m, 'caption');
+      return [GFCaption(text: text, localizedText: localized)];
+    }
+    final raw = m['captions'];
+    if (raw is! YamlList) return const [];
+    final captions = <GFCaption>[];
+    for (final item in raw) {
+      if (item is! YamlMap || item['text'] == null) continue;
+      final (text, localized) = _text(item, 'text');
+      captions.add(GFCaption(
+        text: text,
+        localizedText: localized,
+        when: _parseCondition(item['when']),
+      ));
+    }
+    return List.unmodifiable(captions);
   }
 
   /// Parse a group's optional `activeWhen: { param: <id>, atLeast: <n> }`,
@@ -331,7 +426,11 @@ class GFDescriptorLoader {
   /// Anything malformed yields null, which means "always active" — a
   /// descriptor with a typo renders a live control rather than one
   /// permanently greyed out with no way to tell why.
-  static GFGroupActiveWhen? _parseActiveWhen(dynamic raw) {
+  static GFGroupActiveWhen? _parseActiveWhen(dynamic raw) => _parseRange(raw);
+
+  /// Parse one `{ param: <id>, atLeast: <n>, atMost: <n> }` range; null
+  /// when it is not a map or names no parameter.
+  static GFGroupActiveWhen? _parseRange(dynamic raw) {
     if (raw is! YamlMap) return null;
     final paramId = _str(raw, 'param');
     if (paramId.isEmpty) return null;
@@ -342,12 +441,88 @@ class GFDescriptorLoader {
     );
   }
 
-  static List<GFDescriptorControl> _parseControls(dynamic raw) {
+  /// Parse a condition: a single range, or a list of ranges that must all
+  /// hold.
+  ///
+  /// Malformed ranges are dropped, as for `activeWhen`; a condition left
+  /// with no range at all is null, i.e. "always", so a typo shows a control
+  /// instead of hiding it.
+  static GFCondition? _parseCondition(dynamic raw) {
+    final items = raw is YamlList ? raw.toList() : [raw];
+    final ranges =
+        items.map(_parseRange).whereType<GFGroupActiveWhen>().toList();
+    if (ranges.isEmpty) return null;
+    return GFCondition(List.unmodifiable(ranges));
+  }
+
+  /// Parse a control's `lockedWhen: { when: <condition>, value: <n> }`;
+  /// null when either part is missing or malformed, so a broken lock never
+  /// freezes a control.
+  static GFControlLock? _parseLock(dynamic raw) {
+    if (raw is! YamlMap) return null;
+    final when = _parseCondition(raw['when']);
+    final value = raw['value'];
+    if (when == null || value is! num) return null;
+    return GFControlLock(when: when, value: value.toDouble());
+  }
+
+  static List<GFDescriptorControl> _parseControls(
+    dynamic raw,
+    Map<String, GFDescriptorParameter> paramsById,
+  ) {
     if (raw is! YamlList) return const [];
-    return raw.map<GFDescriptorControl>((item) {
-      final m = item as YamlMap;
-      final typeStr = _str(m, 'type');
-      final controlType = switch (typeStr) {
+    return raw
+        .map<GFDescriptorControl>(
+            (item) => _parseControl(item as YamlMap, paramsById))
+        .toList(growable: false);
+  }
+
+  /// Parse one control.
+  static GFDescriptorControl _parseControl(
+    YamlMap m,
+    Map<String, GFDescriptorParameter> paramsById,
+  ) {
+    final paramId = m['param']?.toString();
+    final sizeStr = _str(m, 'size', fallback: 'medium');
+    final size = switch (sizeStr) {
+      'small' => GFControlSize.small,
+      'large' => GFControlSize.large,
+      _ => GFControlSize.medium,
+    };
+    // A missing label stays null so the control falls back to its
+    // parameter's name; an empty `(String, null)` would hide that name.
+    final hasLabel = m['label'] != null;
+    final (label, localizedLabel) = _text(m, 'label');
+    final hasCaption = m['caption'] != null;
+    final (caption, localizedCaption) = _text(m, 'caption');
+    final (options, localizedOptions) = _parseOptions(m['options']);
+    return GFDescriptorControl(
+      type: _controlType(m, paramsById[paramId]),
+      paramId: paramId,
+      sourceNodeId: m['source']?.toString(),
+      label: hasLabel ? label : null,
+      localizedLabel: localizedLabel,
+      size: size,
+      action: m['action']?.toString(),
+      options: options,
+      localizedOptions: localizedOptions,
+      caption: hasCaption ? caption : null,
+      localizedCaption: localizedCaption,
+      visibleWhen: _parseCondition(m['visibleWhen']),
+      lockedWhen: _parseLock(m['lockedWhen']),
+    );
+  }
+
+  /// The widget a control is drawn with: its explicit `type:`, or else the
+  /// one its parameter calls for — a pad for an on/off, a selector for a
+  /// list of options, a knob for a continuous value.
+  ///
+  /// A toggle drawn as a knob looks turnable and is not: leaving the choice
+  /// to the parameter makes that mistake impossible to write.
+  static GFControlType _controlType(YamlMap m, GFDescriptorParameter? param) {
+    final explicit = m['type']?.toString();
+    if (explicit != null) {
+      return switch (explicit) {
         'slider' => GFControlType.slider,
         'vumeter' => GFControlType.vumeter,
         'toggle' => GFControlType.toggle,
@@ -356,26 +531,12 @@ class GFDescriptorLoader {
         'interval' => GFControlType.interval,
         _ => GFControlType.knob,
       };
-      final sizeStr = _str(m, 'size', fallback: 'medium');
-      final size = switch (sizeStr) {
-        'small' => GFControlSize.small,
-        'large' => GFControlSize.large,
-        _ => GFControlSize.medium,
-      };
-      // A missing label stays null so the control falls back to its
-      // parameter's name; an empty `(String, null)` would hide that name.
-      final hasLabel = m['label'] != null;
-      final (label, localizedLabel) = _text(m, 'label');
-      return GFDescriptorControl(
-        type: controlType,
-        paramId: m['param']?.toString(),
-        sourceNodeId: m['source']?.toString(),
-        label: hasLabel ? label : null,
-        localizedLabel: localizedLabel,
-        size: size,
-        action: m['action']?.toString(),
-      );
-    }).toList(growable: false);
+    }
+    return switch (param?.type) {
+      GFDescriptorParamType.toggle => GFControlType.toggle,
+      GFDescriptorParamType.selector => GFControlType.selector,
+      _ => GFControlType.knob,
+    };
   }
 
   // ── Type helpers ──────────────────────────────────────────────────────────

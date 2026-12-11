@@ -20,6 +20,12 @@ const kScaleFollowingAudioEffects = {
   kAutotunePluginId,
 };
 
+/// Whether [pluginId] is an audio effect that follows a scale. It has no
+/// MIDI channel, so Xen's and Jam Mode's target lists, which offer the
+/// modules with one, must offer it by name.
+bool followsScaleAsEffect(String pluginId) =>
+    kScaleFollowingAudioEffects.contains(pluginId);
+
 /// One reading of the Autotune's readouts.
 class AutotunePitch {
   const AutotunePitch({

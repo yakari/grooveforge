@@ -25,6 +25,8 @@ import '../patch_harmony_links.dart';
 import 'gfpa_label.dart';
 import 'looper_back_panel.dart';
 import 'rack_reorder.dart';
+import 'rack_slot_chrome.dart';
+import 'rack_slot_family.dart';
 import 'rack_slot_icon.dart';
 
 /// The "back panel" view of a rack slot shown when the patch view is active.
@@ -108,10 +110,10 @@ class SlotBackPanelWidget extends StatelessWidget {
 
     if (plugin is GFpaPluginInstance) {
       if (plugin.pluginId == 'com.grooveforge.vocoder') {
-        // MIDI IN also takes Jam Mode's or Xen's scale.
+        // The voice comes in on the audio inputs, the notes from a
+        // keyboard on MIDI IN; the keyboard also brings its tuning.
         return [
           AudioPortId.midiIn,
-          AudioPortId.midiOut, // MIDI notes flow out to MIDI FX plugins
           AudioPortId.audioInL,
           AudioPortId.audioInR,
           AudioPortId.audioOutL,
@@ -226,6 +228,7 @@ class SlotBackPanelWidget extends StatelessWidget {
     // Rebuild on a rename.
     context.select<RackState, String?>((_) => plugin.customName);
 
+    final family = rackSlotFamilyFor(plugin).color;
     final header = _BackPanelHeader(
       focused: focused,
       onNameTap: onNameTap,
@@ -237,33 +240,42 @@ class SlotBackPanelWidget extends StatelessWidget {
             collapsed: !ownFold,
           ),
       icon: rackSlotIconFor(plugin),
+      family: family,
       movable: plugin is! LooperPluginInstance,
       displayName: gfpaSlotHeaderName(l10n, plugin),
       onFlipToFront: onFlipToFront,
-      l10n: l10n,
     );
 
+    // The same frame as the module's front: card colour, the family's
+    // header band and the stripe down the left edge, and the same gap to
+    // the next module, so a module reads as one unit on both faces.
     return Container(
-      margin: const EdgeInsets.only(bottom: 2),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFF12121E),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF333355), width: 1),
       ),
-      child: Padding(
-        padding:
-            folded
-                ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
-                : const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        child: switch ((folded, _hasNoJacks)) {
-          // A folded looper has no jacks to keep: its name is enough.
-          (true, true) => header,
-          (true, false) => _buildFolded(header, ports, l10n),
-          (false, _) => _buildFull(header, ports, l10n),
-        },
+      child: Stack(
+        children: [
+          switch ((folded, _hasNoJacks)) {
+            // A folded looper has no jacks to keep: its name is enough.
+            (true, true) => _band(header, family),
+            (true, false) => _buildFolded(header, family, ports, l10n),
+            (false, _) => _buildFull(header, family, ports, l10n),
+          },
+          RackFamilyStripe(color: family),
+        ],
       ),
     );
   }
+
+  /// [child] in the family's header band, padded like the front header.
+  static Widget _band(Widget child, Color family) => Container(
+    padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+    decoration: rackHeaderBand(family),
+    child: child,
+  );
 
   /// Whether this module has no jacks at all (the looper, the bass): folded,
   /// its name is enough.
@@ -274,29 +286,37 @@ class SlotBackPanelWidget extends StatelessWidget {
   /// grouped by family.
   Widget _buildFull(
     Widget header,
+    Color family,
     List<AudioPortId> ports,
     AppLocalizations l10n,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        header,
-        const SizedBox(height: 2),
-        const Divider(height: 1, color: Color(0xFF2A2A44)),
-        const SizedBox(height: 10),
+        _band(header, family),
         // ── Jacks: inputs on the left, outputs on the right ──────────────
         // (the looper has none: it shows what it listens to instead)
-        if (plugin is LooperPluginInstance)
-          LooperBackPanel(slotId: plugin.id)
-        else if (plugin is BassGeneratorPluginInstance)
-          Text(
-            l10n.bassBackPanelHint,
-            style: const TextStyle(fontSize: 12, color: Colors.white54),
-          )
-        else
-          _buildSides(ports, plugin, l10n),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: _fullBody(ports, l10n),
+        ),
       ],
     );
+  }
+
+  /// What the unfolded back shows under its header: the jacks, or for the
+  /// looper and the bass, which have none, what they listen to.
+  Widget _fullBody(List<AudioPortId> ports, AppLocalizations l10n) {
+    if (plugin is LooperPluginInstance) {
+      return LooperBackPanel(slotId: plugin.id);
+    }
+    if (plugin is BassGeneratorPluginInstance) {
+      return Text(
+        l10n.bassBackPanelHint,
+        style: const TextStyle(fontSize: 12, color: Colors.white54),
+      );
+    }
+    return _buildSides(ports, plugin, l10n);
   }
 
   /// The folded panel: every jack still there, so every cable still works,
@@ -304,7 +324,8 @@ class SlotBackPanelWidget extends StatelessWidget {
   /// the families apart). One line on a wide screen, the header then the
   /// jacks on a phone.
   Widget _buildFolded(
-    Widget header,
+    _BackPanelHeader header,
+    Color family,
     List<AudioPortId> ports,
     AppLocalizations l10n,
   ) {
@@ -312,21 +333,36 @@ class SlotBackPanelWidget extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < foldedOneLineWidth) {
+          // The header band, then the jacks under it.
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [header, const SizedBox(height: 2), jacks],
+            children: [
+              _band(header, family),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: jacks,
+              ),
+            ],
           );
         }
-        // One line: the header's name keeps at most a third of the width.
-        return Row(
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 3),
-              child: header,
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: jacks),
-          ],
+        // One line, all in the band: the header's name keeps at most a
+        // third of the width, the jacks take the rest, and the flip and ×
+        // buttons stay at the end of the line, as on an unfolded module.
+        return _band(
+          Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth / 3,
+                ),
+                child: header.withoutActions(),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: jacks),
+              ...header.actions(),
+            ],
+          ),
+          family,
         );
       },
     );
@@ -470,14 +506,24 @@ class _BackPanelHeader extends StatelessWidget {
   /// The module's icon, the same as on its front panel.
   final IconData icon;
 
+  /// The module family's colour, for the icon and the focused name.
+  final Color family;
+
   /// False for the MIDI Looper, which stays at the top of the rack.
   final bool movable;
 
+  /// The module's name, as on its front header.
   final String displayName;
+
+  /// Turns the rack around to its front.
   final VoidCallback onFlipToFront;
-  final AppLocalizations l10n;
+
+  /// False when the flip and × buttons are drawn elsewhere: at the end of
+  /// a folded module's one-line band, after its jacks.
+  final bool showActions;
 
   const _BackPanelHeader({
+    this.showActions = true,
     this.focused = false,
     this.onNameTap,
     this.folded = false,
@@ -485,9 +531,9 @@ class _BackPanelHeader extends StatelessWidget {
     this.movable = true,
     required this.slotId,
     required this.icon,
+    required this.family,
     required this.displayName,
     required this.onFlipToFront,
-    required this.l10n,
   });
 
   @override
@@ -503,59 +549,64 @@ class _BackPanelHeader extends StatelessWidget {
           movable: movable,
         ),
         const SizedBox(width: 2),
-        Icon(icon, size: 16, color: Colors.deepPurpleAccent),
+        // Padded like the front's activity icon, so both faces line up.
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(icon, size: 18, color: family),
+        ),
         const SizedBox(width: 8),
-        // A tap on the name puts this module's cables in focus.
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onNameTap,
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    displayName.toUpperCase(),
-                    style: TextStyle(
-                      color:
-                          focused
-                              ? Colors.deepPurpleAccent.shade100
-                              : const Color(0xFFAABBDD),
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2.0,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (focused) ...[
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.visibility,
-                    size: 14,
-                    color: Colors.deepPurpleAccent.shade100,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: onFlipToFront,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            '[${l10n.patchViewFrontButton}]',
-            style: const TextStyle(
-              color: Color(0xFF8899BB),
-              fontSize: 10,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
+        Expanded(child: _name()),
+        if (showActions) ...actions(),
       ],
+    );
+  }
+
+  /// The buttons at the end of the header: back to the front, and remove.
+  List<Widget> actions() => [
+    RackFaceFlipButton(toBack: false, onPressed: onFlipToFront),
+    RackRemoveButton(slotId: slotId),
+  ];
+
+  /// The same header without its buttons, for a line that puts them last.
+  _BackPanelHeader withoutActions() => _BackPanelHeader(
+    showActions: false,
+    focused: focused,
+    onNameTap: onNameTap,
+    folded: folded,
+    onFold: onFold,
+    movable: movable,
+    slotId: slotId,
+    icon: icon,
+    family: family,
+    displayName: displayName,
+    onFlipToFront: onFlipToFront,
+  );
+
+  /// The module's name, as on the front. A tap puts this module's cables
+  /// in focus: the name takes the family colour and an eye shows.
+  Widget _name() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onNameTap,
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              displayName,
+              style: TextStyle(
+                color: focused ? family : Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (focused) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.visibility, size: 14, color: family),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -727,11 +778,15 @@ class _JackWidgetState extends State<_JackWidget>
       _pulseCtrl.value = 0;
     }
 
-    // Jacks of the kind the free end could go to fade when it cannot;
-    // those of the anchor's own kind are left alone.
-    final onTargetSide =
-        isDragActive && widget.port.isOutput != dragCtrl.anchorPort!.isOutput;
-    final isDimmed = onTargetSide && !isCompatible;
+    // During a drag every jack the free end cannot go into fades: those of
+    // the anchor's own side too (an input never takes an input), and those
+    // of another family. Only the anchor itself, which holds the cable,
+    // stays lit.
+    final isAnchor =
+        isDragActive &&
+        dragCtrl.anchorSlotId == widget.slotId &&
+        dragCtrl.anchorPort == widget.port;
+    final isDimmed = isDragActive && !isCompatible && !isAnchor;
 
     final compact = widget.compact;
     final circle = compact ? 18.0 : 24.0;

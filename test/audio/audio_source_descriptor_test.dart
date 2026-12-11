@@ -76,13 +76,12 @@ void main() {
       expect(p.describeAudioSource()?.kind, AudioSourceKind.stylophone);
     });
 
-    test('vocoder → vocoder source', () {
+    test('vocoder → not a source: it is an effect on its audio input', () {
       final p = GFpaPluginInstance(
         id: 'gfpa-vc',
         pluginId: 'com.grooveforge.vocoder',
-        midiChannel: 1,
       );
-      expect(p.describeAudioSource()?.kind, AudioSourceKind.vocoder);
+      expect(p.describeAudioSource(), isNull);
     });
 
     test('Riff → riff source', () {

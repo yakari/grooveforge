@@ -32,7 +32,6 @@
 #endif
 
 #include "gf_aec.h"
-#include "gf_harmony.h"
 #include "gf_latency.h"
 #include "gf_rehearsal.h"
 #include "gf_timestretch.h"
@@ -42,69 +41,12 @@ static void gf_probe_playback_hook(float* pOut, int frames);
 static void gf_probe_capture_hook(const float* pIn, int frames);
 static void gf_reh_playback_hook(float* pOut, int frames);
 
-#define MAX_POLYPHONY 16
 #define SAMPLE_RATE 48000
 #define CHANNELS 1
-#define NUM_BANDS 32
 
-// --- Vocoder DSP State ---
-typedef struct {
-    float a0, a1, a2, b1, b2;
-    float z1, z2;
-} Biquad;
-
-typedef struct {
-    Biquad modFilter;
-    Biquad carFilter;
-    float envelope;
-} VocoderBand;
-
-static VocoderBand bands[NUM_BANDS];
-
-// Envelope follower release coefficient (approx 20ms)
-static float envRelease = 0.0f;
-
-// --- Oscillator State ---
-typedef struct {
-    bool active;
-    int midiKey;
-    float frequency;
-    float phase;
-    float phase2; // Unison detune 1
-    float phase3; // Unison detune 2
-    float velocity;
-    float envelope;
-    int releaseSamples;
-    float filterState;   // Used for glottal pulse low-pass (mode 2)
-} Oscillator;
-
-// --- Vocoder Adjustable Parameters ---
-int g_vocoderWaveform = 0;          // 0 = Sawtooth, 1 = Square, 2 = Choral (glottal ensemble), 3 = Harmony (pitch-shifted voice)
-float g_vocoderNoiseMix = 0.05f;    // Amount of white noise added to carrier for consonant intelligibility
-float g_vocoderEnvRelease = 0.02f;  // Envelope follower release time (lower = faster)
-static float g_gateThreshold = 0.01f; // Mic noise gate: mic samples below this amplitude are silenced
-// Pitch bend multiplier for the vocoder carrier oscillator.
-// 1.0 = no bend. Derived from the raw MIDI pitch-bend value (0-16383, center 8192)
-// using a ±2 semitone range (standard VST convention).
-static volatile float g_pitchBendFactor = 1.0f;
-
-// Vibrato (CC#1 / mod wheel) LFO state for the vocoder carrier oscillator.
-// g_vibratoDepth is the normalised depth (0..1, where 1 = CC#1 at 127).
-// g_lfoPhase advances once per sample; g_effectivePitchFactor is recomputed
-// at the start of each sample in data_callback so renderOscillator can read it.
-static float g_vibratoDepth  = 0.0f; // 0..1 controlled by CC#1
-static float g_lfoPhase      = 0.0f; // 0..1 sawtooth counter
-static float g_effectivePitchFactor = 1.0f; // = g_pitchBendFactor × vibrato LFO
-
+/// Peak of the raw microphone signal, for the Preferences input meter.
 static float g_inputPeak = 0.0f;
-static float g_outputPeak = 0.0f;
-static float g_inputGain = 1.0f;
 
-/// Vocoder capture mode flag.
-/// 0 = normal playback via miniaudio (default).
-/// 1 = routed through JACK audio thread — data_callback outputs silence and
-///     does NOT advance DSP state.  vocoder_render_block() drives the DSP.
-static volatile int g_vocoderCaptureMode = 0;
 static int g_selectedCaptureDeviceIndex = -1; // -1 means default
 static int g_androidDeviceId = -1; // Specific Android Device ID for AAudio
 
@@ -134,13 +76,6 @@ static int g_callbacksPerSec = 1;
 static int g_glitchCounter = 0;
 static int g_engineUnhealthy = 0;
 
-// --- ACF Pitch Estimator State ---
-#define ACF_WINDOW 1024
-#define ACF_MAX_LAG 600  // 80Hz at 48kHz
-#define ACF_MIN_LAG 48   // 1000Hz at 48kHz
-static float g_micPitchHz = 150.0f;
-static int   g_acfCounter   = 0;
-static float g_acfBuffer[ACF_WINDOW];
 
 
 #ifdef _WIN32
@@ -163,7 +98,6 @@ static int64_t _get_monotonic_ns(void) {
 static ma_context context;
 static ma_device device;          // Playback-only (was duplex)
 static bool isInitialized = false;
-static Oscillator voices[MAX_POLYPHONY];
 
 // --- Dedicated Mic Capture Ring Buffer ---
 // A separate capture device feeds a ring buffer that the playback callback
@@ -179,122 +113,6 @@ static volatile ma_uint32 g_micWriteCursor = 0;
 
 static ma_device g_micDevice;     // Dedicated capture device
 static bool g_micDeviceRunning = false;
-
-// --- DSP Helpers ---
-
-// Simple DC Blocker / High-pass at approx 80Hz to remove rumble
-static float pre_filter_mic(float in) {
-    static float prev_in = 0.0f;
-    static float prev_out = 0.0f;
-    // R characterizes the cutoff frequency. 0.99 is roughly good for ignoring DC offset.
-    float out = in - prev_in + 0.95f * prev_out;
-    prev_in = in;
-    prev_out = out;
-    return out;
-}
-
-// Simple soft clipper approximation for tanh 
-static float soft_clip(float x) {
-    if (x <= -1.0f) return -1.0f;
-    if (x >= 1.0f) return 1.0f;
-    return x - (x * x * x) / 3.0f;
-}
-
-// Compute Biquad Bandpass coefficients (constant skirt gain, peak gain = Q)
-static void calculateBandpass(Biquad* filter, float f0, float q) {
-    float w0 = 2.0f * M_PI * f0 / SAMPLE_RATE;
-    float alpha = sinf(w0) / (2.0f * q);
-    
-    // Constant peak gain variant:
-    float a0 = alpha; 
-    float a1 = 0.0f;
-    float a2 = -alpha;
-    float b0 = 1.0f + alpha;
-    float b1 = -2.0f * cosf(w0);
-    float b2 = 1.0f - alpha;
-
-    filter->a0 = a0 / b0;
-    filter->a1 = a1 / b0;
-    filter->a2 = a2 / b0;
-    filter->b1 = b1 / b0;
-    filter->b2 = b2 / b0;
-    filter->z1 = 0.0f;
-    filter->z2 = 0.0f;
-}
-
-static float processBiquad(Biquad* filter, float in) {
-    in += 1e-15f; // Anti-denormal
-    float out = in * filter->a0 + filter->z1;
-    filter->z1 = in * filter->a1 - out * filter->b1 + filter->z2;
-    filter->z2 = in * filter->a2 - out * filter->b2;
-    return out;
-}
-
-static float noteToFreq(int midiNote) {
-    return 440.0f * powf(2.0f, (midiNote - 69) / 12.0f);
-}
-
-
-// Render Oscillator (Polyphonic Carrier) — used by modes 0, 1, 2.
-// Mode 3 (Harmony) bypasses this entirely, pitch-shifting the raw mic signal.
-static float renderOscillator(Oscillator* osc) {
-    float sample = 0.0f;
-
-    if (g_vocoderWaveform == 0) {
-        // --- Saw: 3 detuned unison copies (0, -5 cents, +5 cents) for body & intelligibility ---
-        float s1 = osc->phase  * 2.0f - 1.0f;
-        float s2 = osc->phase2 * 2.0f - 1.0f;  // -5 cents
-        float s3 = osc->phase3 * 2.0f - 1.0f;  // +5 cents
-        sample   = (s1 + s2 * 0.7f + s3 * 0.7f) * (1.0f / 2.4f);
-
-        float bentFreq0 = osc->frequency * g_effectivePitchFactor;
-        osc->phase  += (bentFreq0 / SAMPLE_RATE);
-        osc->phase2 += (bentFreq0 * 0.9971f / SAMPLE_RATE);   // -5 cents: 2^(-5/1200)
-        osc->phase3 += (bentFreq0 * 1.0029f / SAMPLE_RATE);   // +5 cents: 2^(+5/1200)
-        if (osc->phase  >= 1.0f) osc->phase  -= 1.0f;
-        if (osc->phase2 >= 1.0f) osc->phase2 -= 1.0f;
-        if (osc->phase3 >= 1.0f) osc->phase3 -= 1.0f;
-
-    } else if (g_vocoderWaveform == 1) {
-        // --- Square: 3 detuned unison copies (-8, 0, +8 cents) for richness & intelligibility ---
-        float s1 = (osc->phase  < 0.5f) ? 1.0f : -1.0f;
-        float s2 = (osc->phase2 < 0.5f) ? 1.0f : -1.0f;  // -8 cents
-        float s3 = (osc->phase3 < 0.5f) ? 1.0f : -1.0f;  // +8 cents
-        sample   = (s1 + s2 * 0.6f + s3 * 0.6f) * (1.0f / 2.2f);
-
-        float bentFreq1 = osc->frequency * g_effectivePitchFactor;
-        osc->phase  += (bentFreq1 / SAMPLE_RATE);
-        osc->phase2 += (bentFreq1 * 0.9954f / SAMPLE_RATE);   // -8 cents
-        osc->phase3 += (bentFreq1 * 1.0046f / SAMPLE_RATE);   // +8 cents
-        if (osc->phase  >= 1.0f) osc->phase  -= 1.0f;
-        if (osc->phase2 >= 1.0f) osc->phase2 -= 1.0f;
-        if (osc->phase3 >= 1.0f) osc->phase3 -= 1.0f;
-
-    } else if (g_vocoderWaveform == 2) {
-        // --- Choral: 3 detuned glottal pulses — warm, robotic, ensemble-like ---
-        float raw1 = (osc->phase  < 0.08f) ? 2.0f : -0.2f;
-        float raw2 = (osc->phase2 < 0.08f) ? 2.0f : -0.2f;
-        float raw3 = (osc->phase3 < 0.08f) ? 2.0f : -0.2f;
-
-        float mix = (raw1 + raw2 + raw3) * 0.33f;
-
-        // Gentle lowpass for body warmth
-        osc->filterState += 0.3f * (mix - osc->filterState);
-        sample = osc->filterState;
-
-        // Advance phases with slight natural detuning (-10 and +10 cents)
-        float bentFreq2 = osc->frequency * g_effectivePitchFactor;
-        osc->phase  += (bentFreq2 / SAMPLE_RATE);
-        osc->phase2 += (bentFreq2 * 0.994f  / SAMPLE_RATE);  // -10 cents (original)
-        osc->phase3 += (bentFreq2 * 1.006f  / SAMPLE_RATE);  // +10 cents (original)
-        if (osc->phase  >= 1.0f) osc->phase  -= 1.0f;
-        if (osc->phase2 >= 1.0f) osc->phase2 -= 1.0f;
-        if (osc->phase3 >= 1.0f) osc->phase3 -= 1.0f;
-    }
-
-    return sample;
-}
-
 
 // --- Dedicated Mic Capture Callback ---
 // This fires on a dedicated high-priority capture thread (short period = 256 frames
@@ -352,29 +170,18 @@ void mic_capture_callback(ma_device* pDevice, void* pOutput, const void* pInput,
     __atomic_store_n(&g_micWriteCursor, (writePos + frameCount) & MIC_RING_MASK,
                      __ATOMIC_RELEASE);
 
-    // Update raw VU peak from dedicated capture thread
-    for (ma_uint32 i = 0; i < frameCount; i++) {
-        float a = fabsf(pIn[i]) * g_inputGain;
-        if (a > g_inputPeak) g_inputPeak = a;
-    }
+    // Raw VU peak for the Preferences input meter.
+    if (peak > g_inputPeak) g_inputPeak = peak;
 }
 
-// Data callback for full-duplex audio processing
-// Main audio loop.
-// Optimization: move voice counting OUT of the sample loop for speed.
-/// Harmony mode (waveform 3) renders a whole block at a time — see its
-/// definition below, next to the rest of the harmony-mode code.
-static void render_harmony_block(float* pOut, int frames,
-                                 float* inPeak, float* outPeak);
-
+/// Playback callback of this library's own output device (desktop).
+///
+/// It renders nothing itself any more (the Vocoder moved into the rack as an
+/// effect); it outputs silence and carries the latency probe's clicks and the
+/// rehearsal engine's mix when the rack's device has not taken them over.
 void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
-    // When capture mode is active, the JACK thread owns the DSP.
-    // Output silence so we don't double-render.
-    if (g_vocoderCaptureMode) {
-        if (pOutput) memset(pOutput, 0, frameCount * sizeof(float));
-        return;
-    }
-
+    (void)pDevice;
+    (void)pInput;
     if (g_latencyDebugEnabled) {
         int64_t now = _get_monotonic_ns();
         if (g_lastCallbackStartNs != 0) {
@@ -407,150 +214,8 @@ void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uin
         g_lastCallbackStartNs = now;
     }
 
-    ma_uint32 writePos = __atomic_load_n(&g_micWriteCursor, __ATOMIC_ACQUIRE);
-    ma_uint32 readStart = (writePos - frameCount) & MIC_RING_MASK;
     float* pOut = (float*)pOutput;
-    float inPeak = 0.0f;
-    float outPeak = 0.0f;
-
-    static float squelchEnv = 0.0f;
-    const float squelchThreshold = 0.003f;
-    const float squelchAttack = 0.05f;
-    const float squelchRelease = 0.002f;
-
-    // Sibilance high-pass filter state (shared across modes)
-    static float sibilanceZ1 = 0.0f;
-    static float sibilanceZ2 = 0.0f;
-    const float hp_b0 = 0.65f, hp_b1 = -1.3f, hp_b2 = 0.65f, hp_a1 = -0.8f, hp_a2 = 0.2f;
-
-    // PRE-LOOP: Count active voices once per callback
-    int activeVoiceCount = 0;
-    for (int v = 0; v < MAX_POLYPHONY; ++v) {
-        if (voices[v].active || voices[v].releaseSamples > 0) activeVoiceCount++;
-    }
-
-    // PRE-LOOP: Pitch Detection (ACF) — harmony mode measures each held
-    // key against the pitch being sung, so it needs that pitch first.
-    if (g_vocoderWaveform == 3 && activeVoiceCount > 0) {
-        for (ma_uint32 i = 0; i < frameCount; i++) {
-            g_acfBuffer[g_acfCounter++] = g_micRing[(readStart + i) & MIC_RING_MASK];
-            if (g_acfCounter >= ACF_WINDOW) {
-                float maxCorr = -1.0f;
-                int bestLag = -1;
-                for (int lag = ACF_MIN_LAG; lag < ACF_MAX_LAG; lag++) {
-                    float corr = 0.0f;
-                    for (int j = 0; j < ACF_WINDOW - lag; j++) {
-                        corr += g_acfBuffer[j] * g_acfBuffer[j + lag];
-                    }
-                    if (corr > maxCorr) { maxCorr = corr; bestLag = lag; }
-                }
-
-                if (bestLag > 0) {
-                    float detectedHz = (float)SAMPLE_RATE / (float)bestLag;
-                    g_micPitchHz = g_micPitchHz * 0.9f + detectedHz * 0.1f;
-                    
-                }
-                g_acfCounter = 0;
-            }
-        }
-    }
-
-    // Harmony mode bypasses the filter bank entirely and works a block at a
-    // time, so it branches out before the per-sample loop below.
-    if (g_vocoderWaveform == 3) {
-        render_harmony_block(pOut, (int)frameCount, &inPeak, &outPeak);
-        if (inPeak > g_inputPeak) g_inputPeak = inPeak;
-        if (outPeak > g_outputPeak) g_outputPeak = outPeak;
-        return;
-    }
-
-    for (ma_uint32 i = 0; i < frameCount; ++i) {
-        // Advance the vibrato LFO once per sample (5.5 Hz sine, standard keyboard rate).
-        // Combine with the raw pitch-bend multiplier so renderOscillator needs only one factor.
-        // Depth: ±1 semitone at CC#1 = 127 (factor ≈ 0.05946 = 2^(1/12) - 1).
-        g_lfoPhase += 5.5f / (float)SAMPLE_RATE;
-        if (g_lfoPhase >= 1.0f) g_lfoPhase -= 1.0f;
-        float lfoSin = sinf(g_lfoPhase * 6.2831853f); // 2π
-        g_effectivePitchFactor = g_pitchBendFactor * (1.0f + lfoSin * g_vibratoDepth * 0.05946f);
-
-        float micInput = g_micRing[(readStart + i) & MIC_RING_MASK] * g_inputGain;
-        float absRawMic = fabsf(micInput);
-        if (absRawMic > inPeak) inPeak = absRawMic;
-
-        float synthMix = 0.0f;
-        if (activeVoiceCount > 0) {
-            for (int v = 0; v < MAX_POLYPHONY; ++v) {
-                Oscillator* osc = &voices[v];
-                if (osc->active || osc->releaseSamples > 0) {
-                    if (!osc->active && osc->releaseSamples > 0) {
-                        osc->envelope -= (1.0f / 240.0f);
-                        osc->releaseSamples--;
-                        if (osc->envelope <= 0.0f) { osc->envelope = 0.0f; osc->releaseSamples = 0; }
-                    }
-                    float voiceGain = (g_vocoderWaveform == 3) ? 1.2f : 0.8f;
-                    synthMix += renderOscillator(osc) * (osc->velocity / 127.0f) * osc->envelope * voiceGain;
-                }
-            }
-        }
-
-        micInput = pre_filter_mic(micInput);
-
-        // Noise gate: silence mic input below threshold at all times.
-        if (fabsf(micInput) < g_gateThreshold) micInput = 0.0f;
-
-        if (activeVoiceCount == 0) {
-            if (absRawMic > squelchEnv) squelchEnv = squelchEnv * (1.0f - squelchAttack) + absRawMic * squelchAttack;
-            else squelchEnv = squelchEnv * (1.0f - squelchRelease) + absRawMic * squelchRelease;
-            if (squelchEnv < squelchThreshold) { micInput = 0.0f; squelchEnv = 0.0f; }
-        } else {
-            squelchEnv = absRawMic;
-        }
-
-        float vocoderOutput = 0.0f;
-
-        // ----------------------------------------------------------------
-        // FILTER-BANK MODES: Saw (0), Square (1), Choral (2).
-        // Harmony (3) bypasses the bank and returned above.
-        // ----------------------------------------------------------------
-        for (int b = 0; b < NUM_BANDS; ++b) {
-            float modSignal = processBiquad(&bands[b].modFilter, micInput);
-            float absMod = fabsf(modSignal);
-            if (absMod > bands[b].envelope) bands[b].envelope = bands[b].envelope * (1.0f - 0.01f) + absMod * 0.01f;
-            else bands[b].envelope = bands[b].envelope * (1.0f - g_vocoderEnvRelease) + absMod * g_vocoderEnvRelease;
-            if (bands[b].envelope < 1e-6f) bands[b].envelope = 0.0f;
-        }
-
-        if (activeVoiceCount > 0) {
-            for (int b = 0; b < NUM_BANDS; ++b) {
-                vocoderOutput += processBiquad(&bands[b].carFilter, synthMix) * bands[b].envelope;
-            }
-            // Per-mode output scaling
-            float modeScale = (g_vocoderWaveform == 0) ? 18.0f :
-                              (g_vocoderWaveform == 1) ? 15.0f :
-                              (g_vocoderWaveform == 2) ? 20.0f : 15.0f; // Mode 3: Sine
-            vocoderOutput *= modeScale;
-
-            // Sibilance injection — boosted for Saw/Square for intelligibility
-            float sibilance = micInput * hp_b0 + sibilanceZ1;
-            sibilanceZ1 = micInput * hp_b1 - sibilance * hp_a1 + sibilanceZ2;
-            sibilanceZ2 = micInput * hp_b2 - sibilance * hp_a2;
-            float sibScale = (g_vocoderWaveform <= 1) ? 4.5f : 
-                             (g_vocoderWaveform == 2) ? 2.5f : 1.5f; // Mode 3: Sine
-            vocoderOutput += sibilance * g_vocoderNoiseMix * sibScale;
-        } else {
-            float sibilance = micInput * hp_b0 + sibilanceZ1;
-            sibilanceZ1 = micInput * hp_b1 - sibilance * hp_a1 + sibilanceZ2;
-            sibilanceZ2 = micInput * hp_b2 - sibilance * hp_a2;
-        }
-
-        vocoderOutput = soft_clip(vocoderOutput) * 0.95f;
-
-        float absOut = fabsf(vocoderOutput);
-        if (absOut > outPeak) outPeak = absOut;
-        if (pOut) pOut[i] = vocoderOutput;
-    }
-    if (inPeak > g_inputPeak) g_inputPeak = inPeak;
-    if (outPeak > g_outputPeak) g_outputPeak = outPeak;
+    if (pOut) memset(pOut, 0, frameCount * sizeof(float));
 
     // Skipped once the rack's audio device has taken these over — see
     // [gf_reh_set_host_routed]. Rendering them here as well would play
@@ -561,424 +226,12 @@ void data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uin
     }
 }
 
-// ── HARMONY mode (waveform 3) ────────────────────────────────────────────────
-//
-// Pitch-shifts the live microphone onto whatever keys are held, using the
-// same `gf_harmony` engine as the Audio Harmonizer effect — the phase
-// vocoders, the latency banking that lets a frame-quantised vocoder fill
-// whole audio blocks, and the headroom stage that stops summed voices
-// clipping. Sing, hold a chord, and the chord comes back in your own voice.
-//
-// This replaces a loop resampler that captured a short snippet of the voice
-// and replayed it at each key's pitch. That could sustain a note long after
-// the mic went quiet, but it only ever repeated one captured instant, so it
-// lost every word and every inflection. Pitch-shifting the live signal keeps
-// them.
-//
-// The filter bank is bypassed here, unlike the other three modes. The bank
-// exists to stamp a voice's spectrum onto a synthetic carrier; when the
-// carrier already *is* the voice, running it through the bank only takes the
-// naturalness back out again.
-//
-// Pitch comes from the ACF detector this mode already ran. Each held key
-// becomes one harmony voice at `12 * log2(keyHz / detectedHz)` semitones, so
-// the shift tracks the singer: hold a fifth above and it stays a fifth above
-// as the voice moves.
-
-/// Largest block either render path will hand the harmony engine.
-#define VOC_HARMONY_MAX_BLOCK 4096
-
-/// The engine, created in start_audio_capture() so the audio thread never
-/// allocates. NULL until then; the render paths fall back to silence.
-static gf_harmony* g_vocHarmony = NULL;
-
-/// Mic input and harmony output for the current block.
-static float g_vocHarmonyIn[VOC_HARMONY_MAX_BLOCK];
-static float g_vocHarmonyOut[VOC_HARMONY_MAX_BLOCK];
-
-/// Lowest detected pitch worth harmonising, in Hz. Below this the ACF has
-/// almost certainly locked onto rumble rather than a sung note, and shifting
-/// from a wrong reference puts every harmony voice in the wrong key.
-#define VOC_HARMONY_MIN_PITCH_HZ 60.0f
-
-/// How far behind the writer the harmony reader starts, in frames.
-///
-/// Same reasoning as the Live Input module: a phase vocoder needs a
-/// *continuous* stream, and the mic is filled by a separate capture device on
-/// its own clock, in 256-frame bursts, while the render callback pulls as
-/// little as 96 frames at a time. Sitting several bursts behind absorbs that
-/// granularity and the scheduling jitter between the two threads.
-///
-/// Four bursts rather than Live Input's twelve: this is latency a singer
-/// hears on top of the harmony engine's own, so it is worth keeping tight.
-/// Raise it if a device ever reports dropouts — an underrun costs a block of
-/// silence, which is worse than the 21 ms.
-#define VOC_HARMONY_PREBUFFER 1024u   // ~21 ms @ 48 kHz — 4 Android mic bursts
-
-/// Persistent read cursor into the mic ring, advanced by exactly the number
-/// of frames consumed.
-///
-/// The filter-bank modes read "the most recent N samples" instead, which is
-/// fine for a modulator: the band envelope followers do not care if a few
-/// samples repeat or vanish when the capture and playback clocks drift. A
-/// phase vocoder cares enormously — every repeat or skip is a step
-/// discontinuity in its input, once per audio block, which comes out as a
-/// continuous crunch.
-static ma_uint32 g_vocHarmonyReadCursor = 0;
-static int       g_vocHarmonyReadPrimed = 0;
-
-/// Gentle DC blocker for the harmony input, ~8 Hz.
-///
-/// Deliberately not `pre_filter_mic`: that one is a ~380 Hz high-pass, which
-/// suits a vocoder modulator (it favours intelligibility over body) but takes
-/// the fundamental out of most singing. Harmony mode is shifting the voice
-/// itself, so it wants the whole voice.
-static float g_vocHarmonyDcX1 = 0.0f;
-static float g_vocHarmonyDcY1 = 0.0f;
-
-/// Noise-gate envelope and the smoothed gain it drives.
-static float g_vocHarmonyGateEnv  = 0.0f;
-static float g_vocHarmonyGateGain = 0.0f;
-
-/// Advances one oscillator's release envelope across a whole block.
-///
-/// The per-sample modes decay by 1/240 per sample; matching that rate keeps a
-/// note released in harmony mode dying over the same ~5 ms.
-static void advance_release_envelope(Oscillator* osc, int frames) {
-    if (osc->active || osc->releaseSamples <= 0) return;
-    const int steps = (frames < osc->releaseSamples) ? frames : osc->releaseSamples;
-    osc->envelope -= (float)steps / 240.0f;
-    osc->releaseSamples -= steps;
-    if (osc->envelope <= 0.0f) { osc->envelope = 0.0f; osc->releaseSamples = 0; }
-}
-
-/// Maps the held keys onto the harmony engine's voices.
-///
-/// Keys beyond the engine's capacity are dropped — four voices playing the
-/// first four notes of a six-note chord is better than four trying to spread
-/// themselves thinner.
-static void assign_harmony_voices(float detectedHz) {
-    int assigned = 0;
-    for (int v = 0; v < MAX_POLYPHONY && assigned < GF_HARMONY_MAX_VOICES; ++v) {
-        Oscillator* osc = &voices[v];
-        if (!osc->active && osc->releaseSamples <= 0) continue;
-
-        const float targetHz = osc->frequency * g_effectivePitchFactor;
-        if (targetHz <= 0.0f) continue;
-
-        const float semis = 12.0f * log2f(targetHz / detectedHz);
-        const float level = (osc->velocity / 127.0f) * osc->envelope;
-        gf_harmony_set_voice(g_vocHarmony, assigned, semis, level);
-        assigned++;
-    }
-    // Silence the voices no key is using this block.
-    for (int v = assigned; v < GF_HARMONY_MAX_VOICES; ++v) {
-        gf_harmony_set_voice(g_vocHarmony, v, 0.0f, 0.0f);
-    }
-}
-
-/// Fills [g_vocHarmonyIn] with [frames] contiguous mic samples.
-///
-/// Returns 0 when the writer has not produced enough yet, in which case the
-/// cursor is left alone and the caller should emit silence rather than feed
-/// the engine a gap.
-static int collect_harmony_input(int frames, float* inPeak) {
-    const ma_uint32 writePos = __atomic_load_n(&g_micWriteCursor, __ATOMIC_ACQUIRE);
-
-    if (!g_vocHarmonyReadPrimed) {
-        g_vocHarmonyReadCursor = (writePos - VOC_HARMONY_PREBUFFER) & MIC_RING_MASK;
-        g_vocHarmonyReadPrimed = 1;
-    }
-
-    ma_uint32 available = (writePos - g_vocHarmonyReadCursor) & MIC_RING_MASK;
-
-    // The writer clearly wrapped past us (capture restart, xrun, cold start).
-    // Re-prime so latency stays bounded.
-    if (available > (MIC_RING_FRAMES * 3u / 4u)) {
-        g_vocHarmonyReadCursor = (writePos - VOC_HARMONY_PREBUFFER) & MIC_RING_MASK;
-        available = VOC_HARMONY_PREBUFFER;
-    }
-    if (available < (ma_uint32)frames) return 0;
-
-    // Gate coefficients: instant attack, ~50 ms release on the envelope, and
-    // a ~5 ms ramp on the gain itself. A gain ramp is the whole point — the
-    // other modes zero individual samples below the threshold, which for a
-    // modulator is harmless and for a signal being pitch-shifted punches a
-    // flat spot through every zero crossing.
-    const float envRelease  = 1.0f - expf(-1.0f / (0.050f * (float)SAMPLE_RATE));
-    const float gainSmooth  = 1.0f - expf(-1.0f / (0.005f * (float)SAMPLE_RATE));
-
-    const ma_uint32 readStart = g_vocHarmonyReadCursor;
-    for (int i = 0; i < frames; ++i) {
-        float mic = g_micRing[(readStart + (ma_uint32)i) & MIC_RING_MASK] * g_inputGain;
-
-        const float absRaw = fabsf(mic);
-        if (absRaw > *inPeak) *inPeak = absRaw;
-
-        // DC blocker, one pole at 0.999 (~8 Hz).
-        const float dc = mic - g_vocHarmonyDcX1 + 0.999f * g_vocHarmonyDcY1;
-        g_vocHarmonyDcX1 = mic;
-        g_vocHarmonyDcY1 = dc;
-        mic = dc;
-
-        // Envelope-following noise gate.
-        const float a = fabsf(mic);
-        if (a > g_vocHarmonyGateEnv) g_vocHarmonyGateEnv = a;
-        else g_vocHarmonyGateEnv += (a - g_vocHarmonyGateEnv) * envRelease;
-        const float target = (g_vocHarmonyGateEnv > g_gateThreshold) ? 1.0f : 0.0f;
-        g_vocHarmonyGateGain += (target - g_vocHarmonyGateGain) * gainSmooth;
-
-        g_vocHarmonyIn[i] = mic * g_vocHarmonyGateGain;
-    }
-    g_vocHarmonyReadCursor = (readStart + (ma_uint32)frames) & MIC_RING_MASK;
-    return 1;
-}
-
-/// Renders one block of harmony-mode output into [pOut].
-///
-/// Writes exactly [frames] samples, silence included, and updates the input
-/// and output peak meters the way the filter-bank path does.
-static void render_harmony_block(float* pOut, int frames,
-                                 float* inPeak, float* outPeak) {
-    if (frames > VOC_HARMONY_MAX_BLOCK) frames = VOC_HARMONY_MAX_BLOCK;
-
-    const int haveInput = collect_harmony_input(frames, inPeak);
-    const int haveEngine = (g_vocHarmony != NULL);
-    // Nothing to shift, or nothing to shift *from*: a harmony built on a
-    // wrong reference pitch is worse than none at all.
-    const int havePitch = (g_micPitchHz >= VOC_HARMONY_MIN_PITCH_HZ);
-
-    if (!haveInput || !haveEngine || !havePitch) {
-        for (int v = 0; v < MAX_POLYPHONY; ++v) advance_release_envelope(&voices[v], frames);
-        if (pOut) memset(pOut, 0, (size_t)frames * sizeof(float));
-        return;
-    }
-
-    assign_harmony_voices(g_micPitchHz);
-    gf_harmony_process(g_vocHarmony, g_vocHarmonyIn, g_vocHarmonyOut, frames);
-
-    // No soft clipping here. `soft_clip` is a waveshaper — x - x^3/3 puts
-    // about 7% third harmonic on a peak of 0.9 — which the loud filter-bank
-    // modes need as a limiter and this one does not: gf_harmony already caps
-    // its own output at unity. A plain clamp catches the impossible case
-    // without colouring anything below it.
-    for (int i = 0; i < frames; ++i) {
-        float out = g_vocHarmonyOut[i];
-        if (out >  1.0f) out =  1.0f;
-        if (out < -1.0f) out = -1.0f;
-        const float absOut = fabsf(out);
-        if (absOut > *outPeak) *outPeak = absOut;
-        if (pOut) pOut[i] = out;
-    }
-
-    for (int v = 0; v < MAX_POLYPHONY; ++v) advance_release_envelope(&voices[v], frames);
-}
-
-// ── Vocoder capture mode + render block ──────────────────────────────────────
-//
-// When capture mode is enabled, the miniaudio playback device outputs silence
-// and vocoder_render_block() produces the vocoder audio.  This allows the JACK
-// audio thread (and the audio looper) to capture the vocoder's output.
-//
-// Same pattern as theremin_render_block / theremin_set_capture_mode.
-
-/// Per-block output cache for the vocoder.
-///
-/// When the host JACK callback registers the vocoder as BOTH a master-render
-/// contributor AND an audio-looper source (the common case: vocoder cabled
-/// into a looper slot and also audible through the main output), this
-/// function is called twice inside the same audio block. Running the DSP
-/// twice would corrupt shared state — voice envelopes, LFO phase, the ACF
-/// pitch-detection cursor, the 32-band filter-bank biquads, and the harmony
-/// engine's vocoders — because the second call would see the state already
-/// mutated by the first.
-///
-/// The fix: detect a same-block repeat call by timestamp and return the
-/// cached audio without touching DSP state. 1 ms is shorter than any
-/// plausible JACK block period (the smallest practical block at 48 kHz is
-/// 64 frames = 1.33 ms) but vastly longer than the microsecond-scale gap
-/// between the two calls within one callback, so the cache hit is
-/// unambiguous. Cache size caps at 4096 frames — larger buffers would
-/// cause a cache miss and the double-call bug would re-emerge, but no
-/// realistic JACK block reaches that size on Linux.
-#define VOC_CACHE_MAX_FRAMES 4096
-#define VOC_CACHE_WINDOW_NS  1000000 // 1 ms
-static int64_t g_vocCacheStampNs = 0;
-static int     g_vocCacheFrames  = 0;
-static float   g_vocCacheL[VOC_CACHE_MAX_FRAMES];
-static float   g_vocCacheR[VOC_CACHE_MAX_FRAMES];
-
-/// Renders [frames] samples of vocoder DSP into [outL] and [outR] (stereo f32).
-///
-/// Must ONLY be called when capture mode is enabled (vocoder_set_capture_mode(1)).
-/// Reads from the mic ring buffer (filled by the capture device) and runs the
-/// full vocoder pipeline: filter bank analysis, carrier synthesis, sibilance.
-///
-/// This function is allocation-free and safe on the audio thread.
-static void _vocoder_render_block_impl(float* outL, float* outR, int frames) {
-    // Same-block cache hit: master-render and looper-source both pulled us
-    // within the same audio callback, and the DSP must only advance once.
-    int64_t nowNs = _get_monotonic_ns();
-    if (frames == g_vocCacheFrames &&
-        frames <= VOC_CACHE_MAX_FRAMES &&
-        (nowNs - g_vocCacheStampNs) < VOC_CACHE_WINDOW_NS) {
-        memcpy(outL, g_vocCacheL, (size_t)frames * sizeof(float));
-        memcpy(outR, g_vocCacheR, (size_t)frames * sizeof(float));
-        return;
-    }
-
-    ma_uint32 writePos = __atomic_load_n(&g_micWriteCursor, __ATOMIC_ACQUIRE);
-    ma_uint32 readStart = (writePos - (ma_uint32)frames) & MIC_RING_MASK;
-
-    static float squelchEnv = 0.0f;
-    const float squelchThreshold = 0.003f;
-    const float squelchAttack = 0.05f;
-    const float squelchRelease = 0.002f;
-
-    static float sibilanceZ1 = 0.0f;
-    static float sibilanceZ2 = 0.0f;
-    const float hp_b0 = 0.65f, hp_b1 = -1.3f, hp_b2 = 0.65f, hp_a1 = -0.8f, hp_a2 = 0.2f;
-
-    int activeVoiceCount = 0;
-    for (int v = 0; v < MAX_POLYPHONY; ++v) {
-        if (voices[v].active || voices[v].releaseSamples > 0) activeVoiceCount++;
-    }
-
-    // ACF pitch detection (harmony mode only — it needs the sung pitch to
-    // measure each key's interval against).
-    if (g_vocoderWaveform == 3 && activeVoiceCount > 0) {
-        for (int i = 0; i < frames; i++) {
-            g_acfBuffer[g_acfCounter++] = g_micRing[(readStart + (ma_uint32)i) & MIC_RING_MASK];
-            if (g_acfCounter >= ACF_WINDOW) {
-                float maxCorr = -1.0f;
-                int bestLag = -1;
-                for (int lag = ACF_MIN_LAG; lag < ACF_MAX_LAG; lag++) {
-                    float corr = 0.0f;
-                    for (int j = 0; j < ACF_WINDOW - lag; j++) {
-                        corr += g_acfBuffer[j] * g_acfBuffer[j + lag];
-                    }
-                    if (corr > maxCorr) { maxCorr = corr; bestLag = lag; }
-                }
-                if (bestLag > 0) {
-                    float detectedHz = (float)SAMPLE_RATE / (float)bestLag;
-                    g_micPitchHz = g_micPitchHz * 0.9f + detectedHz * 0.1f;
-                }
-                g_acfCounter = 0;
-            }
-        }
-    }
-
-    // Harmony mode bypasses the filter bank and works a block at a time.
-    if (g_vocoderWaveform == 3) {
-        float inPeak = 0.0f, outPeak = 0.0f;
-        render_harmony_block(outL, frames, &inPeak, &outPeak);
-        memcpy(outR, outL, (size_t)frames * sizeof(float));   // mono -> stereo
-        if (inPeak > g_inputPeak) g_inputPeak = inPeak;
-        if (outPeak > g_outputPeak) g_outputPeak = outPeak;
-        if (frames <= VOC_CACHE_MAX_FRAMES) {
-            memcpy(g_vocCacheL, outL, (size_t)frames * sizeof(float));
-            memcpy(g_vocCacheR, outR, (size_t)frames * sizeof(float));
-            g_vocCacheFrames  = frames;
-            g_vocCacheStampNs = nowNs;
-        }
-        return;
-    }
-
-    for (int i = 0; i < frames; ++i) {
-        g_lfoPhase += 5.5f / (float)SAMPLE_RATE;
-        if (g_lfoPhase >= 1.0f) g_lfoPhase -= 1.0f;
-        float lfoSin = sinf(g_lfoPhase * 6.2831853f);
-        g_effectivePitchFactor = g_pitchBendFactor * (1.0f + lfoSin * g_vibratoDepth * 0.05946f);
-
-        float micInput = g_micRing[(readStart + (ma_uint32)i) & MIC_RING_MASK] * g_inputGain;
-
-        float synthMix = 0.0f;
-        if (activeVoiceCount > 0) {
-            for (int v = 0; v < MAX_POLYPHONY; ++v) {
-                Oscillator* osc = &voices[v];
-                if (osc->active || osc->releaseSamples > 0) {
-                    if (!osc->active && osc->releaseSamples > 0) {
-                        osc->envelope -= (1.0f / 240.0f);
-                        osc->releaseSamples--;
-                        if (osc->envelope <= 0.0f) { osc->envelope = 0.0f; osc->releaseSamples = 0; }
-                    }
-                    float voiceGain = (g_vocoderWaveform == 3) ? 1.2f : 0.8f;
-                    synthMix += renderOscillator(osc) * (osc->velocity / 127.0f) * osc->envelope * voiceGain;
-                }
-            }
-        }
-
-        micInput = pre_filter_mic(micInput);
-        if (fabsf(micInput) < g_gateThreshold) micInput = 0.0f;
-
-        if (activeVoiceCount == 0) {
-            float absRawMic = fabsf(micInput);
-            if (absRawMic > squelchEnv) squelchEnv = squelchEnv * (1.0f - squelchAttack) + absRawMic * squelchAttack;
-            else squelchEnv = squelchEnv * (1.0f - squelchRelease) + absRawMic * squelchRelease;
-            if (squelchEnv < squelchThreshold) { micInput = 0.0f; squelchEnv = 0.0f; }
-        } else {
-            squelchEnv = fabsf(micInput);
-        }
-
-        float vocoderOutput = 0.0f;
-
-        for (int b = 0; b < NUM_BANDS; ++b) {
-            float modSignal = processBiquad(&bands[b].modFilter, micInput);
-            float absMod = fabsf(modSignal);
-            if (absMod > bands[b].envelope) bands[b].envelope = bands[b].envelope * (1.0f - 0.01f) + absMod * 0.01f;
-            else bands[b].envelope = bands[b].envelope * (1.0f - g_vocoderEnvRelease) + absMod * g_vocoderEnvRelease;
-            if (bands[b].envelope < 1e-6f) bands[b].envelope = 0.0f;
-        }
-
-        if (activeVoiceCount > 0) {
-            for (int b = 0; b < NUM_BANDS; ++b) {
-                vocoderOutput += processBiquad(&bands[b].carFilter, synthMix) * bands[b].envelope;
-            }
-            float modeScale = (g_vocoderWaveform == 0) ? 18.0f :
-                              (g_vocoderWaveform == 1) ? 15.0f :
-                              (g_vocoderWaveform == 2) ? 20.0f : 15.0f;
-            vocoderOutput *= modeScale;
-
-            float sibilance = micInput * hp_b0 + sibilanceZ1;
-            sibilanceZ1 = micInput * hp_b1 - sibilance * hp_a1 + sibilanceZ2;
-            sibilanceZ2 = micInput * hp_b2 - sibilance * hp_a2;
-            float sibScale = (g_vocoderWaveform <= 1) ? 4.5f :
-                             (g_vocoderWaveform == 2) ? 2.5f : 1.5f;
-            vocoderOutput += sibilance * g_vocoderNoiseMix * sibScale;
-        } else {
-            float sibilance = micInput * hp_b0 + sibilanceZ1;
-            sibilanceZ1 = micInput * hp_b1 - sibilance * hp_a1 + sibilanceZ2;
-            sibilanceZ2 = micInput * hp_b2 - sibilance * hp_a2;
-        }
-
-        vocoderOutput = soft_clip(vocoderOutput) * 0.95f;
-        // Mono → stereo.
-        outL[i] = vocoderOutput;
-        outR[i] = vocoderOutput;
-    }
-
-    // Publish to the per-block cache so a second call from the same JACK
-    // callback (e.g. looper source pull after master render) returns the
-    // same audio without re-running the DSP. Only the first N frames are
-    // cached; callers with frames > VOC_CACHE_MAX_FRAMES fall through to
-    // a fresh compute every time (no realistic JACK block hits that cap).
-    if (frames <= VOC_CACHE_MAX_FRAMES) {
-        memcpy(g_vocCacheL, outL, (size_t)frames * sizeof(float));
-        memcpy(g_vocCacheR, outR, (size_t)frames * sizeof(float));
-        g_vocCacheFrames  = frames;
-        g_vocCacheStampNs = nowNs;
-    }
-}
-
 #ifdef _WIN32
   #define EXPORT __declspec(dllexport)
 #else
   #define EXPORT __attribute__((visibility("default"))) __attribute__((used))
 #endif
 
-/// Enable or disable vocoder capture mode.
-/// When enabled, the miniaudio playback device outputs silence and
-/// vocoder_render_block() drives the DSP (called by the JACK thread).
 
 // ─── Overdub latency probe ───────────────────────────────────────────────────
 //
@@ -1445,31 +698,58 @@ EXPORT void gf_reh_set_host_routed(int routed) {
     g_rehHostRouted = routed ? 1 : 0;
 }
 
-EXPORT void vocoder_set_capture_mode(int enabled) {
-    g_vocoderCaptureMode = enabled ? 1 : 0;
-    fprintf(stderr, "[vocoder] capture mode %s\n", enabled ? "ON" : "OFF");
+// ── Direct microphone reader (for the Vocoder module) ────────────────────────
+//
+// The Vocoder module is an insert effect in the rack (gfpa_dsp.cpp). When the
+// Live Input is cabled into it, it reads the voice through this function
+// rather than through the Live Input's output, which trails the microphone by
+// LIVE_INPUT_PREBUFFER (~64 ms) — too late to play a vocoder with.
+
+/// How far behind the writer a contiguous reader starts, in frames.
+///
+/// A phase vocoder (the Vocoder's Harmony mode) needs a continuous stream,
+/// while the mic arrives in bursts on its own clock. Four 256-frame bursts
+/// absorb that, at ~21 ms; this is the value the vocoder always used.
+#define GF_MIC_CONTIGUOUS_PREBUFFER 1024u
+
+/// Reads [frames] mic samples into [dst]. See GfpaMicReadFn in gfpa_dsp.h.
+///
+/// Not contiguous: the freshest [frames] samples, which may skip or repeat a
+/// few between blocks — harmless for a modulator, and the lowest latency
+/// there is. Contiguous: every sample exactly once, from a cursor kept in
+/// [state] ({cursor, primed}), re-primed when it falls too far behind.
+EXPORT int gf_mic_read(float* dst, int frames, int contiguous, uint32_t* state) {
+    if (!dst || frames <= 0 || frames > MIC_RING_FRAMES / 2) return 0;
+    const ma_uint32 writePos = __atomic_load_n(&g_micWriteCursor, __ATOMIC_ACQUIRE);
+
+    ma_uint32 start;
+    if (!contiguous || !state) {
+        start = (writePos - (ma_uint32)frames) & MIC_RING_MASK;
+    } else {
+        if (!state[1]) {
+            state[0] = (writePos - GF_MIC_CONTIGUOUS_PREBUFFER) & MIC_RING_MASK;
+            state[1] = 1;
+        }
+        ma_uint32 available = (writePos - state[0]) & MIC_RING_MASK;
+        // The writer lapped us (capture restart, a stale cursor): start again.
+        if (available > (MIC_RING_FRAMES * 3u / 4u)) {
+            state[0] = (writePos - GF_MIC_CONTIGUOUS_PREBUFFER) & MIC_RING_MASK;
+            available = GF_MIC_CONTIGUOUS_PREBUFFER;
+        }
+        if (available < (ma_uint32)frames) return 0;
+        start = state[0];
+        state[0] = (start + (ma_uint32)frames) & MIC_RING_MASK;
+    }
+
+    for (int i = 0; i < frames; ++i) {
+        dst[i] = g_micRing[(start + (ma_uint32)i) & MIC_RING_MASK];
+    }
+    return 1;
 }
 
-/// Renders vocoder audio for the JACK audio thread / audio looper.
-/// Only valid when capture mode is enabled.
-EXPORT void vocoder_render_block(float* outL, float* outR, int frames) {
-    _vocoder_render_block_impl(outL, outR, frames);
-}
-
-/// AAudio-bus render wrapper for the Vocoder.
-///
-/// Matches the AudioSourceRenderFn signature expected by oboe_stream_add_source()
-/// in libnative-lib.so.  The [userdata] parameter is unused — the Vocoder uses
-/// singleton DSP state.
-///
-/// Must be called with capture mode enabled (vocoder_set_capture_mode(1)) so
-/// that the miniaudio playback device outputs silence and this function owns
-/// the DSP state exclusively. The mic capture device keeps filling the ring
-/// buffer independently of capture mode — `_vocoder_render_block_impl` reads
-/// from that ring to drive the carrier oscillator.
-EXPORT void vocoder_bus_render(float* outL, float* outR, int frames, void* userdata) {
-    (void)userdata;
-    _vocoder_render_block_impl(outL, outR, frames);
+/// [gf_mic_read]'s address, handed to the Vocoder (gfpa_vocoder_set_mic_reader).
+EXPORT intptr_t gf_mic_read_fn_addr(void) {
+    return (intptr_t)(void*)gf_mic_read;
 }
 
 // ── Live Input Source ─────────────────────────────────────────────────────────
@@ -1483,11 +763,11 @@ EXPORT void vocoder_bus_render(float* outL, float* outR, int frames, void* userd
 // The underlying capture device must already be running — i.e. someone
 // (usually Dart at Live Input slot attach time) must have called
 // `start_audio_capture()` first. Starting capture is out of scope for
-// this source because it is shared with the vocoder and is lifecycle-
-// managed by `AudioEngine` in Dart.
+// this source because the capture is shared (rehearsals, the Vocoder's
+// direct mic read) and is lifecycle-managed from Dart.
 //
 // Called from the JACK audio thread via the dart_vst_host render-function
-// routing, exactly like `vocoder_render_block`. Allocation-free,
+// routing, like the theremin's render block. Allocation-free,
 // lock-free, single atomic read on `g_micWriteCursor`.
 
 static volatile float    g_liveInputGainLin    = 1.0f;  // linear, 0.0 = mute
@@ -1654,7 +934,7 @@ EXPORT int audio_input_get_capture_device_id(void) {
 ///
 /// Matches the AudioSourceRenderFn signature expected by oboe_stream_add_source()
 /// in libnative-lib.so. The [userdata] parameter is unused — the live input
-/// uses the global g_micRing singleton like the vocoder does.
+/// uses the global g_micRing singleton.
 ///
 /// Registered by NativeInstrumentController when the first Live Input slot
 /// is added. Feeds the shared Oboe bus on [kBusSlotLiveInput] (103) so GFPA
@@ -1667,103 +947,15 @@ EXPORT void live_input_bus_render(float* outL, float* outR, int frames, void* us
 
 /// Returns the address of live_input_bus_render as an intptr_t so Dart can
 /// hand it to oboe_stream_add_source() in libnative-lib.so. Same pattern as
-/// vocoder_bus_render_fn_addr / theremin_bus_render_fn_addr.
+/// theremin_bus_render_fn_addr.
 EXPORT intptr_t live_input_bus_render_fn_addr(void) {
     return (intptr_t)(void*)live_input_bus_render;
-}
-
-/// Returns the address of vocoder_bus_render as an intptr_t.
-///
-/// Called from Dart so the function pointer can be passed to
-/// oboe_stream_add_source() in libnative-lib.so, registering the Vocoder on
-/// the shared AAudio bus so GFPA effects can be applied to its audio output
-/// and so the audio looper can cable directly into it.
-EXPORT intptr_t vocoder_bus_render_fn_addr(void) {
-    return (intptr_t)(void*)vocoder_bus_render;
-}
-
-// --- FFI Interface ---
-
-EXPORT void VocoderNoteOn(int key, int velocity) {
-    // Find an empty voice or steal the oldest
-    for (int i = 0; i < MAX_POLYPHONY; ++i) {
-        if (!voices[i].active && voices[i].releaseSamples == 0) {
-            voices[i].active = true;
-            voices[i].midiKey = key;
-            voices[i].frequency = noteToFreq(key);
-            voices[i].velocity = velocity;
-            voices[i].phase = ((float)rand() / (float)RAND_MAX);
-            voices[i].phase2 = ((float)rand() / (float)RAND_MAX);
-            voices[i].phase3 = ((float)rand() / (float)RAND_MAX);
-            voices[i].envelope = 1.0f;
-            voices[i].releaseSamples = 0;
-            voices[i].filterState = 0.0f;
-            return;
-        }
-    }
-}
-
-EXPORT void VocoderNoteOff(int key) {
-    for (int i = 0; i < MAX_POLYPHONY; ++i) {
-        if (voices[i].active && voices[i].midiKey == key) {
-            voices[i].active = false;
-            voices[i].releaseSamples = 240; // ~5ms release tail
-        }
-    }
-}
-
-/// Apply a MIDI pitch-bend value to the vocoder carrier oscillator.
-///
-/// rawValue is the standard 14-bit MIDI pitch-bend word (0–16383, center 8192).
-/// The bend range is ±2 semitones, matching the VST3 default.
-/// Updating g_pitchBendFactor here is thread-safe enough for audio use:
-/// a torn float write produces at worst a brief pitch glitch, not a crash.
-EXPORT void VocoderPitchBend(int rawValue) {
-    // Normalise to -1..+1 then scale to ±2 semitones
-    float normalised = ((float)rawValue - 8192.0f) / 8192.0f;
-    float semitones  = normalised * 2.0f;
-    g_pitchBendFactor = powf(2.0f, semitones / 12.0f);
-}
-
-/// Handle MIDI Control Change messages for the vocoder carrier oscillator.
-///
-/// Currently recognises CC#1 (modulation wheel / vibrato depth).
-/// CC#1 = 0 disables vibrato; CC#1 = 127 produces ±1 semitone LFO modulation
-/// at 5.5 Hz (the standard keyboard vibrato rate).
-/// Other CC numbers are silently ignored.
-EXPORT void VocoderControlChange(int cc, int value) {
-    if (cc == 1) {
-        // Map 0-127 to 0.0-1.0 vibrato depth
-        g_vibratoDepth = (float)value / 127.0f;
-    }
-}
-
-// Initialize Vocoder DSP Filters dynamically
-static void init_vocoder_bands(float qFactor) {
-    float minFreq = 80.0f;
-    float maxFreq = 12000.0f;
-    for (int b = 0; b < NUM_BANDS; ++b) {
-        // Logarithmic spacing
-        float freq = minFreq * powf(maxFreq / minFreq, (float)b / (NUM_BANDS - 1));
-        // Q factor controls overlap.
-        calculateBandpass(&bands[b].modFilter, freq, qFactor);
-        calculateBandpass(&bands[b].carFilter, freq, qFactor);
-        // Do not reset envelope here to prevent audio pops if changed while playing
-    }
 }
 
 // Initialize and start audio — separate capture + playback devices.
 // This decouples the capture clock from the playback clock, eliminating the
 // TimeSeries sync overhead that was adding 300-400ms of mic onset delay on Android.
 EXPORT int start_audio_capture() {
-    // Built here rather than lazily in the callback: the harmony engine
-    // allocates, and the audio thread must not. It is never destroyed —
-    // tearing it down would race a callback still in flight, and one engine
-    // is a fixed cost for the process. Resetting clears the vocoder tails a
-    // previous session left behind.
-    if (!g_vocHarmony) g_vocHarmony = gf_harmony_create(VOC_HARMONY_MAX_BLOCK);
-    gf_harmony_reset(g_vocHarmony);
-    g_vocHarmonyReadPrimed = 0;
     if (isInitialized) return 0;
 
     // The chosen microphone is unplugged: opening now would land on the
@@ -1773,12 +965,6 @@ EXPORT int start_audio_capture() {
         LOGI("GrooveForge: capture not started — the selected input is disconnected");
         return -6;
     }
-
-    // Initialize Vocoder DSP
-    envRelease = expf(-1.0f / (SAMPLE_RATE * 0.02f));
-    init_vocoder_bands(8.0f);
-    for (int b = 0; b < NUM_BANDS; ++b) bands[b].envelope = 0.0f;
-    for (int i = 0; i < MAX_POLYPHONY; ++i) { voices[i].active = false; voices[i].releaseSamples = 0; }
 
     // Clear the mic ring buffer
     for (int i = 0; i < MIC_RING_FRAMES; i++) g_micRing[i] = 0.0f;
@@ -1888,7 +1074,7 @@ EXPORT int start_audio_capture() {
 
 #ifdef __ANDROID__
     // On Android, all audio playback flows through the Oboe bus (keyboards,
-    // theremin, stylophone, vocoder, live input are all shared-bus sources
+    // theremin, stylophone, live input are all shared-bus sources
     // consumed by oboe_stream_android.cpp). The miniaudio playback device
     // below exists for desktop only — on Android it would be a second,
     // silently-running audio output that fights Oboe for the same hardware,
@@ -1992,7 +1178,6 @@ EXPORT void stop_audio_capture() {
 
     isInitialized = false;
     g_inputPeak = 0.0f;
-    g_outputPeak = 0.0f;
 }
 
 EXPORT float getInputPeakLevel() {
@@ -2001,40 +1186,12 @@ EXPORT float getInputPeakLevel() {
     return peak;
 }
 
-EXPORT float getOutputPeakLevel() {
-    float peak = g_outputPeak;
-    g_outputPeak *= 0.8f;
-    return peak;
-}
-
-// waveform: 0=Saw, 1=Square, 2=Choral(glottal ensemble), 3=Natural(pitch-locked live wavetable)
-EXPORT void setVocoderParameters(int waveform, float noiseMix, float envRelease, float bandwidth) {
-    g_vocoderWaveform = waveform;
-    g_vocoderNoiseMix = noiseMix * 10.0f; // Scale 0.0-1.0 up to 0.0-10.0 for audible noise presence
-    // Map a nice 0.0 - 1.0 value from the UI to the actual filter coefficient math
-    // 0.0 -> very slow (0.0001), 1.0 -> very fast (0.05)
-    g_vocoderEnvRelease = 0.0001f + (envRelease * 0.0499f);
-
-    // Map bandwidth 0.0 to 1.0 to Q factor 2.0 (blurry) to 30.0 (sharp robotic)
-    // (Only affects filter-bank modes 0, 1, 2; mode 3 bypasses the filter bank)
-    float qFactor = 2.0f + (bandwidth * 28.0f);
-    init_vocoder_bands(qFactor);
-}
-
-EXPORT void set_gate_threshold(float threshold) {
-    // Clamp to a safe range: 0.0 (gate off) to 0.5 (extreme gate)
-    if (threshold < 0.0f) threshold = 0.0f;
-    if (threshold > 0.5f) threshold = 0.5f;
-    g_gateThreshold = threshold;
-}
-
 // --- NEW PER-DEVICE AND GAIN CONTROL ---
 
 
 EXPORT int get_capture_device_count() {
     if (!isInitialized) {
         // We need a context to list devices. If not started, temporarily init one?
-        // Actually, start_audio_capture is usually called when vocoder is needed.
         // Let's assume we can init context if needed.
         ma_result result = ma_context_init(NULL, 0, NULL, &context);
         if (result != MA_SUCCESS) return 0;
@@ -2057,9 +1214,11 @@ EXPORT const char* get_capture_device_name(int index) {
     return pCaptureDeviceInfos[index].name;
 }
 
+/// [gain] is ignored: it only ever scaled the old built-in vocoder. Kept in
+/// the signature so the Dart binding stays unchanged.
 EXPORT void set_capture_device_config(int index, float gain, int androidDeviceId, int androidOutputDeviceId) {
+    (void)gain;
     g_selectedCaptureDeviceIndex = index;
-    g_inputGain = gain;
     g_androidDeviceId = androidDeviceId;
     g_androidOutputDeviceId = androidOutputDeviceId;
 
@@ -2096,13 +1255,6 @@ EXPORT int get_engine_health(void) {
 // Deprecated, mapped to input for backward compat if needed
 EXPORT float getPeakLevel() {
     return getInputPeakLevel();
-}
-EXPORT float get_vocoder_input_peak() {
-    return getInputPeakLevel();
-}
-
-EXPORT float get_vocoder_output_peak() {
-    return getOutputPeakLevel();
 }
 
 // =============================================================================
@@ -2434,6 +1586,12 @@ static float g_styloEnv   = 0.0f;
 /// Set by Dart via stylophone_set_vibrato().
 static volatile float g_styloVibDepth = 0.0f;
 
+/// Output gain set by the player, 0 = silent, 1 = the level the instrument
+/// had before it had a volume control. The Volume knob reaches 0.5 at most
+/// and starts at 0.125: at full a square wave is far louder than a
+/// soundfont keyboard. Set by Dart via stylophone_set_volume().
+static volatile float g_styloVolume = 0.125f;
+
 /// Vibrato LFO phase [0, 1). Audio-thread only.
 static float g_styloLfoPhase = 0.0f;
 
@@ -2514,6 +1672,11 @@ static int   g_styloChipArpStep    = 0;
 /// Release coefficient: applied each sample during note-off → τ ≈ 104 ms.
 #define STYLO_RELEASE_COEF 0.9998f
 
+/// Release coefficient while the chip arpeggio runs → τ ≈ 10 ms. A console
+/// arpeggio stops dead when the key lifts; the normal 104 ms tail left the
+/// last step ringing on its own, heard as a louder, held note.
+#define STYLO_ARP_RELEASE_COEF 0.998f
+
 /// Master output volume with headroom margin.
 #define STYLO_MASTER_VOL   0.75f
 
@@ -2534,7 +1697,8 @@ static inline float _stylophone_dsp_tick(float sr) {
         g_styloEnv += STYLO_ATTACK;
         if (g_styloEnv > 1.0f) g_styloEnv = 1.0f;
     } else {
-        g_styloEnv *= STYLO_RELEASE_COEF;
+        g_styloEnv *= g_styloChipArpEnabled ? STYLO_ARP_RELEASE_COEF
+                                            : STYLO_RELEASE_COEF;
         if (g_styloEnv < 1e-5f) g_styloEnv = 0.0f;
     }
 
@@ -2543,7 +1707,9 @@ static inline float _stylophone_dsp_tick(float sr) {
     // semitone-offset pattern at a fixed tick rate (50/60 Hz).  The
     // oscillator phase is NOT reset — only the frequency changes, exactly
     // like writing to a hardware pitch register.
-    if (g_styloChipArpEnabled && g_styloNoteActive) {
+    // It keeps stepping through the short release too, so the tail is
+    // still the arpeggio rather than its last note held.
+    if (g_styloChipArpEnabled && (g_styloNoteActive || g_styloEnv > 0.0f)) {
         // Advance the sample counter; step forward when it reaches the
         // threshold (sr / rate = samples per arp tick).
         g_styloChipArpCounter++;
@@ -2636,7 +1802,7 @@ static inline float _stylophone_dsp_tick(float sr) {
         s = g_styloCrushHeld;
     }
 
-    return s * g_styloEnv * STYLO_MASTER_VOL;
+    return s * g_styloEnv * STYLO_MASTER_VOL * g_styloVolume;
 }
 
 // ── Stylophone audio callback ─────────────────────────────────────────────────
@@ -2765,6 +1931,17 @@ EXPORT void stylophone_set_vibrato(float depth) {
     if (depth < 0.0f) depth = 0.0f;
     if (depth > 1.0f) depth = 1.0f;
     g_styloVibDepth = depth;
+}
+
+/// Set the stylophone output volume.
+///
+/// [volume] is clamped to [0, 1]: 0 = silent, 1 = full level. A single
+/// float written by the UI thread and read by the audio thread each sample:
+/// no lock needed.
+EXPORT void stylophone_set_volume(float volume) {
+    if (volume < 0.0f) volume = 0.0f;
+    if (volume > 1.0f) volume = 1.0f;
+    g_styloVolume = volume;
 }
 
 // ── Chiptune parameter setters ───────────────────────────────────────────────

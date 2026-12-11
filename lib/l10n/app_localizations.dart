@@ -824,12 +824,6 @@ abstract class AppLocalizations {
   /// **'MIDI controllers'**
   String get guideTabMidi;
 
-  /// No description provided for @guideTabTips.
-  ///
-  /// In en, this message translates to:
-  /// **'Playing tips'**
-  String get guideTabTips;
-
   /// No description provided for @guideTabPatch.
   ///
   /// In en, this message translates to:
@@ -953,7 +947,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchDataBody.
   ///
   /// In en, this message translates to:
-  /// **'Jam Mode and Xen have MIDI sockets only. A keyboard\'s MIDI OUT into their MIDI IN gives them its chords: Jam Mode builds its scale on them, Xen takes its root note from them. Their MIDI OUT into a keyboard\'s MIDI IN locks the keyboard to the scale. From Xen it also retunes the keyboard; the Xen panel can turn either half off for each keyboard. The Audio Harmonizer and the Autotune take these cables on their MIDI IN too.\nThese cables are purple, teal for Xen, and carry no notes. While you drag a cable, sockets that could not use it stay dim. The cables and the menus in the panels always agree.'**
+  /// **'Jam Mode and Xen have MIDI sockets only. A keyboard\'s MIDI OUT into their MIDI IN gives them its chords: Jam Mode builds its scale on them, Xen takes its root note from them. Their MIDI OUT into a keyboard\'s MIDI IN locks the keyboard to the scale. From Xen it also retunes the keyboard, always both: SNAP and TUNE in the Xen panel switch either off for all its keyboards. The Harmonizer and the Autotune take these cables on their MIDI IN too.\nThese cables are purple, teal for Xen, and carry no notes. While you drag a cable, sockets that could not use it stay dim. The cables and the menus in the panels always agree.'**
   String get guidePatchDataBody;
 
   /// No description provided for @guidePatchSharedEffectTitle.
@@ -1013,19 +1007,19 @@ abstract class AppLocalizations {
   /// No description provided for @guideVocoderBody.
   ///
   /// In en, this message translates to:
-  /// **'Tap + and pick Vocoder. Sing or talk into the microphone while you hold notes: your voice shapes a synth that plays them. Set the microphone level with the gain knobs. Try the carrier waves (Saw, Square, Choral), or Harmony, which drops the synth and moves your own voice onto the keys you hold.'**
+  /// **'Tap + and pick Vocoder: it comes cabled to a Live Input (your mic) and to your first keyboard. Sing or talk into the microphone while you hold notes on that keyboard: your voice shapes a synth that plays them, microtones from Xen included. Any audio can do the talking instead, a loop or a guitar. Try the carrier waves (Saw, Square, Choral), or Harmony, which drops the synth and moves your own voice onto the keys you hold.'**
   String get guideVocoderBody;
 
   /// No description provided for @guideThereminTitle.
   ///
   /// In en, this message translates to:
-  /// **'Theremin and Stylophone'**
+  /// **'Theremin and Stiletto'**
   String get guideThereminTitle;
 
   /// No description provided for @guideThereminBody.
   ///
   /// In en, this message translates to:
-  /// **'The Theremin has two modes. PAD is a touch pad: slide up and down for pitch, left and right for volume. CAM (Android, iOS and macOS) uses the front camera to sense how far your hand is: closer plays higher, far enough away is silent, and volume stays full. BASE sets the lowest note, RANGE the span in octaves, VIB the vibrato and HEIGHT the size of the pad.\nThe Stylophone is a 25-key strip you play by touching or sliding along it. It plays one note at a time, like the original, and glides between keys without a click. SQR, SAW, SIN and TRI pick the waveform.'**
+  /// **'The Theremin is played on its pad: slide up and down for pitch, left and right for volume. With Camera input (Android, iOS and macOS), the front camera senses how far your hand is: closer plays higher, far enough away is silent. Sound sets the lowest note, how many octaves the pad spans and the vibrato.\nThe Stiletto is a metal keyboard you play by touching or sliding along it with the stylus. It plays one note at a time and glides between keys without a click; move your finger up or down for vibrato. Span shows one or two octaves: one gives wider keys on a phone. Sound picks the waveform; 8-bit effects add noise, a sub-oscillator, a coarser resolution and a very fast arpeggio, as on old game consoles.'**
   String get guideThereminBody;
 
   /// No description provided for @guideDrumGeneratorTitle.
@@ -1073,7 +1067,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideMidiFxBody.
   ///
   /// In en, this message translates to:
-  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Harmonizer adds up to four voices to what you play; with Scale Lock on, they stay in the current scale. Chord Expand turns one note into a chord. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard. Cable it into another instrument instead, and that instrument plays the result while the keyboard plays your notes as they are. Two FX cabled to the same keyboard run side by side.'**
+  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Chord Expand turns one note into a chord. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard. Cable it into another instrument instead, and that instrument plays the result while the keyboard plays your notes as they are. Two FX cabled to the same keyboard run side by side.'**
   String get guideMidiFxBody;
 
   /// No description provided for @guideMidiTitle.
@@ -1190,11 +1184,11 @@ abstract class AppLocalizations {
   /// **'Microphone'**
   String get micSelectionDevice;
 
-  /// No description provided for @micSelectionSensitivity.
+  /// No description provided for @micSelectionLevel.
   ///
   /// In en, this message translates to:
-  /// **'Sensitivity'**
-  String get micSelectionSensitivity;
+  /// **'Input level'**
+  String get micSelectionLevel;
 
   /// No description provided for @micSelectionDefault.
   ///
@@ -1400,12 +1394,6 @@ abstract class AppLocalizations {
   /// **'Gain'**
   String get audioSettingsBarGain;
 
-  /// No description provided for @audioSettingsBarMicSensitivity.
-  ///
-  /// In en, this message translates to:
-  /// **'Mic'**
-  String get audioSettingsBarMicSensitivity;
-
   /// No description provided for @audioSettingsBarMicDevice.
   ///
   /// In en, this message translates to:
@@ -1493,7 +1481,7 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddVocoderSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Mic-driven voice synthesizer (GFPA)'**
+  /// **'Your voice plays a synth; cabled to the mic and a keyboard'**
   String get rackAddVocoderSubtitle;
 
   /// No description provided for @rackAddJamMode.
@@ -1874,12 +1862,6 @@ abstract class AppLocalizations {
   /// **'Patch view'**
   String get patchViewToggleTooltip;
 
-  /// No description provided for @patchViewFrontButton.
-  ///
-  /// In en, this message translates to:
-  /// **'FRONT'**
-  String get patchViewFrontButton;
-
   /// No description provided for @disconnectCable.
   ///
   /// In en, this message translates to:
@@ -2117,7 +2099,7 @@ abstract class AppLocalizations {
   /// Placeholder shown when an audio looper slot has no cables on its back-panel Audio IN ports — recording would produce silence.
   ///
   /// In en, this message translates to:
-  /// **'Cable an instrument to Audio IN'**
+  /// **'Pick a source, then press Record.'**
   String get audioLooperWaveformCableInstrument;
 
   /// Placeholder shown when an audio looper slot has cables wired but the clip has no recorded audio yet.
@@ -2225,13 +2207,13 @@ abstract class AppLocalizations {
   /// Short status chip label for the audio looper OVERDUBBING state.
   ///
   /// In en, this message translates to:
-  /// **'ODUB'**
+  /// **'OVERDUB'**
   String get audioLooperStatusOverdubbing;
 
   /// Short status chip label for the audio looper STOPPING state (padding silence to the next bar boundary).
   ///
   /// In en, this message translates to:
-  /// **'PAD'**
+  /// **'BAR END'**
   String get audioLooperStatusStopping;
 
   /// Label preceding the audio looper's source-selector dropdown — shows which instrument feeds the clip.
@@ -2843,13 +2825,13 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddStylophone.
   ///
   /// In en, this message translates to:
-  /// **'Stylophone'**
+  /// **'Stiletto'**
   String get rackAddStylophone;
 
   /// No description provided for @rackAddStyloPhoneSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Monophonic metal-strip instrument (GFPA)'**
+  /// **'Pocket stylus synth with a metal keyboard (GFPA)'**
   String get rackAddStyloPhoneSubtitle;
 
   /// No description provided for @rackAddTheremin.
@@ -2863,6 +2845,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Touch pad — vertical pitch, horizontal volume (GFPA)'**
   String get rackAddThereminSubtitle;
+
+  /// No description provided for @thereminPadCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Pad'**
+  String get thereminPadCard;
+
+  /// No description provided for @thereminSoundCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get thereminSoundCard;
+
+  /// No description provided for @thereminInputCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get thereminInputCard;
+
+  /// No description provided for @thereminLowestOctave.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on'**
+  String get thereminLowestOctave;
+
+  /// No description provided for @thereminRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get thereminRangeLabel;
+
+  /// No description provided for @thereminVibratoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrato'**
+  String get thereminVibratoLabel;
+
+  /// No description provided for @thereminInputTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch'**
+  String get thereminInputTouch;
+
+  /// No description provided for @thereminInputCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get thereminInputCamera;
+
+  /// No description provided for @thereminInputTouchCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide up for higher notes, to the right to play louder.'**
+  String get thereminInputTouchCaption;
+
+  /// No description provided for @thereminInputCameraCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The front camera follows your hand: the closer, the higher, at full volume.'**
+  String get thereminInputCameraCaption;
+
+  /// No description provided for @thereminMuteSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute the sound'**
+  String get thereminMuteSound;
+
+  /// No description provided for @thereminMuteSoundCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the notes go out, through MIDI OUT to the cabled instruments.'**
+  String get thereminMuteSoundCaption;
+
+  /// No description provided for @thereminPadHeightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pad height'**
+  String get thereminPadHeightLabel;
+
+  /// Note and pitch shown on the theremin pad while it sounds, e.g. A4 · 440 Hz.
+  ///
+  /// In en, this message translates to:
+  /// **'{note} · {hz} Hz'**
+  String thereminNoteReadout(String note, int hz);
 
   /// No description provided for @thereminModePad.
   ///
@@ -3329,14 +3395,50 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddAudioHarmonizer.
   ///
   /// In en, this message translates to:
-  /// **'Audio Harmonizer'**
+  /// **'Harmonizer'**
   String get rackAddAudioHarmonizer;
 
   /// No description provided for @rackAddAudioHarmonizerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Up to 4 pitch-shifted harmony voices from any audio input'**
+  /// **'Up to 4 harmony voices on any audio: a voice, a guitar, a synth'**
   String get rackAddAudioHarmonizerSubtitle;
+
+  /// Label of the Harmonizer selector choosing how many voices it adds.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of voices'**
+  String get harmonizerVoiceCount;
+
+  /// No description provided for @harmonizerSingleNoteMute.
+  ///
+  /// In en, this message translates to:
+  /// **'One Key Mutes'**
+  String get harmonizerSingleNoteMute;
+
+  /// No description provided for @harmonizerSingleNoteMuteCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'With a keyboard on MIDI IN, one key on its own leaves only the input; the next chord brings the voices back.'**
+  String get harmonizerSingleNoteMuteCaption;
+
+  /// No description provided for @midiHarmonizerReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'This module is no longer offered. The Harmonizer, in Built-in Effects, does the same on any sound, and can take its chords from a keyboard.'**
+  String get midiHarmonizerReplaced;
+
+  /// No description provided for @guideHarmonizerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Harmonizer'**
+  String get guideHarmonizerTitle;
+
+  /// No description provided for @guideHarmonizerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The Harmonizer adds up to four voices to a sound, each a set interval above or below it. Put it after any audio: Live Input for a voice or a guitar, a keyboard\'s soundfont, Riff, the Amp.\nSet the intervals by hand, or cable a keyboard\'s MIDI OUT into its MIDI IN (or pick it in Chords from): play a chord and the voices take its shape, measured from its lowest note. A single key changes nothing, so you can play a melody over the last chord. Turn on One Key Mutes and a single key leaves only the input instead, until the next chord. Scale Lock keeps the voices in the scale of a Xen or Jam Mode module.'**
+  String get guideHarmonizerBody;
 
   /// No description provided for @rackAddAutotune.
   ///
@@ -3512,6 +3614,24 @@ abstract class AppLocalizations {
   /// **'Following the patched scale'**
   String get autotuneScalePatched;
 
+  /// No description provided for @scaleSourceFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale from'**
+  String get scaleSourceFrom;
+
+  /// No description provided for @scaleSourceThisPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'This panel'**
+  String get scaleSourceThisPanel;
+
+  /// No description provided for @scaleSourceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A Xen or Jam module in the rack can set the scale.'**
+  String get scaleSourceHint;
+
   /// No description provided for @rackAddLoadGfpd.
   ///
   /// In en, this message translates to:
@@ -3587,7 +3707,7 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddHarmonizer.
   ///
   /// In en, this message translates to:
-  /// **'Harmonizer'**
+  /// **'MIDI Harmonizer (old)'**
   String get rackAddHarmonizer;
 
   /// No description provided for @rackAddHarmonizerSubtitle.
@@ -3689,61 +3809,55 @@ abstract class AppLocalizations {
   /// No description provided for @xenSnap.
   ///
   /// In en, this message translates to:
-  /// **'SNAP'**
+  /// **'Lock to the scale'**
   String get xenSnap;
 
   /// No description provided for @xenTune.
   ///
   /// In en, this message translates to:
-  /// **'TUNE'**
+  /// **'Retune'**
   String get xenTune;
 
   /// No description provided for @xenRoot.
   ///
   /// In en, this message translates to:
-  /// **'ROOT'**
+  /// **'Tonic'**
   String get xenRoot;
 
   /// No description provided for @xenFamily.
   ///
   /// In en, this message translates to:
-  /// **'FAMILY'**
+  /// **'Family'**
   String get xenFamily;
 
   /// No description provided for @xenScale.
   ///
   /// In en, this message translates to:
-  /// **'SCALE'**
+  /// **'Scale'**
   String get xenScale;
 
   /// No description provided for @xenLatch.
   ///
   /// In en, this message translates to:
-  /// **'LATCH'**
+  /// **'Latch the held note'**
   String get xenLatch;
 
-  /// No description provided for @xenTargetsLock.
+  /// No description provided for @xenTargets.
   ///
   /// In en, this message translates to:
-  /// **'SCALE LOCK'**
-  String get xenTargetsLock;
-
-  /// No description provided for @xenTargetsTune.
-  ///
-  /// In en, this message translates to:
-  /// **'RETUNE'**
-  String get xenTargetsTune;
+  /// **'Modules'**
+  String get xenTargets;
 
   /// No description provided for @xenHint.
   ///
   /// In en, this message translates to:
-  /// **'Hold a note, then tap a scale'**
+  /// **'Hold a note on a driven keyboard, then tap a scale: that note becomes its tonic.'**
   String get xenHint;
 
   /// No description provided for @xenHolding.
   ///
   /// In en, this message translates to:
-  /// **'Holding {note}'**
+  /// **'{note} held: the scale you tap starts on {note}.'**
   String xenHolding(String note);
 
   /// No description provided for @xenNoSlots.
@@ -3755,8 +3869,38 @@ abstract class AppLocalizations {
   /// No description provided for @xenNoTargets.
   ///
   /// In en, this message translates to:
-  /// **'not patched'**
+  /// **'No module driven: add a keyboard, or an effect that follows a scale.'**
   String get xenNoTargets;
+
+  /// No description provided for @xenSnapCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A note outside the scale slides to the nearest one.'**
+  String get xenSnapCaption;
+
+  /// No description provided for @xenTuneCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Driven modules play the microtones (¢) of the scale.'**
+  String get xenTuneCaption;
+
+  /// No description provided for @xenRootCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Or hold a note and tap a scale.'**
+  String get xenRootCaption;
+
+  /// No description provided for @xenAddTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a module'**
+  String get xenAddTarget;
+
+  /// No description provided for @xenNewScale.
+  ///
+  /// In en, this message translates to:
+  /// **'New scale'**
+  String get xenNewScale;
 
   /// No description provided for @xenMicrotonalTooltip.
   ///
@@ -4183,6 +4327,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Werckmeister III'**
   String get xenScaleWerckmeisterIII;
+
+  /// No description provided for @xenScaleRastTurkish.
+  ///
+  /// In en, this message translates to:
+  /// **'Rast (Turkish)'**
+  String get xenScaleRastTurkish;
+
+  /// No description provided for @xenScaleUssakTurkish.
+  ///
+  /// In en, this message translates to:
+  /// **'Uşşak (Turkish)'**
+  String get xenScaleUssakTurkish;
+
+  /// No description provided for @xenScaleHuseyniTurkish.
+  ///
+  /// In en, this message translates to:
+  /// **'Hüseyni (Turkish)'**
+  String get xenScaleHuseyniTurkish;
+
+  /// No description provided for @xenScaleHighlandPipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Highland Pipe'**
+  String get xenScaleHighlandPipe;
+
+  /// No description provided for @xenScaleByzantineSoftChromatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Byzantine (soft chromatic)'**
+  String get xenScaleByzantineSoftChromatic;
+
+  /// No description provided for @xenScaleByzantineHardChromatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Byzantine (hard chromatic)'**
+  String get xenScaleByzantineHardChromatic;
+
+  /// No description provided for @xenScaleThai7Equal.
+  ///
+  /// In en, this message translates to:
+  /// **'Thai (7 equal)'**
+  String get xenScaleThai7Equal;
+
+  /// No description provided for @xenScaleAmadinda.
+  ///
+  /// In en, this message translates to:
+  /// **'Amadinda (5 equal)'**
+  String get xenScaleAmadinda;
+
+  /// No description provided for @xenScaleEdo24.
+  ///
+  /// In en, this message translates to:
+  /// **'24-EDO (quarter-tone)'**
+  String get xenScaleEdo24;
+
+  /// No description provided for @xenScaleHarmonicSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Harmonic Series 8-16'**
+  String get xenScaleHarmonicSeries;
+
+  /// No description provided for @xenScaleQuarterToneCluster.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarter-tone Cluster'**
+  String get xenScaleQuarterToneCluster;
+
+  /// No description provided for @xenScaleSubharmonicSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Subharmonic Series 16-8'**
+  String get xenScaleSubharmonicSeries;
 
   /// No description provided for @xenProvenance12Tet.
   ///
@@ -4706,12 +4922,6 @@ abstract class AppLocalizations {
   /// **'No cables: the bass plays on the instrument picked on its front.'**
   String get bassBackPanelHint;
 
-  /// No description provided for @drumGeneratorActiveLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get drumGeneratorActiveLabel;
-
   /// No description provided for @drumGeneratorStyleLabel.
   ///
   /// In en, this message translates to:
@@ -4736,18 +4946,6 @@ abstract class AppLocalizations {
   /// **'Human feel'**
   String get drumGeneratorHumanizeLabel;
 
-  /// No description provided for @drumGeneratorHumanizeRobotic.
-  ///
-  /// In en, this message translates to:
-  /// **'Robotic'**
-  String get drumGeneratorHumanizeRobotic;
-
-  /// No description provided for @drumGeneratorHumanizeLive.
-  ///
-  /// In en, this message translates to:
-  /// **'Live drummer'**
-  String get drumGeneratorHumanizeLive;
-
   /// No description provided for @drumGeneratorIntroLabel.
   ///
   /// In en, this message translates to:
@@ -4757,7 +4955,7 @@ abstract class AppLocalizations {
   /// No description provided for @drumGeneratorFillLabel.
   ///
   /// In en, this message translates to:
-  /// **'Fill every'**
+  /// **'Fills'**
   String get drumGeneratorFillLabel;
 
   /// No description provided for @drumGeneratorSoundfontLabel.
@@ -4801,12 +4999,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'2 bars'**
   String get drumGeneratorIntroCountIn2;
-
-  /// No description provided for @drumGeneratorIntroChopsticks.
-  ///
-  /// In en, this message translates to:
-  /// **'Chopsticks ({hits} hits)'**
-  String drumGeneratorIntroChopsticks(int hits);
 
   /// No description provided for @drumGeneratorFillOff.
   ///
@@ -4859,7 +5051,7 @@ abstract class AppLocalizations {
   /// No description provided for @drumGeneratorBreakOccasional.
   ///
   /// In en, this message translates to:
-  /// **'Now and then'**
+  /// **'Sometimes'**
   String get drumGeneratorBreakOccasional;
 
   /// No description provided for @drumGeneratorBreakFrequent.
@@ -4879,6 +5071,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dynamic build'**
   String get drumGeneratorDynamicBuild;
+
+  /// No description provided for @drumGeneratorPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get drumGeneratorPlay;
+
+  /// No description provided for @drumGeneratorIntroChopsticksShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Chopsticks'**
+  String get drumGeneratorIntroChopsticksShort;
+
+  /// No description provided for @drumGeneratorBreaksLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The song form places the breaks: this setting comes back when it is off.'**
+  String get drumGeneratorBreaksLocked;
+
+  /// No description provided for @drumGeneratorCustomPatternCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A pattern of your own, written in a .gfdrum file: the question mark explains the format.'**
+  String get drumGeneratorCustomPatternCaption;
+
+  /// No description provided for @drumGeneratorCardDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get drumGeneratorCardDrums;
+
+  /// No description provided for @drumGeneratorCardStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'Structure'**
+  String get drumGeneratorCardStructure;
+
+  /// No description provided for @drumGeneratorCardSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get drumGeneratorCardSound;
 
   /// No description provided for @songFormTitle.
   ///
@@ -7220,6 +7454,18 @@ abstract class AppLocalizations {
   /// **'Set by the recording — change it on the grid alignment screen.'**
   String get rehearsalTempoFromMaster;
 
+  /// Tooltip on the header button that shows the back of the rack.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the rack around: jacks and cables'**
+  String get rackFlipToBack;
+
+  /// Tooltip on the back-panel header button that shows the front of the rack.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the rack around: controls'**
+  String get rackFlipToFront;
+
   /// Tooltip on the arrow that leaves the rack back panel.
   ///
   /// In en, this message translates to:
@@ -8342,17 +8588,17 @@ abstract class AppLocalizations {
   /// **'Bass'**
   String get gfpaAmpBass;
 
+  /// No description provided for @gfpaAmpCaptionCab.
+  ///
+  /// In en, this message translates to:
+  /// **'One, two or four 12-inch speakers, or IR: a real cabinet\'s response, loaded from a file.'**
+  String get gfpaAmpCaptionCab;
+
   /// No description provided for @gfpaAmpCab.
   ///
   /// In en, this message translates to:
   /// **'Cab'**
   String get gfpaAmpCab;
-
-  /// No description provided for @gfpaAmpCabinet.
-  ///
-  /// In en, this message translates to:
-  /// **'Cabinet'**
-  String get gfpaAmpCabinet;
 
   /// No description provided for @gfpaAmpDrive.
   ///
@@ -8378,11 +8624,11 @@ abstract class AppLocalizations {
   /// **'Model'**
   String get gfpaAmpModel;
 
-  /// No description provided for @gfpaAmpOn.
+  /// No description provided for @gfpaAmpPreamp.
   ///
   /// In en, this message translates to:
-  /// **'On'**
-  String get gfpaAmpOn;
+  /// **'Preamp'**
+  String get gfpaAmpPreamp;
 
   /// No description provided for @gfpaAmpOverdrive.
   ///
@@ -8390,11 +8636,23 @@ abstract class AppLocalizations {
   /// **'Overdrive'**
   String get gfpaAmpOverdrive;
 
+  /// No description provided for @gfpaAmpSpeakers.
+  ///
+  /// In en, this message translates to:
+  /// **'Speakers'**
+  String get gfpaAmpSpeakers;
+
   /// No description provided for @gfpaAmpTreble.
   ///
   /// In en, this message translates to:
   /// **'Treble'**
   String get gfpaAmpTreble;
+
+  /// No description provided for @gfpaArpeggiatorCaptionGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate is how long each note lasts in its step: short for staccato, full for legato.'**
+  String get gfpaArpeggiatorCaptionGate;
 
   /// No description provided for @gfpaArpeggiatorDivision.
   ///
@@ -8462,6 +8720,12 @@ abstract class AppLocalizations {
   /// **'UpDown'**
   String get gfpaArpeggiatorUpDown;
 
+  /// No description provided for @gfpaAudioHarmonizerCaptionScaleLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Bends every voice to the scale of the Xen or Jam module it follows, so a third stays a third whatever the chord.'**
+  String get gfpaAudioHarmonizerCaptionScaleLock;
+
   /// No description provided for @gfpaAudioHarmonizerDryWet.
   ///
   /// In en, this message translates to:
@@ -8473,6 +8737,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blues'**
   String get gfpaAutotuneBlues;
+
+  /// No description provided for @gfpaAutotuneCaptionTune.
+  ///
+  /// In en, this message translates to:
+  /// **'Retune at 0 ms is the robot, from 50 ms a singer simply in tune; Humanize spares the vibrato of held notes, Flex the slides far from the scale.'**
+  String get gfpaAutotuneCaptionTune;
 
   /// No description provided for @gfpaAutotuneChromatic.
   ///
@@ -8540,6 +8810,12 @@ abstract class AppLocalizations {
   /// **'Strength'**
   String get gfpaAutotuneStrength;
 
+  /// No description provided for @gfpaAutotuneTranspose.
+  ///
+  /// In en, this message translates to:
+  /// **'Transpose'**
+  String get gfpaAutotuneTranspose;
+
   /// No description provided for @gfpaAutotuneTune.
   ///
   /// In en, this message translates to:
@@ -8551,6 +8827,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Voice'**
   String get gfpaAutotuneVoice;
+
+  /// No description provided for @gfpaChordCaptionClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Every added note within the octave above the one played.'**
+  String get gfpaChordCaptionClose;
+
+  /// No description provided for @gfpaChordCaptionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Every other added note an octave up, as in a drop-2 voicing.'**
+  String get gfpaChordCaptionOpen;
+
+  /// No description provided for @gfpaChordCaptionScaleLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the added notes in the Jam Mode scale.'**
+  String get gfpaChordCaptionScaleLock;
+
+  /// No description provided for @gfpaChordCaptionWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Every added note an octave up, the one played left alone.'**
+  String get gfpaChordCaptionWide;
 
   /// No description provided for @gfpaChordChord.
   ///
@@ -8594,6 +8894,12 @@ abstract class AppLocalizations {
   /// **'Wide'**
   String get gfpaChordWide;
 
+  /// No description provided for @gfpaChorusCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A short delay and a deep LFO give a flanger; a longer delay and a light LFO, a chorus.'**
+  String get gfpaChorusCaption;
+
   /// No description provided for @gfpaCompressorCompression.
   ///
   /// In en, this message translates to:
@@ -8630,29 +8936,35 @@ abstract class AppLocalizations {
   /// **'Thresh'**
   String get gfpaCompressorThresh;
 
-  /// No description provided for @gfpaDelayCharacter.
-  ///
-  /// In en, this message translates to:
-  /// **'Character'**
-  String get gfpaDelayCharacter;
-
   /// No description provided for @gfpaDelayTime.
   ///
   /// In en, this message translates to:
   /// **'Time'**
   String get gfpaDelayTime;
 
-  /// No description provided for @gfpaDelayTiming.
+  /// No description provided for @gfpaEqCaptionQ.
   ///
   /// In en, this message translates to:
-  /// **'Timing'**
-  String get gfpaDelayTiming;
+  /// **'A high Q narrows the band to a few notes; a low Q spreads it wide.'**
+  String get gfpaEqCaptionQ;
 
   /// No description provided for @gfpaEqFlat.
   ///
   /// In en, this message translates to:
   /// **'Flat'**
   String get gfpaEqFlat;
+
+  /// No description provided for @gfpaEqFrequencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequencies'**
+  String get gfpaEqFrequencies;
+
+  /// No description provided for @gfpaEqGains.
+  ///
+  /// In en, this message translates to:
+  /// **'Gains'**
+  String get gfpaEqGains;
 
   /// No description provided for @gfpaEqHM.
   ///
@@ -8738,6 +9050,18 @@ abstract class AppLocalizations {
   /// **'Low Mid'**
   String get gfpaEqLowMid;
 
+  /// No description provided for @gfpaEqWidthQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Width (Q)'**
+  String get gfpaEqWidthQ;
+
+  /// No description provided for @gfpaGateCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Only notes inside both ranges pass: raise the minimum velocity to drop ghost notes, narrow the notes to split the keyboard.'**
+  String get gfpaGateCaption;
+
   /// No description provided for @gfpaGateMaxNote.
   ///
   /// In en, this message translates to:
@@ -8767,6 +9091,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pitch'**
   String get gfpaGatePitch;
+
+  /// No description provided for @gfpaHarmonizerCaptionScaleLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps every voice in the Jam Mode scale, so a third stays a third whatever the chord.'**
+  String get gfpaHarmonizerCaptionScaleLock;
 
   /// No description provided for @gfpaLabelAttack.
   ///
@@ -8864,6 +9194,12 @@ abstract class AppLocalizations {
   /// **'Voices'**
   String get gfpaLabelVoices;
 
+  /// Harmonizer card holding the scale lock, One Key Mutes and the chord and scale sources.
+  ///
+  /// In en, this message translates to:
+  /// **'Following'**
+  String get gfpaHarmonizerFollowing;
+
   /// No description provided for @gfpaMicrotoneAverage.
   ///
   /// In en, this message translates to:
@@ -8875,6 +9211,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bend Range'**
   String get gfpaMicrotoneBendRange;
+
+  /// No description provided for @gfpaMicrotoneCaptionBend.
+  ///
+  /// In en, this message translates to:
+  /// **'The bend range must match the synth\'s own, or the note will be off.'**
+  String get gfpaMicrotoneCaptionBend;
+
+  /// No description provided for @gfpaMicrotoneCaptionCluster.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys held together play one note between them: C and E give a D, C and C# a quarter tone. The delay gathers the keys of one press.'**
+  String get gfpaMicrotoneCaptionCluster;
 
   /// No description provided for @gfpaMicrotoneCluster.
   ///
@@ -8942,12 +9290,6 @@ abstract class AppLocalizations {
   /// **'Bridge'**
   String get gfpaRiffBridge;
 
-  /// No description provided for @gfpaRiffFrettingHand.
-  ///
-  /// In en, this message translates to:
-  /// **'Fretting hand'**
-  String get gfpaRiffFrettingHand;
-
   /// No description provided for @gfpaRiffHarmonic.
   ///
   /// In en, this message translates to:
@@ -8990,6 +9332,156 @@ abstract class AppLocalizations {
   /// **'Oct+5th'**
   String get gfpaRiffOctPlus5th;
 
+  /// Bar that opens and closes the fine-tuning part of a module panel (the settings set once, as opposed to the ones played).
+  ///
+  /// In en, this message translates to:
+  /// **'Fine tuning'**
+  String get gfpaPanelFineTuning;
+
+  /// No description provided for @gfpaRiffPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get gfpaRiffPlay;
+
+  /// No description provided for @gfpaRiffHands.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands'**
+  String get gfpaRiffHands;
+
+  /// No description provided for @gfpaRiffSimulated.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated'**
+  String get gfpaRiffSimulated;
+
+  /// No description provided for @gfpaRiffRecordedStrings.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get gfpaRiffRecordedStrings;
+
+  /// No description provided for @gfpaRiffSynthesized.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesized'**
+  String get gfpaRiffSynthesized;
+
+  /// No description provided for @gfpaRiffPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get gfpaRiffPosition;
+
+  /// No description provided for @gfpaRiffVolumes.
+  ///
+  /// In en, this message translates to:
+  /// **'Volumes'**
+  String get gfpaRiffVolumes;
+
+  /// No description provided for @gfpaRiffSlidingHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Sliding hand'**
+  String get gfpaRiffSlidingHand;
+
+  /// No description provided for @gfpaRiffSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get gfpaRiffSource;
+
+  /// No description provided for @gfpaRiffRinging.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing'**
+  String get gfpaRiffRinging;
+
+  /// No description provided for @gfpaRiffHowl.
+  ///
+  /// In en, this message translates to:
+  /// **'Howl'**
+  String get gfpaRiffHowl;
+
+  /// No description provided for @gfpaRiffOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get gfpaRiffOff;
+
+  /// No description provided for @gfpaRiffCaptionStringsElectric.
+  ///
+  /// In en, this message translates to:
+  /// **'The electric guitar has no recordings: its strings are always simulated.'**
+  String get gfpaRiffCaptionStringsElectric;
+
+  /// No description provided for @gfpaRiffCaptionStringsRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes recorded on a real guitar, very realistic, played by Riff\'s hands: bends, slides, hammer-ons and damping follow. Needs the sound pack, in Preferences › Sound library.'**
+  String get gfpaRiffCaptionStringsRecorded;
+
+  /// No description provided for @gfpaRiffCaptionStringsSimulated.
+  ///
+  /// In en, this message translates to:
+  /// **'Riff simulates every string. Switch to Recorded for the sound of a real guitar.'**
+  String get gfpaRiffCaptionStringsSimulated;
+
+  /// No description provided for @gfpaRiffCaptionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From the bridge alone (an under-saddle pickup) to a full, round body (a microphone up close).'**
+  String get gfpaRiffCaptionBody;
+
+  /// No description provided for @gfpaRiffCaptionGhosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Ghosts: notes played softer than this threshold become dead notes. Off = never.'**
+  String get gfpaRiffCaptionGhosts;
+
+  /// No description provided for @gfpaRiffCaptionVolumes.
+  ///
+  /// In en, this message translates to:
+  /// **'The volume of each noise, 0 = none.'**
+  String get gfpaRiffCaptionVolumes;
+
+  /// No description provided for @gfpaRiffCaptionSlidingHand.
+  ///
+  /// In en, this message translates to:
+  /// **'The hand\'s position along the neck, for a ribbon or a slider: when it moves, the wound strings squeak. Its volume follows Fingers.'**
+  String get gfpaRiffCaptionSlidingHand;
+
+  /// No description provided for @gfpaRiffCaptionSlideAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'The hand also squeaks on its own when a held note on a wound string is let go.'**
+  String get gfpaRiffCaptionSlideAuto;
+
+  /// No description provided for @gfpaRiffCaptionNoisesRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Slides, fingers and pick attacks recorded on a real guitar. The buzz and the rattle stay synthesized: they follow the string\'s motion. Needs the Yamaha FG460s pack.'**
+  String get gfpaRiffCaptionNoisesRecorded;
+
+  /// No description provided for @gfpaRiffCaptionNoisesSynthesized.
+  ///
+  /// In en, this message translates to:
+  /// **'Riff synthesizes every noise. Switch to Recorded for the slides and fingers of a real guitar.'**
+  String get gfpaRiffCaptionNoisesSynthesized;
+
+  /// No description provided for @gfpaRiffCaptionNoisesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The strings play silently and only their noises come out: to dress a soundfont guitar played from the same keyboard.'**
+  String get gfpaRiffCaptionNoisesOnly;
+
+  /// No description provided for @gfpaRiffCaptionRinging.
+  ///
+  /// In en, this message translates to:
+  /// **'Sustain: from 2 s to 20 s on the low E. Pedal sus.: how many times longer the strings ring with the pedal down.'**
+  String get gfpaRiffCaptionRinging;
+
   /// No description provided for @gfpaRiffNoises.
   ///
   /// In en, this message translates to:
@@ -9025,12 +9517,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fingers'**
   String get gfpaRiffFingers;
-
-  /// No description provided for @gfpaRiffSlide.
-  ///
-  /// In en, this message translates to:
-  /// **'Slide'**
-  String get gfpaRiffSlide;
 
   /// No description provided for @gfpaRiffSlideAuto.
   ///
@@ -9080,12 +9566,6 @@ abstract class AppLocalizations {
   /// **'Recorded'**
   String get gfpaRiffNoiseSamples;
 
-  /// No description provided for @gfpaRiffHd.
-  ///
-  /// In en, this message translates to:
-  /// **'HD'**
-  String get gfpaRiffHd;
-
   /// No description provided for @gfpaRiffOverlap.
   ///
   /// In en, this message translates to:
@@ -9109,12 +9589,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick pos.'**
   String get gfpaRiffPickPos;
-
-  /// No description provided for @gfpaRiffPickingHand.
-  ///
-  /// In en, this message translates to:
-  /// **'Picking hand'**
-  String get gfpaRiffPickingHand;
 
   /// No description provided for @gfpaRiffPickup.
   ///
@@ -9170,6 +9644,24 @@ abstract class AppLocalizations {
   /// **'Amount'**
   String get gfpaVelocityCurveAmount;
 
+  /// No description provided for @gfpaVelocityCurveCaptionFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Every note plays at the same velocity, from the softest at 0 to the loudest at 100 %.'**
+  String get gfpaVelocityCurveCaptionFixed;
+
+  /// No description provided for @gfpaVelocityCurveCaptionPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Below the middle, a light touch plays louder; above it, notes need a firmer hit. In the middle nothing changes.'**
+  String get gfpaVelocityCurveCaptionPower;
+
+  /// No description provided for @gfpaVelocityCurveCaptionSigmoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft notes softer and loud notes louder; Amount sets how sharp the step between them.'**
+  String get gfpaVelocityCurveCaptionSigmoid;
+
   /// No description provided for @gfpaVelocityCurveCurveType.
   ///
   /// In en, this message translates to:
@@ -9205,6 +9697,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto'**
   String get gfpaWahAuto;
+
+  /// No description provided for @gfpaWahCaptionManual.
+  ///
+  /// In en, this message translates to:
+  /// **'The Pedal opens and closes the filter by hand. In Auto, the LFO sweeps it.'**
+  String get gfpaWahCaptionManual;
 
   /// No description provided for @gfpaWahCenter.
   ///
@@ -9599,7 +10097,7 @@ abstract class AppLocalizations {
   /// No description provided for @looperBackNoTracks.
   ///
   /// In en, this message translates to:
-  /// **'No track yet. Press LOOP and play: each instrument you play gets its own track.'**
+  /// **'No track yet. Press Record and play: each instrument you play gets its own track.'**
   String get looperBackNoTracks;
 
   /// No description provided for @looperBackTrackLine.
@@ -9641,7 +10139,7 @@ abstract class AppLocalizations {
   /// No description provided for @looperStateIdleWithTracks.
   ///
   /// In en, this message translates to:
-  /// **'Stopped. Press LOOP to play the tracks.'**
+  /// **'Stopped. Press Play to start the tracks.'**
   String get looperStateIdleWithTracks;
 
   /// No description provided for @looperStateArmed.
@@ -9764,13 +10262,559 @@ abstract class AppLocalizations {
   /// **'in {section}'**
   String looperBackSection(String section);
 
+  /// No description provided for @looperLoopCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get looperLoopCard;
+
+  /// No description provided for @looperRecordCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get looperRecordCard;
+
+  /// No description provided for @looperPedalCard.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI pedal'**
+  String get looperPedalCard;
+
+  /// No description provided for @looperPedalPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get looperPedalPlay;
+
+  /// No description provided for @looperPedalCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get looperPedalCancel;
+
+  /// No description provided for @looperPedalPlayLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the loop'**
+  String get looperPedalPlayLoop;
+
+  /// No description provided for @looperPedalOverdub.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a layer'**
+  String get looperPedalOverdub;
+
+  /// No description provided for @looperPedalEndLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'End the layer'**
+  String get looperPedalEndLayer;
+
+  /// No description provided for @looperPedalEndNow.
+  ///
+  /// In en, this message translates to:
+  /// **'End now'**
+  String get looperPedalEndNow;
+
+  /// No description provided for @looperClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get looperClearAll;
+
+  /// No description provided for @looperClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Clear 1 track?} other{Clear {count} tracks?}}'**
+  String looperClearConfirm(int count);
+
+  /// No description provided for @looperLcdBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar {bar} / {bars}'**
+  String looperLcdBar(int bar, int bars);
+
+  /// No description provided for @looperInstrumentsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruments'**
+  String get looperInstrumentsLabel;
+
+  /// No description provided for @looperQuantizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap notes to'**
+  String get looperQuantizeLabel;
+
+  /// No description provided for @looperQuantizeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get looperQuantizeNone;
+
+  /// No description provided for @looperQuantizeCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded notes land on this grid when the take ends.'**
+  String get looperQuantizeCaption;
+
+  /// No description provided for @looperGroupFree.
+  ///
+  /// In en, this message translates to:
+  /// **'plays all the time'**
+  String get looperGroupFree;
+
+  /// No description provided for @looperGroupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'plays in every {section}'**
+  String looperGroupSection(String section);
+
+  /// No description provided for @looperChannelCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'channel {channel}'**
+  String looperChannelCaption(int channel);
+
+  /// Compact label of the button recording a song section in the MIDI Looper, e.g. Rec Chorus.
+  ///
+  /// In en, this message translates to:
+  /// **'Rec {section}'**
+  String looperRecSection(String section);
+
+  /// No description provided for @looperSectionNextShort.
+  ///
+  /// In en, this message translates to:
+  /// **'next'**
+  String get looperSectionNextShort;
+
+  /// No description provided for @looperTrackUnfold.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the track\'s settings'**
+  String get looperTrackUnfold;
+
+  /// No description provided for @looperTrackFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the track\'s settings'**
+  String get looperTrackFold;
+
+  /// No description provided for @looperTrackDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the track'**
+  String get looperTrackDelete;
+
+  /// No description provided for @looperCcNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get looperCcNone;
+
+  /// No description provided for @looperCcLearnButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn'**
+  String get looperCcLearnButton;
+
+  /// No description provided for @looperCcChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get looperCcChange;
+
+  /// No description provided for @looperPedalCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A button or pedal on your MIDI controller runs the looper without letting go of the instrument.'**
+  String get looperPedalCaption;
+
+  /// No description provided for @audioLooperSettingsCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get audioLooperSettingsCard;
+
+  /// No description provided for @audioLooperBarSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock to the bar'**
+  String get audioLooperBarSync;
+
+  /// No description provided for @audioLooperBarSyncCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The take starts and ends on a bar line, so the loop stays in time.'**
+  String get audioLooperBarSyncCaption;
+
+  /// No description provided for @audioLooperPedalPadding.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing the bar…'**
+  String get audioLooperPedalPadding;
+
+  /// No description provided for @audioLooperClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the recording?'**
+  String get audioLooperClearConfirm;
+
+  /// No description provided for @audioLooperVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get audioLooperVolume;
+
+  /// No description provided for @audioLooperLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s · {size}'**
+  String audioLooperLength(String seconds, String size);
+
+  /// No description provided for @ccCardPads.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no pad} =1{1 pad} other{{count} pads}}'**
+  String ccCardPads(int count);
+
+  /// No description provided for @ccCardSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get ccCardSetUp;
+
+  /// No description provided for @vocoderSoundCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get vocoderSoundCard;
+
+  /// No description provided for @vocoderMicCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get vocoderMicCard;
+
+  /// No description provided for @vocoderModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get vocoderModeLabel;
+
+  /// No description provided for @vocoderModeSawCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The classic robot: a bright synth, rich in harmonics, that your voice shapes.'**
+  String get vocoderModeSawCaption;
+
+  /// No description provided for @vocoderModeSquareCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollower and rounder, like a retro synth.'**
+  String get vocoderModeSquareCaption;
+
+  /// No description provided for @vocoderModeChoralCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A small choir of synthetic voices: softer, almost human.'**
+  String get vocoderModeChoralCaption;
+
+  /// No description provided for @vocoderModeHarmonyCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'No synth: your own voice, shifted onto each held note. The robot\'s settings do not apply.'**
+  String get vocoderModeHarmonyCaption;
+
+  /// No description provided for @vocoderSharpness.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharpness'**
+  String get vocoderSharpness;
+
+  /// No description provided for @vocoderResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Response'**
+  String get vocoderResponse;
+
+  /// No description provided for @vocoderBreath.
+  ///
+  /// In en, this message translates to:
+  /// **'Breath'**
+  String get vocoderBreath;
+
+  /// No description provided for @vocoderSoundCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharpness: robotic at full. Response: follows each syllable. Breath: clearer consonants.'**
+  String get vocoderSoundCaption;
+
+  /// No description provided for @vocoderSensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
+  String get vocoderSensitivity;
+
+  /// No description provided for @vocoderGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get vocoderGate;
+
+  /// No description provided for @vocoderMicCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity: the gain applied to the voice. Gate: below this level the voice goes quiet, to cut the breath between two phrases.'**
+  String get vocoderMicCaption;
+
+  /// No description provided for @vocoderLevelMic.
+  ///
+  /// In en, this message translates to:
+  /// **'In'**
+  String get vocoderLevelMic;
+
+  /// No description provided for @vocoderLevelOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Out'**
+  String get vocoderLevelOut;
+
+  /// No description provided for @vocoderLevelIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sing or speak into the mic while holding notes on the keyboard.'**
+  String get vocoderLevelIdle;
+
+  /// No description provided for @vocoderLevelShaping.
+  ///
+  /// In en, this message translates to:
+  /// **'Your voice shapes the synth on the held notes.'**
+  String get vocoderLevelShaping;
+
+  /// No description provided for @vocoderLevelHarmony.
+  ///
+  /// In en, this message translates to:
+  /// **'Your voice is shifted onto the held notes.'**
+  String get vocoderLevelHarmony;
+
+  /// No description provided for @vocoderOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get vocoderOff;
+
+  /// No description provided for @vocoderNextMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Next mode'**
+  String get vocoderNextMode;
+
+  /// No description provided for @vocoderNoAudioInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing feeds its input yet: cable a Live Input (your mic) into it. Any audio works too, a loop or a guitar.'**
+  String get vocoderNoAudioInput;
+
+  /// No description provided for @vocoderNoKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'No keyboard plays it yet: cable a keyboard\'s MIDI OUT into its MIDI IN.'**
+  String get vocoderNoKeyboard;
+
+  /// Title of the MIDI controller card of a module panel.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI controller'**
+  String get ccCardTitle;
+
+  /// No description provided for @ccCardCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A knob, button or pedal on your MIDI controller drives these settings while you play.'**
+  String get ccCardCaption;
+
+  /// No description provided for @jamCcCard.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI controller'**
+  String get jamCcCard;
+
+  /// No description provided for @jamCcCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A knob or button on your controller switches the module, steps through the scale types or the detection, while you play.'**
+  String get jamCcCaption;
+
+  /// No description provided for @jamFollowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow'**
+  String get jamFollowLabel;
+
+  /// No description provided for @jamFollowNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing'**
+  String get jamFollowNone;
+
+  /// No description provided for @jamNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'No source'**
+  String get jamNoSource;
+
+  /// No description provided for @jamFollowsChords.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} · follows the chords played on {name}.'**
+  String jamFollowsChords(String type, String name);
+
+  /// No description provided for @jamFollowsSong.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} · follows the song\'s chord grid, chord by chord.'**
+  String jamFollowsSong(String type);
+
+  /// No description provided for @jamFollowsNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what the scale follows: a keyboard, or the song\'s chord grid.'**
+  String get jamFollowsNothing;
+
+  /// No description provided for @jamModulesCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'These modules play in the scale shown.'**
+  String get jamModulesCaption;
+
+  /// No description provided for @jamNoTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'No module follows the scale: add a keyboard, or an effect that follows a scale.'**
+  String get jamNoTargets;
+
+  /// No description provided for @jamListenCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get jamListenCard;
+
+  /// No description provided for @jamDetectLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the scale from'**
+  String get jamDetectLabel;
+
+  /// No description provided for @jamDetectChord.
+  ///
+  /// In en, this message translates to:
+  /// **'The chord'**
+  String get jamDetectChord;
+
+  /// No description provided for @jamDetectBass.
+  ///
+  /// In en, this message translates to:
+  /// **'The bass note'**
+  String get jamDetectBass;
+
+  /// No description provided for @jamDetectChordCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Every note played together on the source gives the scale.'**
+  String get jamDetectChordCaption;
+
+  /// No description provided for @jamDetectBassCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the lowest note counts: ideal for a walking bass.'**
+  String get jamDetectBassCaption;
+
+  /// No description provided for @jamSyncLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the scale'**
+  String get jamSyncLabel;
+
+  /// No description provided for @jamSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Right away'**
+  String get jamSyncNow;
+
+  /// No description provided for @jamSyncBeat.
+  ///
+  /// In en, this message translates to:
+  /// **'On the beat'**
+  String get jamSyncBeat;
+
+  /// No description provided for @jamSyncHalfBar.
+  ///
+  /// In en, this message translates to:
+  /// **'½ bar'**
+  String get jamSyncHalfBar;
+
+  /// No description provided for @jamSyncBar.
+  ///
+  /// In en, this message translates to:
+  /// **'On the bar'**
+  String get jamSyncBar;
+
+  /// No description provided for @jamSyncNowCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The scale changes as soon as a new chord is played.'**
+  String get jamSyncNowCaption;
+
+  /// No description provided for @jamSyncLaterCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A chord played early waits for this moment to change the scale.'**
+  String get jamSyncLaterCaption;
+
+  /// No description provided for @jamDisplayCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get jamDisplayCard;
+
+  /// No description provided for @jamBorders.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame the scale'**
+  String get jamBorders;
+
+  /// No description provided for @jamBordersCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys of the scale are framed on the keyboards.'**
+  String get jamBordersCaption;
+
+  /// No description provided for @jamDim.
+  ///
+  /// In en, this message translates to:
+  /// **'Dim wrong notes'**
+  String get jamDim;
+
+  /// No description provided for @jamDimCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys outside the scale go dark.'**
+  String get jamDimCaption;
+
+  /// No description provided for @jamPinCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The scale stays in sight at the top of the screen.'**
+  String get jamPinCaption;
+
   /// Legend label for the teal MIDI cables out of a Xen module.
   ///
   /// In en, this message translates to:
   /// **'Xen cables'**
   String get guideJackLegendXen;
 
-  /// Shown when a MIDI cable joins two modules that cannot use each other's harmony or notes (Xen into Riff's lock, a theremin into Jam Mode).
+  /// Shown when a MIDI cable joins two modules that cannot use each other's harmony or notes (Jam Mode into a theremin, a theremin into Jam Mode).
   ///
   /// In en, this message translates to:
   /// **'{target} has no use for what {source} sends.'**
@@ -9785,8 +10829,296 @@ abstract class AppLocalizations {
   /// No description provided for @harmonizerChordSourceNone.
   ///
   /// In en, this message translates to:
-  /// **'None: voices set by hand'**
+  /// **'None: voices by hand'**
   String get harmonizerChordSourceNone;
+
+  /// No description provided for @stilettoKeyboardCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get stilettoKeyboardCard;
+
+  /// No description provided for @stilettoSoundCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get stilettoSoundCard;
+
+  /// No description provided for @stiletto8BitCard.
+  ///
+  /// In en, this message translates to:
+  /// **'8-bit effects'**
+  String get stiletto8BitCard;
+
+  /// No description provided for @stilettoRail.
+  ///
+  /// In en, this message translates to:
+  /// **'STYLUS'**
+  String get stilettoRail;
+
+  /// No description provided for @stilettoVibratoSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'VIBRATO'**
+  String get stilettoVibratoSwitch;
+
+  /// No description provided for @stilettoSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'Span'**
+  String get stilettoSpan;
+
+  /// No description provided for @stilettoOctaveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave down'**
+  String get stilettoOctaveDown;
+
+  /// No description provided for @stilettoOctaveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave up'**
+  String get stilettoOctaveUp;
+
+  /// No description provided for @stilettoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and slide from key to key; move your finger up or down for vibrato.'**
+  String get stilettoHint;
+
+  /// No description provided for @stilettoWaveform.
+  ///
+  /// In en, this message translates to:
+  /// **'Waveform'**
+  String get stilettoWaveform;
+
+  /// No description provided for @stilettoWaveSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get stilettoWaveSquare;
+
+  /// No description provided for @stilettoWaveSaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Sawtooth'**
+  String get stilettoWaveSaw;
+
+  /// No description provided for @stilettoWaveSine.
+  ///
+  /// In en, this message translates to:
+  /// **'Sine'**
+  String get stilettoWaveSine;
+
+  /// No description provided for @stilettoWaveTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get stilettoWaveTriangle;
+
+  /// No description provided for @stilettoWaveSquareCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The classic pocket-synth and 8-bit console sound. The duty cycle makes it thinner or rounder.'**
+  String get stilettoWaveSquareCaption;
+
+  /// No description provided for @stilettoWaveSawCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright and biting, like an analogue synth.'**
+  String get stilettoWaveSawCaption;
+
+  /// No description provided for @stilettoWaveSineCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft and pure, almost a flute.'**
+  String get stilettoWaveSineCaption;
+
+  /// No description provided for @stilettoWaveTriangleCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Round and a little hollow: the bass of old consoles.'**
+  String get stilettoWaveTriangleCaption;
+
+  /// No description provided for @stilettoDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Duty cycle'**
+  String get stilettoDuty;
+
+  /// No description provided for @stilettoMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute the sound'**
+  String get stilettoMute;
+
+  /// No description provided for @stilettoMuteCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The Stiletto goes silent; its notes still leave through MIDI OUT, to play another instrument.'**
+  String get stilettoMuteCaption;
+
+  /// No description provided for @stilettoNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get stilettoNoise;
+
+  /// No description provided for @stilettoSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-oscillator'**
+  String get stilettoSub;
+
+  /// No description provided for @stilettoArp.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio'**
+  String get stilettoArp;
+
+  /// No description provided for @stilettoArpCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays the chord note by note, very fast.'**
+  String get stilettoArpCaption;
+
+  /// No description provided for @stilettoSubOctave.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-oscillator octave'**
+  String get stilettoSubOctave;
+
+  /// No description provided for @stilettoResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get stilettoResolution;
+
+  /// No description provided for @stilettoArpChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio chord'**
+  String get stilettoArpChord;
+
+  /// No description provided for @stilettoChordMajor.
+  ///
+  /// In en, this message translates to:
+  /// **'Major'**
+  String get stilettoChordMajor;
+
+  /// No description provided for @stilettoChordMinor.
+  ///
+  /// In en, this message translates to:
+  /// **'Minor'**
+  String get stilettoChordMinor;
+
+  /// No description provided for @stilettoChordDim.
+  ///
+  /// In en, this message translates to:
+  /// **'Diminished'**
+  String get stilettoChordDim;
+
+  /// No description provided for @stilettoChordMaj7.
+  ///
+  /// In en, this message translates to:
+  /// **'Maj 7'**
+  String get stilettoChordMaj7;
+
+  /// No description provided for @stilettoChordMin7.
+  ///
+  /// In en, this message translates to:
+  /// **'Min 7'**
+  String get stilettoChordMin7;
+
+  /// No description provided for @stilettoChordDom7.
+  ///
+  /// In en, this message translates to:
+  /// **'7th'**
+  String get stilettoChordDom7;
+
+  /// No description provided for @stilettoChordOctave.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave'**
+  String get stilettoChordOctave;
+
+  /// No description provided for @stilettoChordFifth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fifth'**
+  String get stilettoChordFifth;
+
+  /// No description provided for @stilettoChordHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held notes'**
+  String get stilettoChordHeld;
+
+  /// No description provided for @stilettoChordHeldSub.
+  ///
+  /// In en, this message translates to:
+  /// **'keyboard'**
+  String get stilettoChordHeldSub;
+
+  /// No description provided for @stilettoHeldCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chord comes from the notes held on the keyboard wired to the Stiletto\'s MIDI IN.'**
+  String get stilettoHeldCaption;
+
+  /// No description provided for @stilettoCadence.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate'**
+  String get stilettoCadence;
+
+  /// No description provided for @stilettoCadencePal.
+  ///
+  /// In en, this message translates to:
+  /// **'50 Hz · Europe'**
+  String get stilettoCadencePal;
+
+  /// No description provided for @stilettoCadenceNtsc.
+  ///
+  /// In en, this message translates to:
+  /// **'60 Hz · Japan, USA'**
+  String get stilettoCadenceNtsc;
+
+  /// No description provided for @stiletto8BitCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise: a breath mixed into the sound.\nSub-oscillator: a lower note under the one played.\nResolution: fewer bits, more grit.'**
+  String get stiletto8BitCaption;
+
+  /// No description provided for @stilettoArpTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio {chord}'**
+  String stilettoArpTag(String chord);
+
+  /// No description provided for @stilettoOctDown.
+  ///
+  /// In en, this message translates to:
+  /// **'−{count} oct'**
+  String stilettoOctDown(int count);
+
+  /// No description provided for @stilettoBits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} bits'**
+  String stilettoBits(int count);
+
+  /// No description provided for @stilettoVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get stilettoVolume;
+
+  /// No description provided for @jamSourceCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get jamSourceCard;
 }
 
 class _AppLocalizationsDelegate

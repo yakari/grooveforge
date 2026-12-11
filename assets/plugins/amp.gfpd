@@ -133,6 +133,8 @@ parameters:
     max: 12.0
     default: 0.0
     unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
     display: value
 
 # ─── Graph ─────────────────────────────────────────────────────────────────
@@ -148,64 +150,64 @@ graph:
 
 # ─── UI ────────────────────────────────────────────────────────────────────
 ui:
-  layout: lanes
+  # A front panel (the drive pedal and the amp, what is reached for during
+  # a song) and a fine-tuning panel (the cabinet, set once). Wide screens lay
+  # each card's blocks side by side, and show the cabinet beside the front
+  # cards when it fits; phones show one card per tab. The layout
+  # was agreed on interactive mockups; see GFUiLayout.panel. A section that
+  # is switched off keeps its knobs visible and live, so it can be set up
+  # before it is switched on.
+  layout: panel
   groups:
     - label: "Drive"
       controls:
-        - type: toggle
-          param: drive_on
-          label: "On"
-        - type: selector
-          param: drive_mode
-          label: "Type"
-        - type: knob
-          param: drive
+        - param: drive_on
           label: "Drive"
-          size: small
-        - type: knob
-          param: drive_tone
+        - param: drive_mode
+          label: "Type"
+        - param: drive
+          label: "Drive"
+        - param: drive_tone
           label: "Tone"
-          size: small
 
     - label: "Amp"
-      controls:
-        - type: toggle
-          param: amp_on
-          label: "On"
-        - type: selector
-          param: amp_model
-          label: "Model"
-        - type: knob
-          param: gain
-          label: "Gain"
-          size: small
-        - type: knob
-          param: bass
-          label: "Bass"
-          size: small
-        - type: knob
-          param: middle
-          label: "Middle"
-          size: small
-        - type: knob
-          param: treble
-          label: "Treble"
-          size: small
+      blocks:
+        - controls:
+            - param: amp_on
+              label: "Amp"
+            - param: amp_model
+              label: "Model"
+        # Gain then the tone stack, as on a real amp: one row on a phone,
+        # two rows of two on a desktop to keep the card narrow.
+        - label: "Preamp"
+          knobsPerRow: 2
+          controls:
+            - param: gain
+              label: "Gain"
+            - param: bass
+              label: "Bass"
+            - param: middle
+              label: "Middle"
+            - param: treble
+              label: "Treble"
+        # On a desktop, under the model (block 0) rather than beside the
+        # preamp: the card stays narrow and the cabinet gets the room. A
+        # phone keeps the signal order: preamp, then output.
+        - label: "Output"
+          below: 0
+          controls:
+            - param: level
+              label: "Level"
+            - type: vumeter
+              source: out
 
+    # The host ends this card with the row that loads an IR file.
     - label: "Cab"
+      zone: fine
+      captions:
+        - text: "One, two or four 12-inch speakers, or IR: a real cabinet's response, loaded from a file."
       controls:
-        - type: toggle
-          param: cab_on
-          label: "On"
-        - type: selector
-          param: cab_type
-          label: "Cabinet"
-
-    - label: "Output"
-      controls:
-        - type: knob
-          param: level
-          label: "Level"
-          size: small
-        - type: vumeter
-          source: out
+        - param: cab_on
+          label: "Cab"
+        - param: cab_type
+          label: "Speakers"

@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/autotune_pitch.dart' show autotuneNoteName;
 import '../../models/audio_port_id.dart';
 import '../../models/gfpa_plugin_instance.dart';
-import '../../models/vst3_plugin_instance.dart';
+import '../../models/plugin_instance.dart';
 import '../../plugins/gf_theremin_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/audio_graph.dart';
@@ -15,7 +16,9 @@ import '../../services/audio_input_ffi.dart';
 import '../../services/rack_state.dart';
 import '../../services/theremin_distance_service.dart';
 import '../../services/transport_engine.dart';
+import 'slot_cc_bindings.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 
 // ─── Input mode ───────────────────────────────────────────────────────────────
 
@@ -30,29 +33,25 @@ enum _ThereminInputMode {
 
 // ─── Slot widget ──────────────────────────────────────────────────────────────
 
-/// Rack-slot body for the GFPA Theremin plugin.
+/// Rack-slot body for the GFPA Theremin plugin, on the cards every module
+/// shares ([GFModulePanel]).
 ///
-/// Two input modes are available via the PAD / CAM toggle at the top:
+/// The pad is the instrument: a card of its own on a wide screen, above the
+/// tabs on a phone. Its octaves are drawn as lines named by their C, and
+/// while it sounds it shows the note and pitch played.
 ///
-/// **PAD mode** (default)
-///   Touch-pad mimicking the hand-near-antenna gesture of a real theremin:
-///   • Vertical axis → pitch (bottom = [_baseNote], top = highest note in range).
-///   • Horizontal axis → volume (left = quiet, right = loud).
+/// **Touch** (default): vertical axis → pitch (bottom = [_baseNote], top =
+/// [_rangeOctaves] higher), horizontal axis → volume.
 ///
-/// **CAM mode** (Android / iOS / macOS only)
-///   The front camera's autofocus focal distance tracks hand proximity:
-///   • Closer hand  → higher pitch.
-///   • Farther hand → lower pitch (silence below the [_kSilenceThreshold]).
-///   Volume stays at full (1.0) in this mode.
+/// **Camera** (Android / iOS / macOS only): the front camera's autofocus
+/// distance tracks the hand; closer is higher, at full volume.
 ///
-/// Audio is routed to the native C theremin oscillator (sine + 3rd harmonic,
+/// Cards: Pad, Sound (starting octave, range, vibrato), and under fine
+/// tuning Input (touch or camera, mute, pad height) and the MIDI controller
+/// card. Settings persist in [GFpaPluginInstance.state].
+///
+/// Audio goes to the native C theremin oscillator (sine + 3rd harmonic,
 /// portamento τ ≈ 42 ms, 6.5 Hz vibrato LFO) via [AudioInputFFI].
-///
-/// A glowing purple orb follows the active position in both modes.
-/// Releasing the finger / moving the hand away silences the instrument.
-///
-/// Base note, range, and vibrato depth are adjusted via small +/− buttons in
-/// the sidebar.  Changes persist in [GFpaPluginInstance.state].
 class GFpaThereminSlotUI extends StatefulWidget {
   const GFpaThereminSlotUI({super.key, required this.plugin});
 
@@ -360,47 +359,44 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
 
   // ─── Parameter controls ───────────────────────────────────────────────────
 
-  /// Changes [_baseNote] by [delta] octaves (12 semitones per step).
-  void _changeBaseNote(int delta, RackState rack) {
-    final newBase = (_baseNote + delta * 12).clamp(36, 72);
-    widget.plugin.state['baseNote'] = newBase;
+  /// Starts the pad on [note] (C2, C3, C4 or C5).
+  void _setBaseNote(int note, RackState rack) {
+    widget.plugin.state['baseNote'] = note.clamp(36, 72);
+    _persist(rack);
+  }
+
+  /// Spans the pad over [octaves] octaves (1 to 4).
+  void _setRange(int octaves, RackState rack) {
+    widget.plugin.state['rangeOctaves'] = octaves.clamp(1, 4);
+    _persist(rack);
+  }
+
+  /// Sets the vibrato depth (0–1) and sends it to the native synth, where
+  /// it takes effect on the next audio frame.
+  void _setVibrato(double depth, RackState rack) {
+    final v = depth.clamp(0.0, 1.0);
+    widget.plugin.state['vibrato'] = v;
+    AudioInputFFI().thereminSetVibrato(v);
+    _persist(rack);
+  }
+
+  /// Picks one of the four pad heights (S, M, L, XL).
+  void _setPadHeight(int index, RackState rack) {
+    widget.plugin.state['padHeightIdx'] = index.clamp(0, 3);
+    _persist(rack);
+  }
+
+  /// After a setting changed: mirror it into the registry, mark the project
+  /// changed and redraw.
+  void _persist(RackState rack) {
     _syncToRegistry();
     rack.markDirty();
     setState(() {});
   }
 
-  /// Changes [_rangeOctaves] by [delta] (1 to 4 octaves).
-  void _changeRange(int delta, RackState rack) {
-    final newRange = (_rangeOctaves + delta).clamp(1, 4);
-    widget.plugin.state['rangeOctaves'] = newRange;
-    _syncToRegistry();
-    rack.markDirty();
-    setState(() {});
-  }
-
-  /// Changes vibrato depth by [delta] steps of 0.25 (four positions: 0–1).
-  ///
-  /// Persists the new value and propagates it to the native C synth
-  /// immediately via [AudioInputFFI.thereminSetVibrato].
-  void _changeVibrato(int delta, RackState rack) {
-    final newVal = (_vibrato + delta * 0.25).clamp(0.0, 1.0);
-    widget.plugin.state['vibrato'] = newVal;
-    // Propagate to the native C synth — takes effect on the next audio frame.
-    AudioInputFFI().thereminSetVibrato(newVal);
-    _syncToRegistry();
-    rack.markDirty();
-    setState(() {});
-  }
-
-  /// Cycles the pad height index by [delta] (−1 or +1) through the four
-  /// preset sizes (S → M → L → XL) and persists the new value.
-  void _changePadHeight(int delta, RackState rack) {
-    final newIdx = (_padHeightIdx + delta).clamp(0, 3);
-    widget.plugin.state['padHeightIdx'] = newIdx;
-    _syncToRegistry();
-    rack.markDirty();
-    setState(() {});
-  }
+  /// Index in [_kBaseNotes] of the octave the pad starts on (a base note
+  /// set by a CC between two Cs picks the nearest).
+  int get _baseOctaveIndex => ((_baseNote - 36) / 12).round().clamp(0, 3);
 
   /// Mirrors slot state into the [GFThereminPlugin] registry instance so that
   /// [getParameter] stays consistent with what is shown on screen.
@@ -473,8 +469,8 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
       if (!context.read<RackState>().playsMidiNotes(target)) continue;
 
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
-      if (target is Vst3PluginInstance) {
-        context.read<RackState>().vst3NoteOn(target.id, note, 127);
+      if (context.read<RackState>().takesNotesBySlot(target)) {
+        context.read<RackState>().slotNoteOn(target.id, note, 127);
       } else {
         engine.playNote(channel: targetCh, key: note, velocity: velocity);
       }
@@ -505,8 +501,8 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
       if (!context.read<RackState>().playsMidiNotes(target)) continue;
 
       final targetCh = (target.midiChannel - 1).clamp(0, 15);
-      if (target is Vst3PluginInstance) {
-        context.read<RackState>().vst3NoteOff(target.id, note);
+      if (context.read<RackState>().takesNotesBySlot(target)) {
+        context.read<RackState>().slotNoteOff(target.id, note);
       } else {
         engine.stopNote(channel: targetCh, key: note);
       }
@@ -650,217 +646,290 @@ class _GFpaThereminSlotUIState extends State<GFpaThereminSlotUI>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final rack = context.read<RackState>();
-    final engine = context.read<AudioEngine>();
+    final solfege = context.select<AudioEngine, bool>(
+      (e) => e.notationFormat.value.toLowerCase() == 'solfege',
+    );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Mode toggle (PAD / CAM) ──────────────────────────────────────
-          _buildModeToggle(l10n),
-
-          const SizedBox(height: 4),
-
-          // ── Main row: pad + controls sidebar ─────────────────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // ── Touch / camera pad ──────────────────────────────────────
-              Expanded(
-                child: SizedBox(
-                  height: _padPixelHeight,
-                  child: LayoutBuilder(
-                    builder: (ctx, constraints) {
-                      // Capture pad dimensions for the camera listener.
-                      _padSize =
-                          Size(constraints.maxWidth, constraints.maxHeight);
-
-                      // Listener with raw pointer events for pitch/volume
-                      // mapping.  On pointer-down we call
-                      // engine.updateGestureState(true), which flips the
-                      // rack list to NeverScrollableScrollPhysics — the same
-                      // mechanism used by VirtualPiano.  This reliably
-                      // prevents the parent rack list from
-                      // scrolling on Android while the pad is active.
-                      return Listener(
-                        onPointerDown: (e) {
-                          engine.updateGestureState(true);
-                          if (_inputMode == _ThereminInputMode.touchPad) {
-                            _onTouch(e.localPosition);
-                          }
-                        },
-                        onPointerMove: (e) {
-                          if (_inputMode == _ThereminInputMode.touchPad) {
-                            _onTouch(e.localPosition);
-                          }
-                        },
-                        onPointerUp: (_) {
-                          engine.updateGestureState(false);
-                          if (_inputMode == _ThereminInputMode.touchPad) {
-                            _onRelease();
-                          }
-                        },
-                        onPointerCancel: (_) {
-                          engine.updateGestureState(false);
-                          if (_inputMode == _ThereminInputMode.touchPad) {
-                            _onRelease();
-                          }
-                        },
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            // Dark gradient pad + glowing orb.
-                            _ThereminPad(
-                              orbPosition: _orbPosition,
-                              baseNote: _baseNote,
-                              rangeOctaves: _rangeOctaves,
-                            ),
-                            // Camera status overlay (badge / spinner / error).
-                            if (_inputMode == _ThereminInputMode.camera)
-                              _CamStatusOverlay(
-                                isStarting: _camStarting,
-                                errorCode: _camError,
-                                isPlaying: _orbPosition != null,
-                                previewFrame: _distSvc.previewFrame.value,
-                                l10n: l10n,
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // ── Controls sidebar ─────────────────────────────────────────
-              _ControlSidebar(
-                baseNote: _baseNote,
-                rangeOctaves: _rangeOctaves,
-                vibrato: _vibrato,
-                padHeightIdx: _padHeightIdx,
-                padHeightLabels: _GFpaThereminSlotUIState._kPadHeightLabels,
-                onBaseNoteDecrement: () => _changeBaseNote(-1, rack),
-                onBaseNoteIncrement: () => _changeBaseNote(1, rack),
-                onRangeDecrement: () => _changeRange(-1, rack),
-                onRangeIncrement: () => _changeRange(1, rack),
-                onVibratoDecrement: () => _changeVibrato(-1, rack),
-                onVibratoIncrement: () => _changeVibrato(1, rack),
-                onPadHeightDecrement: () => _changePadHeight(-1, rack),
-                onPadHeightIncrement: () => _changePadHeight(1, rack),
-                l10n: l10n,
-              ),
-            ],
-          ),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+      child: GFModulePanel(
+        memoryKey: widget.plugin,
+        fineTuningLabel: l10n.gfpaPanelFineTuning,
+        // A phone keeps the pad above its tabs: it is the instrument.
+        narrowHeader: (_) => LayoutBuilder(
+          builder: (context, c) => _buildPad(c.maxWidth, solfege, l10n),
+        ),
+        cards: [
+          _padCard(solfege, l10n),
+          _soundCard(rack, solfege, l10n),
+          _inputCard(rack, l10n),
+          if (_ccCard(l10n) case final cc?) cc,
         ],
       ),
     );
   }
 
-  /// Builds the PAD / CAM / MUTE control row.
-  ///
-  /// PAD and CAM are input-mode toggles; MUTE is an independent output toggle
-  /// that silences the native C oscillator while MIDI OUT keeps flowing.
-  Widget _buildModeToggle(AppLocalizations l10n) {
+  // ── Cards ─────────────────────────────────────────────────────────────────
+
+  /// Pad: the playing surface, on a wide screen (a phone shows it above its
+  /// tabs instead).
+  GFPanelCard _padCard(bool solfege, AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'pad',
+      title: l10n.thereminPadCard,
+      blocks: (m, _) => [
+        if (m.wide)
+          GFPanelBlock(
+            minWidth: _kPadBlockWidth,
+            builder: (context, width) => _buildPad(width, solfege, l10n),
+          ),
+      ],
+    );
+  }
+
+  /// Sound: where the pad starts, how many octaves it spans, the vibrato.
+  GFPanelCard _soundCard(
+    RackState rack,
+    bool solfege,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'sound',
+      title: l10n.thereminSoundCard,
+      blocks: (m, _) {
+        final start = GFSegmentedChoice(
+          label: l10n.thereminLowestOctave,
+          options: [
+            for (final note in _kBaseNotes)
+              autotuneNoteName(note, solfege: solfege),
+          ],
+          selectedIndex: _baseOctaveIndex,
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _setBaseNote(_kBaseNotes[i], rack),
+        );
+        final range = GFSegmentedChoice(
+          label: l10n.thereminRangeLabel,
+          options: [for (var o = 1; o <= 4; o++) l10n.octaveCountShort(o)],
+          selectedIndex: _rangeOctaves - 1,
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _setRange(i + 1, rack),
+        );
+        final vibrato = _vibratoKnob(rack, m, l10n);
+        // A phone puts the vibrato beside the range rather than on a row
+        // of its own; a wide screen gives it its own block.
+        return [
+          GFPanelBlock(
+            minWidth: 300,
+            builder: (context, _) => _parts(m, [
+              start,
+              if (m.wide)
+                range
+              else
+                Row(
+                  children: [
+                    Expanded(child: range),
+                    const SizedBox(width: 12),
+                    vibrato,
+                  ],
+                ),
+            ]),
+          ),
+          if (m.wide)
+            GFPanelBlock(
+              index: 1,
+              minWidth: m.knobCellWidth + 20,
+              builder: (context, _) => Center(child: vibrato),
+            ),
+        ];
+      },
+    );
+  }
+
+  /// The vibrato depth, Off at zero.
+  Widget _vibratoKnob(
+    RackState rack,
+    GFPanelMetrics m,
+    AppLocalizations l10n,
+  ) {
+    return RotaryKnob(
+      value: _vibrato,
+      label: l10n.thereminVibratoLabel,
+      valueLabel:
+          _vibrato <= 0 ? l10n.vocoderOff : '${(_vibrato * 100).round()} %',
+      size: m.knob,
+      labelFontSize: m.labelFont,
+      valueFontSize: m.valueFont,
+      zoomOnDrag: false,
+      onChanged: (v) => _setVibrato(v, rack),
+    );
+  }
+
+  /// Input, under fine tuning: touch or camera, the built-in sound on or
+  /// off, and the pad's height.
+  GFPanelCard _inputCard(RackState rack, AppLocalizations l10n) {
     final isPad = _inputMode == _ThereminInputMode.touchPad;
     final camSupported = _distSvc.isPlatformSupported;
-    final rack = context.read<RackState>();
-
-    final camButton = _ModeButton(
-      label: l10n.thereminModeCam,
-      selected: !isPad,
-      enabled: camSupported,
-      // Only allow switching *to* camera when in pad mode (avoids double-start).
-      onTap: camSupported && isPad ? () => _switchToCamera() : null,
+    return GFPanelCard(
+      id: 'input',
+      title: l10n.thereminInputCard,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 300,
+          builder: (context, _) => _parts(m, [
+            if (camSupported) ...[
+              GFSegmentedChoice(
+                label: '',
+                options: [l10n.thereminInputTouch, l10n.thereminInputCamera],
+                selectedIndex: isPad ? 0 : 1,
+                segmentHeight: m.segmentHeight,
+                onChanged: (i) => i == 0 ? _switchToPad() : _switchToCamera(),
+              ),
+              _caption(
+                m,
+                isPad
+                    ? l10n.thereminInputTouchCaption
+                    : l10n.thereminInputCameraCaption,
+              ),
+            ] else
+              _caption(m, l10n.thereminInputTouchCaption),
+            GFPadToggle(
+              value: _muteSound,
+              label: l10n.thereminMuteSound,
+              caption: l10n.thereminMuteSoundCaption,
+              minHeight: m.padHeight,
+              onChanged: (_) => _toggleMute(rack),
+            ),
+            GFSegmentedChoice(
+              label: l10n.thereminPadHeightLabel,
+              options: _kPadHeightLabels,
+              selectedIndex: _padHeightIdx,
+              segmentHeight: m.segmentHeight,
+              onChanged: (i) => _setPadHeight(i, rack),
+            ),
+          ]),
+        ),
+      ],
     );
+  }
 
-    return Row(
+  /// MIDI controller: the theremin's CCs, named as the panel names them.
+  GFPanelCard? _ccCard(AppLocalizations l10n) => slotCcCard(
+        slotId: widget.plugin.id,
+        registryId: widget.plugin.pluginId,
+        slotName: widget.plugin.shownName,
+        title: l10n.ccCardTitle,
+        caption: l10n.ccCardCaption,
+        labels: {
+          'vibrato': l10n.thereminVibratoLabel,
+          'base_note': l10n.thereminLowestOctave,
+          'range': l10n.thereminRangeLabel,
+        },
+      );
+
+  // ── The pad ───────────────────────────────────────────────────────────────
+
+  /// The playing surface, [width] wide and as tall as the chosen preset:
+  /// pointer events drive pitch (up) and volume (right); in camera mode
+  /// the status overlay sits on top.
+  Widget _buildPad(double width, bool solfege, AppLocalizations l10n) {
+    final engine = context.read<AudioEngine>();
+    // Read by the camera listener to place the orb.
+    _padSize = Size(width, _padPixelHeight);
+    final orb = _orbPosition;
+    final readout = orb == null ? null : _readout(orb.dy, solfege, l10n);
+    // Raw pointer events: on pointer-down the engine flips the rack list
+    // to NeverScrollableScrollPhysics (as the virtual piano does), so the
+    // rack does not scroll on Android while the pad is played.
+    return SizedBox(
+      width: width,
+      height: _padPixelHeight,
+      child: Listener(
+        onPointerDown: (e) {
+          engine.updateGestureState(true);
+          if (_inputMode == _ThereminInputMode.touchPad) {
+            _onTouch(e.localPosition);
+          }
+        },
+        onPointerMove: (e) {
+          if (_inputMode == _ThereminInputMode.touchPad) {
+            _onTouch(e.localPosition);
+          }
+        },
+        onPointerUp: (_) {
+          engine.updateGestureState(false);
+          if (_inputMode == _ThereminInputMode.touchPad) _onRelease();
+        },
+        onPointerCancel: (_) {
+          engine.updateGestureState(false);
+          if (_inputMode == _ThereminInputMode.touchPad) _onRelease();
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _ThereminPad(
+              orbPosition: orb,
+              baseNote: _baseNote,
+              rangeOctaves: _rangeOctaves,
+              solfege: solfege,
+              readout: readout,
+            ),
+            if (_inputMode == _ThereminInputMode.camera)
+              _CamStatusOverlay(
+                isStarting: _camStarting,
+                errorCode: _camError,
+                isPlaying: orb != null,
+                previewFrame: _distSvc.previewFrame.value,
+                l10n: l10n,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "A4 · 440 Hz": the note nearest the pitch at height [y], and the
+  /// pitch itself.
+  String _readout(double y, bool solfege, AppLocalizations l10n) {
+    final hz = _yToHz(y, _padSize.height);
+    return l10n.thereminNoteReadout(
+      autotuneNoteName(_hzToMidiNote(hz), solfege: solfege),
+      hz.round(),
+    );
+  }
+
+  // ── Building blocks ───────────────────────────────────────────────────────
+
+  /// A sentence explaining the controls above it.
+  static Widget _caption(GFPanelMetrics m, String text) => Text(
+        text,
+        style: TextStyle(
+          color: const Color(0xFF9D9DB0),
+          fontSize: m.labelFont,
+          height: 1.45,
+        ),
+      );
+
+  /// A block's parts, one under the other with the panel's gap.
+  static Widget _parts(GFPanelMetrics m, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ModeButton(
-          label: l10n.thereminModePad,
-          selected: isPad,
-          // Allow switching back to pad mode from any camera sub-state.
-          onTap: isPad ? null : _switchToPad,
-        ),
-        const SizedBox(width: 4),
-        // On unsupported platforms wrap in a tooltip explaining why it's greyed out.
-        camSupported
-            ? camButton
-            : Tooltip(
-                message: l10n.thereminCamErrUnsupported,
-                child: camButton,
-              ),
-        // Visual gap to separate mode toggles from the output option.
-        const SizedBox(width: 8),
-        // MUTE silences the native synth; MIDI OUT continues to flow.
-        _ModeButton(
-          label: l10n.midiMuteOwnSound,
-          selected: _muteSound,
-          onTap: () => _toggleMute(rack),
-        ),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(height: m.partGap),
+          children[i],
+        ],
       ],
     );
   }
 }
 
-// ─── Mode toggle button ───────────────────────────────────────────────────────
+/// Minimum width of the pad's block on a wide screen.
+const double _kPadBlockWidth = 420;
 
-/// A small pill-shaped toggle button used in the PAD / CAM selector row.
-///
-/// When [selected] is true the button is highlighted in purple to indicate the
-/// active mode.  When [enabled] is false the button is visually dimmed and
-/// [onTap] is not invoked (the platform does not support that mode).
-class _ModeButton extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  const _ModeButton({
-    required this.label,
-    required this.selected,
-    this.enabled = true,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: selected
-              ? Colors.purpleAccent.withValues(alpha: 0.25)
-              : Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: selected
-                ? Colors.purpleAccent.withValues(alpha: 0.65)
-                : Colors.white24,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            color: !enabled
-                ? Colors.white24
-                : selected
-                    ? Colors.purpleAccent
-                    : Colors.white54,
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// The notes the pad can start on: C2 to C5, one octave apart.
+const List<int> _kBaseNotes = [36, 48, 60, 72];
 
 // ─── Camera status overlay ────────────────────────────────────────────────────
 
@@ -1046,10 +1115,18 @@ class _ThereminPad extends StatelessWidget {
   final int baseNote;
   final int rangeOctaves;
 
+  /// Whether the octave lines are named in solfège (Do3) or letters (C4).
+  final bool solfege;
+
+  /// The note and pitch being played ("A4 · 440 Hz"), or null in silence.
+  final String? readout;
+
   const _ThereminPad({
     required this.orbPosition,
     required this.baseNote,
     required this.rangeOctaves,
+    required this.solfege,
+    required this.readout,
   });
 
   @override
@@ -1081,31 +1158,56 @@ class _ThereminPad extends StatelessWidget {
             ),
           ),
 
-          // ── Hint overlays (PAD mode axis labels) ─────────────────────────
-          Positioned(
-            left: 8,
-            top: 6,
-            child: Text(
-              l10n.thereminPadHigh,
-              style: const TextStyle(color: Color(0x44FFFFFF), fontSize: 9),
+          // ── Octave lines: where each C sits, so a player can aim ───────
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _OctaveLinesPainter(octaves: rangeOctaves),
             ),
           ),
-          Positioned(
-            left: 8,
-            bottom: 6,
-            child: Text(
-              l10n.thereminPadLow,
-              style: const TextStyle(color: Color(0x44FFFFFF), fontSize: 9),
+          for (var o = 0; o <= rangeOctaves; o++)
+            Align(
+              // Octave o sits o/range of the way up the pad.
+              alignment: Alignment(-1, 1 - 2 * o / rangeOctaves),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  6,
+                  o == rangeOctaves ? 3 : 0,
+                  0,
+                  o == 0 ? 3 : 0,
+                ),
+                child: Text(
+                  autotuneNoteName(baseNote + 12 * o, solfege: solfege),
+                  style: const TextStyle(
+                    color: Color(0x66FFFFFF),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
-          ),
           Positioned(
             right: 8,
-            bottom: 6,
+            bottom: 4,
             child: Text(
               l10n.thereminPadVolume,
-              style: const TextStyle(color: Color(0x44FFFFFF), fontSize: 9),
+              style: const TextStyle(color: Color(0x44FFFFFF), fontSize: 10),
             ),
           ),
+          // ── What is sounding ───────────────────────────────────────────
+          if (readout != null)
+            Positioned(
+              right: 8,
+              top: 6,
+              child: Text(
+                readout!,
+                style: const TextStyle(
+                  color: Color(0xDDE9D5FF),
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
 
           // ── Glowing orb ──────────────────────────────────────────────────
           // Appears while a note is sounding (in both PAD and CAM modes).
@@ -1151,210 +1253,25 @@ class _ThereminPad extends StatelessWidget {
   }
 }
 
-// ─── Controls sidebar ─────────────────────────────────────────────────────────
+/// Thin horizontal lines across the pad, one per octave of its range.
+class _OctaveLinesPainter extends CustomPainter {
+  /// Octaves the pad spans: [octaves] + 1 lines, bottom and top included
+  /// (those two are hidden by the pad's border).
+  final int octaves;
 
-/// Small vertical sidebar with +/− controls for base note, range, vibrato,
-/// and pad height.
-///
-/// Displayed to the right of the theremin pad so the controls are always
-/// accessible without occluding the playing surface.
-class _ControlSidebar extends StatelessWidget {
-  final int baseNote;
-  final int rangeOctaves;
-  final double vibrato;
-
-  /// Current pad-height preset index (0 = S, 1 = M, 2 = L, 3 = XL).
-  final int padHeightIdx;
-
-  /// Display labels for the four height presets, indexed by [padHeightIdx].
-  final List<String> padHeightLabels;
-
-  final VoidCallback onBaseNoteDecrement;
-  final VoidCallback onBaseNoteIncrement;
-  final VoidCallback onRangeDecrement;
-  final VoidCallback onRangeIncrement;
-  final VoidCallback onVibratoDecrement;
-  final VoidCallback onVibratoIncrement;
-  final VoidCallback onPadHeightDecrement;
-  final VoidCallback onPadHeightIncrement;
-  final AppLocalizations l10n;
-
-  const _ControlSidebar({
-    required this.baseNote,
-    required this.rangeOctaves,
-    required this.vibrato,
-    required this.padHeightIdx,
-    required this.padHeightLabels,
-    required this.onBaseNoteDecrement,
-    required this.onBaseNoteIncrement,
-    required this.onRangeDecrement,
-    required this.onRangeIncrement,
-    required this.onVibratoDecrement,
-    required this.onVibratoIncrement,
-    required this.onPadHeightDecrement,
-    required this.onPadHeightIncrement,
-    required this.l10n,
-  });
+  _OctaveLinesPainter({required this.octaves});
 
   @override
-  Widget build(BuildContext context) {
-    // Note name for the base note label (e.g. C3, D♯4).
-    const noteNames = [
-      'C', 'C♯', 'D', 'D♯', 'E',
-      'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B',
-    ];
-    final noteName = '${noteNames[baseNote % 12]}${(baseNote ~/ 12) - 1}';
-
-    // Display vibrato as a percentage string: 0%, 25%, 50%, 75%, 100%.
-    final vibratoLabel = '${(vibrato * 100).round()}%';
-
-    return SizedBox(
-      width: 62,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Base note control.
-          _SideControl(
-            label: l10n.thereminBaseNote,
-            value: noteName,
-            canDecrement: baseNote > 36,
-            canIncrement: baseNote < 72,
-            onDecrement: onBaseNoteDecrement,
-            onIncrement: onBaseNoteIncrement,
-          ),
-
-          const SizedBox(height: 8),
-
-          // Range control.
-          _SideControl(
-            label: l10n.thereminRange,
-            value: l10n.octaveCountShort(rangeOctaves),
-            canDecrement: rangeOctaves > 1,
-            canIncrement: rangeOctaves < 4,
-            onDecrement: onRangeDecrement,
-            onIncrement: onRangeIncrement,
-          ),
-
-          const SizedBox(height: 8),
-
-          // Vibrato depth control.
-          _SideControl(
-            label: l10n.thereminVibrato,
-            value: vibratoLabel,
-            canDecrement: vibrato > 0.0,
-            canIncrement: vibrato < 1.0,
-            onDecrement: onVibratoDecrement,
-            onIncrement: onVibratoIncrement,
-          ),
-
-          const SizedBox(height: 8),
-
-          // Pad height preset control (S / M / L / XL).
-          _SideControl(
-            label: l10n.thereminPadHeight,
-            value: padHeightLabels[padHeightIdx],
-            canDecrement: padHeightIdx > 0,
-            canIncrement: padHeightIdx < padHeightLabels.length - 1,
-            onDecrement: onPadHeightDecrement,
-            onIncrement: onPadHeightIncrement,
-          ),
-        ],
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0x22FFFFFF)
+      ..strokeWidth = 1;
+    for (var o = 1; o < octaves; o++) {
+      final y = size.height * (1 - o / octaves);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
   }
-}
-
-/// A labelled mini +/− control used in [_ControlSidebar].
-class _SideControl extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool canDecrement;
-  final bool canIncrement;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
-
-  const _SideControl({
-    required this.label,
-    required this.value,
-    required this.canDecrement,
-    required this.canIncrement,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 8,
-            color: Colors.white38,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: Colors.white70,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _MiniButton(
-              icon: Icons.remove,
-              enabled: canDecrement,
-              onPressed: onDecrement,
-            ),
-            const SizedBox(width: 4),
-            _MiniButton(
-              icon: Icons.add,
-              enabled: canIncrement,
-              onPressed: onIncrement,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Tiny icon button used inside [_SideControl].
-class _MiniButton extends StatelessWidget {
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  const _MiniButton({
-    required this.icon,
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 20,
-      height: 20,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          padding: EdgeInsets.zero,
-          backgroundColor: enabled
-              ? Colors.white12
-              : Colors.white.withValues(alpha: 0.04),
-          foregroundColor: enabled ? Colors.white70 : Colors.white24,
-          shape: const CircleBorder(),
-          elevation: 0,
-        ),
-        onPressed: enabled ? onPressed : null,
-        child: Icon(icon, size: 12),
-      ),
-    );
-  }
+  bool shouldRepaint(_OctaveLinesPainter old) => old.octaves != octaves;
 }

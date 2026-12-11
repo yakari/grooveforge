@@ -425,6 +425,7 @@ const _waveformTypes = ['square', 'sawtooth', 'sine', 'triangle'];
 
 // ── Stylophone state ─────────────────────────────────────────────────────────
 let _styloGain        = null;  // GainNode  (master volume + envelope)
+let _styloVolume      = 0.125; // player's gain, 1 = the old level (scales the envelope peak)
 let _styloOsc         = null;  // OscillatorNode (current note)
 let _styloVibratoOsc  = null;  // OscillatorNode (6.5 Hz LFO source)
 let _styloVibratoGain = null;  // GainNode  (LFO depth → frequency modulation)
@@ -490,7 +491,7 @@ window.grooveForgeOscillator = {
     const now = _ctx.currentTime;
     _styloGain.gain.cancelScheduledValues(now);
     _styloGain.gain.setValueAtTime(0, now);
-    _styloGain.gain.linearRampToValueAtTime(0.6, now + 0.01);
+    _styloGain.gain.linearRampToValueAtTime(0.6 * _styloVolume, now + 0.01);
   },
 
   /**
@@ -530,6 +531,15 @@ window.grooveForgeOscillator = {
    */
   styloSetVibrato: (depth) => {
     if (_styloVibratoGain) _styloVibratoGain.gain.value = depth * 15;
+  },
+
+  /**
+   * Sets the output volume, applied from the next note.
+   *
+   * @param {number} volume - Gain [0, 1]; 1 is the level before the knob existed.
+   */
+  styloSetVolume: (volume) => {
+    _styloVolume = Math.min(1, Math.max(0, volume));
   },
 
   // ── Theremin ───────────────────────────────────────────────────────────────

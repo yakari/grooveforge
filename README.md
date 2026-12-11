@@ -56,7 +56,7 @@ with a short video: [how sound moves](https://yakari.github.io/grooveforge/guide
 
 - [Modules](https://yakari.github.io/grooveforge/modules/): the SoundFont
   keyboard, a modelled electric guitar (Riff), a guitar amp, a vocoder,
-  Stylophone, Theremin, a drum generator, audio and MIDI loopers, and audio
+  the Stiletto stylus synth, Theremin, a drum generator, audio and MIDI loopers, and audio
   effects.
 - [MIDI FX](https://yakari.github.io/grooveforge/midi-fx/): modules that change
   the notes on their way to an instrument, such as the arpeggiator, the

@@ -22,6 +22,33 @@ class RotaryKnob extends StatefulWidget {
   /// label-only knob every other control uses.
   final String? valueLabel;
 
+  /// Where the glowing arc starts, as a fraction of the knob's travel: 0
+  /// (the default) starts it at the minimum, 0.5 at twelve o'clock.
+  ///
+  /// For a parameter with a natural middle — an output level from −24 to
+  /// +12 dB passes 0 dB two thirds of the way round — the arc grows either
+  /// way from that point, so "louder" and "quieter" read at a glance.
+  final double arcOrigin;
+
+  /// Font size of [label]. The rack's dense rows keep the default 10; the
+  /// panel layout, with room to spare, uses a larger one.
+  final double labelFontSize;
+
+  /// Font size of [valueLabel].
+  final double valueFontSize;
+
+  /// False greys the knob and ignores drags: the value is set by something
+  /// else, and the knob only shows it.
+  final bool enabled;
+
+  /// Whether dragging pops up the enlarged knob and value above the finger.
+  ///
+  /// The rack's small knobs need it: a finger hides a 36 px knob and its
+  /// tiny readout. A knob drawn large with its value always printed under
+  /// it, as in the panel layout, does not, and the bubble only gets in the
+  /// way.
+  final bool zoomOnDrag;
+
   const RotaryKnob({
     super.key,
     required this.value,
@@ -33,6 +60,11 @@ class RotaryKnob extends StatefulWidget {
     this.size = 50.0,
     this.isCompact = false,
     this.valueLabel,
+    this.arcOrigin = 0.0,
+    this.labelFontSize = 10.0,
+    this.valueFontSize = 9.0,
+    this.enabled = true,
+    this.zoomOnDrag = true,
   });
 
   @override
@@ -147,7 +179,10 @@ class _RotaryKnobState extends State<RotaryKnob> {
                             width: 70,
                             height: 70,
                             child: CustomPaint(
-                              painter: _KnobPainter(value: normalizedValue),
+                              painter: _KnobPainter(
+                                value: normalizedValue,
+                                origin: widget.arcOrigin,
+                              ),
                             ),
                           ),
                           // The readout matters most while dragging, so the
@@ -188,6 +223,7 @@ class _RotaryKnobState extends State<RotaryKnob> {
 
   void _onPanDown(DragDownDetails details) {
     _overlayTimer?.cancel();
+    if (!widget.zoomOnDrag) return;
     _overlayTimer = Timer(const Duration(milliseconds: 200), () {
       _showOverlay();
     });
@@ -195,6 +231,7 @@ class _RotaryKnobState extends State<RotaryKnob> {
 
   void _onPanStart(DragStartDetails details) {
     _overlayTimer?.cancel();
+    if (!widget.zoomOnDrag) return;
     _showOverlay();
   }
 
@@ -224,19 +261,25 @@ class _RotaryKnobState extends State<RotaryKnob> {
 
     return CompositedTransformTarget(
       link: _layerLink,
-      child: Column(
+      child: _withEnabled(Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           GestureDetector(
-            onPanDown: _onPanDown,
-            onPanStart: _onPanStart,
-            onPanUpdate: _onPanUpdate,
-            onPanEnd: _onPanEnd,
-            onPanCancel: _hideOverlay,
+            // A disabled knob still shows its value but takes no drag.
+            onPanDown: widget.enabled ? _onPanDown : null,
+            onPanStart: widget.enabled ? _onPanStart : null,
+            onPanUpdate: widget.enabled ? _onPanUpdate : null,
+            onPanEnd: widget.enabled ? _onPanEnd : null,
+            onPanCancel: widget.enabled ? _hideOverlay : null,
             child: SizedBox(
               width: widget.size,
               height: widget.size,
-              child: CustomPaint(painter: _KnobPainter(value: normalizedValue)),
+              child: CustomPaint(
+                painter: _KnobPainter(
+                  value: normalizedValue,
+                  origin: widget.arcOrigin,
+                ),
+              ),
             ),
           ),
           SizedBox(height: widget.isCompact ? 1 : 4),
@@ -254,9 +297,9 @@ class _RotaryKnobState extends State<RotaryKnob> {
                   ],
                   Text(
                     widget.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 10,
+                      fontSize: widget.labelFontSize,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -275,25 +318,33 @@ class _RotaryKnobState extends State<RotaryKnob> {
                 child: Text(
                   widget.valueLabel!,
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.orange,
-                    fontSize: 9,
+                    fontSize: widget.valueFontSize,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.3,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ),
         ],
-      ),
+      )),
     );
   }
+
+  /// Dims [child] while the knob is disabled.
+  Widget _withEnabled(Widget child) =>
+      widget.enabled ? child : Opacity(opacity: 0.45, child: child);
 }
 
 class _KnobPainter extends CustomPainter {
   final double value; // Always 0.0 to 1.0
 
-  _KnobPainter({required this.value});
+  /// Where the glowing arc starts, 0.0 to 1.0 (see [RotaryKnob.arcOrigin]).
+  final double origin;
+
+  _KnobPainter({required this.value, this.origin = 0.0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,10 +379,14 @@ class _KnobPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2.0);
 
+    // The arc runs from the origin to the value, on whichever side of the
+    // origin the value lies.
+    final from = math.min(origin, value);
+    final to = math.max(origin, value);
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius - 2),
-      startAngle,
-      sweepAngle * value,
+      startAngle + sweepAngle * from,
+      sweepAngle * (to - from),
       false,
       activePaint,
     );
@@ -415,6 +470,6 @@ class _KnobPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_KnobPainter oldDelegate) {
-    return oldDelegate.value != value;
+    return oldDelegate.value != value || oldDelegate.origin != origin;
   }
 }

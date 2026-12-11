@@ -2,6 +2,7 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/autotune_pitch.dart';
 
 /// Localised readouts for the values printed beside `.gfpd` plugin controls.
 ///
@@ -13,18 +14,23 @@ import '../../l10n/app_localizations.dart';
 /// reach here — everything else keeps its plain, unlabelled control.
 
 /// Returns the readout for [param] at raw value [raw], or null to let the
-/// plugin UI fall back to its own language-neutral formatting.
+/// plugin UI fall back to its own language-neutral formatting. [solfege]
+/// names notes Do, Ré, Mi instead of C, D, E, as the player's setting asks.
 GFParamReadout? gfpaParamReadout(
   AppLocalizations l10n,
   GFDescriptorParameter param,
-  double raw,
-) {
+  double raw, {
+  bool solfege = false,
+}) {
   return switch (param.display) {
     GFParamDisplay.integer => GFParamReadout(value: raw.round().toString()),
     GFParamDisplay.interval => _intervalReadout(l10n, param, raw),
     // A number and a unit symbol read the same in every supported language.
     GFParamDisplay.value => GFParamReadout(
         value: GFDescriptorPluginUI.valueWithUnit(raw, param.unit),
+      ),
+    GFParamDisplay.note => GFParamReadout(
+        value: autotuneNoteName(raw.round(), solfege: solfege),
       ),
     GFParamDisplay.none => null,
   };

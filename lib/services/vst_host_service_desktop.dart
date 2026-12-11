@@ -750,12 +750,6 @@ class VstHostService {
           handle: ffi.styloRenderBlockPtr.address,
           captureGroup: CaptureModeGroup.stylophone,
         );
-      case AudioSourceKind.vocoder:
-        return ResolvedSource(
-          kind: SourceKind.renderFunction,
-          handle: ffi.vocoderRenderBlockPtr.address,
-          captureGroup: CaptureModeGroup.vocoder,
-        );
       case AudioSourceKind.liveInput:
         return ResolvedSource(
           kind: SourceKind.renderFunction,
@@ -931,9 +925,7 @@ class VstHostService {
     }
 
     // Capture-mode toggles. Enabled when any source of the given group
-    // is referenced by a chain or looper sink — matches the previous
-    // `thereminHasRoute.isNotEmpty` / `vocoderHasRoute.isNotEmpty`
-    // aggregates.
+    // is referenced by a chain or looper sink.
     bool captureActiveFor(CaptureModeGroup group) {
       for (var i = 0; i < plan.sources.length; i++) {
         if (plan.sources[i].captureGroup != group) continue;
@@ -947,8 +939,6 @@ class VstHostService {
           enabled: captureActiveFor(CaptureModeGroup.theremin));
       ffi.styloSetCaptureMode(
           enabled: captureActiveFor(CaptureModeGroup.stylophone));
-      ffi.vocoderSetCaptureMode(
-          enabled: captureActiveFor(CaptureModeGroup.vocoder));
     } catch (_) {
       // AudioInputFFI may not be initialised on web / minimal builds.
       // Silently ignore — routing is a no-op there anyway.
@@ -1202,6 +1192,112 @@ class VstHostService {
     return _host?.riffLoadClassicalBank(sf2Path) ?? 0;
   }
 
+  // ── Vocoder ────────────────────────────────────────────────────────────
+
+  /// Starts [note] at [velocity] on the Vocoder in [slotId].
+  void vocoderNoteOn(String slotId, int note, int velocity) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderNoteOn(handle, note, velocity);
+    } else {
+      _host?.vocoderNoteOn(handle, note, velocity);
+    }
+  }
+
+  /// Releases [note] on the Vocoder in [slotId].
+  void vocoderNoteOff(String slotId, int note) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderNoteOff(handle, note);
+    } else {
+      _host?.vocoderNoteOff(handle, note);
+    }
+  }
+
+  /// Releases every note on the Vocoder in [slotId].
+  void vocoderAllNotesOff(String slotId) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderAllNotesOff(handle);
+    } else {
+      _host?.vocoderAllNotesOff(handle);
+    }
+  }
+
+  /// Pitch bend on the Vocoder in [slotId]: the 14-bit MIDI word.
+  void vocoderPitchBend(String slotId, int raw) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderPitchBend(handle, raw);
+    } else {
+      _host?.vocoderPitchBend(handle, raw);
+    }
+  }
+
+  /// A MIDI controller on the Vocoder in [slotId] (CC 1 = vibrato).
+  void vocoderControlChange(String slotId, int cc, int value) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderControlChange(handle, cc, value);
+    } else {
+      _host?.vocoderControlChange(handle, cc, value);
+    }
+  }
+
+  /// Retunes the Vocoder in [slotId]: 128 cents offsets from equal
+  /// temperament, or null for equal temperament. Held notes follow.
+  void vocoderSetTuning(String slotId, Float64List? centsOffsets) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    if (centsOffsets != null && centsOffsets.length != 128) return;
+    final cents = centsOffsets == null ? nullptr : calloc<Double>(128);
+    try {
+      for (var k = 0; k < 128 && cents != nullptr; k++) {
+        cents[k] = centsOffsets![k];
+      }
+      if (Platform.isAndroid) {
+        GfpaAndroidBindings.instance.gfpaVocoderSetTuning(handle, cents);
+      } else {
+        _host?.vocoderSetTuning(handle, cents);
+      }
+    } finally {
+      if (cents != nullptr) calloc.free(cents);
+    }
+  }
+
+  /// Makes the Vocoder in [slotId] read its voice straight from the
+  /// microphone ([direct]) or from its audio input.
+  ///
+  /// Used when the Live Input is the source cabled into it: the Live
+  /// Input's own output trails the microphone by ~64 ms, which is too late
+  /// to play a vocoder with.
+  void vocoderSetMicDirect(String slotId, bool direct) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return;
+    final reader = direct ? AudioInputFFI().micReadFnAddr() : 0;
+    if (Platform.isAndroid) {
+      GfpaAndroidBindings.instance.gfpaVocoderSetMicReader(handle, reader);
+    } else {
+      _host?.vocoderSetMicReader(handle, reader);
+    }
+  }
+
+  /// The loudest voice and output samples of the Vocoder in [slotId] since
+  /// the last call, for its meters; (0, 0) when it has no native DSP.
+  (double, double) vocoderTakePeaks(String slotId) {
+    final handle = _gfpaHandles[slotId];
+    if (handle == null || handle == nullptr) return (0.0, 0.0);
+    if (Platform.isAndroid) {
+      return GfpaAndroidBindings.instance.gfpaVocoderTakePeaks(handle);
+    }
+    return _host?.vocoderTakePeaks(handle) ?? (0.0, 0.0);
+  }
+
   /// Picks [note] at [velocity] on the Riff guitar in [slotId].
   void riffNoteOn(String slotId, int note, int velocity) {
     final handle = _gfpaHandles[slotId];
@@ -1404,12 +1500,6 @@ class VstHostService {
           kind: SourceKind.oboeBusSlot,
           handle: 0,
           busSlotId: kBusSlotStylophone,
-        );
-      case AudioSourceKind.vocoder:
-        return const ResolvedSource(
-          kind: SourceKind.oboeBusSlot,
-          handle: 0,
-          busSlotId: kBusSlotVocoder,
         );
       case AudioSourceKind.liveInput:
         return const ResolvedSource(

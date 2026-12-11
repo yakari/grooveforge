@@ -40,11 +40,11 @@ Les limites sont indiquées sur la ligne concernée : *ordinateur uniquement*, *
 
 - **Riff** est une guitare électrique modélisée corde par corde. Elle n'a pas de touches : un clavier ou un contrôleur lui envoie les notes. [Comment](../guide/#guitare)
 - Le palm mute, la position du médiator, les micros, la tonalité et le sustain de Riff agissent sur les cordes qui sonnent déjà. Le Legato joue hammer-ons et pull-offs ; Feedback fait monter les notes tenues vers une harmonique. *Pas dans la démo web.*
-- **Vocodeur** : chantez dans le micro en jouant des touches, votre voix prend la hauteur des notes. Quatre modes : Dent de scie, Carrée, Choral et Harmonie (votre propre voix, transposée sur chaque touche). *Pas dans la démo web.*
-- **Stylophone** : une bande de 25 touches jouée d'un doigt, une note à la fois. Quatre formes d'onde, changement d'octave, vibrato (VIB), et des réglages chiptune (largeur d'impulsion, bruit, bit crusher, sous-octave, arpège rapide d'accords).
+- **Vocodeur** : un effet joué par câbles : chantez dans un Live Input et jouez sur un clavier ; votre voix prend la hauteur des notes, micro-intervalles compris. N'importe quel son peut parler. Quatre modes : Dent de scie, Carrée, Choral et Harmonie (votre propre voix, transposée sur chaque touche). *Pas dans la démo web.*
+- **Stiletto** (anciennement Stylophone) : un synthé de poche à stylet, un clavier métallique d'une ou deux octaves joué une note à la fois, dont les reflets suivent l'inclinaison de l'appareil. Quatre formes d'onde, rapport cyclique, vibrato, et des effets 8 bits (bruit, sous-oscillateur, résolution, arpège rapide d'accords).
 - **Thérémine** : un pad tactile, la hauteur de haut en bas, le volume de gauche à droite. Note de base, tessiture, vibrato et hauteur du pad se règlent.
 - Le mode **CAM** du Thérémine règle la hauteur selon la distance entre votre main et la caméra. *Android et macOS.*
-- Stylophone et Thérémine ont une prise MIDI OUT, et un bouton MUTE qui coupe leur propre son pour jouer un autre instrument.
+- Stiletto et Thérémine ont une prise MIDI OUT, et un bouton Couper le son qui coupe leur propre son pour jouer un autre instrument.
 - **Live Input** fait entrer un micro ou une entrée ligne dans le rack, pour le passer dans des effets ou l'enregistrer dans un looper. *Pas dans la démo web.*
 - Sur un téléphone, Live Input se coupe tout seul quand le haut-parleur reviendrait dans le micro (larsen). **Réactiver quand même** passe outre. *Android uniquement.*
 - **Instruments VST3** : chargez un instrument VST3 installé, ou allez chercher un fichier .vst3. Ses réglages s'affichent en potards. *Ordinateur uniquement.*
@@ -68,7 +68,7 @@ Pour placer un effet après un instrument, câblez-les dans la vue de câblage :
 - **EQ 4 bandes** : graves, deux bandes de médiums et aigus.
 - **Compresseur** : égalise les passages forts et doux.
 - **Chorus / Flanger** : chorus stéréo qui peut suivre le tempo.
-- **Harmoniseur Audio** : ajoute jusqu'à 4 voix d'harmonie à n'importe quel son. Avec **Verrou gamme**, les voix suivent la gamme de Xen ou du Mode Jam.
+- **Harmoniseur** : ajoute jusqu'à 4 voix d'harmonie à n'importe quel son : une voix, une guitare, un synthé. Les intervalles se règlent à la main ou en tenant un accord sur un clavier câblé dessus ; **Note seule muette** coupe les voix sur une touche seule. Avec **Verrou gamme**, elles suivent la gamme de Xen ou du Mode Jam.
 - **Autotune** : ramène une voix sur les notes d'une tonalité et d'une gamme, de la correction discrète à la voix de robot. Il affiche la note chantée et son écart en cents.
 - Les **effets VST3** se placent après n'importe quel instrument ou effet. *Ordinateur uniquement.*
 
@@ -76,7 +76,6 @@ Pour placer un effet après un instrument, câblez-les dans la vue de câblage :
 
 Les effets MIDI modifient les notes avant qu'un instrument les joue. Plus de détails sur la [page MIDI FX](../midi-fx/).
 
-- **Harmoniseur** : ajoute jusqu'à 4 notes au-dessus de chaque note jouée. Branchez-y l'ACCORD OUT d'un clavier : l'accord tenu fixe les intervalles.
 - **Chord Expand** : transforme chaque note en accord complet (11 types d'accords, serré, ouvert ou large).
 - **Arpégiateur** : joue les notes tenues l'une après l'autre, avec 6 motifs et 12 vitesses, sur 1 à 3 octaves.
 - **Transposeur** : décale toutes les notes, jusqu'à 24 demi-tons vers le haut ou le bas.

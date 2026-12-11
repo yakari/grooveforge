@@ -18,9 +18,6 @@ const int kBusSlotTheremin = 100;
 /// AAudio bus slot ID for the Stylophone.  Matches OBOE_BUS_SLOT_STYLOPHONE (101).
 const int kBusSlotStylophone = 101;
 
-/// AAudio bus slot ID for the Vocoder.  Matches OBOE_BUS_SLOT_VOCODER (102).
-const int kBusSlotVocoder = 102;
-
 /// AAudio bus slot ID for the Live Input source.  Unique integer above the
 /// other instrument slots so it never collides with a FluidSynth sfId.
 const int kBusSlotLiveInput = 103;
@@ -309,6 +306,35 @@ class GfpaAndroidBindings {
       _lib.lookupFunction<_GfpaRiffFnNative, _GfpaRiffFn>(
           'gfpa_riff_bus_render_fn');
 
+  /// Vocoder MIDI entry points, mic reader and meters.
+  late final _GfpaRiffTwoInt _gfpaVocoderNoteOn =
+      _lib.lookupFunction<_GfpaRiffTwoIntNative, _GfpaRiffTwoInt>(
+          'gfpa_vocoder_note_on');
+  late final _GfpaRiffOneInt _gfpaVocoderNoteOff =
+      _lib.lookupFunction<_GfpaRiffOneIntNative, _GfpaRiffOneInt>(
+          'gfpa_vocoder_note_off');
+  late final void Function(Pointer<Void>) _gfpaVocoderAllNotesOff =
+      _lib.lookupFunction<Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)>('gfpa_vocoder_all_notes_off');
+  late final _GfpaRiffOneInt _gfpaVocoderPitchBend =
+      _lib.lookupFunction<_GfpaRiffOneIntNative, _GfpaRiffOneInt>(
+          'gfpa_vocoder_pitch_bend');
+  late final _GfpaRiffTwoInt _gfpaVocoderControlChange =
+      _lib.lookupFunction<_GfpaRiffTwoIntNative, _GfpaRiffTwoInt>(
+          'gfpa_vocoder_control_change');
+  late final _GfpaRiffTuning _gfpaVocoderSetTuning =
+      _lib.lookupFunction<_GfpaRiffTuningNative, _GfpaRiffTuning>(
+          'gfpa_vocoder_set_tuning');
+  late final void Function(Pointer<Void>, int) _gfpaVocoderSetMicReader =
+      _lib.lookupFunction<Void Function(Pointer<Void>, IntPtr),
+          void Function(Pointer<Void>, int)>('gfpa_vocoder_set_mic_reader');
+  late final double Function(Pointer<Void>) _gfpaVocoderTakeInputPeak =
+      _lib.lookupFunction<Float Function(Pointer<Void>),
+          double Function(Pointer<Void>)>('gfpa_vocoder_take_input_peak');
+  late final double Function(Pointer<Void>) _gfpaVocoderTakeOutputPeak =
+      _lib.lookupFunction<Float Function(Pointer<Void>),
+          double Function(Pointer<Void>)>('gfpa_vocoder_take_output_peak');
+
   /// Remove an Amp instance's cabinet impulse response.
   late final _GfpaDspClearIr _gfpaDspClearIr =
       _lib.lookupFunction<_GfpaDspClearIrNative, _GfpaDspClearIr>(
@@ -538,6 +564,41 @@ class GfpaAndroidBindings {
   /// [oboeStreamAddSource]; 0 when [handle] is not a Riff.
   int gfpaRiffBusRenderFn(Pointer<Void> handle) => _gfpaRiffBusRenderFn(handle);
 
+  /// Starts [note] on a Vocoder; queued for the audio thread.
+  void gfpaVocoderNoteOn(Pointer<Void> handle, int note, int velocity) =>
+      _gfpaVocoderNoteOn(handle, note, velocity);
+
+  /// Releases [note] on a Vocoder.
+  void gfpaVocoderNoteOff(Pointer<Void> handle, int note) =>
+      _gfpaVocoderNoteOff(handle, note);
+
+  /// Releases every note on a Vocoder.
+  void gfpaVocoderAllNotesOff(Pointer<Void> handle) =>
+      _gfpaVocoderAllNotesOff(handle);
+
+  /// Pitch bend on a Vocoder, the 14-bit MIDI word (8192 = centre).
+  void gfpaVocoderPitchBend(Pointer<Void> handle, int raw) =>
+      _gfpaVocoderPitchBend(handle, raw);
+
+  /// A MIDI controller on a Vocoder (CC 1 = vibrato).
+  void gfpaVocoderControlChange(Pointer<Void> handle, int cc, int value) =>
+      _gfpaVocoderControlChange(handle, cc, value);
+
+  /// Retunes a Vocoder: 128 cents offsets, or [nullptr]. Copied.
+  void gfpaVocoderSetTuning(Pointer<Void> handle, Pointer<Double> cents) =>
+      _gfpaVocoderSetTuning(handle, cents);
+
+  /// Makes a Vocoder read its voice from the mic reader at [readerFn], or
+  /// from its input when 0.
+  void gfpaVocoderSetMicReader(Pointer<Void> handle, int readerFn) =>
+      _gfpaVocoderSetMicReader(handle, readerFn);
+
+  /// The Vocoder's loudest voice and output samples since the last call.
+  (double, double) gfpaVocoderTakePeaks(Pointer<Void> handle) => (
+        _gfpaVocoderTakeInputPeak(handle),
+        _gfpaVocoderTakeOutputPeak(handle),
+      );
+
   /// Destroy a native DSP instance.
   ///
   /// Call [gfpaAndroidRemoveInsert] first to avoid a dangling pointer on the
@@ -588,7 +649,7 @@ class GfpaAndroidBindings {
   ///   Typically obtained via `theremin_bus_render_fn_addr()` from
   ///   libaudio_input.so.
   /// [busSlotId]    — unique integer slot identifier; also the GFPA chain key.
-  ///   Use [kBusSlotTheremin], [kBusSlotStylophone], or [kBusSlotVocoder]
+  ///   Use [kBusSlotTheremin] or [kBusSlotStylophone]
   ///   for non-keyboard sources.  These are placed at 100+ to avoid collisions
   ///   with FluidSynth sfIds, which are assigned sequentially from 1.
   void oboeStreamAddSource(int renderFnAddr, int busSlotId) {

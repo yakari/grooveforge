@@ -108,7 +108,7 @@ class GFStyloPhonePlugin implements GFInstrumentPlugin {
   String get pluginId => 'com.grooveforge.stylophone';
 
   @override
-  String get name => 'Stylophone';
+  String get name => 'Stiletto';
 
   @override
   String get version => '1.0.0';
@@ -302,6 +302,19 @@ class GFStyloPhonePlugin implements GFInstrumentPlugin {
 
   /// Index for the custom chord arp mode.
   static const int chipArpCustomIndex = 9;
+
+  /// The Volume knob at full turn, as a share of the synth's level before
+  /// it had a volume control: half of it is already far louder than a
+  /// soundfont keyboard.
+  static const double maxVolumeGain = 0.5;
+
+  /// Where the Volume knob starts (state key `volume`, 0–1): a quarter
+  /// turn, an eighth of the old level, close to a soundfont keyboard.
+  static const double defaultVolume = 0.25;
+
+  /// The gain the native synth gets for a Volume knob at [knob] (0–1).
+  static double volumeGain(double knob) =>
+      knob.clamp(0.0, 1.0) * maxVolumeGain;
 
   // ─── State serialization ──────────────────────────────────────────────────
 

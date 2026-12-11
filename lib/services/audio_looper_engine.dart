@@ -289,6 +289,15 @@ class AudioLooperEngine extends ChangeNotifier {
     return clip;
   }
 
+  /// Puts [clip] in [slotId]'s place without a native clip behind it, so a
+  /// widget test can draw a recorded take (tests do not load the audio
+  /// library that [createClip] needs).
+  @visibleForTesting
+  void debugPutClip(String slotId, AudioLooperClip clip) {
+    _clips[slotId] = clip;
+    notifyListeners();
+  }
+
   /// Destroys the clip for [slotId] and frees native memory.
   void destroyClip(String slotId) {
     final clip = _clips.remove(slotId);

@@ -49,15 +49,21 @@ midi_nodes:
       amount: { param: amount }
 
 ui:
-  layout: grid
+  # One card: the curve's kind and its amount, a sentence saying what the
+  # kind does. See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Curve Type"
-      controls:
-        - type: selector
-          param: mode
-          label: "Mode"
-    - label: "Intensity"
-      controls:
-        - type: knob
-          param: amount
-          label: "Amount"
+    - label: "Velocity Curve"
+      blocks:
+        - captions:
+            - when: { param: mode, atMost: 0 }
+              text: "Below the middle, a light touch plays louder; above it, notes need a firmer hit. In the middle nothing changes."
+            - when: { param: mode, atLeast: 1, atMost: 1 }
+              text: "Soft notes softer and loud notes louder; Amount sets how sharp the step between them."
+            - when: { param: mode, atLeast: 2 }
+              text: "Every note plays at the same velocity, from the softest at 0 to the loudest at 100 %."
+          controls:
+            - param: mode
+              label: "Mode"
+            - param: amount
+              label: "Amount"

@@ -12,30 +12,6 @@ typedef StopAudioCaptureDart = void Function();
 typedef GetInputPeakLevelC = Float Function();
 typedef GetInputPeakLevelDart = double Function();
 
-typedef GetOutputPeakLevelC = Float Function();
-typedef GetOutputPeakLevelDart = double Function();
-
-typedef VocoderNoteOnC = Void Function(Int32 key, Int32 velocity);
-typedef VocoderNoteOnDart = void Function(int key, int velocity);
-
-typedef VocoderNoteOffC = Void Function(Int32 key);
-typedef VocoderNoteOffDart = void Function(int key);
-
-typedef SetVocoderParametersC =
-    Void Function(
-      Int32 waveform,
-      Float noiseMix,
-      Float envRelease,
-      Float bandwidth,
-    );
-typedef SetVocoderParametersDart =
-    void Function(
-      int waveform,
-      double noiseMix,
-      double envRelease,
-      double bandwidth,
-    );
-
 typedef GetCaptureDeviceCountC = Int32 Function();
 typedef GetCaptureDeviceCountDart = int Function();
 
@@ -69,14 +45,6 @@ typedef GetLastCallbackPeriodMsDart = double Function();
 typedef GetEngineHealthC = Int32 Function();
 typedef GetEngineHealthDart = int Function();
 
-typedef SetGateThresholdC = Void Function(Float threshold);
-typedef SetGateThresholdDart = void Function(double threshold);
-
-typedef VocoderPitchBendC = Void Function(Int32 rawValue);
-typedef VocoderPitchBendDart = void Function(int rawValue);
-
-typedef VocoderControlChangeC = Void Function(Int32 cc, Int32 value);
-typedef VocoderControlChangeDart = void Function(int cc, int value);
 
 // ── Live Input Source typedefs ───────────────────────────────────────────────
 
@@ -176,6 +144,12 @@ typedef StyloSetVibratoC = Void Function(Float depth);
 
 /// Dart signature for stylophone_set_vibrato.
 typedef StyloSetVibratoDart = void Function(double depth);
+
+/// C signature for stylophone_set_volume: sets the output volume [0.0, 1.0].
+typedef StyloSetVolumeC = Void Function(Float volume);
+
+/// Dart signature for stylophone_set_volume.
+typedef StyloSetVolumeDart = void Function(double volume);
 
 // ── Stylophone chiptune FFI typedefs ────────────────────────────────────────
 
@@ -296,21 +270,12 @@ class AudioInputFFI {
   late StartAudioCaptureDart _startCapture;
   late StopAudioCaptureDart _stopCapture;
   late GetInputPeakLevelDart _getInputPeakLevel;
-  late GetOutputPeakLevelDart _getOutputPeakLevel;
-  late VocoderNoteOnDart _vocoderNoteOn;
-  late VocoderNoteOffDart _vocoderNoteOff;
-  late SetVocoderParametersDart _setVocoderParameters;
   late GetCaptureDeviceCountDart _getCaptureDeviceCount;
   late final GetCaptureDeviceNameDart _getCaptureDeviceName;
   late final SetCaptureDeviceConfigDart _setCaptureDeviceConfig;
-  late final DartFloatFunction _getVocoderInputPeak;
-  late final DartFloatFunction _getVocoderOutputPeak;
   late final SetLatencyDebugDart _setLatencyDebug;
   late final GetLastCallbackPeriodMsDart _getLastCallbackPeriodMs;
   late final GetEngineHealthDart _getEngineHealth;
-  late final SetGateThresholdDart _setGateThreshold;
-  late final VocoderPitchBendDart _vocoderPitchBend;
-  late final VocoderControlChangeDart _vocoderControlChange;
 
   // ── Theremin FFI function references ───────────────────────────────────────
 
@@ -332,10 +297,6 @@ class AudioInputFFI {
   /// Raw pointer to `theremin_render_block` — passed to dart_vst_host as an
   /// external render fn when the Theremin is cabled into a VST3 effect.
   late final Pointer<NativeFunction<ThereminRenderBlockC>> thereminRenderBlockPtr;
-
-  /// Raw pointer to `vocoder_render_block` — passed to dart_vst_host as an
-  /// external render fn when the Vocoder is cabled into the audio looper.
-  late final Pointer<NativeFunction<ThereminRenderBlockC>> vocoderRenderBlockPtr;
 
   /// Raw pointer to `live_input_render_block` — passed to dart_vst_host as
   /// an external render fn when the Live Input Source slot is cabled into
@@ -362,14 +323,15 @@ class AudioInputFFI {
   late final int Function() _getCaptureDeviceId;
 
   /// Bound to `live_input_bus_render_fn_addr` — same pattern as the
-  /// theremin/vocoder bus addr getters. On Android the returned integer
+  /// theremin/stylophone bus addr getters. On Android the returned integer
   /// is handed to [GfpaAndroidBindings.oboeStreamAddSource] with
   /// [kBusSlotLiveInput] to register the mic passthrough on the shared
   /// AAudio bus so GFPA effects and the audio looper can cable into it.
   late final int Function() _liveInputBusRenderFnAddr;
 
-  /// Dart-callable bound to `vocoder_set_capture_mode`.
-  late final ThereminSetCaptureModeDart _vocoderSetCaptureMode;
+  /// Bound to `gf_mic_read_fn_addr`: the address of the direct microphone
+  /// reader the Vocoder uses when the Live Input is cabled into it.
+  late final int Function() _micReadFnAddr;
 
   /// Dart-callable bound to `theremin_set_capture_mode`.
   late final ThereminSetCaptureModeDart _thereminSetCaptureMode;
@@ -385,10 +347,6 @@ class AudioInputFFI {
   /// looper can process its output.
   late final int Function() _styloBusRenderFnAddr;
 
-  /// Bound to `vocoder_bus_render_fn_addr` — same pattern as the theremin
-  /// entry above. Used by `NativeInstrumentController` on Android to register
-  /// the vocoder on the shared Oboe bus.
-  late final int Function() _vocoderBusRenderFnAddr;
 
   // ── Stylophone FFI function references ─────────────────────────────────────
 
@@ -409,6 +367,9 @@ class AudioInputFFI {
 
   /// Bound reference to `stylophone_set_vibrato` in the native library.
   late final StyloSetVibratoDart _styloSetVibrato;
+
+  /// Bound reference to `stylophone_set_volume` in the native library.
+  late final StyloSetVolumeDart _styloSetVolume;
 
   /// Raw pointer to `stylophone_render_block` for VST3 routing.
   late final Pointer<NativeFunction<StyloRenderBlockC>> styloRenderBlockPtr;
@@ -528,24 +489,6 @@ class AudioInputFFI {
         _lib
             .lookup<NativeFunction<GetInputPeakLevelC>>('getInputPeakLevel')
             .asFunction();
-    _getOutputPeakLevel =
-        _lib
-            .lookup<NativeFunction<GetOutputPeakLevelC>>('getOutputPeakLevel')
-            .asFunction();
-    _vocoderNoteOn =
-        _lib
-            .lookup<NativeFunction<VocoderNoteOnC>>('VocoderNoteOn')
-            .asFunction();
-    _vocoderNoteOff =
-        _lib
-            .lookup<NativeFunction<VocoderNoteOffC>>('VocoderNoteOff')
-            .asFunction();
-    _setVocoderParameters =
-        _lib
-            .lookup<NativeFunction<SetVocoderParametersC>>(
-              'setVocoderParameters',
-            )
-            .asFunction();
     _getCaptureDeviceCount =
         _lib
             .lookup<NativeFunction<GetCaptureDeviceCountC>>(
@@ -564,8 +507,6 @@ class AudioInputFFI {
               'set_capture_device_config',
             )
             .asFunction();
-    vocoderRenderBlockPtr =
-        _lib.lookup<NativeFunction<ThereminRenderBlockC>>('vocoder_render_block');
     liveInputRenderBlockPtr = _lib
         .lookup<NativeFunction<ThereminRenderBlockC>>('live_input_render_block');
     _liveInputSetGainDb = _lib
@@ -594,22 +535,9 @@ class AudioInputFFI {
         .lookup<NativeFunction<IntPtr Function()>>(
             'live_input_bus_render_fn_addr')
         .asFunction();
-    _vocoderSetCaptureMode =
-        _lib
-            .lookup<NativeFunction<ThereminSetCaptureModeC>>('vocoder_set_capture_mode')
-            .asFunction();
-    _getVocoderInputPeak =
-        _lib
-            .lookup<NativeFunction<NativeFloatFunctionC>>(
-              'get_vocoder_input_peak',
-            )
-            .asFunction();
-    _getVocoderOutputPeak =
-        _lib
-            .lookup<NativeFunction<NativeFloatFunctionC>>(
-              'get_vocoder_output_peak',
-            )
-            .asFunction();
+    _micReadFnAddr = _lib
+        .lookup<NativeFunction<IntPtr Function()>>('gf_mic_read_fn_addr')
+        .asFunction();
     _setLatencyDebug =
         _lib
             .lookup<NativeFunction<SetLatencyDebugC>>('set_latency_debug')
@@ -623,18 +551,6 @@ class AudioInputFFI {
     _getEngineHealth =
         _lib
             .lookup<NativeFunction<GetEngineHealthC>>('get_engine_health')
-            .asFunction();
-    _setGateThreshold =
-        _lib
-            .lookup<NativeFunction<SetGateThresholdC>>('set_gate_threshold')
-            .asFunction();
-    _vocoderPitchBend =
-        _lib
-            .lookup<NativeFunction<VocoderPitchBendC>>('VocoderPitchBend')
-            .asFunction();
-    _vocoderControlChange =
-        _lib
-            .lookup<NativeFunction<VocoderControlChangeC>>('VocoderControlChange')
             .asFunction();
 
     // ── Theremin bindings ─────────────────────────────────────────────────
@@ -673,10 +589,6 @@ class AudioInputFFI {
         _lib
             .lookup<NativeFunction<IntPtr Function()>>('stylophone_bus_render_fn_addr')
             .asFunction<int Function()>();
-    _vocoderBusRenderFnAddr =
-        _lib
-            .lookup<NativeFunction<IntPtr Function()>>('vocoder_bus_render_fn_addr')
-            .asFunction<int Function()>();
 
     // ── Stylophone bindings ───────────────────────────────────────────────
     _styloStart =
@@ -702,6 +614,10 @@ class AudioInputFFI {
     _styloSetVibrato =
         _lib
             .lookup<NativeFunction<StyloSetVibratoC>>('stylophone_set_vibrato')
+            .asFunction();
+    _styloSetVolume =
+        _lib
+            .lookup<NativeFunction<StyloSetVolumeC>>('stylophone_set_volume')
             .asFunction();
     styloRenderBlockPtr =
         _lib.lookup<NativeFunction<StyloRenderBlockC>>('stylophone_render_block');
@@ -797,27 +713,6 @@ class AudioInputFFI {
     return _getInputPeakLevel();
   }
 
-  double getOutputPeakLevel() {
-    return _getOutputPeakLevel();
-  }
-
-  void playNote({required int key, required int velocity}) {
-    _vocoderNoteOn(key, velocity);
-  }
-
-  void stopNote({required int key}) {
-    _vocoderNoteOff(key);
-  }
-
-  void setVocoderParameters({
-    int waveform = 0,
-    double noiseMix = 0.05,
-    double envRelease = 0.02,
-    double bandwidth = 0.2,
-  }) {
-    _setVocoderParameters(waveform, noiseMix, envRelease, bandwidth);
-  }
-
   int getCaptureDeviceCount() {
     return _getCaptureDeviceCount();
   }
@@ -838,14 +733,6 @@ class AudioInputFFI {
       androidDeviceId,
       androidOutputDeviceId,
     );
-  }
-
-  double getVocoderInputPeak() {
-    return _getVocoderInputPeak();
-  }
-
-  double getVocoderOutputPeak() {
-    return _getVocoderOutputPeak();
   }
 
   // ── Live Input Source ───────────────────────────────────────────────────
@@ -885,6 +772,10 @@ class AudioInputFFI {
   /// AAudio bus so GFPA effects and the audio looper can consume it.
   int liveInputBusRenderFnAddr() => _liveInputBusRenderFnAddr();
 
+  /// Address of the direct microphone reader (`gf_mic_read`), handed to a
+  /// Vocoder so it reads the voice without the Live Input's ~64 ms buffer.
+  int micReadFnAddr() => _micReadFnAddr();
+
   /// Enable or disable C-level latency logging to Android logcat.
   /// When enabled, logs a rolling average callback period every ~1 second.
   /// Filter with: `adb logcat -s GrooveForgeAudio`
@@ -903,28 +794,6 @@ class AudioInputFFI {
   /// 0 = OK, 1 = UNHEALTHY (too many consecutive late callbacks)
   int getEngineHealth() {
     return _getEngineHealth();
-  }
-
-  /// Sets the mic noise gate threshold (0.0 = off, 0.1 = aggressive).
-  /// Mic samples below this amplitude are silenced before vocoder processing.
-  void setGateThreshold(double threshold) {
-    _setGateThreshold(threshold);
-  }
-
-  /// Applies MIDI pitch bend to the vocoder carrier oscillator.
-  ///
-  /// [rawValue] is the standard 14-bit MIDI pitch-bend word (0–16383, center 8192).
-  /// The C engine uses a ±2 semitone range. Call with 8192 to reset to center.
-  void pitchBend(int rawValue) {
-    _vocoderPitchBend(rawValue);
-  }
-
-  /// Dispatches a MIDI Control Change to the vocoder carrier oscillator.
-  ///
-  /// Currently handles CC#1 (modulation wheel / vibrato depth):
-  /// value 0 disables vibrato, value 127 applies ±1 semitone LFO at 5.5 Hz.
-  void controlChange(int cc, int value) {
-    _vocoderControlChange(cc, value);
   }
 
   // ── Theremin public API ───────────────────────────────────────────────────
@@ -961,13 +830,6 @@ class AudioInputFFI {
   void thereminSetCaptureMode({required bool enabled}) =>
       _thereminSetCaptureMode(enabled ? 1 : 0);
 
-  /// Enable/disable vocoder capture mode.
-  ///
-  /// When enabled, the miniaudio playback device outputs silence and the JACK
-  /// thread drives the vocoder DSP via [vocoderRenderBlockPtr].
-  void vocoderSetCaptureMode({required bool enabled}) =>
-      _vocoderSetCaptureMode(enabled ? 1 : 0);
-
   /// Returns the address of the `theremin_bus_render` trampoline function.
   ///
   /// Pass this address to [GfpaAndroidBindings.oboeStreamAddSource] on Android
@@ -981,13 +843,6 @@ class AudioInputFFI {
   /// [GfpaAndroidBindings.oboeStreamAddSource] with [kBusSlotStylophone] to
   /// route the stylophone through the shared Oboe bus on Android.
   int styloBusRenderFnAddr() => _styloBusRenderFnAddr();
-
-  /// Returns the address of the `vocoder_bus_render` trampoline function.
-  ///
-  /// Same contract as [thereminBusRenderFnAddr] — pass to
-  /// [GfpaAndroidBindings.oboeStreamAddSource] with [kBusSlotVocoder] to
-  /// route the vocoder through the shared Oboe bus on Android.
-  int vocoderBusRenderFnAddr() => _vocoderBusRenderFnAddr();
 
   // ── Stylophone public API ─────────────────────────────────────────────────
 
@@ -1012,6 +867,10 @@ class AudioInputFFI {
 
   /// Sets the stylophone vibrato depth: 0.0 = off, 1.0 = full wobble.
   void styloSetVibrato(double depth) => _styloSetVibrato(depth);
+
+  /// Sets the Stiletto's output gain: 0 is silent, 1 the level it had
+  /// before it had a volume control (the knob reaches 0.5).
+  void styloSetVolume(double volume) => _styloSetVolume(volume);
 
   /// Enables or disables VST3 capture routing for the Stylophone.
   void styloSetCaptureMode({required bool enabled}) =>
@@ -1359,7 +1218,7 @@ class AudioInputFFI {
   ///     `AudioEngine.sfIdForChannel(midiChannel - 1)`.
   ///   - Theremin: [kBusSlotTheremin] (100).
   ///
-  /// Stylophone and vocoder live on separate miniaudio devices and are NOT
+  /// The stylophone lives on a separate miniaudio device and is NOT
   /// routable to the audio looper on Android — do not pass their bus IDs.
   void alooperAddBusSource(int idx, int busSlotId) =>
       _alooperAddBusSource(idx, busSlotId);

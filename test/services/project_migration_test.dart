@@ -237,4 +237,132 @@ void main() {
       ['kb>kb2'],
     );
   });
+
+  group('the Vocoder becomes an effect played by cables (2.4.0)', () {
+    /// An old Vocoder on MIDI channel [channel], with piano settings.
+    Map<String, dynamic> vocoder(String id, int channel) => {
+          'type': 'gfpa',
+          'id': id,
+          'pluginId': 'com.grooveforge.vocoder',
+          'midiChannel': channel,
+          'state': {
+            'waveform': 2,
+            'bandwidth': 0.7,
+            'keyboardConfig': {'keyCount': 25},
+          },
+        };
+
+    /// A 2.3.0 project with [plugins] and [cables].
+    Map<String, dynamic> project(
+      List<Map<String, dynamic>> plugins,
+      List<Map<String, dynamic>> cables,
+    ) =>
+        _project(plugins, cables, {})..['version'] = '2.3.0';
+
+    List<Map<String, dynamic>> plugins(Map<String, dynamic> data) =>
+        (data['plugins'] as List).cast<Map<String, dynamic>>();
+
+    Set<String> cables(Map<String, dynamic> data) => {
+          for (final c in _connections(data))
+            '${c['fromSlotId']}:${c['fromPort']}>${c['toSlotId']}:${c['toPort']}',
+        };
+
+    test('a keyboard on its old channel plays it, the mic feeds it', () {
+      final data = project([vocoder('voc', 4)], []);
+
+      ProjectMigrationService.migrate(data);
+
+      final all = plugins(data);
+      final live = all.firstWhere((p) => p['type'] == 'live_input_source');
+      final kb = all.firstWhere((p) => p['type'] == 'grooveforge_keyboard');
+      final voc = all.firstWhere((p) => p['id'] == 'voc');
+      // The keyboard relays the channel without a sound of its own, and
+      // keeps the Vocoder's piano settings.
+      expect(kb['midiChannel'], 4);
+      expect(kb['state']['soundfontPath'], 'midiControllerOnly');
+      expect(kb['state']['keyboardConfig'], {'keyCount': 25});
+      // The Vocoder owns no channel any more; its sound settings stay.
+      expect(voc['midiChannel'], 0);
+      expect(voc['state'], {'waveform': 2, 'bandwidth': 0.7});
+      expect(all.indexOf(kb), lessThan(all.indexOf(voc)));
+      expect(cables(data), {
+        '${kb['id']}:midiOut>voc:midiIn',
+        '${live['id']}:audioOutL>voc:audioInL',
+        '${live['id']}:audioOutR>voc:audioInR',
+      });
+      // New ids clash with nothing.
+      expect(all.map((p) => p['id']).toSet(), hasLength(all.length));
+    });
+
+    test('the rack\'s Live Input is reused, and feeds every Vocoder', () {
+      final data = project([
+        {'type': 'live_input_source', 'id': 'mic'},
+        vocoder('v1', 2),
+        vocoder('v2', 3),
+      ], []);
+
+      ProjectMigrationService.migrate(data);
+
+      final all = plugins(data);
+      expect(all.where((p) => p['type'] == 'live_input_source'), hasLength(1));
+      expect(all.where((p) => p['type'] == 'grooveforge_keyboard'), hasLength(2));
+      expect(cables(data), containsAll([
+        'mic:audioOutL>v1:audioInL',
+        'mic:audioOutL>v2:audioInL',
+      ]));
+    });
+
+    test('its MIDI OUT, its scale and its places go to the keyboard', () {
+      final data = project([
+        {
+          'type': 'gfpa',
+          'id': 'jam',
+          'pluginId': 'com.grooveforge.jammode',
+          'midiChannel': 0,
+          'masterSlotId': 'voc',
+          'targetSlotIds': ['voc'],
+        },
+        vocoder('voc', 2),
+        {'type': 'gfpa', 'id': 'arp', 'pluginId': 'com.grooveforge.arpeggiator', 'midiChannel': 0},
+        _keyboard('piano', 1),
+      ], [
+        _cable('jam', 'voc'),
+        _cable('voc', 'arp'),
+        _cable('arp', 'voc'),
+        _cable('voc', 'piano'),
+        {'fromSlotId': 'voc', 'fromPort': 'audioOutL', 'toSlotId': 'piano', 'toPort': 'audioInL'},
+        // Its old audio inputs did nothing.
+        {'fromSlotId': 'piano', 'fromPort': 'audioOutL', 'toSlotId': 'voc', 'toPort': 'audioInL'},
+      ]);
+
+      ProjectMigrationService.migrate(data);
+
+      final kb = plugins(data).firstWhere(
+          (p) => p['type'] == 'grooveforge_keyboard' && p['id'] != 'piano');
+      final k = kb['id'];
+      final jam = plugins(data).firstWhere((p) => p['id'] == 'jam');
+      expect(jam['masterSlotId'], k);
+      expect(jam['targetSlotIds'], [k]);
+      final all = cables(data);
+      expect(all, containsAll([
+        'jam:midiOut>$k:midiIn',
+        '$k:midiOut>arp:midiIn',
+        // A MIDI FX playing it still does.
+        'arp:midiOut>voc:midiIn',
+        '$k:midiOut>piano:midiIn',
+        '$k:midiOut>voc:midiIn',
+        // Its sound still goes where it went.
+        'voc:audioOutL>piano:audioInL',
+      ]));
+      expect(all, isNot(contains('piano:audioOutL>voc:audioInL')));
+      expect(all.where((c) => c.startsWith('voc:midiOut')), isEmpty);
+    });
+
+    test('a project without a Vocoder is unchanged by this step', () {
+      final data = project([_keyboard('kb', 1)], [_cable('kb', 'kb')]);
+      ProjectMigrationService.migrate(data);
+      expect(plugins(data), hasLength(1));
+      expect(data['version'], ProjectMigrationService.currentVersion);
+    });
+  });
 }
