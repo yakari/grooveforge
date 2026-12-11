@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'gf_drag_claim.dart';
 import 'dart:math' as math;
 import 'dart:async';
 
@@ -264,13 +266,16 @@ class _RotaryKnobState extends State<RotaryKnob> {
       child: _withEnabled(Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            // A disabled knob still shows its value but takes no drag.
-            onPanDown: widget.enabled ? _onPanDown : null,
-            onPanStart: widget.enabled ? _onPanStart : null,
-            onPanUpdate: widget.enabled ? _onPanUpdate : null,
-            onPanEnd: widget.enabled ? _onPanEnd : null,
-            onPanCancel: widget.enabled ? _hideOverlay : null,
+          // Claims the touch from the rack's scroll on the first movement:
+          // a knob is turned with a vertical drag, which the list would
+          // otherwise take for a scroll. A disabled knob still shows its
+          // value but takes no drag, and lets the list scroll through it.
+          GFDragClaim(
+            onDown: widget.enabled ? _onPanDown : null,
+            onStart: widget.enabled ? _onPanStart : null,
+            onUpdate: widget.enabled ? _onPanUpdate : null,
+            onEnd: widget.enabled ? _onPanEnd : null,
+            onCancel: widget.enabled ? _hideOverlay : null,
             child: SizedBox(
               width: widget.size,
               height: widget.size,

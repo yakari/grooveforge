@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The MIDI Harmonizer is back in Built-in MIDI FX: it adds harmony notes that the instrument plays in its own sound, and takes its intervals from a keyboard's chords. The audio effect is now called Audio Harmonizer, and each one's description and the guide say which to pick.
 
+### Fixed
+- Knobs, faders and vertical sliders can be turned again in a scrolling rack: the slightest vertical movement used to scroll the rack instead. A drag that starts on one of them now stays on it; horizontal sliders still let the rack scroll.
+
 ## [4.0.2] - 2026-12-11
 
 ### Added

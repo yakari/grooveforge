@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'gf_drag_claim.dart';
+
 /// A vertical fader for the panel layout: an equaliser band's gain, a
 /// channel's level.
 ///
@@ -104,11 +106,13 @@ class _GFFaderState extends State<GFFader> {
   @override
   Widget build(BuildContext context) {
     final value = _dragValue ?? widget.value;
-    final fader = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragStart: widget.enabled ? _onDragStart : null,
-      onVerticalDragUpdate: widget.enabled ? _onDragUpdate : null,
-      onVerticalDragEnd: widget.enabled ? _onDragEnd : null,
+    // Claims the touch from the rack's scroll on the first movement: a
+    // fader moves vertically, exactly like the list it sits in.
+    final fader = GFDragClaim(
+      vertical: true,
+      onStart: widget.enabled ? _onDragStart : null,
+      onUpdate: widget.enabled ? _onDragUpdate : null,
+      onEnd: widget.enabled ? _onDragEnd : null,
       onDoubleTap: widget.enabled ? _reset : null,
       child: SizedBox(
         width: GFFader.trackWidth,

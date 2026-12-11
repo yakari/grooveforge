@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'gf_drag_claim.dart';
+
 /// A styled vertical (or horizontal) fader control matching the knob aesthetic.
 ///
 /// The fader displays a metallic track with an orange glow indicator and a
@@ -126,18 +128,36 @@ class _GFSliderState extends State<GFSlider> {
     widget.onChanged(_value);
   }
 
+  /// Wraps the track in its drag handling. A vertical slider claims the
+  /// touch from the rack's scroll on the first movement, since both move
+  /// the same way. A horizontal one keeps the normal contest: it does not
+  /// fight a vertical scroll, and claiming it would make a full-width
+  /// slider a dead zone for scrolling the rack.
+  Widget _gestures({required bool isVertical, required Widget child}) {
+    if (isVertical) {
+      return GFDragClaim(
+        vertical: true,
+        onStart: (_) => _showTooltip(),
+        onUpdate: _onDragUpdate,
+        onEnd: (_) => _removeTooltip(),
+        child: child,
+      );
+    }
+    return GestureDetector(
+      onHorizontalDragStart: (_) => _showTooltip(),
+      onHorizontalDragUpdate: _onDragUpdate,
+      onHorizontalDragEnd: (_) => _removeTooltip(),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isVertical = widget.axis == Axis.vertical;
     final faderWidget = CompositedTransformTarget(
       link: _layerLink,
-      child: GestureDetector(
-        onVerticalDragStart: isVertical ? (_) => _showTooltip() : null,
-        onVerticalDragUpdate: isVertical ? _onDragUpdate : null,
-        onVerticalDragEnd: isVertical ? (_) => _removeTooltip() : null,
-        onHorizontalDragStart: !isVertical ? (_) => _showTooltip() : null,
-        onHorizontalDragUpdate: !isVertical ? _onDragUpdate : null,
-        onHorizontalDragEnd: !isVertical ? (_) => _removeTooltip() : null,
+      child: _gestures(
+        isVertical: isVertical,
         child: SizedBox(
           width: isVertical ? widget.thickness : widget.size,
           height: isVertical ? widget.size : widget.thickness,

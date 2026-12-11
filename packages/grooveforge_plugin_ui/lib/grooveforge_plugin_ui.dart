@@ -13,6 +13,7 @@
 /// - [GFDescriptorPluginUI] — auto-generates a full plugin panel from a `.gfpd` descriptor
 library;
 
+export 'src/gf_drag_claim.dart';
 export 'src/rotary_knob.dart';
 export 'src/gf_interval_bar.dart';
 export 'src/gf_parameter_knob.dart';
