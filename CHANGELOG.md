@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Added
+- Rack: Duplicate, in a module's header (the ⋮ menu on a phone), adds a copy with all its settings right under it, on a free MIDI channel; cables and CC mappings stay with the original. Not offered for the MIDI Looper, Jam Mode, Stiletto, Theremin, Live Input and VST3 plugins.
+
+### Fixed
+- Stiletto: a project saved with the arpeggio on "Held notes" played an arpeggio (a fifth) on a single key once reopened; a lone key now plays alone until more keys are held.
+
 ## [4.0.0] - 2026-12-11
 
 ### Changed

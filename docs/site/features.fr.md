@@ -84,6 +84,7 @@ Les effets MIDI modifient les notes avant qu'un instrument les joue. Plus de dé
 - **Microtone** : joue les notes tenues ensemble comme une seule note située entre elles, par pitch bend.
 - Chaque effet MIDI a un bouton marche/arrêt qu'on peut associer à un contrôleur.
 - **Charger un fichier .gfpd…** ajoute un module décrit dans un descripteur de plugin. Voyez [Descripteurs de plugins](../gfpd/).
+- **Dupliquer**, dans l'en-tête d'un module, ajoute juste en dessous une copie aux mêmes réglages. [Organiser le rack](../guide/#ranger)
 
 ### Vue de câblage
 

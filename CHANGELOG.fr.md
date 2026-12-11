@@ -5,6 +5,14 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Ajouté
+- Rack : Dupliquer, dans l'en-tête d'un module (le menu ⋮ sur téléphone), ajoute juste en dessous une copie avec tous ses réglages, sur un canal MIDI libre ; les câbles et les assignations CC restent à l'original. Absent du MIDI Looper, du Mode Jam, du Stiletto, du Thérémine, du Live Input et des plugins VST3.
+
+### Corrigé
+- Stiletto : un projet enregistré avec l'arpège sur « Notes tenues » jouait un arpège (une quinte) sur une seule touche à sa réouverture ; une touche seule joue maintenant seule, jusqu'à ce que d'autres touches soient tenues.
+
 ## [4.0.0] - 2026-12-11
 
 ### Modifié

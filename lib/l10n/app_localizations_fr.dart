@@ -4252,6 +4252,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Donné par l\'enregistrement — se règle sur l\'écran de calage de la grille.';
 
   @override
+  String get rackDuplicateModule => 'Dupliquer';
+
+  @override
+  String rackDuplicateCopyName(String name) {
+    return '$name (copie)';
+  }
+
+  @override
   String get rackFlipToBack => 'Retourner le rack : prises et câbles';
 
   @override
@@ -4828,7 +4836,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer.';
+      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer. Dupliquer, dans son en-tête ou son menu ⋮, ajoute juste en dessous une copie aux mêmes réglages, sans câbles.';
 
   @override
   String get guideVocoderNote =>

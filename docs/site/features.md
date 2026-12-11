@@ -84,6 +84,7 @@ MIDI FX change the notes before an instrument plays them. More on the [MIDI FX p
 - **Microtone**: plays the notes you hold together as one note between them, using pitch bend.
 - Every MIDI FX has an on/off button that can be mapped to a controller.
 - **Load .gfpd from file…** adds a module written as a plugin descriptor. See [Plugin descriptors](../gfpd/).
+- **Duplicate**, in a module's header, adds a copy with the same settings right under it. [Arrange the rack](../guide/#arrange)
 
 ### Patch view
 

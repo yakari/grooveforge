@@ -98,6 +98,32 @@ void main() {
     );
   });
 
+  testWidgets('Duplicate: a button on a wide screen, in the menu on a phone',
+      (tester) async {
+    await withKeyboardSlot(
+      tester,
+      width: 1280,
+      body: (rack, engine) async {
+        await tester.tap(find.byIcon(Icons.copy_all_outlined));
+        await tester.pump();
+        expect(rack.plugins, hasLength(2));
+        expect(rack.plugins.last.midiChannel, 2);
+      },
+    );
+    await withKeyboardSlot(
+      tester,
+      width: 380,
+      body: (rack, engine) async {
+        expect(find.byIcon(Icons.copy_all_outlined), findsNothing);
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Duplicate'));
+        await tester.pumpAndSettle();
+        expect(rack.plugins, hasLength(2));
+      },
+    );
+  });
+
   testWidgets('no cable button without a way to the back', (tester) async {
     await withKeyboardSlot(
       tester,

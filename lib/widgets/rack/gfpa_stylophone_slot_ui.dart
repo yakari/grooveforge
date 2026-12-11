@@ -405,12 +405,10 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
     _persist(rack);
   }
 
-  /// Hands the native side the intervals of [chord]. Held notes (9) build
-  /// their pattern from the wired keyboard instead.
+  /// Hands the native side the intervals of [chord]. Held notes (9) start
+  /// as a lone note; the keys held then build the chord.
   static void _pushChipArpPattern(int chord) {
-    if (chord == GFStyloPhonePlugin.chipArpCustomIndex) return;
-    final pattern = GFStyloPhonePlugin.chipArpPatterns[chord];
-    if (pattern.isNotEmpty) _ffi?.styloSetChipArpPattern(pattern);
+    _ffi?.styloSetChipArpPattern(GFStyloPhonePlugin.chipArpPatternFor(chord));
   }
 
   /// Steps the arpeggio at 50 Hz (European consoles) or 60 Hz (Japanese

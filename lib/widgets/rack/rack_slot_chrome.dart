@@ -3,6 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/audio_looper_plugin_instance.dart';
+import '../../models/bass_generator_plugin_instance.dart';
+import '../../models/drum_generator_plugin_instance.dart';
+import '../../models/plugin_instance.dart';
+import '../../services/audio_looper_engine.dart';
+import '../../services/bass_generator_engine.dart';
+import '../../services/drum_generator_engine.dart';
 import '../../services/rack_state.dart';
 
 /// The pieces of a rack slot's frame shared by its two faces: the front
@@ -140,5 +147,32 @@ class RackRemoveButton extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 28, minHeight: 32),
       onPressed: () => confirmRemoveModule(context, slotId),
     );
+  }
+}
+
+/// Adds a copy of [plugin] right under it (see [RackState.duplicatePlugin]),
+/// then starts what the copy plays with, as the add menu does for a new
+/// module: a drum or bass session, an audio looper clip.
+///
+/// With every MIDI channel taken, says so instead.
+void duplicateModule(BuildContext context, PluginInstance plugin) {
+  final l10n = AppLocalizations.of(context)!;
+  final result = context.read<RackState>().duplicatePlugin(
+    plugin.id,
+    copyName: l10n.rackDuplicateCopyName,
+  );
+  if (result.outcome == DuplicateOutcome.noFreeChannel) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.rackAddNoFreeMidiChannel)),
+    );
+    return;
+  }
+  final copy = result.copy;
+  if (copy is DrumGeneratorPluginInstance) {
+    context.read<DrumGeneratorEngine>().ensureSession(copy.id, copy);
+  } else if (copy is BassGeneratorPluginInstance) {
+    context.read<BassGeneratorEngine>().ensureSession(copy.id, copy);
+  } else if (copy is AudioLooperPluginInstance) {
+    context.read<AudioLooperEngine>().createClip(copy.id);
   }
 }

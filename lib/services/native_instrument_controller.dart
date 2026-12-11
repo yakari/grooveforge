@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
+    show GFPluginRegistry;
 
 import '../models/gfpa_plugin_instance.dart';
 import '../plugins/gf_stylophone_plugin.dart';
@@ -134,13 +136,18 @@ class NativeInstrumentController {
     if (subOctave != 1) AudioInputFFI().styloSetSubOctave(subOctave);
 
     // ── Chiptune arp ─────────────────────────────────────────────────────
+    // The registry's copy builds the "Held notes" chord from the keys held
+    // (see GFStyloPhonePlugin.trackNoteOn): it must know the saved mode
+    // from the start, not only after a setting is touched.
+    (GFPluginRegistry.instance.findById('com.grooveforge.stylophone')
+            as GFStyloPhonePlugin?)
+        ?.loadState(s);
     final chipArpEnabled = (s['chipArpEnabled'] as bool?) ?? false;
     if (chipArpEnabled) {
-      final chordIdx = (s['chipArpChord'] as num?)?.toInt().clamp(1, 8) ?? 1;
-      final pattern = GFStyloPhonePlugin.chipArpPatterns[chordIdx];
-      if (pattern.isNotEmpty) {
-        AudioInputFFI().styloSetChipArpPattern(pattern);
-      }
+      final chordIdx = (s['chipArpChord'] as num?)?.toInt() ?? 1;
+      AudioInputFFI().styloSetChipArpPattern(
+        GFStyloPhonePlugin.chipArpPatternFor(chordIdx),
+      );
       final rate =
           (s['chipArpRate'] as num?)?.toDouble().clamp(20.0, 120.0) ?? 60.0;
       AudioInputFFI().styloSetChipArpRate(rate);

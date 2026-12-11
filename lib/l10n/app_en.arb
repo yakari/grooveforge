@@ -2663,6 +2663,19 @@
   "@rehearsalTempoFromMaster": {
     "description": "Tempo panel, when a recording sets the tempo."
   },
+  "rackDuplicateModule": "Duplicate",
+  "@rackDuplicateModule": {
+    "description": "Module header action: adds a copy of the module, with its settings, right under it."
+  },
+  "rackDuplicateCopyName": "{name} (copy)",
+  "@rackDuplicateCopyName": {
+    "description": "Name of the copy of a module the user had renamed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rackFlipToBack": "Turn the rack around: jacks and cables",
   "@rackFlipToBack": {
     "description": "Tooltip on the header button that shows the back of the rack."
@@ -2884,7 +2897,7 @@
   "guideRecipeProjectsTitle": "Save and open projects",
   "guideRecipeProjectsSteps": "Tap the folder icon at the top.\nSave As… writes your modules, cables and settings to a .gf file. Save writes them back to the open project's file, after a warning.\nNew Project starts over with a keyboard and Xen. Anything not saved is lost.\nOpen Project loads a saved file.",
   "guideRecipeProjectsResult": "The app also keeps your current session between launches, except in the web demo.",
-  "guideModulesIntro": "Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it.",
+  "guideModulesIntro": "Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables.",
   "guideVocoderNote": "Use wired headphones or speakers: Bluetooth adds too much delay to sing live.",
   "guideJackLegendTitle": "Socket and cable colours",
   "guideJackMidi": "notes and controls (MIDI)",

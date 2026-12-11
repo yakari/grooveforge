@@ -4229,6 +4229,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set by the recording — change it on the grid alignment screen.';
 
   @override
+  String get rackDuplicateModule => 'Duplicate';
+
+  @override
+  String rackDuplicateCopyName(String name) {
+    return '$name (copy)';
+  }
+
+  @override
   String get rackFlipToBack => 'Turn the rack around: jacks and cables';
 
   @override
@@ -4802,7 +4810,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it.';
+      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables.';
 
   @override
   String get guideVocoderNote =>

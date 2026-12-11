@@ -297,6 +297,17 @@ class GFStyloPhonePlugin implements GFInstrumentPlugin {
     [],               // 9 — Custom (from held notes)
   ];
 
+  /// The pattern to hand the native arpeggio for [chord] (1 to 9).
+  ///
+  /// "Held notes" (9) starts as a lone note: the held keys then build the
+  /// real chord on each note-on (see [trackNoteOn]). Without this the
+  /// native side kept the last preset it was given, so one key played,
+  /// say, a fifth.
+  static List<int> chipArpPatternFor(int chord) {
+    if (chord == chipArpCustomIndex) return const [0];
+    return chipArpPatterns[chord.clamp(1, chipArpCustomIndex - 1)];
+  }
+
   /// Number of preset chord types (excluding "custom").
   static const int chipArpPresetCount = 8;
 

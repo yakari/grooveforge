@@ -7454,6 +7454,18 @@ abstract class AppLocalizations {
   /// **'Set by the recording — change it on the grid alignment screen.'**
   String get rehearsalTempoFromMaster;
 
+  /// Module header action: adds a copy of the module, with its settings, right under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get rackDuplicateModule;
+
+  /// Name of the copy of a module the user had renamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (copy)'**
+  String rackDuplicateCopyName(String name);
+
   /// Tooltip on the header button that shows the back of the rack.
   ///
   /// In en, this message translates to:
@@ -8519,7 +8531,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideModulesIntro.
   ///
   /// In en, this message translates to:
-  /// **'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it.'**
+  /// **'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables.'**
   String get guideModulesIntro;
 
   /// No description provided for @guideVocoderNote.

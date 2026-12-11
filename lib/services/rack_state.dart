@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -638,11 +639,15 @@ class RackState extends ChangeNotifier {
 
   // ─── Mutations ────────────────────────────────────────────────────────────
 
-  void addPlugin(PluginInstance plugin) {
+  /// Adds [plugin] at the end of the rack, or at [index] when given (a
+  /// duplicate goes right under its original).
+  void addPlugin(PluginInstance plugin, {int? index}) {
     // The MIDI Looper always sits at the top of the rack: it listens to
     // every instrument below it, and has no cables to follow.
     if (plugin is LooperPluginInstance) {
       _plugins.insert(0, plugin);
+    } else if (index != null) {
+      _plugins.insert(index.clamp(0, _plugins.length), plugin);
     } else {
       _plugins.add(plugin);
     }
@@ -761,6 +766,75 @@ class RackState extends ChangeNotifier {
     );
     notifyListeners();
     _notifyChanged();
+  }
+
+  // ─── Duplication ──────────────────────────────────────────────────────────
+
+  /// Plugin ids of modules that exist only once, or that share one native
+  /// engine: a copy would fight the original over it. Jam Mode is one per
+  /// rack; the Stiletto and the Theremin each have a single synth.
+  static const Set<String> _singleInstancePluginIds = {
+    'com.grooveforge.jammode',
+    'com.grooveforge.stylophone',
+    'com.grooveforge.theremin',
+  };
+
+  /// Whether [plugin] offers "Duplicate".
+  ///
+  /// Not for the MIDI Looper (one, pinned at the top), the Live Input (one
+  /// capture device), the single-instance modules above, or VST3 plugins,
+  /// whose host keeps state the project file does not hold.
+  static bool canDuplicate(PluginInstance plugin) {
+    if (plugin is LooperPluginInstance) return false;
+    if (plugin is LiveInputSourcePluginInstance) return false;
+    if (plugin is Vst3PluginInstance) return false;
+    if (plugin is GFpaPluginInstance) {
+      return !_singleInstancePluginIds.contains(plugin.pluginId);
+    }
+    return true;
+  }
+
+  /// Adds a copy of module [id] right under it, with all its settings, and
+  /// returns the copy, or why there is none.
+  ///
+  /// The copy goes through the same JSON a project file holds, so it keeps
+  /// exactly what a save and a reload would. It does not take:
+  /// - the cables: wired like the original it would double what is played;
+  /// - the CC mappings, which belong to the slot id: one controller button
+  ///   would drive both modules.
+  ///
+  /// An instrument gets the first free MIDI channel. [copyName] names the
+  /// copy of a module the user had renamed ("Lead (copy)").
+  ({DuplicateOutcome outcome, PluginInstance? copy}) duplicatePlugin(
+    String id, {
+    String Function(String name)? copyName,
+  }) {
+    final original = _findById(id);
+    if (original == null || !canDuplicate(original)) {
+      return (outcome: DuplicateOutcome.notDuplicable, copy: null);
+    }
+    var channel = 0;
+    if (original.midiChannel > 0) {
+      channel = nextAvailableMidiChannel();
+      if (channel == -1) {
+        return (outcome: DuplicateOutcome.noFreeChannel, copy: null);
+      }
+    }
+
+    // A deep copy, so the two modules never share a settings map.
+    final json = jsonDecode(jsonEncode(original.toJson()))
+        as Map<String, dynamic>;
+    json['id'] = generateSlotId();
+    final copy = PluginInstance.fromJson(json);
+    if (channel > 0) copy.midiChannel = channel;
+    final name = original.customName;
+    if (name != null && name.isNotEmpty) {
+      copy.customName = copyName?.call(name) ?? name;
+    }
+    if (_collapsed.contains(id)) _collapsed.add(copy.id);
+
+    addPlugin(copy, index: _plugins.indexOf(original) + 1);
+    return (outcome: DuplicateOutcome.done, copy: copy);
   }
 
   /// Called by the rack reorder view, in [ReorderableListView]'s
@@ -3914,4 +3988,16 @@ class _RiffRouter implements RiffMidiSink {
   void riffControlChange(int channel, int controller, int value) => _forEachOn(
       channel,
       (id) => VstHostService.instance.riffControlChange(id, controller, value));
+}
+
+/// What [RackState.duplicatePlugin] did.
+enum DuplicateOutcome {
+  /// The copy is in the rack, right under the original.
+  done,
+
+  /// This module cannot be duplicated (see [RackState.canDuplicate]).
+  notDuplicable,
+
+  /// The copy needs a MIDI channel and all 16 are taken.
+  noFreeChannel,
 }

@@ -390,7 +390,7 @@ class RackSlotWidget extends StatelessWidget {
 
 /// The secondary actions of a module, gathered in the header's overflow
 /// menu on narrow screens.
-enum _HeaderAction { rename, keyboardConfig, ccAssign, remove }
+enum _HeaderAction { rename, duplicate, keyboardConfig, ccAssign, remove }
 
 /// The first row of a module: handle, icon and name, MIDI channel, actions.
 ///
@@ -547,6 +547,17 @@ class _SlotHeader extends StatelessWidget {
           onPressed: () => _showSlotCcAssign(context, plugin),
         ),
       ],
+      if (RackState.canDuplicate(plugin)) ...[
+        const SizedBox(width: 4),
+        IconButton(
+          icon: const Icon(Icons.copy_all_outlined,
+              size: 16, color: Colors.white38),
+          tooltip: l10n.rackDuplicateModule,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => duplicateModule(context, plugin),
+        ),
+      ],
       const SizedBox(width: 4),
       IconButton(
         icon: const Icon(Icons.close, size: 18, color: Colors.white38),
@@ -583,6 +594,8 @@ class _SlotHeader extends StatelessWidget {
         switch (action) {
           case _HeaderAction.rename:
             showRenameModuleDialog(context, plugin);
+          case _HeaderAction.duplicate:
+            duplicateModule(context, plugin);
           case _HeaderAction.keyboardConfig:
             showKeyboardConfigDialog(context, plugin);
           case _HeaderAction.ccAssign:
@@ -594,6 +607,9 @@ class _SlotHeader extends StatelessWidget {
       itemBuilder: (_) => [
         _menuItem(_HeaderAction.rename, Icons.edit_outlined,
             l10n.rackRenameModule),
+        if (RackState.canDuplicate(plugin))
+          _menuItem(_HeaderAction.duplicate, Icons.copy_all_outlined,
+              l10n.rackDuplicateModule),
         if (_hasKeyboardConfig)
           _menuItem(_HeaderAction.keyboardConfig, Icons.tune,
               l10n.kbConfigTitle),
