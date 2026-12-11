@@ -84,6 +84,7 @@ set(VstSources
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_phase_vocoder.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_fft.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_harmony.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_vocoder.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_pitch.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_autotune.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_amp.c

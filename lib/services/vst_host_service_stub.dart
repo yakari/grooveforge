@@ -114,6 +114,30 @@ class VstHostService {
   /// Not supported on web — Riff is native only.
   int riffLoadClassicalBank(String sf2Path) => 0;
 
+  /// No Vocoder on this platform.
+  void vocoderNoteOn(String slotId, int note, int velocity) {}
+
+  /// No Vocoder on this platform.
+  void vocoderNoteOff(String slotId, int note) {}
+
+  /// No Vocoder on this platform.
+  void vocoderAllNotesOff(String slotId) {}
+
+  /// No Vocoder on this platform.
+  void vocoderPitchBend(String slotId, int raw) {}
+
+  /// No Vocoder on this platform.
+  void vocoderControlChange(String slotId, int cc, int value) {}
+
+  /// No Vocoder on this platform.
+  void vocoderSetTuning(String slotId, Float64List? centsOffsets) {}
+
+  /// No Vocoder on this platform.
+  void vocoderSetMicDirect(String slotId, bool direct) {}
+
+  /// No Vocoder on this platform: silent meters.
+  (double, double) vocoderTakePeaks(String slotId) => (0.0, 0.0);
+
   /// Not supported on web — Riff is native only.
   void riffNoteOn(String slotId, int note, int velocity) {}
 

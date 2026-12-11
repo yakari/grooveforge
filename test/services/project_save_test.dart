@@ -12,6 +12,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grooveforge/models/vocoder_settings.dart';
+import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/looper_engine.dart';
@@ -67,6 +69,30 @@ void main() {
       final data = jsonDecode(file.readAsStringSync());
       expect(data, containsPair('plugins', isNotEmpty));
       await ProjectService.checkIsProject(file.path);
+    } finally {
+      app.dispose();
+    }
+  });
+
+  test('the vocoder\'s settings are saved with the project', () async {
+    // Each Vocoder keeps its settings in its slot; the panel and its CCs
+    // write them there through RackState.
+    final app = _App();
+    try {
+      app.rack.addPlugin(GFpaPluginInstance(
+        id: 'voc',
+        pluginId: kVocoderPluginId,
+      ));
+      app.rack.setVocoderSetting('voc', kVocoderSharpness, 0.9);
+      app.rack.setVocoderSetting('voc', kVocoderMode, 2);
+      final file = File('${tmp.path}/song.gf');
+      app.projects.locationForTest = ProjectLocation.file(file.path);
+      expect(await app.save(), isTrue);
+      final plugins = (jsonDecode(file.readAsStringSync())['plugins'] as List)
+          .cast<Map<String, dynamic>>();
+      final state = plugins.firstWhere((p) => p['id'] == 'voc')['state'];
+      expect(state[kVocoderSharpness], 0.9);
+      expect(state[kVocoderMode], 2);
     } finally {
       app.dispose();
     }

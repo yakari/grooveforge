@@ -434,6 +434,71 @@ static void testScaleLock(void) {
 
 // ── Entry point ──────────────────────────────────────────────────────────────
 
+// ── 7. Muted voices ─────────────────────────────────────────────────────────
+
+/// Runs [seconds] of the test note through [h], returning the largest jump
+/// between two consecutive output samples and, through [maxDryError], how far
+/// the output strayed from the dry signal alone at [dryGain].
+static double runBlocks(GfpaDspHandle h, long* phase, double seconds,
+                        double dryGain, double* maxDryError, double* prev) {
+    GfpaInsertFn fn = gfpa_dsp_insert_fn(h);
+    void* ud = gfpa_dsp_userdata(h);
+    const int burst = 192;
+    static float in[192], outL[192], outR[192];
+    double worst = 0;
+    if (maxDryError) *maxDryError = 0;
+    for (int b = 0; b < (int)(SR * seconds) / burst; b++) {
+        for (int i = 0; i < burst; i++, (*phase)++) in[i] = testSample(*phase, 0.5);
+        fn(in, in, outL, outR, burst, ud);
+        for (int i = 0; i < burst; i++) {
+            const double step = fabs(outL[i] - *prev);
+            if (step > worst) worst = step;
+            *prev = outL[i];
+            if (maxDryError) {
+                const double err = fabs(outL[i] - in[i] * dryGain);
+                if (err > *maxDryError) *maxDryError = err;
+            }
+        }
+    }
+    return worst;
+}
+
+/// "One key mutes the voices": the host switches the voices off while a
+/// single key is held. Muted, only the dry signal may come out; muting and
+/// unmuting must fade rather than cut, or every single note is a click.
+static void testMutedVoices(void) {
+    printf("── Test 7: muted voices leave the dry signal, without clicks\n");
+    GfpaDspHandle h = makeHarmonizer(2, 0.5);
+    if (!h) { report("harmonizer created", 0, ""); return; }
+
+    long phase = 0;
+    double prev = 0;
+    runBlocks(h, &phase, 1.0, 0, NULL, &prev);                 // warm-up
+    const double steady = runBlocks(h, &phase, 0.5, 0, NULL, &prev);
+
+    gfpa_dsp_set_param(h, "voices_muted", 1.0);
+    const double fadeOut = runBlocks(h, &phase, 0.05, 0, NULL, &prev);
+    double dryError = 0;
+    runBlocks(h, &phase, 0.5, 0.5, &dryError, &prev);
+
+    gfpa_dsp_set_param(h, "voices_muted", 0.0);
+    const double fadeIn = runBlocks(h, &phase, 0.5, 0, NULL, &prev);
+    gfpa_dsp_destroy(h);
+
+    char detail[160];
+    snprintf(detail, sizeof detail, "largest error from the dry signal %.6f",
+             dryError);
+    report("muted: the dry signal alone", dryError < 1e-6, detail);
+
+    // A click is a jump far above what the note itself does between two
+    // samples. Twice the steady state leaves room for the voices' own
+    // onset, and catches a cut.
+    snprintf(detail, sizeof detail,
+             "steady %.4f, muting %.4f, unmuting %.4f", steady, fadeOut, fadeIn);
+    report("muting and unmuting fade", fadeOut < steady * 2 && fadeIn < steady * 2,
+           detail);
+}
+
 int main(void) {
     printf("gf_harmonizer_smoke_test — Audio Harmonizer offline checks\n\n");
 
@@ -443,6 +508,7 @@ int main(void) {
     testIntervalGainFlatness();
     testModulatedPitchStaysContinuous();
     testScaleLock();
+    testMutedVoices();
 
     printf("\n");
     if (g_failures == 0) {

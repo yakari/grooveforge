@@ -29,14 +29,12 @@ GFpaPluginInstance _module(
   String pluginId, {
   String? master,
   List<String> targets = const [],
-  List<String> tuningTargets = const [],
 }) =>
     GFpaPluginInstance(
       id: id,
       pluginId: pluginId,
       masterSlotId: master,
       targetSlotIds: List.of(targets),
-      tuningTargetSlotIds: List.of(tuningTargets),
     );
 
 GrooveForgeKeyboardPlugin _keyboard(String id) =>
@@ -62,10 +60,9 @@ GFpaPluginInstance _xen(RackState rack) =>
 
 void main() {
   group('derivation', () {
-    test('Xen draws one cable per target, locked, retuned or both', () {
+    test('Xen draws one cable per target', () {
       final cables = deriveHarmonyCables(<PluginInstance>[
-        _module('xen', kXenPluginId,
-            targets: ['kb'], tuningTargets: ['kb', 'riff']),
+        _module('xen', kXenPluginId, targets: ['kb', 'riff']),
       ]);
       expect(cables.map((c) => '${c.fromSlotId}>${c.toSlotId}'),
           ['xen>kb', 'xen>riff']);
@@ -128,9 +125,9 @@ void main() {
       expect(midiCableKind(xen, autotune), MidiCableKind.scale);
     });
 
-    test('Riff takes Xen, for its tuning, and not Jam Mode', () {
+    test('Riff follows the scale of Xen and of Jam Mode', () {
       expect(midiCableKind(xen, riff), MidiCableKind.scale);
-      expect(midiCableKind(jam, riff), MidiCableKind.none);
+      expect(midiCableKind(jam, riff), MidiCableKind.scale);
     });
 
     test('cables that carry nothing usable are refused', () {
@@ -168,7 +165,7 @@ void main() {
       });
     });
 
-    test('unplugging the Xen cable undoes both the lock and the tuning',
+    test('unplugging the Xen cable frees the keyboard',
         () async {
       await _withFactoryRack((rack, graph) async {
         final cable = allPatchCables(graph, rack.plugins).single;
@@ -177,12 +174,11 @@ void main() {
         disconnectPatchCable(graph, rack, cable.id);
 
         expect(_xen(rack).targetSlotIds, isEmpty);
-        expect(_xen(rack).tuningTargetSlotIds, isEmpty);
         expect(allPatchCables(graph, rack.plugins), isEmpty);
       });
     });
 
-    test('plugging it back both locks and retunes the keyboard', () async {
+    test('plugging it back targets the keyboard again', () async {
       await _withFactoryRack((rack, graph) async {
         disconnectPatchCable(
             graph, rack, allPatchCables(graph, rack.plugins).single.id);
@@ -198,14 +194,17 @@ void main() {
 
         expect(refusal, isNull);
         expect(_xen(rack).targetSlotIds, ['slot-0']);
-        expect(_xen(rack).tuningTargetSlotIds, ['slot-0']);
       });
     });
 
-    test('a scale Riff could not use is refused, and says so', () async {
-      await _withFactoryRack((rack, graph) async {
+    test('Jam Mode cabled into Riff locks the guitar\'s channel', () async {
+      final engine = AudioEngine();
+      final graph = AudioGraph();
+      final rack = RackState(engine, TransportEngine(), graph);
+      rack.initDefaults();
+      try {
         rack.addPlugin(_module('riff', kRiffPluginId)..midiChannel = 2);
-        rack.addPlugin(_module('jam', kJamModePluginId));
+        rack.addPlugin(_module('jam', kJamModePluginId, master: 'slot-0'));
 
         final refusal = connectPatchCable(
           graph,
@@ -216,9 +215,17 @@ void main() {
           toPort: AudioPortId.midiIn,
         );
 
-        expect(refusal, isA<PatchHarmonyRefusal>());
-        expect(graph.connections, isEmpty);
-      });
+        expect(refusal, isNull);
+        expect(graph.connections, isEmpty,
+            reason: 'a harmony link lives in the module, not the graph');
+        expect(
+          engine.gfpaJamEntries.value.map((e) => e.followerCh),
+          contains(1),
+          reason: 'Riff, on MIDI channel 2, follows the scale',
+        );
+      } finally {
+        rack.dispose();
+      }
     });
   });
 }

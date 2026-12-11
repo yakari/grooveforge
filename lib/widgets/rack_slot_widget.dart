@@ -35,6 +35,8 @@ import 'rack/gfpa_jam_mode_slot_ui.dart';
 import 'rack/gfpa_label.dart';
 import 'rack/rack_reorder.dart';
 import 'rack/rack_slot_icon.dart';
+import 'rack/rack_slot_chrome.dart';
+import 'rack/rack_slot_family.dart';
 import 'rack/gfpa_xen_slot_ui.dart';
 import 'rack/gfpa_stylophone_slot_ui.dart';
 import 'rack/gfpa_theremin_slot_ui.dart';
@@ -43,6 +45,7 @@ import 'rack/grooveforge_keyboard_slot_ui.dart';
 import 'rack/audio_looper_slot_ui.dart';
 import 'rack/live_input_source_slot_ui.dart';
 import 'rack/looper_slot_ui.dart';
+import 'rack/slot_cc_bindings.dart';
 import 'rack/vst3_effect_slot_ui.dart';
 import 'rack/vst3_slot_ui.dart';
 
@@ -57,10 +60,15 @@ class RackSlotWidget extends StatelessWidget {
   final PluginInstance plugin;
   final double pianoHeight;
 
+  /// Turns the rack around to its back (jacks and cables). Null hides the
+  /// header's flip button, as on the copy of a module lifted to be moved.
+  final VoidCallback? onFlipToBack;
+
   const RackSlotWidget({
     super.key,
     required this.plugin,
     required this.pianoHeight,
+    this.onFlipToBack,
   });
 
   @override
@@ -162,10 +170,13 @@ class RackSlotWidget extends StatelessWidget {
     bool isFlashing,
     int channelIndex,
   ) {
+    final family = rackSlotFamilyFor(plugin).color;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 100),
       curve: Curves.easeInOut,
-      margin: const EdgeInsets.only(bottom: 2),
+      // A clear gap between modules, so each reads as its own unit.
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: isFlashing
             ? Colors.blueAccent.withValues(alpha: 0.2)
@@ -176,11 +187,22 @@ class RackSlotWidget extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          _SlotHeader(plugin: plugin, isFlashing: isFlashing),
-          _buildFoldableBody(context, channelIndex),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SlotHeader(
+                plugin: plugin,
+                isFlashing: isFlashing,
+                onFlipToBack: onFlipToBack,
+              ),
+              _buildFoldableBody(context, channelIndex),
+            ],
+          ),
+          // The family's stripe down the module's whole left edge: where a
+          // module starts and ends, and what kind it is.
+          RackFamilyStripe(color: family),
         ],
       ),
     );
@@ -247,12 +269,8 @@ class RackSlotWidget extends StatelessWidget {
 
   bool get _showPiano {
     if (plugin is GrooveForgeKeyboardPlugin) return true;
-    if (plugin is GFpaPluginInstance) {
-      final gfpa = plugin as GFpaPluginInstance;
-      // Vocoder uses the shared rack piano. Stylophone and Theremin render
-      // their own playing surface in the slot body — no piano needed.
-      return gfpa.pluginId == 'com.grooveforge.vocoder';
-    }
+    // GFPA slots have no rack piano: Stylophone and Theremin draw their own
+    // playing surface, and the Vocoder is played from a cabled keyboard.
     return false;
   }
 
@@ -272,7 +290,6 @@ class RackSlotWidget extends StatelessWidget {
       final gfpa = plugin as GFpaPluginInstance;
       // Instrument slots that produce notes should glow; MIDI FX slots should not.
       switch (gfpa.pluginId) {
-        case 'com.grooveforge.vocoder':
         case 'com.grooveforge.stylophone':
         case 'com.grooveforge.theremin':
         case kRiffPluginId:
@@ -384,16 +401,20 @@ class _SlotHeader extends StatelessWidget {
   final PluginInstance plugin;
   final bool isFlashing;
 
-  const _SlotHeader({required this.plugin, required this.isFlashing});
+  /// Turns the rack around to its back; null hides the button.
+  final VoidCallback? onFlipToBack;
+
+  const _SlotHeader({
+    required this.plugin,
+    required this.isFlashing,
+    this.onFlipToBack,
+  });
 
   /// Width below which the header uses its compact layout: the project's
   /// phone breakpoint.
   static const double compactBreakpoint = 600;
 
-  bool get _hasKeyboardConfig =>
-      plugin is GrooveForgeKeyboardPlugin ||
-      (plugin is GFpaPluginInstance &&
-          (plugin as GFpaPluginInstance).pluginId == 'com.grooveforge.vocoder');
+  bool get _hasKeyboardConfig => plugin is GrooveForgeKeyboardPlugin;
 
   @override
   Widget build(BuildContext context) {
@@ -408,10 +429,14 @@ class _SlotHeader extends StatelessWidget {
     void toggleFold() =>
         rack.setCollapsed(plugin.id, collapsed: !collapsed);
 
+    final family = rackSlotFamilyFor(plugin).color;
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < compactBreakpoint;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+      // The header is a band tinted with the module's family colour, set
+      // apart from the panel under it by a line of the same colour.
+      return Container(
+        padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+        decoration: rackHeaderBand(family),
         child: Row(
           children: [
             // ── Handle: a tap folds or unfolds the module, a hold moves it
@@ -425,7 +450,11 @@ class _SlotHeader extends StatelessWidget {
             const SizedBox(width: 2),
 
             // ── Module icon, lit while notes are playing
-            _ActivityIcon(icon: rackSlotIconFor(plugin), lit: isFlashing),
+            _ActivityIcon(
+              icon: rackSlotIconFor(plugin),
+              lit: isFlashing,
+              color: family,
+            ),
             const SizedBox(width: 8),
 
             // ── Module name: a tap renames the module
@@ -439,9 +468,9 @@ class _SlotHeader extends StatelessWidget {
                     gfpaSlotHeaderName(l10n, plugin),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                      fontSize: 15,
                       // A switched-off module's name dims with its button.
-                      color: on == false ? Colors.white30 : Colors.white70,
+                      color: on == false ? Colors.white38 : Colors.white,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -463,6 +492,11 @@ class _SlotHeader extends StatelessWidget {
                 constraints: const BoxConstraints(),
                 onPressed: () => rack.toggleModuleOn(plugin.id),
               ),
+
+            // ── Turns the rack around, to plug cables on the back. Kept out
+            // of the ⋮ menu: it is the one way to the cables from a module.
+            if (onFlipToBack != null)
+              RackFaceFlipButton(toBack: true, onPressed: onFlipToBack!),
 
             // ── MIDI channel badge — hidden for MIDI FX / effect GFPA slots
             if (plugin.midiChannel > 0) ...[
@@ -519,7 +553,7 @@ class _SlotHeader extends StatelessWidget {
         tooltip: l10n.rackRemovePlugin,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(),
-        onPressed: () => _confirmRemove(context, l10n, rack),
+        onPressed: () => confirmRemoveModule(context, plugin.id),
       ),
     ];
   }
@@ -554,7 +588,7 @@ class _SlotHeader extends StatelessWidget {
           case _HeaderAction.ccAssign:
             _showSlotCcAssign(context, plugin);
           case _HeaderAction.remove:
-            _confirmRemove(context, l10n, rack);
+            confirmRemoveModule(context, plugin.id);
         }
       },
       itemBuilder: (_) => [
@@ -594,8 +628,10 @@ class _SlotHeader extends StatelessWidget {
   /// [CcParamRegistry].
   bool _hasCcParams(PluginInstance p) {
     final pluginId = _pluginIdForCcRegistry(p);
-    return pluginId != null &&
-        (CcParamRegistry.forPluginId(pluginId)?.isNotEmpty ?? false);
+    // A panel with its own MIDI controller card lists the same bindings
+    // beside its controls; the header button would only repeat it.
+    if (pluginId == null || panelHasCcCard(pluginId)) return false;
+    return CcParamRegistry.forPluginId(pluginId)?.isNotEmpty ?? false;
   }
 
   /// Returns true if the CC mapping service currently has any [SlotParamTarget]
@@ -631,41 +667,6 @@ class _SlotHeader extends StatelessWidget {
     if (p is GFpaPluginInstance) return p.pluginId;
     return null; // VST3 — no CC params yet.
   }
-
-  void _confirmRemove(
-    BuildContext context,
-    AppLocalizations l10n,
-    RackState rack,
-  ) {
-    showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey[900],
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(l10n.rackRemovePlugin,
-            style: const TextStyle(color: Colors.white)),
-        content: Text(l10n.rackRemovePluginConfirm,
-            style: const TextStyle(color: Colors.white70)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelButton),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              rack.removePlugin(plugin.id);
-            },
-            child: Text(l10n.rackRemove),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ─── MIDI channel badge ───────────────────────────────────────────────────────
@@ -673,12 +674,19 @@ class _SlotHeader extends StatelessWidget {
 /// The module's icon, which also shows note activity: it lights up green
 /// while notes are playing, where a separate dot used to sit beside it.
 class _ActivityIcon extends StatelessWidget {
-  const _ActivityIcon({required this.icon, required this.lit});
+  const _ActivityIcon({
+    required this.icon,
+    required this.lit,
+    required this.color,
+  });
 
   final IconData icon;
 
   /// True while notes are playing on the module.
   final bool lit;
+
+  /// The module family's colour, for the icon at rest.
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -693,8 +701,8 @@ class _ActivityIcon extends StatelessWidget {
       ),
       child: Icon(
         icon,
-        size: 16,
-        color: lit ? Colors.greenAccent : Colors.deepPurpleAccent,
+        size: 18,
+        color: lit ? Colors.greenAccent : color,
       ),
     );
   }
@@ -1053,7 +1061,7 @@ class _PianoBody extends StatelessWidget {
     } else if (plugin is Vst3PluginInstance) {
       // VST3 audio goes to VstHostService; RackState also updates the keys
       // and reports the note to the looper.
-      context.read<RackState>().vst3NoteOn(plugin.id, note, velocity);
+      context.read<RackState>().slotNoteOn(plugin.id, note, velocity);
     } else {
       // Route through any MIDI FX connected via patch cable (e.g. harmonizer)
       // before playing. Harmony notes are played on the same channel.
@@ -1088,7 +1096,7 @@ class _PianoBody extends StatelessWidget {
         _dispatchMidiEvent(context, e);
       }
     } else if (plugin is Vst3PluginInstance) {
-      context.read<RackState>().vst3NoteOff(plugin.id, note);
+      context.read<RackState>().slotNoteOff(plugin.id, note);
     } else {
       // Symmetric note-off for every voice the MIDI FX added at note-on time.
       // Only note-off events trigger stopNote — tick() can return step note-ons
@@ -1136,7 +1144,7 @@ class _PianoBody extends StatelessWidget {
   /// Sends one event from a MIDI-only keyboard down its MIDI OUT cables.
   ///
   /// Each connected target is handled according to its type:
-  /// - VST3 → [RackState.vst3NoteOn] (sound, keys and looper);
+  /// - VST3 → [RackState.slotNoteOn] (sound, keys and looper);
   /// - other instruments (GFK, Vocoder, …) → [AudioEngine] on their channel.
   ///
   /// The MIDI Looper records the targets, which are the ones that sound.
@@ -1175,12 +1183,12 @@ class _PianoBody extends StatelessWidget {
       _sendPitchBendToTarget(context, target, e.pitchBendValue);
       return;
     }
-    if (target is Vst3PluginInstance) {
-      final rack = context.read<RackState>();
+    final rack = context.read<RackState>();
+    if (rack.takesNotesBySlot(target)) {
       if (e.isNoteOn) {
-        rack.vst3NoteOn(target.id, e.data1, e.data2);
+        rack.slotNoteOn(target.id, e.data1, e.data2);
       } else if (e.isNoteOff) {
-        rack.vst3NoteOff(target.id, e.data1);
+        rack.slotNoteOff(target.id, e.data1);
       }
       return;
     }
@@ -1198,8 +1206,9 @@ class _PianoBody extends StatelessWidget {
     PluginInstance target,
     int rawValue,
   ) {
-    if (target is Vst3PluginInstance) {
-      context.read<VstHostService>().pitchBend(target.id, 0, rawValue);
+    final rack = context.read<RackState>();
+    if (rack.takesNotesBySlot(target)) {
+      rack.slotPitchBend(target.id, rawValue);
       return;
     }
     final targetCh = (target.midiChannel - 1).clamp(0, 15);
@@ -1283,12 +1292,11 @@ class _PianoBody extends StatelessWidget {
   /// leaving out those on this keyboard's channel with [skipOwnChannel].
   void _dispatchMidiCC(BuildContext context, int cc, int value,
       {bool skipOwnChannel = false}) {
-    final vstSvc = context.read<VstHostService>();
     final rack = context.read<RackState>();
     for (final target
         in rack.cabledInstruments(plugin, otherChannelsOnly: skipOwnChannel)) {
-      if (target is Vst3PluginInstance) {
-        vstSvc.controlChange(target.id, 0, cc, value);
+      if (rack.takesNotesBySlot(target)) {
+        rack.slotControlChange(target.id, cc, value);
       } else {
         final targetCh = (target.midiChannel - 1).clamp(0, 15);
         engine.setControlChange(channel: targetCh, controller: cc, value: value);

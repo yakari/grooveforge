@@ -27,7 +27,10 @@ import 'package:permission_handler/permission_handler.dart';
 /// soundfont folder on first launch.
 const String kDefaultSoundfontFileName = 'default_soundfont.sf2';
 
-const String vocoderMode = 'vocoderMode';
+/// Legacy [ChannelState.soundfontPath] value of a channel that a Vocoder slot
+/// used to occupy. Vocoders now take notes by cable and no longer own a
+/// channel; the value is only recognised so old saved state can be migrated.
+const String legacyVocoderMode = 'vocoderMode';
 
 /// Sentinel value for [ChannelState.soundfontPath] indicating that this MIDI
 /// channel drives the native C Stylophone oscillator (square/saw/sine/triangle)
@@ -344,7 +347,6 @@ class AudioEngine extends ChangeNotifier {
   /// is never replaced, so it cannot be orphaned that way.
   final ValueNotifier<int> activeNotesRevision = ValueNotifier(0);
 
-  bool _isVocoderActive = false;
   CcMappingService? ccMappingService;
 
   /// Android SDK version (e.g. 28 for Pie, 34 for Android 14).
@@ -387,7 +389,6 @@ class AudioEngine extends ChangeNotifier {
   );
   final ValueNotifier<bool> isGestureInProgress = ValueNotifier<bool>(false);
   int _activeGestureCount = 0;
-  Timer? _healthCheckTimer;
 
   void updateGestureState(bool interacting) {
     if (interacting) {
@@ -426,23 +427,6 @@ class AudioEngine extends ChangeNotifier {
     lastSeenVersion.value = version;
     await _saveState();
   }
-
-  // --- Vocoder DSP State ---
-  final ValueNotifier<int> vocoderWaveform = ValueNotifier(
-    0,
-  ); // 0=Saw, 1=Square, 2=Choral (glottal ensemble), 3=Neutral (pitch-only)
-  final ValueNotifier<double> vocoderNoiseMix = ValueNotifier(
-    0.05,
-  ); // 0.0 - 1.0 (will scale to 2.0 in C)
-  final ValueNotifier<double> vocoderEnvRelease = ValueNotifier(
-    0.02,
-  ); // 0.0 - 1.0 (will scale to 0.0001 - 0.05 in C)
-  final ValueNotifier<double> vocoderBandwidth = ValueNotifier(
-    0.2, // Default Q ~8.0
-  );
-  final ValueNotifier<double> vocoderGateThreshold = ValueNotifier(
-    0.01, // 0.0 = gate off, typical live use: ~0.02-0.05
-  );
 
   /// Callbacks injected by [RackState] so the engine can read transport state
   /// without a hard dependency on [TransportEngine].
@@ -503,7 +487,6 @@ class AudioEngine extends ChangeNotifier {
   final ValueNotifier<int> vocoderOutputAndroidDeviceId = ValueNotifier<int>(
     -1,
   );
-  final ValueNotifier<double> vocoderInputGain = ValueNotifier<double>(1.0);
 
   /// Whether the optional direct USB output is enabled (Android only).
   ///
@@ -584,17 +567,14 @@ class AudioEngine extends ChangeNotifier {
     // iOS / Web: no-op.
   }
 
-  void updateVocoderParameters() {
-    AudioInputFFI().setVocoderParameters(
-      waveform: vocoderWaveform.value,
-      noiseMix: vocoderNoiseMix.value,
-      envRelease: vocoderEnvRelease.value,
-      bandwidth: vocoderBandwidth.value,
-    );
-    AudioInputFFI().setGateThreshold(vocoderGateThreshold.value);
+  /// Pushes the chosen capture and output devices to the native mic capture.
+  ///
+  /// The capture gain is fixed at unity: each Vocoder slot has its own
+  /// Sensitivity, and the Live Input passes the mic through untouched.
+  void updateCaptureDeviceConfig() {
     AudioInputFFI().setCaptureDeviceConfig(
       vocoderInputDeviceIndex.value,
-      vocoderInputGain.value,
+      1.0,
       vocoderInputAndroidDeviceId.value,
       vocoderOutputAndroidDeviceId.value,
     );
@@ -1016,42 +996,28 @@ class AudioEngine extends ChangeNotifier {
     patchCablesInLanes.addListener(_saveState);
     notationFormat.addListener(_saveState);
 
-    // Vocoder Listeners
-    vocoderWaveform.addListener(_saveState);
-    vocoderWaveform.addListener(updateVocoderParameters);
-    vocoderNoiseMix.addListener(_saveState);
-    vocoderNoiseMix.addListener(updateVocoderParameters);
-    vocoderEnvRelease.addListener(_saveState);
-    vocoderEnvRelease.addListener(updateVocoderParameters);
-    vocoderBandwidth.addListener(_saveState);
-    vocoderBandwidth.addListener(updateVocoderParameters);
-    vocoderInputGain.addListener(_saveState);
-    vocoderInputGain.addListener(updateVocoderParameters);
-    vocoderGateThreshold.addListener(_saveState);
-    vocoderGateThreshold.addListener(updateVocoderParameters);
-
     fluidSynthGain.addListener(_saveState);
     fluidSynthGain.addListener(applyFluidSynthGain);
 
     vocoderInputDeviceIndex.addListener(_saveState);
-    vocoderInputDeviceIndex.addListener(updateVocoderParameters);
+    vocoderInputDeviceIndex.addListener(updateCaptureDeviceConfig);
     vocoderInputDeviceIndex.addListener(restartCapture);
 
     vocoderInputAndroidDeviceId.addListener(() {
       // Unblock before restarting: a new choice, or the same mic plugged back
       // in, must be allowed to open.
       _clearInputDisconnected();
-      updateVocoderParameters();
+      updateCaptureDeviceConfig();
       restartCapture();
       _rememberInputDeviceKey();
     });
     vocoderInputAndroidDeviceId.addListener(_saveState);
     vocoderOutputAndroidDeviceId.addListener(_saveState);
     vocoderOutputAndroidDeviceId.addListener(() {
-      updateVocoderParameters();
+      updateCaptureDeviceConfig();
       restartCapture();
       // Also route the AAudio synth output stream to the selected device.
-      // The vocoder path (miniaudio) is handled by setCaptureDeviceConfig
+      // The mic capture (miniaudio) is handled by setCaptureDeviceConfig
       // above; this covers the FluidSynth/instrument bus.
       _applySynthOutputDevice();
     });
@@ -1212,16 +1178,8 @@ class AudioEngine extends ChangeNotifier {
     // old 'fluidsynth_gain' used a scale where the default was 3.0.
     await _prefs!.setDouble('fluidsynth_level', fluidSynthGain.value);
 
-    // Vocoder Parameters
-    await _prefs!.setInt('vocoder_waveform', vocoderWaveform.value);
-    await _prefs!.setDouble('vocoder_noise_mix', vocoderNoiseMix.value);
-    await _prefs!.setDouble('vocoder_env_release', vocoderEnvRelease.value);
-    await _prefs!.setDouble('vocoder_bandwidth', vocoderBandwidth.value);
-    await _prefs!.setDouble('vocoder_input_gain', vocoderInputGain.value);
-    await _prefs!.setDouble(
-      'vocoder_gate_threshold',
-      vocoderGateThreshold.value,
-    );
+    // Capture and output devices (keys keep their historic 'vocoder_'
+    // prefix so existing installs keep their choice).
     await _prefs!.setInt(
       'vocoder_input_device_index',
       vocoderInputDeviceIndex.value,
@@ -1273,14 +1231,7 @@ class AudioEngine extends ChangeNotifier {
     // inherit it.
     fluidSynthGain.value = fluidSynthGainFromPrefs(_prefs!);
 
-    // Restore Vocoder Parameters FIRST so capture starts with correct device
-    vocoderWaveform.value = _prefs!.getInt('vocoder_waveform') ?? 0;
-    vocoderNoiseMix.value = _prefs!.getDouble('vocoder_noise_mix') ?? 0.05;
-    vocoderEnvRelease.value = _prefs!.getDouble('vocoder_env_release') ?? 0.02;
-    vocoderBandwidth.value = _prefs!.getDouble('vocoder_bandwidth') ?? 0.2;
-    vocoderInputGain.value = _prefs!.getDouble('vocoder_input_gain') ?? 1.0;
-    vocoderGateThreshold.value =
-        _prefs!.getDouble('vocoder_gate_threshold') ?? 0.01;
+    // Restore the capture devices FIRST so capture starts on the right one.
     vocoderInputDeviceIndex.value =
         _prefs!.getInt('vocoder_input_device_index') ?? -1;
     vocoderInputAndroidDeviceId.value =
@@ -1289,7 +1240,7 @@ class AudioEngine extends ChangeNotifier {
     vocoderOutputAndroidDeviceId.value =
         _prefs!.getInt('vocoder_output_android_device_id') ?? -1;
     // Apply logic to C engine immediately.
-    updateVocoderParameters();
+    updateCaptureDeviceConfig();
     // Pre-set the AAudio output device so the stream opens on the right device
     // when the first soundfont is loaded (stream not running yet — the value is
     // stored and used by oboe_stream_start).
@@ -1328,9 +1279,13 @@ class AudioEngine extends ChangeNotifier {
             state.soundfontPath = migrationMap[state.soundfontPath];
           }
           channels[i] = state;
+          // A channel a Vocoder used to own keeps relaying its notes as a
+          // MIDI-controller-only channel (see `legacyVocoderMode`).
+          if (state.soundfontPath == legacyVocoderMode) {
+            state.soundfontPath = kMidiControllerOnlySoundfont;
+          }
           if (state.soundfontPath != null &&
-              (state.soundfontPath == vocoderMode ||
-                  loadedSoundfonts.contains(state.soundfontPath))) {
+              loadedSoundfonts.contains(state.soundfontPath)) {
             _applyChannelInstrument(i);
           }
         }
@@ -1349,7 +1304,6 @@ class AudioEngine extends ChangeNotifier {
       }
     }
 
-    _updateVocoderCaptureState();
 
     dragToPlay.value = _prefs?.getBool('drag_to_play') ?? true;
     // Gestures
@@ -1531,7 +1485,6 @@ class AudioEngine extends ChangeNotifier {
     if (_synthChannels.isNotEmpty) {
       await _enqueueChannelSynthJob(_reconcileChannelSynths);
     }
-    _updateVocoderCaptureState();
     await _saveState();
     toastNotifier.value = SoundfontUnloadedToast();
     stateNotifier.value++;
@@ -1539,8 +1492,7 @@ class AudioEngine extends ChangeNotifier {
 
   void assignSoundfontToChannel(int channel, String path) {
     if (channel < 0 || channel > 15) return;
-    if (path != vocoderMode &&
-        path != stylophoneMode &&
+    if (path != stylophoneMode &&
         path != thereminMode &&
         path != riffMode &&
         path != kMidiControllerOnlySoundfont &&
@@ -1555,7 +1507,6 @@ class AudioEngine extends ChangeNotifier {
     if (_synthChannels.contains(channel)) {
       unawaited(_enqueueChannelSynthJob(() => _provisionChannelSynth(channel)));
     }
-    _updateVocoderCaptureState();
     _saveState();
     stateNotifier.value++;
   }
@@ -1573,58 +1524,9 @@ class AudioEngine extends ChangeNotifier {
     stateNotifier.value++;
   }
 
-  void _updateVocoderCaptureState() {
-    bool requiresVocoder = channels.any((c) => c.soundfontPath == vocoderMode);
-    if (requiresVocoder && !_isVocoderActive) {
-      // Apply correct parameters (Device Index, gain, etc.) BEFORE starting capture
-      updateVocoderParameters();
-
-      bool started = AudioInputFFI().startCapture();
-      if (started) {
-        _isVocoderActive = true;
-        // Enable latency debug logging — monitor with: adb logcat -s GrooveForgeAudio
-        AudioInputFFI().setLatencyDebug(enabled: true);
-        debugPrint(
-          'GrooveForge: Vocoder started — latency debug ON. '
-          'Run: adb logcat -s GrooveForgeAudio',
-        );
-        _startHealthWatcher();
-      }
-    } else if (!requiresVocoder && _isVocoderActive) {
-      _stopHealthWatcher();
-      AudioInputFFI().setLatencyDebug(enabled: false);
-      AudioInputFFI().stopCapture();
-      _isVocoderActive = false;
-    }
-  }
-
-  void _startHealthWatcher() {
-    _healthCheckTimer?.cancel();
-    _healthCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (
-      timer,
-    ) {
-      if (!_isVocoderActive) {
-        timer.cancel();
-        return;
-      }
-      if (AudioInputFFI().getEngineHealth() == 1) {
-        debugPrint(
-          'GrooveForge: Audio engine detected as UNHEALTHY. Triggering self-healing restart...',
-        );
-        restartCapture();
-      }
-    });
-  }
-
-  void _stopHealthWatcher() {
-    _healthCheckTimer?.cancel();
-    _healthCheckTimer = null;
-  }
-
   void _applyChannelInstrument(int channel) {
     ChannelState state = channels[channel];
     if (state.soundfontPath == null ||
-        state.soundfontPath == vocoderMode ||
         state.soundfontPath == stylophoneMode ||
         state.soundfontPath == thereminMode ||
         state.soundfontPath == riffMode ||
@@ -1889,10 +1791,30 @@ class AudioEngine extends ChangeNotifier {
     return -1;
   }
 
-  /// Plays a short metronome click on GM percussion channel 9.
+  /// Whether [channel] (0-based) plays through a loaded soundfont, so a
+  /// program change on it reaches a synth — not a vocoder, Riff, or a
+  /// controller-only channel.
+  bool channelPlaysSoundfont(int channel) {
+    if (channel < 0 || channel > 15) return false;
+    return loadedSoundfonts.contains(channels[channel].soundfontPath);
+  }
+
+  /// Puts [channel] (0-based) on the GM drum bank (128, standard kit) unless
+  /// it already is, so the metronome's notes sound as percussion.
+  ///
+  /// Every channel starts on bank 0, where the click's notes are piano notes;
+  /// only a Drum Generator used to move a channel to the drum bank.
+  void ensureDrumBank(int channel) {
+    if (!channelPlaysSoundfont(channel)) return;
+    if (channels[channel].bank == 128) return;
+    assignPatchToChannel(channel, 0, bank: 128);
+  }
+
+  /// Plays a short metronome click on [channel] (0-based), which the caller
+  /// keeps on the GM drum bank (see [ensureDrumBank]).
   /// [isDownbeat] selects a louder accent note (side-stick) vs a soft wood-block.
-  void playMetronomeClick(bool isDownbeat) {
-    const int percChannel = 9;
+  void playMetronomeClick(bool isDownbeat, {int channel = 9}) {
+    final int percChannel = channel;
     // GM drum notes: 37 = side stick (downbeat accent), 76 = high wood block (regular beat).
     final int note = isDownbeat ? 37 : 76;
     final int velocity = isDownbeat ? 100 : 75;
@@ -1902,9 +1824,13 @@ class AudioEngine extends ChangeNotifier {
         AudioInputFFI().keyboardNoteOff(percChannel, note);
       });
     } else {
-      // On mobile prefer the default soundfont (the only shared synth on
-      // Android); channel 9 follows GM percussion in most SF2 files.
-      final int sfId = _sharedSfIdFor(null);
+      // The synth the channel's drum bank was selected on: its dedicated
+      // synth on Android when it has one (a Drum Generator's channel),
+      // otherwise the shared synth of its soundfont, or the default one.
+      final int sfId = !kIsWeb && Platform.isAndroid
+          ? (_channelSlotSfId[percChannel] ??
+              _sharedSfIdFor(channels[percChannel].soundfontPath))
+          : _sharedSfIdFor(channels[percChannel].soundfontPath);
       if (sfId != -1) {
         // Android hot path: direct FFI into libnative-lib.so to bypass the
         // method-channel round-trips. See the `gfNativeNoteOn` doc comment
@@ -2228,9 +2154,7 @@ class AudioEngine extends ChangeNotifier {
     // a cheap read (no side-effects); audio is skipped when the channel is
     // muted, but UI tracking (activeNotes) still runs in the deferred block.
     if (!channels[channel].isMuted.value && !midiControllerOnly) {
-      if (sfPath == vocoderMode) {
-        AudioInputFFI().playNote(key: keyToPlay, velocity: velocity);
-      } else if (sfPath == stylophoneMode) {
+      if (sfPath == stylophoneMode) {
         // Convert MIDI note → Hz (A4 = 440 Hz = MIDI 69, equal temperament).
         final hz = 440.0 * pow(2.0, (keyToPlay - 69.0) / 12.0);
         AudioInputFFI().styloNoteOn(hz);
@@ -2337,9 +2261,7 @@ class AudioEngine extends ChangeNotifier {
         channels[channel].snappedKeyOwners.remove(keyToStop);
         final midiOnly = sfPath == kMidiControllerOnlySoundfont;
         if (!midiOnly) {
-          if (sfPath == vocoderMode) {
-            AudioInputFFI().stopNote(key: keyToStop);
-          } else if (sfPath == riffMode) {
+          if (sfPath == riffMode) {
             riffSink?.riffNoteOff(channel, keyToStop);
           } else if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows)) {
             AudioInputFFI().keyboardNoteOff(channel, keyToStop);
@@ -3143,12 +3065,8 @@ class AudioEngine extends ChangeNotifier {
     required int controller,
     required int value,
   }) {
-    // When the channel is running the vocoder DSP, forward CC to the native C
-    // engine instead of FluidSynth — the C oscillator handles CC#1 (vibrato).
     final ccPath = channels[channel].soundfontPath;
-    if (ccPath == vocoderMode) {
-      AudioInputFFI().controlChange(controller, value);
-    } else if (ccPath == riffMode) {
+    if (ccPath == riffMode) {
       // The guitar takes the mod wheel as vibrato and the sustain pedal.
       riffSink?.riffControlChange(channel, controller, value);
     } else if (ccPath == kMidiControllerOnlySoundfont ||
@@ -3163,12 +3081,8 @@ class AudioEngine extends ChangeNotifier {
   }
 
   void setPitchBend({required int channel, required int value}) {
-    // When the channel is running the vocoder DSP, route pitch bend to the
-    // native C oscillator rather than FluidSynth — the C engine owns those voices.
     final pbPath = channels[channel].soundfontPath;
-    if (pbPath == vocoderMode) {
-      AudioInputFFI().pitchBend(value);
-    } else if (pbPath == riffMode) {
+    if (pbPath == riffMode) {
       // 14-bit bend, centre 8192, to [-1, 1].
       riffSink?.riffPitchBend(channel, ((value - 8192) / 8192).clamp(-1.0, 1.0));
     } else if (pbPath == kMidiControllerOnlySoundfont ||
@@ -3220,29 +3134,41 @@ class AudioEngine extends ChangeNotifier {
   /// instruments have no equivalent, and channels running a native oscillator
   /// (stylophone, theremin) derive their pitch in Hz before ever reaching a
   /// synth — both are skipped rather than silently ignored downstream.
+  ///
+  /// A keyboard set to "MIDI controller only" has no synth to retune, but its
+  /// table is still kept: the instruments it plays by cable, such as the
+  /// Vocoder, take their tuning from the keyboard that plays them
+  /// ([channelTuning], [channelTuningRevision]).
   void applyChannelTuning(int channel, Float64List? centsOffsets) {
     if (channel < 0 || channel >= 16) return;
 
     final path = channels[channel].soundfontPath;
-    if (path == kMidiControllerOnlySoundfont ||
-        path == stylophoneMode ||
-        path == thereminMode ||
-        path == vocoderMode) {
-      return;
-    }
+    if (path == stylophoneMode || path == thereminMode) return;
+    final hasSynth = path != kMidiControllerOnlySoundfont;
 
     if (centsOffsets == null) {
       // Only reach for the synth when there is something to undo. Selecting an
       // equal-tempered scale clears the tuning, and doing that unconditionally
       // fired a native call on every such change — and on a freshly built rack,
       // before any audio library was even needed.
-      if (_channelTunings.remove(channel) != null) _clearTuning(channel);
+      if (_channelTunings.remove(channel) == null) return;
+      if (hasSynth) _clearTuning(channel);
+      channelTuningRevision.value++;
       return;
     }
     if (centsOffsets.length != 128) return;
     _channelTunings[channel] = centsOffsets;
-    _sendTuning(channel, centsOffsets);
+    if (hasSynth) _sendTuning(channel, centsOffsets);
+    channelTuningRevision.value++;
   }
+
+  /// The tuning table of [channel] (128 cents offsets from equal
+  /// temperament), or null when it plays in equal temperament.
+  Float64List? channelTuning(int channel) => _channelTunings[channel];
+
+  /// Bumped whenever a channel's tuning table changes, so the instruments
+  /// that borrow a keyboard's tuning can follow it.
+  final ValueNotifier<int> channelTuningRevision = ValueNotifier(0);
 
   /// Reinstall every tuning table this engine believes is active.
   ///
@@ -3250,7 +3176,12 @@ class AudioEngine extends ChangeNotifier {
   /// assignments, which would leave a maqam playing back as equal temperament
   /// with nothing to indicate why. Call this after any SoundFont load.
   void reapplyChannelTunings() {
-    _channelTunings.forEach(_sendTuning);
+    _channelTunings.forEach((channel, table) {
+      if (channels[channel].soundfontPath == kMidiControllerOnlySoundfont) {
+        return; // nothing to retune: the table is only kept for cables
+      }
+      _sendTuning(channel, table);
+    });
   }
 
   /// Reinstall the tuning table of [channel] alone, if it has one — for an
@@ -3258,7 +3189,9 @@ class AudioEngine extends ChangeNotifier {
   /// such as a Riff guitar, which starts in equal temperament.
   void reapplyChannelTuning(int channel) {
     final table = _channelTunings[channel];
-    if (table != null) _sendTuning(channel, table);
+    if (table == null) return;
+    if (channels[channel].soundfontPath == kMidiControllerOnlySoundfont) return;
+    _sendTuning(channel, table);
   }
 
   void _sendTuning(int channel, Float64List centsOffsets) {
@@ -3329,7 +3262,6 @@ class AudioEngine extends ChangeNotifier {
     pianoVelocity.value = 0;
     vocoderInputDeviceIndex.value = -1;
     vocoderInputAndroidDeviceId.value = -1;
-    vocoderInputGain.value = 1.0;
     _isInitialized = false;
     await init();
     stateNotifier.value++;

@@ -23,9 +23,6 @@ const int kBusSlotStylophone = 101;
 
 
 
-/// AAudio bus slot ID for the Vocoder.  Matches OBOE_BUS_SLOT_VOCODER (102).
-const int kBusSlotVocoder = 102;
-
 /// AAudio bus slot ID for the Live Input source. Web stub — unused at runtime.
 const int kBusSlotLiveInput = 103;
 

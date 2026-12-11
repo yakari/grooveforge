@@ -414,9 +414,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get guideTabMidi => 'Contrôleurs MIDI';
 
   @override
-  String get guideTabTips => 'Conseils de jeu';
-
-  @override
   String get guideTabPatch => 'Câbles';
 
   @override
@@ -486,7 +483,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchDataBody =>
-      'Le Mode Jam et Xen n\'ont que des prises MIDI. Le MIDI OUT d\'un clavier vers leur MIDI IN leur donne ses accords : le Mode Jam en tire sa gamme, Xen sa tonique. Leur MIDI OUT vers le MIDI IN d\'un clavier verrouille ce clavier sur la gamme. Depuis Xen, il réaccorde aussi le clavier ; le panneau de Xen permet de couper l\'une ou l\'autre moitié pour chaque clavier. L\'Harmoniseur audio et l\'Autotune acceptent aussi ces câbles sur leur MIDI IN.\nCes câbles sont violets, turquoise pour Xen, et ne portent aucune note. Pendant que vous tirez un câble, les prises qui n\'en feraient rien restent sombres. Les câbles et les menus des panneaux sont toujours d\'accord.';
+      'Le Mode Jam et Xen n\'ont que des prises MIDI. Le MIDI OUT d\'un clavier vers leur MIDI IN leur donne ses accords : le Mode Jam en tire sa gamme, Xen sa tonique. Leur MIDI OUT vers le MIDI IN d\'un clavier verrouille ce clavier sur la gamme. Depuis Xen, il réaccorde aussi le clavier, toujours les deux : SNAP et TUNE dans le panneau de Xen coupent l\'un ou l\'autre pour tous ses claviers. L\'Harmoniseur et l\'Autotune acceptent aussi ces câbles sur leur MIDI IN.\nCes câbles sont violets, turquoise pour Xen, et ne portent aucune note. Pendant que vous tirez un câble, les prises qui n\'en feraient rien restent sombres. Les câbles et les menus des panneaux sont toujours d\'accord.';
 
   @override
   String get guidePatchSharedEffectTitle => 'Un effet, un signal';
@@ -521,14 +518,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideVocoderBody =>
-      'Touchez + et choisissez Vocodeur. Chantez ou parlez dans le micro en tenant des notes : votre voix façonne un synthé qui les joue. Réglez le niveau du micro avec les boutons de gain. Essayez les ondes porteuses (Dent de scie, Carrée, Choral), ou Harmonie, qui retire le synthé et transpose votre propre voix sur les touches tenues.';
+      'Touchez + et choisissez Vocodeur : il arrive câblé à un Live Input (votre micro) et à votre premier clavier. Chantez ou parlez dans le micro en tenant des notes sur ce clavier : votre voix façonne un synthé qui les joue, micro-intervalles de Xen compris. N\'importe quel son peut parler à la place, une boucle ou une guitare. Essayez les ondes porteuses (Dent de scie, Carrée, Choral), ou Harmonie, qui retire le synthé et transpose votre propre voix sur les touches tenues.';
 
   @override
-  String get guideThereminTitle => 'Thérémine et Stylophone';
+  String get guideThereminTitle => 'Thérémine et Stiletto';
 
   @override
   String get guideThereminBody =>
-      'Le Thérémine a deux modes. PAD est un pavé tactile : glissez de haut en bas pour la hauteur, de gauche à droite pour le volume. CAM (Android, iOS et macOS) utilise la caméra frontale pour mesurer la distance de votre main : plus près, plus aigu ; assez loin, silence ; le volume reste au maximum. BASE règle la note la plus grave, ÉTENDUE le nombre d\'octaves couvertes, VIB le vibrato et HAUTEUR la taille du pavé.\nLe Stylophone est une bande de 25 touches qu\'on joue en touchant ou en glissant. Il joue une note à la fois, comme l\'original, et glisse d\'une touche à l\'autre sans clic. SQR, SAW, SIN et TRI choisissent la forme d\'onde.';
+      'Le Thérémine se joue sur son pavé : glissez de haut en bas pour la hauteur, de gauche à droite pour le volume. Avec l\'entrée Caméra (Android, iOS et macOS), la caméra frontale mesure la distance de votre main : plus près, plus aigu ; assez loin, silence. Son règle la note la plus grave, le nombre d\'octaves du pavé et le vibrato.\nLe Stiletto est un clavier métallique qu\'on joue en touchant ou en glissant avec le stylet. Il joue une note à la fois et glisse d\'une touche à l\'autre sans clic ; montez ou descendez le doigt pour le vibrato. Étendue affiche une ou deux octaves : une seule donne des touches plus larges sur téléphone. Son choisit la forme d\'onde ; Effets 8 bits ajoute du bruit, un sous-oscillateur, une résolution réduite et un arpège très rapide, comme sur les vieilles consoles.';
 
   @override
   String get guideDrumGeneratorTitle => 'Générateur de batterie';
@@ -556,7 +553,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideMidiFxBody =>
-      'Les MIDI FX modifient les notes entre le clavier et son son. Harmoniseur ajoute jusqu\'à quatre voix à ce que vous jouez ; avec Verrou gamme, elles restent dans la gamme en cours. Chord Expand transforme une note en accord. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.\nCâblez le MIDI OUT d\'un clavier dans le MIDI IN d\'un FX. Pour enchaîner des FX, câblez le MIDI OUT de l\'un dans le MIDI IN du suivant. Laissé libre, le MIDI OUT du dernier FX renvoie les notes au clavier. Câblé vers un autre instrument, c\'est lui qui joue le résultat, et le clavier joue vos notes telles quelles. Deux FX câblés au même clavier jouent en parallèle.';
+      'Les MIDI FX modifient les notes entre le clavier et son son. Chord Expand transforme une note en accord. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.\nCâblez le MIDI OUT d\'un clavier dans le MIDI IN d\'un FX. Pour enchaîner des FX, câblez le MIDI OUT de l\'un dans le MIDI IN du suivant. Laissé libre, le MIDI OUT du dernier FX renvoie les notes au clavier. Câblé vers un autre instrument, c\'est lui qui joue le résultat, et le clavier joue vos notes telles quelles. Deux FX câblés au même clavier jouent en parallèle.';
 
   @override
   String get guideMidiTitle => 'Brancher un contrôleur';
@@ -628,7 +625,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get micSelectionDevice => 'Microphone';
 
   @override
-  String get micSelectionSensitivity => 'Sensibilité';
+  String get micSelectionLevel => 'Niveau d\'entrée';
 
   @override
   String get micSelectionDefault => 'Système (défaut)';
@@ -757,9 +754,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioSettingsBarGain => 'Volume';
 
   @override
-  String get audioSettingsBarMicSensitivity => 'Micro';
-
-  @override
   String get audioSettingsBarMicDevice => 'Entrée';
 
   @override
@@ -808,7 +802,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackAddVocoder => 'Vocodeur';
 
   @override
-  String get rackAddVocoderSubtitle => 'Synthèse vocale par microphone (GFPA)';
+  String get rackAddVocoderSubtitle =>
+      'Votre voix joue un synthé ; câblé au micro et à un clavier';
 
   @override
   String get rackAddJamMode => 'Mode Jam';
@@ -1030,9 +1025,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get patchViewToggleTooltip => 'Vue de câblage';
 
   @override
-  String get patchViewFrontButton => 'FACE';
-
-  @override
   String get disconnectCable => 'Déconnecter';
 
   @override
@@ -1164,7 +1156,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioLooperWaveformCableInstrument =>
-      'Câblez un instrument sur Audio IN';
+      'Choisissez une source, puis appuyez sur Enregistrer.';
 
   @override
   String get audioLooperWaveformEmpty => 'Aucun audio enregistré';
@@ -1173,7 +1165,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioLooperTooltipStop => 'Stop';
 
   @override
-  String get audioLooperTooltipReverse => 'Inverser';
+  String get audioLooperTooltipReverse => 'À l\'envers';
 
   @override
   String get audioLooperTooltipBarSyncOn => 'Synchro mesure : ON';
@@ -1216,13 +1208,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioLooperStatusRecording => 'REC';
 
   @override
-  String get audioLooperStatusPlaying => 'LECT';
+  String get audioLooperStatusPlaying => 'LECTURE';
 
   @override
-  String get audioLooperStatusOverdubbing => 'ODUB';
+  String get audioLooperStatusOverdubbing => 'OVERDUB';
 
   @override
-  String get audioLooperStatusStopping => 'PAD';
+  String get audioLooperStatusStopping => 'FIN DE MESURE';
 
   @override
   String get audioLooperSourceLabel => 'Source';
@@ -1418,7 +1410,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperDoubleSpeed => '2×';
 
   @override
-  String get looperReverse => 'Inverser';
+  String get looperReverse => 'À l\'envers';
 
   @override
   String get looperMute => 'Muet';
@@ -1569,11 +1561,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get keyHeightExtraLarge => 'Très grand';
 
   @override
-  String get rackAddStylophone => 'Stylophone';
+  String get rackAddStylophone => 'Stiletto';
 
   @override
   String get rackAddStyloPhoneSubtitle =>
-      'Instrument monophonique à lamelles métalliques (GFPA)';
+      'Synthé de poche à stylet et clavier métallique (GFPA)';
 
   @override
   String get rackAddTheremin => 'Thérémine';
@@ -1581,6 +1573,53 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get rackAddThereminSubtitle =>
       'Pad tactile — hauteur verticale, volume horizontal (GFPA)';
+
+  @override
+  String get thereminPadCard => 'Pad';
+
+  @override
+  String get thereminSoundCard => 'Son';
+
+  @override
+  String get thereminInputCard => 'Entrée';
+
+  @override
+  String get thereminLowestOctave => 'Départ';
+
+  @override
+  String get thereminRangeLabel => 'Étendue';
+
+  @override
+  String get thereminVibratoLabel => 'Vibrato';
+
+  @override
+  String get thereminInputTouch => 'Tactile';
+
+  @override
+  String get thereminInputCamera => 'Caméra';
+
+  @override
+  String get thereminInputTouchCaption =>
+      'Glissez vers le haut pour monter, vers la droite pour jouer plus fort.';
+
+  @override
+  String get thereminInputCameraCaption =>
+      'La caméra avant suit votre main : plus elle est proche, plus c\'est aigu, à plein volume.';
+
+  @override
+  String get thereminMuteSound => 'Couper le son';
+
+  @override
+  String get thereminMuteSoundCaption =>
+      'Seules les notes sortent, par MIDI OUT, vers les instruments câblés.';
+
+  @override
+  String get thereminPadHeightLabel => 'Hauteur du pad';
+
+  @override
+  String thereminNoteReadout(String note, int hz) {
+    return '$note · $hz Hz';
+  }
 
   @override
   String get thereminModePad => 'PAD';
@@ -1837,11 +1876,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackAddChorusSubtitle => 'Chorus stéréo synchronisable sur le BPM';
 
   @override
-  String get rackAddAudioHarmonizer => 'Harmoniseur Audio';
+  String get rackAddAudioHarmonizer => 'Harmoniseur';
 
   @override
   String get rackAddAudioHarmonizerSubtitle =>
-      'Jusqu\'à 4 voix d\'harmonie transposées à partir d\'une entrée audio';
+      'Jusqu\'à 4 voix d\'harmonie sur n\'importe quel son : une voix, une guitare, un synthé';
+
+  @override
+  String get harmonizerVoiceCount => 'Nombre de voix';
+
+  @override
+  String get harmonizerSingleNoteMute => 'Note seule muette';
+
+  @override
+  String get harmonizerSingleNoteMuteCaption =>
+      'Avec un clavier sur MIDI IN, une touche seule ne laisse que l\'entrée ; l\'accord suivant ramène les voix.';
+
+  @override
+  String get midiHarmonizerReplaced =>
+      'Ce module n\'est plus proposé. L\'Harmoniseur, dans les effets intégrés, fait la même chose sur n\'importe quel son, et peut prendre ses accords sur un clavier.';
+
+  @override
+  String get guideHarmonizerTitle => 'Harmoniseur';
+
+  @override
+  String get guideHarmonizerBody =>
+      'L\'Harmoniseur ajoute jusqu\'à quatre voix à un son, chacune à un intervalle fixe au-dessus ou en dessous. Placez-le après n\'importe quelle source audio : Live Input pour une voix ou une guitare, la soundfont d\'un clavier, Riff, l\'Ampli.\nRéglez les intervalles à la main, ou câblez le MIDI OUT d\'un clavier dans son MIDI IN (ou choisissez-le dans Accords de) : jouez un accord et les voix en prennent la forme, mesurée depuis sa note la plus grave. Une touche seule ne change rien, pour jouer une mélodie sur le dernier accord. Activez Note seule muette et une touche seule ne laisse que l\'entrée, jusqu\'à l\'accord suivant. Verrou gamme garde les voix dans la gamme d\'un module Xen ou Mode Jam.';
 
   @override
   String get rackAddAutotune => 'Autotune';
@@ -1947,6 +2007,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get autotuneScalePatched => 'Suit la gamme branchée';
 
   @override
+  String get scaleSourceFrom => 'Gamme venant de';
+
+  @override
+  String get scaleSourceThisPanel => 'Ce panneau';
+
+  @override
+  String get scaleSourceHint =>
+      'Un module Xen ou Jam du rack peut piloter la gamme.';
+
+  @override
   String get rackAddLoadGfpd => 'Charger un fichier .gfpd…';
 
   @override
@@ -1992,7 +2062,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackAddMidiFxSectionLabel => 'Effets MIDI intégrés';
 
   @override
-  String get rackAddHarmonizer => 'Harmoniseur';
+  String get rackAddHarmonizer => 'Harmoniseur MIDI (ancien)';
 
   @override
   String get rackAddHarmonizerSubtitle =>
@@ -2052,42 +2122,58 @@ class AppLocalizationsFr extends AppLocalizations {
       'Tenez une note, appuyez sur une gamme : cette note devient la tonique et le clavier se verrouille sur la gamme construite autour d\'elle. Les gammes qui ne sont pas tempérées — un maqam arabe, un raga indien, un chanter de cornemuse — réaccordent aussi les touches qu\'elles utilisent, pour que les intervalles sonnent comme la tradition les entend et non comme un piano les approxime. Contrairement au module Microtone, qui plie la hauteur d\'une note à la fois, Xen réaccorde chaque touche indépendamment : un accord entier peut garder sa propre intonation.';
 
   @override
-  String get xenSnap => 'SNAP';
+  String get xenSnap => 'Verrouiller sur la gamme';
 
   @override
-  String get xenTune => 'TUNE';
+  String get xenTune => 'Réaccorder';
 
   @override
-  String get xenRoot => 'TONIQUE';
+  String get xenRoot => 'Tonique';
 
   @override
-  String get xenFamily => 'FAMILLE';
+  String get xenFamily => 'Famille';
 
   @override
-  String get xenScale => 'GAMME';
+  String get xenScale => 'Gamme';
 
   @override
-  String get xenLatch => 'FIXER';
+  String get xenLatch => 'Fixer la note tenue';
 
   @override
-  String get xenTargetsLock => 'VERROU GAMME';
+  String get xenTargets => 'Modules';
 
   @override
-  String get xenTargetsTune => 'ACCORDAGE';
-
-  @override
-  String get xenHint => 'Tenez une note, puis appuyez sur une gamme';
+  String get xenHint =>
+      'Tenez une note sur un clavier piloté, puis appuyez sur une gamme : la note en devient la tonique.';
 
   @override
   String xenHolding(String note) {
-    return 'Note tenue : $note';
+    return '$note tenu : la gamme choisie partira de $note.';
   }
 
   @override
   String get xenNoSlots => 'aucun module';
 
   @override
-  String get xenNoTargets => 'non câblé';
+  String get xenNoTargets =>
+      'Aucun module piloté : ajoutez un clavier ou un effet qui suit la gamme.';
+
+  @override
+  String get xenSnapCaption =>
+      'Une note hors de la gamme glisse vers la plus proche.';
+
+  @override
+  String get xenTuneCaption =>
+      'Les modules pilotés jouent les micro-intervalles (¢) de la gamme.';
+
+  @override
+  String get xenRootCaption => 'Ou tenez une note et appuyez sur une gamme.';
+
+  @override
+  String get xenAddTarget => 'Ajouter un module';
+
+  @override
+  String get xenNewScale => 'Nouvelle gamme';
 
   @override
   String get xenMicrotonalTooltip => 'Réaccorde les touches qu\'elle utilise';
@@ -2328,6 +2414,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get xenScaleWerckmeisterIII => 'Werckmeister III';
+
+  @override
+  String get xenScaleRastTurkish => 'Rast (turc)';
+
+  @override
+  String get xenScaleUssakTurkish => 'Uşşak (turc)';
+
+  @override
+  String get xenScaleHuseyniTurkish => 'Hüseyni (turc)';
+
+  @override
+  String get xenScaleHighlandPipe => 'Cornemuse des Highlands';
+
+  @override
+  String get xenScaleByzantineSoftChromatic => 'Byzantin (chromatique doux)';
+
+  @override
+  String get xenScaleByzantineHardChromatic => 'Byzantin (chromatique dur)';
+
+  @override
+  String get xenScaleThai7Equal => 'Thaï (7 pas égaux)';
+
+  @override
+  String get xenScaleAmadinda => 'Amadinda (5 pas égaux)';
+
+  @override
+  String get xenScaleEdo24 => '24-EDO (quarts de ton)';
+
+  @override
+  String get xenScaleHarmonicSeries => 'Série harmonique 8-16';
+
+  @override
+  String get xenScaleQuarterToneCluster => 'Cluster en quarts de ton';
+
+  @override
+  String get xenScaleSubharmonicSeries => 'Série sous-harmonique 16-8';
 
   @override
   String get xenProvenance12Tet => '12-TET';
@@ -2649,9 +2771,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pas de câbles : la basse joue sur l\'instrument choisi en façade.';
 
   @override
-  String get drumGeneratorActiveLabel => 'Actif';
-
-  @override
   String get drumGeneratorStyleLabel => 'Style';
 
   @override
@@ -2664,16 +2783,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get drumGeneratorHumanizeLabel => 'Feeling humain';
 
   @override
-  String get drumGeneratorHumanizeRobotic => 'Robotique';
-
-  @override
-  String get drumGeneratorHumanizeLive => 'Batteur live';
-
-  @override
   String get drumGeneratorIntroLabel => 'Décompte';
 
   @override
-  String get drumGeneratorFillLabel => 'Fill tous les';
+  String get drumGeneratorFillLabel => 'Fills';
 
   @override
   String get drumGeneratorSoundfontLabel => 'Police de son';
@@ -2696,11 +2809,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get drumGeneratorIntroCountIn2 => '2 mesures';
-
-  @override
-  String drumGeneratorIntroChopsticks(int hits) {
-    return 'Baguettes ($hits coups)';
-  }
 
   @override
   String get drumGeneratorFillOff => 'Non';
@@ -2727,7 +2835,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get drumGeneratorBreakRare => 'Rares';
 
   @override
-  String get drumGeneratorBreakOccasional => 'De temps en temps';
+  String get drumGeneratorBreakOccasional => 'Parfois';
 
   @override
   String get drumGeneratorBreakFrequent => 'Souvent';
@@ -2737,6 +2845,29 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get drumGeneratorDynamicBuild => 'Montée dynamique';
+
+  @override
+  String get drumGeneratorPlay => 'Jouer';
+
+  @override
+  String get drumGeneratorIntroChopsticksShort => 'Baguettes';
+
+  @override
+  String get drumGeneratorBreaksLocked =>
+      'La grille du morceau place les breaks : ce réglage revient quand elle est désactivée.';
+
+  @override
+  String get drumGeneratorCustomPatternCaption =>
+      'Un motif à vous, écrit dans un fichier .gfdrum : le point d\'interrogation explique le format.';
+
+  @override
+  String get drumGeneratorCardDrums => 'Batterie';
+
+  @override
+  String get drumGeneratorCardStructure => 'Structure';
+
+  @override
+  String get drumGeneratorCardSound => 'Son';
 
   @override
   String get songFormTitle => 'Grille du morceau';
@@ -4121,6 +4252,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Donné par l\'enregistrement — se règle sur l\'écran de calage de la grille.';
 
   @override
+  String get rackFlipToBack => 'Retourner le rack : prises et câbles';
+
+  @override
+  String get rackFlipToFront => 'Retourner le rack : réglages';
+
+  @override
   String get patchViewBackTooltip => 'Revenir aux faces avant';
 
   @override
@@ -4731,10 +4868,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaAmpBass => 'Graves';
 
   @override
-  String get gfpaAmpCab => 'Baffle';
+  String get gfpaAmpCaptionCab =>
+      'Un, deux ou quatre haut-parleurs de 12 pouces, ou IR : la réponse d\'un vrai baffle, chargée depuis un fichier.';
 
   @override
-  String get gfpaAmpCabinet => 'Baffle';
+  String get gfpaAmpCab => 'Baffle';
 
   @override
   String get gfpaAmpDrive => 'Drive';
@@ -4749,13 +4887,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaAmpModel => 'Modèle';
 
   @override
-  String get gfpaAmpOn => 'On';
+  String get gfpaAmpPreamp => 'Préampli';
 
   @override
   String get gfpaAmpOverdrive => 'Overdrive';
 
   @override
+  String get gfpaAmpSpeakers => 'Haut-parleurs';
+
+  @override
   String get gfpaAmpTreble => 'Aigus';
+
+  @override
+  String get gfpaArpeggiatorCaptionGate =>
+      'La durée est le temps que tient chaque note dans son pas : courte pour du staccato, pleine pour du legato.';
 
   @override
   String get gfpaArpeggiatorDivision => 'Division';
@@ -4791,10 +4936,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaArpeggiatorUpDown => 'Haut-bas';
 
   @override
+  String get gfpaAudioHarmonizerCaptionScaleLock =>
+      'Plie chaque voix sur la gamme du module Xen ou Jam suivi : une tierce reste une tierce, quel que soit l\'accord.';
+
+  @override
   String get gfpaAudioHarmonizerDryWet => 'Dry/Wet';
 
   @override
   String get gfpaAutotuneBlues => 'Blues';
+
+  @override
+  String get gfpaAutotuneCaptionTune =>
+      'Retune à 0 ms, c\'est le robot, dès 50 ms un chanteur juste ; Humaniser épargne le vibrato des notes tenues, Flex les glissés loin de la gamme.';
 
   @override
   String get gfpaAutotuneChromatic => 'Chromatique';
@@ -4830,10 +4983,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaAutotuneStrength => 'Force';
 
   @override
+  String get gfpaAutotuneTranspose => 'Transposition';
+
+  @override
   String get gfpaAutotuneTune => 'Correction';
 
   @override
   String get gfpaAutotuneVoice => 'Voix';
+
+  @override
+  String get gfpaChordCaptionClose =>
+      'Toutes les notes ajoutées dans l\'octave au-dessus de celle jouée.';
+
+  @override
+  String get gfpaChordCaptionOpen =>
+      'Une note ajoutée sur deux montée d\'une octave, comme un voicing drop 2.';
+
+  @override
+  String get gfpaChordCaptionScaleLock =>
+      'Garde les notes ajoutées dans la gamme du Mode Jam.';
+
+  @override
+  String get gfpaChordCaptionWide =>
+      'Toutes les notes ajoutées montées d\'une octave, celle jouée restant en place.';
 
   @override
   String get gfpaChordChord => 'Accord';
@@ -4857,6 +5029,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaChordWide => 'Large';
 
   @override
+  String get gfpaChorusCaption =>
+      'Un délai court et un LFO profond font un flanger ; un délai plus long et un LFO léger, un chorus.';
+
+  @override
   String get gfpaCompressorCompression => 'Compression';
 
   @override
@@ -4875,16 +5051,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaCompressorThresh => 'Seuil';
 
   @override
-  String get gfpaDelayCharacter => 'Caractère';
-
-  @override
   String get gfpaDelayTime => 'Temps';
 
   @override
-  String get gfpaDelayTiming => 'Synchro';
+  String get gfpaEqCaptionQ =>
+      'Un Q élevé resserre la bande sur quelques notes ; un Q bas l\'élargit.';
 
   @override
   String get gfpaEqFlat => 'À plat';
+
+  @override
+  String get gfpaEqFrequencies => 'Fréquences';
+
+  @override
+  String get gfpaEqGains => 'Gains';
 
   @override
   String get gfpaEqHM => 'HM';
@@ -4929,6 +5109,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaEqLowMid => 'Bas-médiums';
 
   @override
+  String get gfpaEqWidthQ => 'Largeur (Q)';
+
+  @override
+  String get gfpaGateCaption =>
+      'Seules les notes dans les deux plages passent : une vélocité min plus haute coupe les notes fantômes, une plage de notes resserrée partage le clavier.';
+
+  @override
   String get gfpaGateMaxNote => 'Note max';
 
   @override
@@ -4942,6 +5129,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaGatePitch => 'Hauteur';
+
+  @override
+  String get gfpaHarmonizerCaptionScaleLock =>
+      'Garde chaque voix dans la gamme du Mode Jam : une tierce reste une tierce, quel que soit l\'accord.';
 
   @override
   String get gfpaLabelAttack => 'Attaque';
@@ -4992,10 +5183,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaLabelVoices => 'Voix';
 
   @override
+  String get gfpaHarmonizerFollowing => 'Suivi';
+
+  @override
   String get gfpaMicrotoneAverage => 'Moyenne';
 
   @override
   String get gfpaMicrotoneBendRange => 'Plage de bend';
+
+  @override
+  String get gfpaMicrotoneCaptionBend =>
+      'La plage de bend doit être celle du synthé, sinon la note sera fausse.';
+
+  @override
+  String get gfpaMicrotoneCaptionCluster =>
+      'Les touches tenues ensemble jouent une seule note entre elles : Do et Mi donnent un Ré, Do et Do# un quart de ton. Le délai regroupe les touches d\'un même appui.';
 
   @override
   String get gfpaMicrotoneCluster => 'Cluster';
@@ -5031,9 +5233,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaRiffBridge => 'Chevalet';
 
   @override
-  String get gfpaRiffFrettingHand => 'Main gauche';
-
-  @override
   String get gfpaRiffHarmonic => 'Harmonique';
 
   @override
@@ -5055,6 +5254,92 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaRiffOctPlus5th => 'Oct+5te';
 
   @override
+  String get gfpaPanelFineTuning => 'Réglages fins';
+
+  @override
+  String get gfpaRiffPlay => 'Jouer';
+
+  @override
+  String get gfpaRiffHands => 'Mains';
+
+  @override
+  String get gfpaRiffSimulated => 'Simulées';
+
+  @override
+  String get gfpaRiffRecordedStrings => 'Enregistrées';
+
+  @override
+  String get gfpaRiffSynthesized => 'Synthétisés';
+
+  @override
+  String get gfpaRiffPosition => 'Position';
+
+  @override
+  String get gfpaRiffVolumes => 'Volumes';
+
+  @override
+  String get gfpaRiffSlidingHand => 'Main qui glisse';
+
+  @override
+  String get gfpaRiffSource => 'Source';
+
+  @override
+  String get gfpaRiffRinging => 'Tenue';
+
+  @override
+  String get gfpaRiffHowl => 'Larsen';
+
+  @override
+  String get gfpaRiffOff => 'Off';
+
+  @override
+  String get gfpaRiffCaptionStringsElectric =>
+      'L\'électrique n\'a pas d\'enregistrements : ses cordes sont toujours simulées.';
+
+  @override
+  String get gfpaRiffCaptionStringsRecorded =>
+      'Des notes enregistrées sur une vraie guitare, très réalistes, jouées par les mains de Riff : bends, glissés, hammer-ons et étouffements suivent. Demande le pack de sons, dans Préférences › Bibliothèque de sons.';
+
+  @override
+  String get gfpaRiffCaptionStringsSimulated =>
+      'Riff simule chaque corde. Passez en « Enregistrées » pour le son d\'une vraie guitare.';
+
+  @override
+  String get gfpaRiffCaptionBody =>
+      'Du chevalet seul (un capteur sous le sillet) à une caisse pleine et ronde (un micro tout près).';
+
+  @override
+  String get gfpaRiffCaptionGhosts =>
+      'Fantômes : les notes jouées moins fort que ce seuil deviennent des notes étouffées. Off = jamais.';
+
+  @override
+  String get gfpaRiffCaptionVolumes => 'Le volume de chaque bruit, 0 = aucun.';
+
+  @override
+  String get gfpaRiffCaptionSlidingHand =>
+      'La position de la main le long du manche, à piloter au ruban ou au slider : quand elle bouge, les cordes filées couinent. Son volume suit Doigts.';
+
+  @override
+  String get gfpaRiffCaptionSlideAuto =>
+      'La main couine aussi toute seule quand on lâche une note tenue sur une corde filée.';
+
+  @override
+  String get gfpaRiffCaptionNoisesRecorded =>
+      'Glissés, doigts et attaques enregistrés sur une vraie guitare. La frise et le cliquetis restent synthétisés : ils suivent le mouvement de la corde. Demande le pack Yamaha FG460s.';
+
+  @override
+  String get gfpaRiffCaptionNoisesSynthesized =>
+      'Riff synthétise tous les bruits. Passez en « Enregistrés » pour les glissés et les doigts d\'une vraie guitare.';
+
+  @override
+  String get gfpaRiffCaptionNoisesOnly =>
+      'Les cordes jouent en silence, seuls leurs bruits sortent : pour habiller une guitare en soundfont jouée au même clavier.';
+
+  @override
+  String get gfpaRiffCaptionRinging =>
+      'Sustain : de 2 s à 20 s sur le mi grave. Pédale sus. : combien de fois plus longtemps les cordes sonnent pédale enfoncée.';
+
+  @override
   String get gfpaRiffNoises => 'Bruits';
 
   @override
@@ -5071,9 +5356,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaRiffFingers => 'Doigts';
-
-  @override
-  String get gfpaRiffSlide => 'Glissé';
 
   @override
   String get gfpaRiffSlideAuto => 'Glissés auto';
@@ -5100,9 +5382,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaRiffNoiseSamples => 'Enregistrés';
 
   @override
-  String get gfpaRiffHd => 'HD';
-
-  @override
   String get gfpaRiffOverlap => 'Overlap';
 
   @override
@@ -5113,9 +5392,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaRiffPickPos => 'Pos. médiator';
-
-  @override
-  String get gfpaRiffPickingHand => 'Main droite';
 
   @override
   String get gfpaRiffPickup => 'Micro';
@@ -5145,6 +5421,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gfpaVelocityCurveAmount => 'Dosage';
 
   @override
+  String get gfpaVelocityCurveCaptionFixed =>
+      'Toutes les notes jouent à la même vélocité, de la plus douce à 0 à la plus forte à 100 %.';
+
+  @override
+  String get gfpaVelocityCurveCaptionPower =>
+      'Sous le milieu, un toucher léger joue plus fort ; au-dessus, il faut appuyer plus fort. Au milieu, rien ne change.';
+
+  @override
+  String get gfpaVelocityCurveCaptionSigmoid =>
+      'Les notes douces plus douces, les fortes plus fortes ; le Dosage règle la netteté du passage de l\'une à l\'autre.';
+
+  @override
   String get gfpaVelocityCurveCurveType => 'Type de courbe';
 
   @override
@@ -5161,6 +5449,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaWahAuto => 'Auto';
+
+  @override
+  String get gfpaWahCaptionManual =>
+      'La Pédale ouvre et ferme le filtre à la main. En Auto, c\'est le LFO qui le balaie.';
 
   @override
   String get gfpaWahCenter => 'Centre';
@@ -5374,7 +5666,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get looperBackNoTracks =>
-      'Aucune piste. Appuyez sur LOOP et jouez : chaque instrument joué a sa propre piste.';
+      'Aucune piste. Appuyez sur Enregistrer et jouez : chaque instrument joué a sa propre piste.';
 
   @override
   String looperBackTrackLine(int n, String name) {
@@ -5402,7 +5694,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get looperStateIdleWithTracks =>
-      'À l\'arrêt. Appuyez sur LOOP pour jouer les pistes.';
+      'À l\'arrêt. Appuyez sur Jouer pour relancer les pistes.';
 
   @override
   String get looperStateArmed =>
@@ -5493,6 +5785,333 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get looperLoopCard => 'Boucle';
+
+  @override
+  String get looperRecordCard => 'Enregistrement';
+
+  @override
+  String get looperPedalCard => 'Pédale MIDI';
+
+  @override
+  String get looperPedalPlay => 'Jouer';
+
+  @override
+  String get looperPedalCancel => 'Annuler';
+
+  @override
+  String get looperPedalPlayLoop => 'Jouer la boucle';
+
+  @override
+  String get looperPedalOverdub => 'Superposer';
+
+  @override
+  String get looperPedalEndLayer => 'Fin de la couche';
+
+  @override
+  String get looperPedalEndNow => 'Finir maintenant';
+
+  @override
+  String get looperClearAll => 'Tout effacer';
+
+  @override
+  String looperClearConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Effacer $count pistes ?',
+      one: 'Effacer 1 piste ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperLcdBar(int bar, int bars) {
+    return 'Mesure $bar / $bars';
+  }
+
+  @override
+  String get looperInstrumentsLabel => 'Instruments';
+
+  @override
+  String get looperQuantizeLabel => 'Caler les notes sur';
+
+  @override
+  String get looperQuantizeNone => 'Non';
+
+  @override
+  String get looperQuantizeCaption =>
+      'Les notes enregistrées se calent sur cette grille à la fin de la prise.';
+
+  @override
+  String get looperGroupFree => 'joue tout le temps';
+
+  @override
+  String looperGroupSection(String section) {
+    return 'joue à chaque $section';
+  }
+
+  @override
+  String looperChannelCaption(int channel) {
+    return 'canal $channel';
+  }
+
+  @override
+  String looperRecSection(String section) {
+    return 'Rec $section';
+  }
+
+  @override
+  String get looperSectionNextShort => 'suivant';
+
+  @override
+  String get looperTrackUnfold => 'Afficher les réglages de la piste';
+
+  @override
+  String get looperTrackFold => 'Masquer les réglages de la piste';
+
+  @override
+  String get looperTrackDelete => 'Supprimer la piste';
+
+  @override
+  String get looperCcNone => 'aucun';
+
+  @override
+  String get looperCcLearnButton => 'Apprendre';
+
+  @override
+  String get looperCcChange => 'Changer';
+
+  @override
+  String get looperPedalCaption =>
+      'Un bouton ou une pédale de votre contrôleur MIDI pilote le looper sans lâcher l\'instrument.';
+
+  @override
+  String get audioLooperSettingsCard => 'Réglages';
+
+  @override
+  String get audioLooperBarSync => 'Caler sur la mesure';
+
+  @override
+  String get audioLooperBarSyncCaption =>
+      'La prise démarre et finit sur une barre de mesure : la boucle reste en place.';
+
+  @override
+  String get audioLooperPedalPadding => 'Fin de la mesure…';
+
+  @override
+  String get audioLooperClearConfirm => 'Effacer la prise ?';
+
+  @override
+  String get audioLooperVolume => 'Volume';
+
+  @override
+  String audioLooperLength(String seconds, String size) {
+    return '$seconds s · $size';
+  }
+
+  @override
+  String ccCardPads(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pads',
+      one: '1 pad',
+      zero: 'aucun pad',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ccCardSetUp => 'Régler';
+
+  @override
+  String get vocoderSoundCard => 'Son';
+
+  @override
+  String get vocoderMicCard => 'Entrée';
+
+  @override
+  String get vocoderModeLabel => 'Mode';
+
+  @override
+  String get vocoderModeSawCaption =>
+      'Le robot classique : un son brillant, riche en harmoniques, que votre voix sculpte.';
+
+  @override
+  String get vocoderModeSquareCaption =>
+      'Plus creux et plus rond, façon synthé rétro.';
+
+  @override
+  String get vocoderModeChoralCaption =>
+      'Un petit chœur de voix synthétiques : plus doux, presque humain.';
+
+  @override
+  String get vocoderModeHarmonyCaption =>
+      'Plus de synthé : votre propre voix, transposée sur chaque note tenue. Les réglages du son robot ne s\'appliquent pas.';
+
+  @override
+  String get vocoderSharpness => 'Netteté';
+
+  @override
+  String get vocoderResponse => 'Réactivité';
+
+  @override
+  String get vocoderBreath => 'Souffle';
+
+  @override
+  String get vocoderSoundCaption =>
+      'Netteté : robotique à fond. Réactivité : suit chaque syllabe. Souffle : consonnes plus nettes.';
+
+  @override
+  String get vocoderSensitivity => 'Sensibilité';
+
+  @override
+  String get vocoderGate => 'Gate';
+
+  @override
+  String get vocoderMicCaption =>
+      'Sensibilité : le gain appliqué à la voix. Gate : en dessous de ce niveau, la voix se tait, pour couper le souffle entre deux phrases.';
+
+  @override
+  String get vocoderLevelMic => 'Entrée';
+
+  @override
+  String get vocoderLevelOut => 'Sortie';
+
+  @override
+  String get vocoderLevelIdle =>
+      'Chantez ou parlez dans le micro en tenant des notes au clavier.';
+
+  @override
+  String get vocoderLevelShaping =>
+      'Votre voix sculpte le synthé sur les notes tenues.';
+
+  @override
+  String get vocoderLevelHarmony =>
+      'Votre voix est transposée sur les notes tenues.';
+
+  @override
+  String get vocoderOff => 'Coupé';
+
+  @override
+  String get vocoderNextMode => 'Mode suivant';
+
+  @override
+  String get vocoderNoAudioInput =>
+      'Rien n\'arrive encore sur son entrée : câblez-y un Live Input (votre micro). Tout son convient aussi, une boucle ou une guitare.';
+
+  @override
+  String get vocoderNoKeyboard =>
+      'Aucun clavier ne le joue encore : câblez le MIDI OUT d\'un clavier sur son MIDI IN.';
+
+  @override
+  String get ccCardTitle => 'Contrôleur MIDI';
+
+  @override
+  String get ccCardCaption =>
+      'Un bouton, une molette ou une pédale de votre contrôleur MIDI règle ces paramètres pendant que vous jouez.';
+
+  @override
+  String get jamCcCard => 'Contrôleur MIDI';
+
+  @override
+  String get jamCcCaption =>
+      'Un bouton de votre contrôleur active le module, passe d\'un type de gamme ou d\'une détection à l\'autre, sans lâcher le jeu.';
+
+  @override
+  String get jamFollowLabel => 'Suivre';
+
+  @override
+  String get jamFollowNone => 'Rien';
+
+  @override
+  String get jamNoSource => 'Aucune source';
+
+  @override
+  String jamFollowsChords(String type, String name) {
+    return '$type · suit les accords joués sur $name.';
+  }
+
+  @override
+  String jamFollowsSong(String type) {
+    return '$type · suit la grille du morceau, accord par accord.';
+  }
+
+  @override
+  String get jamFollowsNothing =>
+      'Choisissez ce que la gamme suit : un clavier, ou la grille du morceau.';
+
+  @override
+  String get jamModulesCaption => 'Ces modules jouent dans la gamme affichée.';
+
+  @override
+  String get jamNoTargets =>
+      'Aucun module ne suit la gamme : ajoutez un clavier, ou un effet qui suit une gamme.';
+
+  @override
+  String get jamListenCard => 'Écoute';
+
+  @override
+  String get jamDetectLabel => 'Lire la gamme dans';
+
+  @override
+  String get jamDetectChord => 'L\'accord';
+
+  @override
+  String get jamDetectBass => 'La note de basse';
+
+  @override
+  String get jamDetectChordCaption =>
+      'Toutes les notes jouées ensemble sur la source donnent la gamme.';
+
+  @override
+  String get jamDetectBassCaption =>
+      'Seule la note la plus grave compte : idéal pour une walking bass.';
+
+  @override
+  String get jamSyncLabel => 'Changer de gamme';
+
+  @override
+  String get jamSyncNow => 'Tout de suite';
+
+  @override
+  String get jamSyncBeat => 'Au temps';
+
+  @override
+  String get jamSyncHalfBar => '½ mesure';
+
+  @override
+  String get jamSyncBar => 'À la mesure';
+
+  @override
+  String get jamSyncNowCaption =>
+      'La gamme change dès qu\'un nouvel accord est joué.';
+
+  @override
+  String get jamSyncLaterCaption =>
+      'Un accord joué en avance attend ce moment pour changer la gamme.';
+
+  @override
+  String get jamDisplayCard => 'Affichage';
+
+  @override
+  String get jamBorders => 'Encadrer la gamme';
+
+  @override
+  String get jamBordersCaption =>
+      'Les touches de la gamme sont encadrées sur les claviers.';
+
+  @override
+  String get jamDim => 'Griser les fausses notes';
+
+  @override
+  String get jamDimCaption => 'Les touches hors de la gamme s\'assombrissent.';
+
+  @override
+  String get jamPinCaption => 'La gamme reste visible en haut de l\'écran.';
+
+  @override
   String get guideJackLegendXen => 'Câbles Xen';
 
   @override
@@ -5504,5 +6123,162 @@ class AppLocalizationsFr extends AppLocalizations {
   String get harmonizerChordSourceLabel => 'Accords de';
 
   @override
-  String get harmonizerChordSourceNone => 'Aucun : voix réglées à la main';
+  String get harmonizerChordSourceNone => 'Aucun : voix à la main';
+
+  @override
+  String get stilettoKeyboardCard => 'Clavier';
+
+  @override
+  String get stilettoSoundCard => 'Son';
+
+  @override
+  String get stiletto8BitCard => 'Effets 8 bits';
+
+  @override
+  String get stilettoRail => 'STYLET';
+
+  @override
+  String get stilettoVibratoSwitch => 'VIBRATO';
+
+  @override
+  String get stilettoSpan => 'Étendue';
+
+  @override
+  String get stilettoOctaveDown => 'Octave plus grave';
+
+  @override
+  String get stilettoOctaveUp => 'Octave plus aiguë';
+
+  @override
+  String get stilettoHint =>
+      'Appuyez et glissez d’une touche à l’autre ; montez ou descendez le doigt pour le vibrato.';
+
+  @override
+  String get stilettoWaveform => 'Forme d’onde';
+
+  @override
+  String get stilettoWaveSquare => 'Carrée';
+
+  @override
+  String get stilettoWaveSaw => 'Dent de scie';
+
+  @override
+  String get stilettoWaveSine => 'Sinus';
+
+  @override
+  String get stilettoWaveTriangle => 'Triangle';
+
+  @override
+  String get stilettoWaveSquareCaption =>
+      'Le son des synthés de poche d’origine et des consoles 8 bits. Le rapport cyclique le rend plus fin ou plus rond.';
+
+  @override
+  String get stilettoWaveSawCaption =>
+      'Brillant et mordant, façon synthé analogique.';
+
+  @override
+  String get stilettoWaveSineCaption => 'Doux et pur, presque une flûte.';
+
+  @override
+  String get stilettoWaveTriangleCaption =>
+      'Rond et un peu creux : la basse des vieilles consoles.';
+
+  @override
+  String get stilettoDuty => 'Rapport cyclique';
+
+  @override
+  String get stilettoMute => 'Couper le son';
+
+  @override
+  String get stilettoMuteCaption =>
+      'Le Stiletto se tait ; ses notes sortent toujours par MIDI OUT, pour jouer un autre instrument.';
+
+  @override
+  String get stilettoNoise => 'Bruit';
+
+  @override
+  String get stilettoSub => 'Sous-oscillateur';
+
+  @override
+  String get stilettoArp => 'Arpège';
+
+  @override
+  String get stilettoArpCaption => 'Joue l’accord note à note, très vite.';
+
+  @override
+  String get stilettoSubOctave => 'Octave du sous-oscillateur';
+
+  @override
+  String get stilettoResolution => 'Résolution';
+
+  @override
+  String get stilettoArpChord => 'Accord de l’arpège';
+
+  @override
+  String get stilettoChordMajor => 'Majeur';
+
+  @override
+  String get stilettoChordMinor => 'Mineur';
+
+  @override
+  String get stilettoChordDim => 'Diminué';
+
+  @override
+  String get stilettoChordMaj7 => 'Maj 7';
+
+  @override
+  String get stilettoChordMin7 => 'Min 7';
+
+  @override
+  String get stilettoChordDom7 => '7e';
+
+  @override
+  String get stilettoChordOctave => 'Octave';
+
+  @override
+  String get stilettoChordFifth => 'Quinte';
+
+  @override
+  String get stilettoChordHeld => 'Notes tenues';
+
+  @override
+  String get stilettoChordHeldSub => 'clavier';
+
+  @override
+  String get stilettoHeldCaption =>
+      'L’accord vient des notes tenues sur le clavier branché au MIDI IN du Stiletto.';
+
+  @override
+  String get stilettoCadence => 'Cadence';
+
+  @override
+  String get stilettoCadencePal => '50 Hz · Europe';
+
+  @override
+  String get stilettoCadenceNtsc => '60 Hz · Japon, USA';
+
+  @override
+  String get stiletto8BitCaption =>
+      'Bruit : un souffle mêlé au son.\nSous-oscillateur : une note plus grave sous la note jouée.\nRésolution : moins de bits, plus de grain.';
+
+  @override
+  String stilettoArpTag(String chord) {
+    return 'Arpège $chord';
+  }
+
+  @override
+  String stilettoOctDown(int count) {
+    return '−$count oct';
+  }
+
+  @override
+  String stilettoBits(int count) {
+    return '$count bits';
+  }
+
+  @override
+  String get stilettoVolume => 'Volume';
+
+  @override
+  String get jamSourceCard => 'Source';
 }

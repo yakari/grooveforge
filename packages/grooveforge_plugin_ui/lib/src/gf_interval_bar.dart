@@ -78,9 +78,16 @@ class _GFIntervalBarState extends State<GFIntervalBar> {
   /// Repeat timer for a held step button.
   Timer? _repeat;
 
-  /// Track width at the last layout, needed to convert a drag in pixels
+  /// Finds the track's render box, whose width converts a drag in pixels
   /// into semitones.
-  double _trackWidth = 1;
+  ///
+  /// Read when a gesture needs it rather than captured with a
+  /// LayoutBuilder: a LayoutBuilder cannot report intrinsic sizes, and the
+  /// panel layout measures its cards' intrinsic heights to line them up.
+  final GlobalKey _trackKey = GlobalKey();
+
+  /// The track's width at the last layout, in pixels.
+  double get _trackWidth => _trackKey.currentContext?.size?.width ?? 1;
 
   /// Sub-semitone travel accumulated during the current drag.
   ///
@@ -178,27 +185,23 @@ class _GFIntervalBarState extends State<GFIntervalBar> {
           onReleased: _stopRepeat,
         ),
         Expanded(
-          child: LayoutBuilder(
-            builder: (_, constraints) {
-              _trackWidth = constraints.maxWidth;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: widget.enabled ? _onTapDown : null,
-                onHorizontalDragStart: widget.enabled ? _onDragStart : null,
-                onHorizontalDragUpdate: widget.enabled ? _onDragUpdate : null,
-                onHorizontalDragEnd: widget.enabled ? _onDragEnd : null,
-                child: SizedBox(
-                  height: 28,
-                  child: CustomPaint(
-                    painter: _IntervalTrackPainter(
-                      value: _current,
-                      min: widget.min,
-                      max: widget.max,
-                    ),
-                  ),
+          child: GestureDetector(
+            key: _trackKey,
+            behavior: HitTestBehavior.opaque,
+            onTapDown: widget.enabled ? _onTapDown : null,
+            onHorizontalDragStart: widget.enabled ? _onDragStart : null,
+            onHorizontalDragUpdate: widget.enabled ? _onDragUpdate : null,
+            onHorizontalDragEnd: widget.enabled ? _onDragEnd : null,
+            child: SizedBox(
+              height: 28,
+              child: CustomPaint(
+                painter: _IntervalTrackPainter(
+                  value: _current,
+                  min: widget.min,
+                  max: widget.max,
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
         _StepButton(

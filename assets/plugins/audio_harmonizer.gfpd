@@ -110,16 +110,23 @@ parameters:
     default: 0
     type: toggle
 
+  # One key mutes the voices: with a keyboard patched into MIDI IN, a single
+  # key held on its own leaves only the input, and the next chord brings the
+  # voices back. Off by default, because a melody line played over a held
+  # harmony is just as common: off, a single key keeps the last chord's voices.
+  # The host does the muting (`voices_muted`, not saved, like `scale_mask`).
+  - id: single_note_mute
+    paramId: 11
+    name: "One Key Mutes"
+    min: 0
+    max: 1
+    default: 0
+    type: toggle
+
 # ─── Signal graph ──────────────────────────────────────────────────────────
-# SCAFFOLD STAGE: this graph is a pure pass-through. The four pitch-shifted
-# voices are not yet generated — once the C-side phase-vocoder harmonizer
-# DSP node (`pv_harmonizer`) is wired up, it will replace `dry_in_passthru`
-# on the wet path and be driven by all 9 voice/mix parameters above.
-#
-# For now: input goes to both the `dry` and `wet` inputs of the wet_dry
-# crossfade. With dryWet defaulting to 0.5 (or any value), the output is
-# bit-identical to the input — guaranteeing the plugin can be inserted in
-# a rack without altering the signal.
+# The harmony itself is native (HarmonizerEffect in gfpa_dsp.cpp, which
+# replaces this graph by plugin id). The graph below is what a host without
+# the native DSP would run: the input passed through unchanged.
 graph:
   nodes:
     - id: in
@@ -150,65 +157,59 @@ graph:
       to: out.in
 
 # ─── UI ────────────────────────────────────────────────────────────────────
-# One lane per voice, so everything belonging to a voice — its interval and
-# its level — sits on that voice's own row instead of being split across a
-# "Voices" group and a "Voice Mix" group the reader has to join up.
-#
-# The four interval bars share one ruler, which makes the stack of handles
-# the shape of the chord. Lanes past the voice count grey out.
+# Two cards. Voices, on the front: how many with the dry/wet mix on that
+# row, then one semitone ruler each with its level on the right, the mix and
+# the levels in one column of knobs. The rulers
+# share one scale, so the handles stacked read as the shape of the chord;
+# voices past the count are hidden. Following, in fine tuning: the scale
+# lock and One Key Mutes, which the host ends with the keyboard to take
+# chords from and the module to take the scale from (ChordSourceRow,
+# ScaleSourceRow), as the cables do. On a wide screen Following fits beside
+# Voices, so both show without the fine-tuning bar. See GFUiLayout.panel.
 ui:
-  layout: lanes
+  layout: panel
   groups:
-    - label: "Setup"
-      controls:
-        - type: selector
-          param: voice_count
-          label: "Voices"
-        - type: knob
-          param: dry_wet
-          label: "Dry/Wet"
-          size: small
-        - type: toggle
-          param: scale_lock
-          label: "Scale Lock"
-          size: small
-
-    - label: "V1"
-      activeWhen: { param: voice_count, atLeast: 1 }
-      controls:
-        - type: interval
-          param: voice1_semitones
-        - type: knob
-          param: voice1_mix
-          label: "Level"
-          size: small
-
-    - label: "V2"
-      activeWhen: { param: voice_count, atLeast: 2 }
-      controls:
-        - type: interval
-          param: voice2_semitones
-        - type: knob
-          param: voice2_mix
-          label: "Level"
-          size: small
-
-    - label: "V3"
-      activeWhen: { param: voice_count, atLeast: 3 }
-      controls:
-        - type: interval
-          param: voice3_semitones
-        - type: knob
-          param: voice3_mix
-          label: "Level"
-          size: small
-
-    - label: "V4"
-      activeWhen: { param: voice_count, atLeast: 4 }
-      controls:
-        - type: interval
-          param: voice4_semitones
-        - type: knob
-          param: voice4_mix
-          label: "Level"
-          size: small
+    - label: "Voices"
+      blocks:
+        - controls:
+            - type: selector
+              param: voice_count
+              label: "Number of voices"
+            - param: dry_wet
+              label: "Dry/Wet"
+            - type: interval
+              param: voice1_semitones
+              label: "V1"
+            - param: voice1_mix
+              label: "Level"
+            - type: interval
+              param: voice2_semitones
+              label: "V2"
+              visibleWhen: { param: voice_count, atLeast: 2 }
+            - param: voice2_mix
+              label: "Level"
+              visibleWhen: { param: voice_count, atLeast: 2 }
+            - type: interval
+              param: voice3_semitones
+              label: "V3"
+              visibleWhen: { param: voice_count, atLeast: 3 }
+            - param: voice3_mix
+              label: "Level"
+              visibleWhen: { param: voice_count, atLeast: 3 }
+            - type: interval
+              param: voice4_semitones
+              label: "V4"
+              visibleWhen: { param: voice_count, atLeast: 4 }
+            - param: voice4_mix
+              label: "Level"
+              visibleWhen: { param: voice_count, atLeast: 4 }
+    - label: "Following"
+      zone: fine
+      blocks:
+        - controls:
+            - param: scale_lock
+              label: "Scale Lock"
+              caption: "Bends every voice to the scale of the Xen or Jam module it follows, so a third stays a third whatever the chord."
+            - param: single_note_mute
+              label: "One Key Mutes"
+              caption: "With a keyboard on MIDI IN, one key on its own leaves only the input; the next chord brings the voices back."

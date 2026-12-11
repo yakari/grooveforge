@@ -1,4 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart' show GFPanelZone;
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -6,14 +12,14 @@ import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
 import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
-import '../../services/cc_labels.dart';
-import '../cc_target_labels.dart';
-import '../../services/cc_mapping_service.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
+import '../../services/song_structure.dart';
+import '../../services/transport_engine.dart';
 import '../song_form_editor.dart' show blockColor;
 import '../song_form_link.dart';
 import 'looper_labels.dart';
+import 'slot_cc_bindings.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
@@ -34,13 +40,18 @@ final GlobalKey looperFrontStripKey = GlobalKey(debugLabel: 'looperFrontStrip');
 
 // ── Main widget ───────────────────────────────────────────────────────────────
 
-/// Front-panel UI body for a [LooperPluginInstance] rack slot.
+/// Front-panel UI body for a [LooperPluginInstance] rack slot, on the cards
+/// every module shares ([GFModulePanel]):
 ///
-/// Renders hardware-style looper controls:
-/// - Transport strip: REC / PLAY / STOP / CLEAR buttons + state LCD.
-/// - Record filter: every instrument that plays, or a single one.
-/// - Track list: one row per [LoopTrack] with the instrument it plays on,
-///   bar strip, mute, reverse, speed.
+/// - **Loop** (front): the display (state, sentence, bar and beats) and the
+///   pedal (one button that says what it does next, Stop, Clear all). A
+///   phone keeps both above its tabs, so the loop is always in reach.
+/// - **Recording** (front): which instruments and which section the next
+///   take records, and the grid its notes snap to; the song form below.
+/// - **Tracks** (front, a row of its own): the loops by section, each with
+///   its instrument, bars, volume, mute, reverse and speed.
+/// - **MIDI pedal** (fine tuning): the controller buttons bound to the
+///   looper, learnt in place.
 ///
 /// The widget creates a looper session on first render (if one does not already
 /// exist) so that slots restored from project files are immediately usable.
@@ -70,62 +81,1632 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
     final l10n = AppLocalizations.of(context)!;
     final engine = context.watch<LooperEngine>();
     final session = engine.session(widget.plugin.id);
+    final slotId = widget.plugin.id;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-      decoration: BoxDecoration(
-        color: _kBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _kBorder),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+      child: GFModulePanel(
+        memoryKey: widget.plugin,
+        fineTuningLabel: l10n.gfpaPanelFineTuning,
+        narrowHeader: (_) => _LoopDeck(
+          slotId: slotId,
+          session: session,
+          engine: engine,
+          l10n: l10n,
+          wide: false,
+        ),
+        cards: [
+          _loopCard(slotId, session, engine, l10n),
+          // Tracks before Recording: a phone's first tab is what plays.
+          // On a wide screen Tracks takes a row of its own, under the others.
+          _tracksCard(slotId, session, engine, l10n),
+          if (session != null) _recordCard(slotId, session, engine, l10n),
+          _pedalCard(l10n),
+        ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Transport strip (LOOP / STOP / CLEAR + state LCD + Q chip) ───
-          _TransportStrip.of(
-            widget.plugin.id,
-            session,
-            engine,
-            l10n,
-            key: looperFrontStripKey,
-          ),
+    );
+  }
 
-          // ── Record filter: every instrument, or just one ────────────────────
-          if (session != null)
-            _RecordFilterRow(
-              slotId: widget.plugin.id,
-              filter: session.recordSourceFilter,
-              engine: engine,
-              l10n: l10n,
-            ),
-
-          // ── Section: free loop, or a section of the song form ──────────────
-          if (session != null && engine.sectionsActive)
-            _SectionRow(
-              slotId: widget.plugin.id,
+  /// Loop: the display and the pedal, on a wide screen only (a phone shows
+  /// them above its tabs instead).
+  GFPanelCard _loopCard(
+    String slotId,
+    LooperSession? session,
+    LooperEngine engine,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'loop',
+      title: l10n.looperLoopCard,
+      blocks: (m, _) => [
+        if (m.wide)
+          GFPanelBlock(
+            minWidth: _kLoopBlockWidth,
+            builder: (context, width) => _LoopDeck(
+              slotId: slotId,
               session: session,
               engine: engine,
               l10n: l10n,
+              wide: true,
             ),
-
-          // ── Song form reminder: tap to open the song-form panel ─────────────
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: SongFormLink(),
           ),
+      ],
+    );
+  }
 
-          // ── Track list ──────────────────────────────────────────────────────
-          if (session != null && session.tracks.isNotEmpty) ...[
-            const Divider(height: 1, color: _kBorder),
-            _TrackList(
-              slotId: widget.plugin.id,
-              tracks: _inSongOrder(session.tracks),
-              engine: engine,
-              l10n: l10n,
+  /// Recording: what the next take records, the grid its notes snap to,
+  /// and the song form it follows.
+  GFPanelCard _recordCard(
+    String slotId,
+    LooperSession session,
+    LooperEngine engine,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'record',
+      title: l10n.looperRecordCard,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: _kRecordBlockWidth,
+          builder: (context, width) => _RecordSettings(
+            slotId: slotId,
+            session: session,
+            engine: engine,
+            metrics: m,
+            l10n: l10n,
+          ),
+        ),
+      ],
+      footer: (_) => const SongFormLink(),
+    );
+  }
+
+  /// Tracks: a row of its own on a wide screen, as wide as the panel, since
+  /// a loop's bars are what a player follows while it plays.
+  GFPanelCard _tracksCard(
+    String slotId,
+    LooperSession? session,
+    LooperEngine engine,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'tracks',
+      title: l10n.looperBackTracksTitle,
+      blocks: (m, panelWidth) => [
+        GFPanelBlock(
+          // The panel's whole width less the card's padding and border, so
+          // the card never shares its row.
+          minWidth: m.wide ? panelWidth - 34 : 0,
+          builder: (context, width) => _TrackList(
+            slotId: slotId,
+            tracks: _inSongOrder(session?.tracks ?? const []),
+            engine: engine,
+            metrics: m,
+            width: width,
+            l10n: l10n,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// MIDI pedal: the controller buttons bound to the looper, this slot's
+  /// own or an older binding of the looper's system actions.
+  GFPanelCard _pedalCard(AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'pedal',
+      title: l10n.looperPedalCard,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: _kPedalBlockWidth,
+          builder: (context, width) => SlotCcBindings(
+            slotId: widget.plugin.id,
+            registryId: '_looper',
+            slotName: widget.plugin.shownName,
+            labels: {
+              'loop_button': l10n.looperActionLoop,
+              'stop': l10n.looperActionStop,
+            },
+            legacyActions: const {'loop_button': 1009, 'stop': 1012},
+            caption: l10n.looperPedalCaption,
+            metrics: m,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Minimum widths of the cards' blocks on a wide screen: what the display's
+/// sentence and the three pedal buttons need, the dropdown table and the
+/// quantize segments, the two binding rows.
+const double _kLoopBlockWidth = 420;
+const double _kRecordBlockWidth = 300;
+const double _kPedalBlockWidth = 280;
+
+/// From this width a track row puts everything on one line; below it, a
+/// wide screen gives it two (instrument and bars, then the controls) and a
+/// phone stacks its parts.
+const double _kTrackRowOneLine = 1080;
+
+/// How a track row arranges its parts, by the room it has.
+enum _TrackLayout { oneLine, twoLines, stacked }
+
+// ── Loop deck: display + pedal ────────────────────────────────────────────────
+
+/// The display and the pedal, together: the Loop card on a wide screen,
+/// the header above the tabs on a phone.
+class _LoopDeck extends StatelessWidget {
+  final String slotId;
+  final LooperSession? session;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  /// Whether this is the wide-screen card; a phone's display and pedal are
+  /// more compact, so its tracks start higher.
+  final bool wide;
+
+  const _LoopDeck({
+    required this.slotId,
+    required this.session,
+    required this.engine,
+    required this.l10n,
+    required this.wide,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _LoopDisplay(
+          slotId: slotId,
+          session: session,
+          engine: engine,
+          l10n: l10n,
+          compact: !wide,
+        ),
+        SizedBox(height: wide ? 10 : 8),
+        _PedalRow(
+          // The pinned looper bar watches this row to know whether the
+          // looper's controls are on screen.
+          key: looperFrontStripKey,
+          slotId: slotId,
+          session: session,
+          engine: engine,
+          l10n: l10n,
+          wide: wide,
+        ),
+      ],
+    );
+  }
+}
+
+/// The looper's state as a word, in its colour, for [state]. A section pass
+/// names its section ("REC CHORUS").
+(String, Color) _stateWord(
+  LooperState state,
+  DrumBlockKind? section,
+  AppLocalizations l10n,
+) {
+  String sectionUpper() => looperSectionName(l10n, section).toUpperCase();
+  return switch (state) {
+    LooperState.idle => (l10n.looperStatusIdle, Colors.white54),
+    LooperState.armed => (l10n.looperArmed.toUpperCase(), _kArmedColor),
+    LooperState.waitingToRecord =>
+      (l10n.looperWaitingForBar.toUpperCase(), _kArmedColor),
+    LooperState.recording => (l10n.looperRecord.toUpperCase(), _kRecColor),
+    LooperState.waitingForBar =>
+      (l10n.looperWaitingForBar.toUpperCase(), _kArmedColor),
+    LooperState.playing => (l10n.looperPlay.toUpperCase(), _kLcdText),
+    LooperState.waitingForOverdub =>
+      (l10n.looperWaitingForOverdub.toUpperCase(), _kOdColor),
+    LooperState.overdubbing => (l10n.looperOverdub.toUpperCase(), _kOdColor),
+    LooperState.waitingForSection =>
+      (l10n.looperLcdWaitSection(sectionUpper()), _kArmedColor),
+    LooperState.recordingSection =>
+      (l10n.looperLcdRecSection(sectionUpper()), _kRecColor),
+  };
+}
+
+/// The looper's display: the state in a word, the bar the longest loop is
+/// in, the beat of the bar, and a sentence saying what happens next.
+class _LoopDisplay extends StatelessWidget {
+  final String slotId;
+  final LooperSession? session;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  /// A phone's display: smaller state word, tighter padding, so the tracks
+  /// start higher on the screen.
+  final bool compact;
+
+  const _LoopDisplay({
+    required this.slotId,
+    required this.session,
+    required this.engine,
+    required this.l10n,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final (word, color) = _stateWord(
+      s?.state ?? LooperState.idle,
+      s?.passBlock?.kind,
+      l10n,
+    );
+    final bar = s == null ? null : _barReading(s);
+    return Container(
+      padding: compact
+          ? const EdgeInsets.fromLTRB(12, 6, 12, 7)
+          : const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: _kLcdBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  word,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: compact ? 16 : 20,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.6,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (bar != null)
+                Text(
+                  bar,
+                  style: TextStyle(
+                    color: color.withValues(alpha: 0.8),
+                    fontSize: 13,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              const SizedBox(width: 10),
+              _BeatDots(color: color, running: s?.isPlayingActive ?? false),
+            ],
+          ),
+          SizedBox(height: compact ? 2 : 6),
+          if (s != null)
+            Text(
+              looperStateSentence(
+                l10n,
+                s,
+                filterName: _filterName(context, s),
+                engine: engine,
+              ),
+              style: TextStyle(
+                color: color.withValues(alpha: 0.75),
+                fontSize: 12,
+                height: compact ? 1.3 : 1.4,
+              ),
             ),
+          if (s != null && engine.sectionsActive) ...[
+            SizedBox(height: compact ? 5 : 8),
+            _SongFormLine(song: engine.song!, session: s),
           ],
         ],
       ),
+    );
+  }
+
+  /// The instrument the looper records alone, by name, or null.
+  String? _filterName(BuildContext context, LooperSession s) {
+    final id = s.recordSourceFilter;
+    if (id == null) return null;
+    final rack = context.watch<RackState>();
+    final p = rack.plugins.where((p) => p.id == id).firstOrNull;
+    return p == null ? null : looperInstrumentLabel(l10n, p);
+  }
+
+  /// "Bar 3 / 8" for the longest loop playing now, or null when none is.
+  String? _barReading(LooperSession s) {
+    LoopTrack? longest;
+    int? current;
+    for (final track in s.tracks) {
+      if (track.muted) continue;
+      final bar = engine.currentPlaybackBarForTrack(slotId, track);
+      if (bar == null) continue;
+      final bars = track.barCount(engine.beatsPerBar);
+      if (longest == null || bars > longest.barCount(engine.beatsPerBar)) {
+        longest = track;
+        current = bar;
+      }
+    }
+    if (longest == null || current == null) return null;
+    return l10n.looperLcdBar(current + 1, longest.barCount(engine.beatsPerBar));
+  }
+}
+
+/// The song form in one thin line under the display: each block in its
+/// section's colour and as wide as its bars, a cursor where the song is,
+/// and the block a section pass waits for or records outlined.
+/// Rebuilt on each beat of the transport.
+class _SongFormLine extends StatelessWidget {
+  final SongStructure song;
+  final LooperSession session;
+
+  const _SongFormLine({required this.song, required this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final transport = context.read<TransportEngine>();
+    return ValueListenableBuilder<int>(
+      valueListenable: transport.beatCount,
+      builder: (context, _, _) => SizedBox(
+        height: 10,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _SongFormPainter(
+            blocks: [for (final b in song.form.blocks) song.blockBars(b)],
+            colors: [for (final b in song.form.blocks) blockColor(b.kind)],
+            cursorBar: transport.isPlaying
+                ? _cursorBar(transport.positionInBeats)
+                : null,
+            passBlock: session.passBlock?.block,
+            passColor: session.state == LooperState.recordingSection
+                ? _kRecColor
+                : _kArmedColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Where the song is, in bars from the start of the form (fractional),
+  /// or null during the count-in and after the ending. A form without an
+  /// ending loops, so the cursor wraps back to its start.
+  double? _cursorBar(double beat) {
+    final total = song.formBars;
+    if (total <= 0) return null;
+    final bar = (beat - SongStructure.songStartBeat) / song.barBeats -
+        song.countInBars;
+    if (bar < 0) return null;
+    if (song.form.hasEnding) return bar >= total ? null : bar;
+    return bar % total;
+  }
+}
+
+/// Paints [_SongFormLine]: the blocks as rounded segments, the pass block
+/// outlined in [passColor], and a white cursor at [cursorBar].
+class _SongFormPainter extends CustomPainter {
+  /// Bars of each block, in form order.
+  final List<int> blocks;
+
+  /// Colour of each block's section.
+  final List<Color> colors;
+
+  /// Cursor position in bars from the form's start, or null to hide it.
+  final double? cursorBar;
+
+  /// Index of the block a section pass targets, or null.
+  final int? passBlock;
+  final Color passColor;
+
+  _SongFormPainter({
+    required this.blocks,
+    required this.colors,
+    required this.cursorBar,
+    required this.passBlock,
+    required this.passColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = blocks.fold<int>(0, (sum, b) => sum + b);
+    if (total <= 0) return;
+    final perBar = size.width / total;
+    // The segments sit in the middle of the line, the cursor spans it.
+    const barTop = 2.0;
+    final barHeight = size.height - 4;
+    var x = 0.0;
+    for (var i = 0; i < blocks.length; i++) {
+      final w = blocks[i] * perBar;
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x + 1, barTop, (w - 2).clamp(1, double.infinity), barHeight),
+        const Radius.circular(2),
+      );
+      final dimmed = passBlock != null && i != passBlock;
+      canvas.drawRRect(
+        rect,
+        Paint()..color = colors[i].withValues(alpha: dimmed ? 0.45 : 0.9),
+      );
+      if (i == passBlock) {
+        canvas.drawRRect(
+          rect.inflate(1),
+          Paint()
+            ..color = passColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      }
+      x += w;
+    }
+    final cursor = cursorBar;
+    if (cursor == null) return;
+    final cx = (cursor * perBar).clamp(1.0, size.width - 1);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - 1, 0, 2, size.height),
+        const Radius.circular(1),
+      ),
+      Paint()..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SongFormPainter old) =>
+      old.cursorBar != cursorBar ||
+      old.passBlock != passBlock ||
+      old.passColor != passColor ||
+      !listEquals(old.blocks, blocks) ||
+      !listEquals(old.colors, colors);
+}
+
+/// One dot per beat of the bar, the current one lit while the looper plays.
+/// Rebuilt on each beat of the transport, and only itself.
+class _BeatDots extends StatelessWidget {
+  final Color color;
+  final bool running;
+
+  const _BeatDots({required this.color, required this.running});
+
+  @override
+  Widget build(BuildContext context) {
+    final transport = context.read<TransportEngine>();
+    return ValueListenableBuilder<int>(
+      valueListenable: transport.beatCount,
+      builder: (context, _, _) {
+        final beats = transport.timeSigNumerator.clamp(1, 8);
+        final lit = running && transport.isPlaying
+            ? transport.positionInBeats.floor() % beats
+            : -1;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < beats; i++)
+              Container(
+                width: 8,
+                height: 8,
+                margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == lit ? color : const Color(0xFF24302A),
+                  boxShadow: i == lit
+                      ? [BoxShadow(color: color.withValues(alpha: 0.7), blurRadius: 6)]
+                      : null,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// What pressing the looper's main button does next, as (icon, colour,
+/// label): the button names its action rather than the state.
+(IconData, Color, String) _pedalAction(
+  LooperState state, {
+  required bool hasContent,
+  required bool sectionMode,
+  required String sectionRec,
+  required AppLocalizations l10n,
+}) {
+  return switch (state) {
+    LooperState.idle => hasContent
+        ? (Icons.play_arrow_rounded, _kPlayColor, l10n.looperPedalPlay)
+        : (
+            Icons.fiber_manual_record,
+            _kRecColor,
+            sectionMode ? sectionRec : l10n.looperRecord,
+          ),
+    LooperState.armed ||
+    LooperState.waitingToRecord ||
+    LooperState.waitingForSection ||
+    LooperState.waitingForOverdub =>
+      (Icons.close_rounded, _kArmedColor, l10n.looperPedalCancel),
+    LooperState.recording =>
+      (Icons.play_arrow_rounded, _kRecColor, l10n.looperPedalPlayLoop),
+    LooperState.waitingForBar =>
+      (Icons.stop_rounded, _kArmedColor, l10n.looperStop),
+    LooperState.playing => sectionMode
+        ? (Icons.fiber_manual_record, _kRecColor, sectionRec)
+        : (Icons.layers, _kOdColor, l10n.looperPedalOverdub),
+    LooperState.overdubbing =>
+      (Icons.stop_rounded, _kOdColor, l10n.looperPedalEndLayer),
+    LooperState.recordingSection =>
+      (Icons.stop_rounded, _kRecColor, l10n.looperPedalEndNow),
+  };
+}
+
+/// "Rec Chorus": what a section pass of [s] records, short enough for a
+/// phone's pedal row.
+String _sectionRecLabel(AppLocalizations l10n, LooperSession s) {
+  final kind = s.recordKind;
+  return l10n.looperRecSection(
+    kind == null ? l10n.looperSectionNextShort : looperSectionName(l10n, kind),
+  );
+}
+
+/// The pedal: the main button, Stop, and Clear all — which asks once more
+/// before erasing every track.
+class _PedalRow extends StatefulWidget {
+  final String slotId;
+  final LooperSession? session;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+  final bool wide;
+
+  const _PedalRow({
+    super.key,
+    required this.slotId,
+    required this.session,
+    required this.engine,
+    required this.l10n,
+    required this.wide,
+  });
+
+  @override
+  State<_PedalRow> createState() => _PedalRowState();
+}
+
+class _PedalRowState extends State<_PedalRow> {
+  /// Whether Clear all waits for a second tap; it gives up after a moment.
+  bool _confirming = false;
+  Timer? _confirmTimer;
+
+  @override
+  void dispose() {
+    _confirmTimer?.cancel();
+    super.dispose();
+  }
+
+  /// First tap: ask. Second tap within the delay: clear every track.
+  void _onClear(int trackCount) {
+    if (_confirming) {
+      _confirmTimer?.cancel();
+      setState(() => _confirming = false);
+      widget.engine.clearAll(widget.slotId);
+      return;
+    }
+    setState(() => _confirming = true);
+    _confirmTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _confirming = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final s = widget.session;
+    final trackCount = s?.tracks.length ?? 0;
+    final sectionMode = s != null && widget.engine.recordsSections(s);
+    final hasContent = s?.hasCompletedTracks ?? false;
+    final sectionRec = s == null ? '' : _sectionRecLabel(l10n, s);
+    final (icon, color, label) = _pedalAction(
+      s?.state ?? LooperState.idle,
+      hasContent: hasContent,
+      sectionMode: sectionMode,
+      sectionRec: sectionRec,
+      l10n: l10n,
+    );
+    final height = widget.wide ? 52.0 : 46.0;
+    final main = _PedalButton(
+      icon: icon,
+      label: label,
+      color: color,
+      height: height,
+      emphasis: true,
+      onTap: s == null ? null : () => widget.engine.looperButtonPress(widget.slotId),
+    );
+    // A phone keeps Stop and Clear to their icons, leaving the main button
+    // its whole label; Clear spells out its question while it asks.
+    final stop = _PedalButton(
+      icon: Icons.stop_rounded,
+      label: l10n.looperStop,
+      iconOnly: !widget.wide,
+      color: Colors.white70,
+      height: height,
+      onTap: s == null ? null : () => widget.engine.stop(widget.slotId),
+    );
+    final clear = _PedalButton(
+      icon: Icons.delete_outline,
+      label: _confirming
+          ? l10n.looperClearConfirm(trackCount)
+          : (widget.wide ? l10n.looperClearAll : l10n.looperClear),
+      color: _confirming ? _kRecColor : Colors.white54,
+      height: height,
+      warning: _confirming,
+      iconOnly: !widget.wide && !_confirming,
+      onTap: trackCount == 0 ? null : () => _onClear(trackCount),
+    );
+    // Stopped with loops and a section chosen, the main button plays them:
+    // a Rec button beside it records the section at once (the loops play
+    // meanwhile), with no need to press Play first.
+    final showSectionRec =
+        sectionMode && hasContent && s.state == LooperState.idle;
+    // The main button takes what is left; Clear is capped so its question
+    // never pushes the row past the card.
+    return Row(
+      children: [
+        Expanded(child: main),
+        const SizedBox(width: 8),
+        if (showSectionRec) ...[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: _PedalButton(
+              icon: Icons.fiber_manual_record,
+              label: sectionRec,
+              color: _kRecColor,
+              height: height,
+              onTap: () => widget.engine.recordSection(widget.slotId),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        stop,
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 190),
+          child: clear,
+        ),
+      ],
+    );
+  }
+}
+
+/// One button of the pedal: an icon and its action's name. The main one
+/// ([emphasis]) glows in the colour of what it does next.
+class _PedalButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final double height;
+  final bool emphasis;
+  final bool warning;
+
+  /// Whether the button shows its icon alone, its label as a tooltip.
+  final bool iconOnly;
+
+  final VoidCallback? onTap;
+
+  const _PedalButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.height,
+    required this.onTap,
+    this.emphasis = false,
+    this.warning = false,
+    this.iconOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final lit = emphasis || warning;
+    final button = Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Material(
+        color: lit ? color.withValues(alpha: 0.16) : const Color(0xFF20202A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: lit ? color : const Color(0xFF363644),
+            width: emphasis ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: Container(
+            height: height,
+            constraints: BoxConstraints(minWidth: iconOnly ? height : 0),
+            padding: EdgeInsets.symmetric(
+              horizontal: iconOnly ? 0 : (emphasis ? 20 : 14),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: emphasis ? 22 : 20, color: color),
+                if (!iconOnly) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: emphasis
+                          ? Colors.white
+                          : (warning ? const Color(0xFFFECACA) : const Color(0xFFD6D6E0)),
+                      fontSize: emphasis ? 15 : 13,
+                      fontWeight: emphasis ? FontWeight.bold : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return iconOnly ? Tooltip(message: label, child: button) : button;
+  }
+}
+
+// ── Recording settings ────────────────────────────────────────────────────────
+
+/// What the next take records: every instrument or one, a free loop or a
+/// section of the song (with a song form), and the grid its notes snap to.
+class _RecordSettings extends StatelessWidget {
+  final String slotId;
+  final LooperSession session;
+  final LooperEngine engine;
+  final GFPanelMetrics metrics;
+  final AppLocalizations l10n;
+
+  const _RecordSettings({
+    required this.slotId,
+    required this.session,
+    required this.engine,
+    required this.metrics,
+    required this.l10n,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rack = context.watch<RackState>();
+    final m = metrics;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Table(
+          columnWidths: const {
+            0: IntrinsicColumnWidth(),
+            1: FlexColumnWidth(),
+          },
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            _menuRow(l10n.looperInstrumentsLabel, _instrumentMenu(rack)),
+            if (engine.sectionsActive)
+              _menuRow(l10n.looperSectionLabel, _sectionMenu()),
+          ],
+        ),
+        if (engine.sectionsActive && session.noBlockAhead) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.looperWarnNoBlockAhead,
+            style: const TextStyle(color: _kArmedColor, fontSize: 12),
+          ),
+        ],
+        SizedBox(height: m.partGap),
+        GFSegmentedChoice(
+          label: l10n.looperQuantizeLabel,
+          options: [
+            for (final q in LoopQuantize.values)
+              q == LoopQuantize.off ? l10n.looperQuantizeNone : q.label,
+          ],
+          selectedIndex: session.quantize.index,
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => engine.setQuantize(slotId, LoopQuantize.values[i]),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.looperQuantizeCaption,
+          style: TextStyle(
+            color: const Color(0xFF9D9DB0),
+            fontSize: m.labelFont,
+            height: 1.45,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One line of the table: the label on the left, right-aligned, then its
+  /// menu — so two menus line up, as in every module.
+  TableRow _menuRow(String label, Widget menu) {
+    return TableRow(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 10, top: 4, bottom: 4),
+          child: Text(
+            label,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: const Color(0xFFB9B9C8),
+              fontSize: metrics.labelFont,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: menu,
+        ),
+      ],
+    );
+  }
+
+  /// Every instrument, or one alone.
+  Widget _instrumentMenu(RackState rack) {
+    final instruments = rack.loopableInstruments;
+    final index =
+        instruments.indexWhere((p) => p.id == session.recordSourceFilter);
+    return GFDropdownSelector(
+      label: '',
+      options: [
+        l10n.looperRecordAll,
+        for (final p in instruments) looperInstrumentLabel(l10n, p),
+      ],
+      selectedIndex: index + 1,
+      onChanged: (i) => engine.setRecordSourceFilter(
+        slotId,
+        i == 0 ? null : instruments[i - 1].id,
+      ),
+    );
+  }
+
+  /// A free loop, whichever block comes next, or one section of the song.
+  Widget _sectionMenu() {
+    final kinds = engine.song?.kinds ?? const <DrumBlockKind>[];
+    final selected = session.recordFree
+        ? 0
+        : session.recordKind == null
+            ? 1
+            : 2 + kinds.indexOf(session.recordKind!);
+    return GFDropdownSelector(
+      label: '',
+      options: [
+        l10n.looperSectionFree,
+        l10n.looperSectionNext,
+        for (final kind in kinds) looperSectionName(l10n, kind),
+      ],
+      selectedIndex: selected.clamp(0, kinds.length + 1),
+      onChanged: (i) {
+        if (i == 0) {
+          engine.setRecordTarget(slotId, free: true);
+        } else {
+          engine.setRecordTarget(
+            slotId,
+            free: false,
+            kind: i == 1 ? null : kinds[i - 2],
+          );
+        }
+      },
+    );
+  }
+}
+
+// ── Track list ────────────────────────────────────────────────────────────────
+
+/// The tracks, grouped by section in the song's order, each group under a
+/// heading in its colour saying when it plays.
+class _TrackList extends StatefulWidget {
+  final String slotId;
+  final List<LoopTrack> tracks;
+  final LooperEngine engine;
+  final GFPanelMetrics metrics;
+  final double width;
+  final AppLocalizations l10n;
+
+  const _TrackList({
+    required this.slotId,
+    required this.tracks,
+    required this.engine,
+    required this.metrics,
+    required this.width,
+    required this.l10n,
+  });
+
+  @override
+  State<_TrackList> createState() => _TrackListState();
+}
+
+/// Remembers which track a phone shows unfolded: one at a time, so a long
+/// list stays short.
+class _TrackListState extends State<_TrackList> {
+  /// Id of the track whose settings a phone shows, or null when all are
+  /// folded.
+  String? _unfolded;
+
+  /// Unfolds [trackId], or folds it when it already is.
+  void _toggle(String trackId) =>
+      setState(() => _unfolded = _unfolded == trackId ? null : trackId);
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = widget.tracks;
+    final metrics = widget.metrics;
+    final l10n = widget.l10n;
+    if (tracks.isEmpty) {
+      return Text(
+        l10n.looperBackNoTracks,
+        style: TextStyle(
+          color: const Color(0xFF8E8EA2),
+          fontSize: metrics.labelFont,
+          height: 1.45,
+        ),
+      );
+    }
+    final children = <Widget>[];
+    DrumBlockKind? group;
+    var first = true;
+    for (final track in tracks) {
+      if (first || track.section != group) {
+        if (!first) children.add(const SizedBox(height: 6));
+        children.add(_GroupHeading(section: track.section, l10n: l10n));
+        group = track.section;
+        first = false;
+      }
+      children.add(const SizedBox(height: 6));
+      children.add(_TrackRow(
+        slotId: widget.slotId,
+        track: track,
+        engine: widget.engine,
+        metrics: metrics,
+        layout: !metrics.wide
+            ? _TrackLayout.stacked
+            : widget.width >= _kTrackRowOneLine
+                ? _TrackLayout.oneLine
+                : _TrackLayout.twoLines,
+        unfolded: _unfolded == track.id,
+        onToggleUnfolded: () => _toggle(track.id),
+        l10n: l10n,
+      ));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    );
+  }
+}
+
+/// A group's heading: its section's colour and name, and when it plays.
+class _GroupHeading extends StatelessWidget {
+  final DrumBlockKind? section;
+  final AppLocalizations l10n;
+
+  const _GroupHeading({required this.section, required this.l10n});
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = section;
+    final color = kind == null ? const Color(0xFFB9B9C8) : blockColor(kind);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: kind == null ? null : color,
+              border: kind == null
+                  ? Border.all(color: const Color(0xFF8E8EA2), width: 1.5)
+                  : null,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            looperSectionName(l10n, kind),
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              kind == null
+                  ? l10n.looperGroupFree
+                  : l10n.looperGroupSection(
+                      looperSectionName(l10n, kind).toLowerCase()),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF6E6E82), fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One recorded loop: its instrument, its bars with the one playing lit,
+/// and its controls, arranged by [layout].
+class _TrackRow extends StatelessWidget {
+  final String slotId;
+  final LoopTrack track;
+  final LooperEngine engine;
+  final GFPanelMetrics metrics;
+  final _TrackLayout layout;
+
+  /// On a phone, whether the row shows reverse, speed, volume and delete
+  /// under its summary line.
+  final bool unfolded;
+
+  /// Folds or unfolds the row on a phone.
+  final VoidCallback onToggleUnfolded;
+
+  final AppLocalizations l10n;
+
+  const _TrackRow({
+    required this.slotId,
+    required this.track,
+    required this.engine,
+    required this.metrics,
+    required this.layout,
+    required this.unfolded,
+    required this.onToggleUnfolded,
+    required this.l10n,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final source = _TrackSourceButton(
+      slotId: slotId,
+      track: track,
+      engine: engine,
+      l10n: l10n,
+      showChannel: layout != _TrackLayout.stacked || unfolded,
+    );
+    final bars = _BarStrip(
+      track: track,
+      barCount: track.barCount(engine.beatsPerBar),
+      currentBar: engine.currentPlaybackBarForTrack(slotId, track),
+      l10n: l10n,
+    );
+    final volume = _VolumeControl(
+      slotId: slotId,
+      track: track,
+      engine: engine,
+      l10n: l10n,
+      expand: layout == _TrackLayout.stacked,
+    );
+    final delete = IconButton(
+      tooltip: l10n.looperTrackDelete,
+      onPressed: () => engine.removeTrack(slotId, track.id),
+      icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFF9D9DB0)),
+    );
+    return Opacity(
+      opacity: track.muted ? 0.6 : 1,
+      child: Container(
+        padding: switch (layout) {
+          _TrackLayout.oneLine => const EdgeInsets.fromLTRB(10, 6, 4, 6),
+          _TrackLayout.twoLines => const EdgeInsets.fromLTRB(10, 8, 4, 10),
+          _TrackLayout.stacked => const EdgeInsets.fromLTRB(10, 6, 4, 8),
+        },
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A22),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2A2A36)),
+        ),
+        child: switch (layout) {
+          _TrackLayout.oneLine => Row(
+              children: [
+                SizedBox(width: 190, child: source),
+                const SizedBox(width: 14),
+                Expanded(child: bars),
+                const SizedBox(width: 14),
+                volume,
+                const SizedBox(width: 10),
+                ..._toggles(),
+                delete,
+              ],
+            ),
+          _TrackLayout.twoLines => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(width: 190, child: source),
+                    const SizedBox(width: 14),
+                    Expanded(child: bars),
+                    delete,
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    ..._toggles(),
+                    const Spacer(),
+                    volume,
+                    const SizedBox(width: 8),
+                  ],
+                ),
+              ],
+            ),
+          _TrackLayout.stacked => _phoneLayout(source, bars, volume, delete),
+        },
+      ),
+    );
+  }
+
+  /// A phone's row: the instrument, Mute and the fold arrow, then the bars
+  /// and what differs from the defaults; unfolded, reverse, speed, delete
+  /// and volume under them.
+  Widget _phoneLayout(
+    Widget source,
+    Widget bars,
+    Widget volume,
+    Widget delete,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(child: source),
+            const SizedBox(width: 8),
+            SizedBox(width: 84, child: _muteToggle(36)),
+            IconButton(
+              tooltip: unfolded ? l10n.looperTrackFold : l10n.looperTrackUnfold,
+              onPressed: onToggleUnfolded,
+              // As tall as the Mute pad, not Material's 48 px, so the row
+              // stays one pad high.
+              constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                unfolded ? Icons.expand_less : Icons.expand_more,
+                color: const Color(0xFF9D9DB0),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        // Indented past the section stripe, under the instrument's name.
+        Padding(
+          padding: const EdgeInsets.only(left: 14, right: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: bars),
+              if (!unfolded) ..._summary(),
+            ],
+          ),
+        ),
+        if (unfolded) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: _reverseToggle(40)),
+              const SizedBox(width: 8),
+              SizedBox(width: 132, child: _speedChoice(40)),
+              delete,
+            ],
+          ),
+          const SizedBox(height: 4),
+          volume,
+        ],
+      ],
+    );
+  }
+
+  /// What a folded phone row would otherwise hide, shown only when it
+  /// differs from a fresh track: reversed, its speed, its volume.
+  List<Widget> _summary() {
+    final chips = <Widget>[
+      if (track.reversed)
+        Tooltip(
+          message: l10n.looperReverse,
+          child: const Icon(Icons.swap_horiz, size: 16, color: Color(0xFFC084FC)),
+        ),
+      if (track.speed != LoopTrackSpeed.normal)
+        _SummaryText(
+          track.speed == LoopTrackSpeed.half
+              ? l10n.looperHalfSpeed
+              : l10n.looperDoubleSpeed,
+        ),
+      if (track.volumeScale < 0.995)
+        _SummaryText('${(track.volumeScale * 100).round()} %'),
+    ];
+    return [
+      for (final chip in chips) ...[const SizedBox(width: 10), chip],
+    ];
+  }
+
+  /// Mute, reverse and speed, each at a fixed width so the rows line up.
+  List<Widget> _toggles() {
+    final h = metrics.segmentHeight;
+    return [
+      SizedBox(width: 96, child: _muteToggle(h)),
+      const SizedBox(width: 6),
+      SizedBox(width: 122, child: _reverseToggle(h)),
+      const SizedBox(width: 8),
+      SizedBox(width: 120, child: _speedChoice(h)),
+    ];
+  }
+
+  /// Silences the track, keeping it in its place.
+  Widget _muteToggle(double height) => GFPadToggle(
+        value: track.muted,
+        label: l10n.looperMute,
+        minHeight: height,
+        onChanged: (_) => engine.toggleMute(slotId, track.id),
+      );
+
+  /// Plays the track backwards.
+  Widget _reverseToggle(double height) => GFPadToggle(
+        value: track.reversed,
+        label: l10n.looperReverse,
+        minHeight: height,
+        accent: const Color(0xFFC084FC),
+        onChanged: (_) => engine.toggleReverse(slotId, track.id),
+      );
+
+  /// Half, normal or double speed.
+  Widget _speedChoice(double height) => GFSegmentedChoice(
+        options: [
+          l10n.looperHalfSpeed,
+          l10n.looperNormalSpeed,
+          l10n.looperDoubleSpeed,
+        ],
+        selectedIndex: LoopTrackSpeed.values.indexOf(track.speed),
+        segmentHeight: height,
+        onChanged: (i) =>
+            engine.setSpeed(slotId, track.id, LoopTrackSpeed.values[i]),
+      );
+}
+
+/// A short value in a folded phone row's summary, such as a speed or a
+/// volume.
+class _SummaryText extends StatelessWidget {
+  final String text;
+
+  const _SummaryText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Color(0xFFB9B9C8),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// The instrument a track plays on, by name and channel, with its section's
+/// stripe. Tapping it moves the track to another instrument. A track whose
+/// instrument was removed says so, and stays silent until moved.
+class _TrackSourceButton extends StatelessWidget {
+  final String slotId;
+  final LoopTrack track;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  /// Whether the channel shows under the name; a folded phone row leaves
+  /// it out to stay on one line.
+  final bool showChannel;
+
+  const _TrackSourceButton({
+    required this.slotId,
+    required this.track,
+    required this.engine,
+    required this.l10n,
+    this.showChannel = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rack = context.watch<RackState>();
+    final instruments = rack.loopableInstruments;
+    final slot = rack.plugins
+        .where((p) => p.id == track.sourceSlotId)
+        .firstOrNull;
+    final orphan = slot == null;
+    return PopupMenuButton<String>(
+      tooltip: l10n.looperTrackPlaysOnTooltip,
+      onSelected: (id) => engine.setTrackSource(slotId, track.id, id),
+      itemBuilder: (_) => [
+        for (final p in instruments)
+          CheckedPopupMenuItem(
+            value: p.id,
+            checked: p.id == slot?.id,
+            child: Text(looperInstrumentLabel(l10n, p)),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: showChannel ? 40 : 36),
+        child: Row(
+          children: [
+            _SectionStripe(
+              section: track.section,
+              l10n: l10n,
+              height: showChannel ? 32 : 20,
+            ),
+            const SizedBox(width: 10),
+            if (orphan) ...[
+              const Icon(Icons.warning_amber_rounded,
+                  size: 16, color: _kArmedColor),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    orphan
+                        ? l10n.looperNoInstrument
+                        : looperInstrumentName(l10n, slot),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: orphan ? _kArmedColor : const Color(0xFFECECF3),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (!orphan && showChannel)
+                    Text(
+                      l10n.looperChannelCaption(slot.midiChannel),
+                      style: const TextStyle(
+                        color: Color(0xFF8E8EA2),
+                        fontSize: 11,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.arrow_drop_down, size: 18, color: Color(0xFF8E8EA2)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A thin bar in the colour of a loop's section (as in the song-form
+/// card), or a hollow one for a free loop, with the section as tooltip.
+class _SectionStripe extends StatelessWidget {
+  final DrumBlockKind? section;
+  final AppLocalizations l10n;
+
+  /// As tall as the name it stands beside: one line or two.
+  final double height;
+
+  const _SectionStripe({
+    required this.section,
+    required this.l10n,
+    this.height = 32,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = section;
+    return Tooltip(
+      message: kind == null
+          ? l10n.looperTrackFree
+          : looperSectionName(l10n, kind),
+      child: Container(
+        width: 4,
+        height: height,
+        decoration: BoxDecoration(
+          color: kind == null ? null : blockColor(kind),
+          border: kind == null ? Border.all(color: Colors.white38) : null,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
+/// [tracks] in the order of the song: free loops first, then each section
+/// in the order of [DrumBlockKind]; recording order within each.
+List<LoopTrack> _inSongOrder(List<LoopTrack> tracks) {
+  int rank(LoopTrack t) => t.section == null ? -1 : t.section!.index;
+  // List.sort is not stable: the recording index breaks ties.
+  final indexed = [for (var i = 0; i < tracks.length; i++) (i, tracks[i])];
+  indexed.sort((a, b) {
+    final bySection = rank(a.$2).compareTo(rank(b.$2));
+    return bySection != 0 ? bySection : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
+}
+
+// ── Bar strip ────────────────────────────────────────────────────────────────
+
+/// A loop's bars as numbered cells, wrapping onto more lines when there are
+/// many, the one playing lit. Not a scrolling list: card rows measure their
+/// content's height, which a list cannot give.
+class _BarStrip extends StatelessWidget {
+  final LoopTrack track;
+
+  /// Total number of bars in this track (derived from loop length and time
+  /// signature).
+  final int barCount;
+
+  /// 0-based index of the bar currently being played back, or null when not
+  /// playing (idle / recording without playback).
+  final int? currentBar;
+
+  final AppLocalizations l10n;
+
+  const _BarStrip({
+    required this.track,
+    required this.barCount,
+    required this.currentBar,
+    required this.l10n,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // During recording the track has no length yet. Show a placeholder.
+    if (barCount == 0) {
+      return Text(
+        track.lengthInBeats == null ? '…' : '—',
+        style: const TextStyle(color: Colors.white38, fontSize: 12),
+      );
+    }
+    return Wrap(
+      spacing: 3,
+      runSpacing: 3,
+      children: [
+        for (var bar = 0; bar < barCount; bar++)
+          _BarCell(
+            barIndex: bar,
+            isPlaying: bar == currentBar,
+            l10n: l10n,
+          ),
+      ],
+    );
+  }
+}
+
+/// A single bar-number cell in the bar strip, lit green while the looper's
+/// playhead is inside it.
+class _BarCell extends StatelessWidget {
+  final int barIndex;
+  final bool isPlaying;
+  final AppLocalizations l10n;
+
+  const _BarCell({
+    required this.barIndex,
+    required this.isPlaying,
+    required this.l10n,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: l10n.looperBar(barIndex + 1),
+      child: Container(
+        width: 30,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isPlaying
+              ? _kLcdText.withValues(alpha: 0.18)
+              : Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: isPlaying ? _kLcdText : const Color(0xFF2E2E3A),
+            width: isPlaying ? 1.5 : 1.0,
+          ),
+          boxShadow: isPlaying
+              ? [
+                  BoxShadow(
+                    color: _kLcdText.withValues(alpha: 0.35),
+                    blurRadius: 6,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          '${barIndex + 1}',
+          style: TextStyle(
+            color: isPlaying ? _kLcdText : const Color(0xFF6E6E82),
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Track volume ──────────────────────────────────────────────────────────────
+
+/// A track's volume: a slider and its value in percent. The value maps to
+/// [LoopTrack.volumeScale] (0.0–1.0), applied as a velocity multiplier
+/// during playback.
+class _VolumeControl extends StatelessWidget {
+  final String slotId;
+  final LoopTrack track;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  /// Whether the slider takes the row's whole width (phone).
+  final bool expand;
+
+  const _VolumeControl({
+    required this.slotId,
+    required this.track,
+    required this.engine,
+    required this.l10n,
+    this.expand = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (track.volumeScale * 100).round();
+    final slider = SliderTheme(
+      data: SliderThemeData(
+        trackHeight: 4,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+        activeTrackColor: _kLcdText,
+        inactiveTrackColor: const Color(0xFF2E2E3A),
+        thumbColor: _kLcdText,
+        overlayColor: _kLcdText.withValues(alpha: 0.15),
+      ),
+      child: Slider(
+        value: track.volumeScale,
+        semanticFormatterCallback: (v) => '${(v * 100).round()} %',
+        onChanged: (v) => engine.setVolume(slotId, track.id, v),
+      ),
+    );
+    return Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Text(
+          l10n.looperVolume,
+          style: const TextStyle(color: Color(0xFF9D9DB0), fontSize: 12),
+        ),
+        if (expand)
+          Expanded(child: slider)
+        else
+          SizedBox(width: 110, height: 32, child: slider),
+        SizedBox(
+          width: 40,
+          child: Text(
+            '$pct %',
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              color: Color(0xFFD6D6E0),
+              fontSize: 12,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -249,11 +1830,6 @@ class _TransportStrip extends StatelessWidget {
             l10n: l10n,
           ),
 
-          const SizedBox(width: 4),
-
-          // CC assign button — binds hardware CCs to looper actions via
-          // CcMappingService (visible in the global CC preferences screen).
-          _CcAssignButton(l10n: l10n),
 
           const Spacer(),
 
@@ -465,800 +2041,6 @@ class _StateLcd extends StatelessWidget {
       looperSectionName(l10n, section).toUpperCase();
 }
 
-// ── Track list ────────────────────────────────────────────────────────────────
-
-/// Renders one [_TrackRow] per [LoopTrack] in the session.
-class _TrackList extends StatelessWidget {
-  final String slotId;
-  final List<LoopTrack> tracks;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _TrackList({
-    required this.slotId,
-    required this.tracks,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int i = 0; i < tracks.length; i++)
-          _TrackRow(
-            slotId: slotId,
-            track: tracks[i],
-            index: i,
-            engine: engine,
-            l10n: l10n,
-          ),
-      ],
-    );
-  }
-}
-
-// ── Track row ─────────────────────────────────────────────────────────────────
-
-/// One recorded loop track: label + bar strip + mute/reverse/speed/delete.
-class _TrackRow extends StatelessWidget {
-  final String slotId;
-  final LoopTrack track;
-  final int index;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _TrackRow({
-    required this.slotId,
-    required this.track,
-    required this.index,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: _kBorder, width: 0.5)),
-      ),
-      child: Row(
-        children: [
-          // The instrument this track plays on; tap to move it.
-          _TrackSourceButton(
-            slotId: slotId,
-            track: track,
-            engine: engine,
-            l10n: l10n,
-          ),
-
-          // Bar strip — scrollable horizontally, one cell per bar.
-          Expanded(
-            child: _BarStrip(
-              track: track,
-              barCount: track.barCount(engine.beatsPerBar),
-              l10n: l10n,
-              currentBar: engine.currentPlaybackBarForTrack(slotId, track),
-            ),
-          ),
-
-          const SizedBox(width: 6),
-
-          // Volume slider — compact horizontal slider (0–100%).
-          _VolumeSlider(
-            slotId: slotId,
-            track: track,
-            engine: engine,
-            l10n: l10n,
-          ),
-
-          const SizedBox(width: 6),
-
-          // Controls strip: mute · reverse · speed · delete.
-          _TrackControls(
-            slotId: slotId,
-            track: track,
-            engine: engine,
-            l10n: l10n,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Record filter ────────────────────────────────────────────────────────────
-
-/// "Rec: Every instrument ▾" — picks whether the next recording takes every
-/// instrument that plays (one track each) or a single one.
-class _RecordFilterRow extends StatelessWidget {
-  final String slotId;
-
-  /// The one instrument recorded, or null for every instrument.
-  final String? filter;
-
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _RecordFilterRow({
-    required this.slotId,
-    required this.filter,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final rack = context.watch<RackState>();
-    final instruments = rack.loopableInstruments;
-    final current = instruments.where((p) => p.id == filter).firstOrNull;
-    final label = current == null
-        ? l10n.looperRecordAll
-        : l10n.looperRecordOnly(looperInstrumentLabel(l10n, current));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Row(
-        children: [
-          Text(
-            l10n.looperRecordFilterLabel.toUpperCase(),
-            style: const TextStyle(
-              color: _kRecColor,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: PopupMenuButton<String>(
-              tooltip: l10n.looperRecordFilterTooltip,
-              onSelected: (id) => engine.setRecordSourceFilter(
-                slotId,
-                id.isEmpty ? null : id,
-              ),
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                  value: '',
-                  checked: current == null,
-                  child: Text(l10n.looperRecordAll),
-                ),
-                const PopupMenuDivider(),
-                for (final p in instruments)
-                  CheckedPopupMenuItem(
-                    value: p.id,
-                    checked: p.id == current?.id,
-                    child: Text(looperInstrumentLabel(l10n, p)),
-                  ),
-              ],
-              child: _DropdownChip(label: label),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The instrument name at the start of a track row. Tapping it moves the
-/// track to another instrument. A track whose instrument was removed shows
-/// a warning instead, and stays silent until moved.
-class _TrackSourceButton extends StatelessWidget {
-  final String slotId;
-  final LoopTrack track;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _TrackSourceButton({
-    required this.slotId,
-    required this.track,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final rack = context.watch<RackState>();
-    final instruments = rack.loopableInstruments;
-    final slot = rack.plugins
-        .where((p) => p.id == track.sourceSlotId)
-        .firstOrNull;
-    final orphan = slot == null;
-    // Narrow screens keep more room for the bar strip.
-    final width = MediaQuery.sizeOf(context).width < 600 ? 72.0 : 104.0;
-    return SizedBox(
-      width: width,
-      child: PopupMenuButton<String>(
-        tooltip: l10n.looperTrackPlaysOnTooltip,
-        onSelected: (id) => engine.setTrackSource(slotId, track.id, id),
-        itemBuilder: (_) => [
-          for (final p in instruments)
-            CheckedPopupMenuItem(
-              value: p.id,
-              checked: p.id == slot?.id,
-              child: Text(looperInstrumentLabel(l10n, p)),
-            ),
-        ],
-        child: Row(
-          children: [
-            _SectionStripe(section: track.section, l10n: l10n),
-            const SizedBox(width: 5),
-            if (orphan) ...[
-              const Icon(Icons.warning_amber_rounded,
-                  size: 13, color: _kArmedColor),
-              const SizedBox(width: 3),
-            ],
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    orphan
-                        ? l10n.looperNoInstrument
-                        : looperInstrumentName(l10n, slot),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: orphan
-                          ? _kArmedColor
-                          : (track.muted ? Colors.white38 : Colors.white70),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  _SectionCaption(section: track.section, l10n: l10n),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A compact chip with a label and a drop-down arrow.
-/// "Section: Free loop / Next block / Verse / Chorus… ▾" — picks what the
-/// next recording is: a free loop, or a whole block of a section of the
-/// song form. Shown only when the project has a song form.
-class _SectionRow extends StatelessWidget {
-  final String slotId;
-  final LooperSession session;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _SectionRow({
-    required this.slotId,
-    required this.session,
-    required this.engine,
-    required this.l10n,
-  });
-
-  /// Menu value of the free loop and of "next block"; a kind uses its name.
-  static const _free = 'free';
-  static const _next = 'next';
-
-  @override
-  Widget build(BuildContext context) {
-    final kinds = engine.song?.kinds ?? const <DrumBlockKind>[];
-    final label = session.recordFree
-        ? l10n.looperSectionFree
-        : session.recordKind == null
-            ? l10n.looperSectionNext
-            : looperSectionName(l10n, session.recordKind);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Row(
-        children: [
-          Text(
-            l10n.looperSectionLabel.toUpperCase(),
-            style: const TextStyle(
-              color: _kRecColor,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: PopupMenuButton<String>(
-              tooltip: l10n.looperSectionTooltip,
-              onSelected: _select,
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                  value: _free,
-                  checked: session.recordFree,
-                  child: Text(l10n.looperSectionFree),
-                ),
-                const PopupMenuDivider(),
-                CheckedPopupMenuItem(
-                  value: _next,
-                  checked: !session.recordFree && session.recordKind == null,
-                  child: Text(l10n.looperSectionNext),
-                ),
-                for (final kind in kinds)
-                  CheckedPopupMenuItem(
-                    value: kind.name,
-                    checked: !session.recordFree && session.recordKind == kind,
-                    child: Text(looperSectionName(l10n, kind)),
-                  ),
-              ],
-              child: _DropdownChip(label: label),
-            ),
-          ),
-          if (session.noBlockAhead) ...[
-            const SizedBox(width: 8),
-            Tooltip(
-              message: l10n.looperWarnNoBlockAhead,
-              child: const Icon(Icons.warning_amber_rounded,
-                  size: 14, color: _kArmedColor),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// Applies the menu choice [value].
-  void _select(String value) {
-    if (value == _free) {
-      engine.setRecordTarget(slotId, free: true);
-      return;
-    }
-    final kind = DrumBlockKind.values.where((k) => k.name == value).firstOrNull;
-    engine.setRecordTarget(slotId, free: false, kind: kind);
-  }
-}
-
-/// A thin bar in the colour of a loop's section (as in the song-form
-/// card), or a hollow one for a free loop, with the section as tooltip.
-class _SectionStripe extends StatelessWidget {
-  final DrumBlockKind? section;
-  final AppLocalizations l10n;
-
-  const _SectionStripe({required this.section, required this.l10n});
-
-  @override
-  Widget build(BuildContext context) {
-    final kind = section;
-    return Tooltip(
-      message: kind == null
-          ? l10n.looperTrackFree
-          : looperSectionName(l10n, kind),
-      child: Container(
-        width: 4,
-        height: 26,
-        decoration: BoxDecoration(
-          color: kind == null ? null : blockColor(kind),
-          border: kind == null ? Border.all(color: Colors.white38) : null,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-  }
-}
-
-/// The section a loop plays in ("Chorus", "Verse"…), written small under
-/// its instrument in the section's colour, or "Free loop" in grey.
-class _SectionCaption extends StatelessWidget {
-  final DrumBlockKind? section;
-  final AppLocalizations l10n;
-
-  const _SectionCaption({required this.section, required this.l10n});
-
-  @override
-  Widget build(BuildContext context) {
-    final kind = section;
-    return Text(
-      kind == null ? l10n.looperSectionFree : looperSectionName(l10n, kind),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: kind == null ? Colors.white38 : blockColor(kind),
-        fontSize: 9,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
-      ),
-    );
-  }
-}
-
-/// [tracks] in the order of the song: free loops first, then each section
-/// in the order of [DrumBlockKind]; recording order within each.
-List<LoopTrack> _inSongOrder(List<LoopTrack> tracks) {
-  int rank(LoopTrack t) => t.section == null ? -1 : t.section!.index;
-  // List.sort is not stable: the recording index breaks ties.
-  final indexed = [for (var i = 0; i < tracks.length; i++) (i, tracks[i])];
-  indexed.sort((a, b) {
-    final bySection = rank(a.$2).compareTo(rank(b.$2));
-    return bySection != 0 ? bySection : a.$1.compareTo(b.$1);
-  });
-  return [for (final e in indexed) e.$2];
-}
-
-class _DropdownChip extends StatelessWidget {
-  final String label;
-
-  const _DropdownChip({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _kPanel,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _kBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
-            ),
-          ),
-          const Icon(Icons.arrow_drop_down, size: 16, color: Colors.white54),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Bar strip ────────────────────────────────────────────────────────────────
-
-/// A horizontally scrollable row of bar-number cells, one per bar in the loop.
-///
-/// When [currentBar] is non-null the matching cell is highlighted with a green
-/// glow to indicate the loop's current playback position.
-class _BarStrip extends StatelessWidget {
-  final LoopTrack track;
-
-  /// Total number of bars in this track (derived from loop length and time
-  /// signature).
-  final int barCount;
-
-  final AppLocalizations l10n;
-
-  /// 0-based index of the bar currently being played back, or null when not
-  /// playing (idle / recording without playback).
-  final int? currentBar;
-
-  const _BarStrip({
-    required this.track,
-    required this.barCount,
-    required this.l10n,
-    this.currentBar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // During recording the track has no length yet. Show a placeholder.
-    if (barCount == 0) {
-      return Text(
-        track.lengthInBeats == null ? '…' : '—',
-        style: const TextStyle(color: Colors.white38, fontSize: 10),
-      );
-    }
-
-    return SizedBox(
-      height: 22,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: barCount,
-        separatorBuilder: (_, _) => const SizedBox(width: 2),
-        itemBuilder: (ctx, bar) {
-          return _BarCell(
-            barIndex: bar,
-            l10n: l10n,
-            isPlaying: bar == currentBar,
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// A single bar-number cell in the bar strip.
-///
-/// Displays the 1-based bar number.  When [isPlaying] is true the cell is
-/// highlighted with a green glow to indicate the loop's current playback
-/// position.
-class _BarCell extends StatelessWidget {
-  final int barIndex;
-  final AppLocalizations l10n;
-
-  /// Whether the looper's playhead is currently inside this bar.
-  final bool isPlaying;
-
-  const _BarCell({
-    required this.barIndex,
-    required this.l10n,
-    this.isPlaying = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = isPlaying ? _kLcdText : _kBorder;
-    final bgColor = isPlaying
-        ? _kLcdText.withValues(alpha: 0.18)
-        : Colors.white.withValues(alpha: 0.03);
-    final textColor = isPlaying ? _kLcdText : Colors.white38;
-
-    return Tooltip(
-      message: l10n.looperBar(barIndex + 1),
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: borderColor, width: isPlaying ? 1.5 : 1.0),
-          boxShadow: isPlaying
-              ? [
-                  BoxShadow(
-                    color: _kLcdText.withValues(alpha: 0.35),
-                    blurRadius: 6,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
-        ),
-        child: Center(
-          child: Text(
-            '${barIndex + 1}',
-            style: TextStyle(
-              color: textColor,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Track controls ────────────────────────────────────────────────────────────
-
-/// Compact horizontal volume slider for a single loop track.
-///
-/// Displays a narrow slider (0–100%) with a percentage tooltip.  The value
-/// maps to [LoopTrack.volumeScale] (0.0–1.0) and is applied as a velocity
-/// multiplier during playback.
-class _VolumeSlider extends StatelessWidget {
-  final String slotId;
-  final LoopTrack track;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _VolumeSlider({
-    required this.slotId,
-    required this.track,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = (track.volumeScale * 100).round();
-    return Tooltip(
-      message: '${l10n.looperVolume}: $pct %',
-      child: SizedBox(
-        width: 56,
-        height: 20,
-        child: SliderTheme(
-          data: SliderThemeData(
-            trackHeight: 3,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-            activeTrackColor: _kLcdText.withValues(alpha: 0.7),
-            inactiveTrackColor: _kBorder,
-            thumbColor: _kLcdText,
-            overlayColor: _kLcdText.withValues(alpha: 0.15),
-          ),
-          child: Slider(
-            value: track.volumeScale,
-            onChanged: (v) => engine.setVolume(slotId, track.id, v),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Compact strip: mute toggle, reverse toggle, speed chips, delete.
-class _TrackControls extends StatelessWidget {
-  final String slotId;
-  final LoopTrack track;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _TrackControls({
-    required this.slotId,
-    required this.track,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Mute.
-        _MiniToggle(
-          label: 'M',
-          active: track.muted,
-          activeColor: Colors.orangeAccent,
-          tooltip: l10n.looperMute,
-          onTap: () => engine.toggleMute(slotId, track.id),
-        ),
-        const SizedBox(width: 3),
-
-        // Reverse.
-        _MiniToggle(
-          label: 'R',
-          active: track.reversed,
-          activeColor: Colors.purpleAccent,
-          tooltip: l10n.looperReverse,
-          onTap: () => engine.toggleReverse(slotId, track.id),
-        ),
-        const SizedBox(width: 6),
-
-        // Speed chips.
-        _SpeedChips(slotId: slotId, track: track, engine: engine, l10n: l10n),
-        const SizedBox(width: 6),
-
-        // Delete track.
-        GestureDetector(
-          onTap: () => engine.removeTrack(slotId, track.id),
-          child: const Icon(Icons.close, size: 14, color: Colors.white38),
-        ),
-      ],
-    );
-  }
-}
-
-/// A tiny square toggle chip labelled with a single letter (M or R).
-class _MiniToggle extends StatelessWidget {
-  final String label;
-  final bool active;
-  final Color activeColor;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _MiniToggle({
-    required this.label,
-    required this.active,
-    required this.activeColor,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            color: active ? activeColor.withValues(alpha: 0.2) : _kPanel,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: active ? activeColor : _kBorder,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: active ? activeColor : Colors.white54,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Three speed chips: ½× / 1× / 2×. Highlights the active one.
-class _SpeedChips extends StatelessWidget {
-  final String slotId;
-  final LoopTrack track;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _SpeedChips({
-    required this.slotId,
-    required this.track,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _SpeedChip(
-          label: l10n.looperHalfSpeed,
-          speed: LoopTrackSpeed.half,
-          current: track.speed,
-          onTap: () => engine.setSpeed(slotId, track.id, LoopTrackSpeed.half),
-        ),
-        _SpeedChip(
-          label: l10n.looperNormalSpeed,
-          speed: LoopTrackSpeed.normal,
-          current: track.speed,
-          onTap: () =>
-              engine.setSpeed(slotId, track.id, LoopTrackSpeed.normal),
-        ),
-        _SpeedChip(
-          label: l10n.looperDoubleSpeed,
-          speed: LoopTrackSpeed.double_,
-          current: track.speed,
-          onTap: () =>
-              engine.setSpeed(slotId, track.id, LoopTrackSpeed.double_),
-        ),
-      ],
-    );
-  }
-}
-
-class _SpeedChip extends StatelessWidget {
-  final String label;
-  final LoopTrackSpeed speed;
-  final LoopTrackSpeed current;
-  final VoidCallback onTap;
-
-  const _SpeedChip({
-    required this.label,
-    required this.speed,
-    required this.current,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = speed == current;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        margin: const EdgeInsets.only(right: 2),
-        decoration: BoxDecoration(
-          color: active ? _kLcdText.withValues(alpha: 0.15) : _kPanel,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: active ? _kLcdText.withValues(alpha: 0.6) : _kBorder,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? _kLcdText : Colors.white54,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Quantize chip ─────────────────────────────────────────────────────────────
 
 /// Slot-level quantize chip shown in the transport strip.
@@ -1320,373 +2102,6 @@ class _QuantizeChip extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-// ── CC assign button ─────────────────────────────────────────────────────────
-
-/// The two looper system-action codes used by [CcMappingService].
-const int _kLooperButtonAction = 1009;
-const int _kLooperStopAction = 1012;
-
-/// Maps a looper system-action code to a user-facing label.
-String _looperActionLabel(int actionCode, AppLocalizations l10n) =>
-    switch (actionCode) {
-      _kLooperButtonAction => l10n.looperActionLoop,
-      _kLooperStopAction => l10n.looperActionStop,
-      _ => '?',
-    };
-
-/// A compact CC-assign button placed in the transport strip header.
-///
-/// Finds the incoming CC number mapped to a looper [targetAction], or null.
-///
-/// Shared between [_CcAssignButton] and [_CcAssignDialogState].
-int? _findLooperCcFor(List<CcMapping> mappings, int targetAction) {
-  for (final m in mappings) {
-    final t = m.target;
-    if (t is SystemTarget && t.actionCode == targetAction) {
-      return m.incomingCc;
-    }
-  }
-  return null;
-}
-
-/// Reads the current looper CC bindings from [CcMappingService] and opens a
-/// two-step dialog (pick action → learn CC) to create or modify them.
-/// Bindings are stored as project-scoped [CcMapping] entries — they appear in
-/// the CC preferences screen automatically.
-class _CcAssignButton extends StatelessWidget {
-  final AppLocalizations l10n;
-
-  const _CcAssignButton({required this.l10n});
-
-  @override
-  Widget build(BuildContext context) {
-    final ccService = context.read<CcMappingService>();
-
-    return ValueListenableBuilder<List<CcMapping>>(
-      valueListenable: ccService.mappingsNotifier,
-      builder: (context, mappings, _) {
-        // Find existing looper bindings.
-        final ccLooper = _findCcFor(mappings, _kLooperButtonAction);
-        final ccStop = _findCcFor(mappings, _kLooperStopAction);
-        final hasAny = ccLooper != null || ccStop != null;
-
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (ccLooper != null)
-              _ccChip('CC $ccLooper', l10n.looperActionLoop),
-            if (ccStop != null) ...[
-              if (ccLooper != null) const SizedBox(width: 4),
-              _ccChip('CC $ccStop', l10n.looperActionStop),
-            ],
-            Tooltip(
-              message: l10n.looperCcAssign,
-              child: IconButton(
-                iconSize: 18,
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: Icon(
-                  Icons.settings_remote_outlined,
-                  color: hasAny ? _kLcdText : Colors.white38,
-                ),
-                onPressed: () => _showAssignDialog(context, ccService),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  int? _findCcFor(List<CcMapping> mappings, int targetAction) =>
-      _findLooperCcFor(mappings, targetAction);
-
-  /// A tiny chip showing "CC N → Action".
-  Widget _ccChip(String ccLabel, String actionLabel) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(
-        color: _kLcdText.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: _kLcdText.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        '$ccLabel → $actionLabel',
-        style: const TextStyle(
-          color: _kLcdText,
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  void _showAssignDialog(BuildContext context, CcMappingService ccService) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => _CcAssignDialog(ccService: ccService, l10n: l10n),
-    );
-  }
-}
-
-/// Two-step CC assign dialog backed by [CcMappingService]:
-/// 1. Pick an action (Loop button or Stop) — shows current binding if any.
-/// 2. Move a CC knob/fader to bind it.
-///
-/// If the learned CC is already mapped to something else, the user is warned
-/// and given the option to overwrite.
-class _CcAssignDialog extends StatefulWidget {
-  final CcMappingService ccService;
-  final AppLocalizations l10n;
-
-  const _CcAssignDialog({
-    required this.ccService,
-    required this.l10n,
-  });
-
-  @override
-  State<_CcAssignDialog> createState() => _CcAssignDialogState();
-}
-
-class _CcAssignDialogState extends State<_CcAssignDialog> {
-  /// The target action code the user picked in step 1.  Null = still picking.
-  int? _selectedAction;
-
-  /// Subscription to the MIDI event notifier for learn mode.
-  void Function()? _learnListener;
-
-  @override
-  void dispose() {
-    _stopLearn();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = widget.l10n;
-
-    return AlertDialog(
-      backgroundColor: _kBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: _kBorder),
-      ),
-      title: Text(
-        l10n.looperCcAssignTitle,
-        style: const TextStyle(color: Colors.white, fontSize: 14),
-      ),
-      content: _selectedAction == null
-          ? _buildActionPicker(l10n)
-          : _buildLearnPrompt(l10n),
-    );
-  }
-
-  /// Step 1: pick which action to bind.
-  Widget _buildActionPicker(AppLocalizations l10n) {
-    final mappings = widget.ccService.mappingsNotifier.value;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final actionCode in [_kLooperButtonAction, _kLooperStopAction])
-          _buildActionRow(actionCode, mappings, l10n),
-      ],
-    );
-  }
-
-  /// One row per action: label, current CC (if bound), assign / remove.
-  Widget _buildActionRow(
-    int actionCode,
-    List<CcMapping> mappings,
-    AppLocalizations l10n,
-  ) {
-    // Find the incoming CC currently mapped to this action.
-    final currentCc = _findLooperCcFor(mappings, actionCode);
-
-    return ListTile(
-      dense: true,
-      title: Text(
-        _looperActionLabel(actionCode, l10n),
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
-      ),
-      trailing: currentCc != null
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'CC $currentCc',
-                  style: const TextStyle(color: _kLcdText, fontSize: 12),
-                ),
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: () {
-                    widget.ccService.removeAllForCc(currentCc);
-                    Navigator.of(context).pop();
-                  },
-                  child: Icon(
-                    Icons.close,
-                    size: 16,
-                    color: _kRecColor.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
-            )
-          : null,
-      onTap: () {
-        setState(() => _selectedAction = actionCode);
-        _startLearn(actionCode);
-      },
-    );
-  }
-
-  /// Step 2: waiting for a CC knob/fader move.
-  Widget _buildLearnPrompt(AppLocalizations l10n) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.sensors, size: 36, color: _kOdColor),
-        const SizedBox(height: 12),
-        Text(
-          l10n.looperCcLearn,
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-
-  /// Listens to [CcMappingService.lastEventNotifier] for the next CC event.
-  void _startLearn(int actionCode) {
-    _learnListener = () {
-      final event = widget.ccService.lastEventNotifier.value;
-      if (event == null || event.type != 'CC') return;
-      final cc = event.data1;
-
-      _stopLearn();
-
-      // Check for conflict: is this CC already mapped to something else?
-      final existingMappings = widget.ccService.getMappings(cc);
-      final hasConflict = existingMappings.any((m) {
-        final t = m.target;
-        return !(t is SystemTarget && t.actionCode == actionCode);
-      });
-      if (hasConflict && existingMappings.isNotEmpty) {
-        _showConflictDialog(cc, existingMappings.first, actionCode);
-      } else {
-        _saveAndClose(cc, actionCode);
-      }
-    };
-    widget.ccService.lastEventNotifier.addListener(_learnListener!);
-  }
-
-  void _stopLearn() {
-    if (_learnListener != null) {
-      widget.ccService.lastEventNotifier.removeListener(_learnListener!);
-      _learnListener = null;
-    }
-  }
-
-  /// Saves the mapping and closes the dialog.
-  void _saveAndClose(int cc, int actionCode) {
-    // Remove any existing mapping for this CC first (replace semantics).
-    widget.ccService.removeAllForCc(cc);
-    widget.ccService.addMapping(CcMapping(
-      incomingCc: cc,
-      target: SystemTarget(
-        actionCode: actionCode,
-        targetChannel: -2,
-      ),
-    ));
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  /// Localized description of what [target] currently drives, quoted in the
-  /// conflict warning so the user knows which mapping they would overwrite.
-  String _conflictTargetName(CcMappingTarget target) {
-    final l10n = widget.l10n;
-    final plugins = context.read<RackState>().plugins;
-    return switch (target) {
-      GmCcTarget(:final targetCc) =>
-        gmCcLabel(l10n, targetCc) ?? l10n.ccUnknownSequence(targetCc),
-      SystemTarget(:final actionCode) =>
-        gmCcLabel(l10n, actionCode) ?? l10n.looperCcTargetAction(actionCode),
-      SlotParamTarget(:final paramKey, :final slotId) =>
-        l10n.looperCcTargetSlotParam(
-          ccSlotParamName(l10n, plugins, slotId, paramKey),
-          ccSlotName(l10n, plugins, slotId),
-        ),
-      SwapTarget(:final slotIdA, :final slotIdB) => l10n.ccSwapDisplayLabel(
-          ccSlotName(l10n, plugins, slotIdA),
-          ccSlotName(l10n, plugins, slotIdB),
-        ),
-      TransportTarget(:final action) => l10n.looperCcTargetCategory(
-          l10n.ccCategoryTransport, _transportActionLabel(action)),
-      GlobalTarget(:final action) => l10n.looperCcTargetCategory(
-          l10n.ccCategoryGlobal, _globalActionLabel(action)),
-    };
-  }
-
-  /// Localized name of a transport [action] (play/stop, tap tempo, click).
-  String _transportActionLabel(TransportAction action) => switch (action) {
-        TransportAction.playStop => widget.l10n.ccTransportPlayStop,
-        TransportAction.tapTempo => widget.l10n.ccTransportTapTempo,
-        TransportAction.metronomeToggle =>
-          widget.l10n.ccTransportMetronomeToggle,
-      };
-
-  /// Localized name of an app-wide [action] (system volume).
-  String _globalActionLabel(GlobalAction action) => switch (action) {
-        GlobalAction.systemVolume => widget.l10n.ccGlobalSystemVolume,
-      };
-
-  /// Shows a conflict warning and offers to overwrite.
-  void _showConflictDialog(int cc, CcMapping existing, int actionCode) {
-    final targetName = _conflictTargetName(existing.target);
-
-    showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _kBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _kBorder),
-        ),
-        title: Text(
-          widget.l10n.looperCcConflictTitle,
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-        ),
-        content: Text(
-          widget.l10n.looperCcConflictBody(cc, targetName),
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              MaterialLocalizations.of(ctx).cancelButtonLabel,
-              style: const TextStyle(color: Colors.white54),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              widget.l10n.looperCcConflictOverwrite,
-              style: const TextStyle(color: _kOdColor),
-            ),
-          ),
-        ],
-      ),
-    ).then((overwrite) {
-      if (overwrite == true) {
-        _saveAndClose(cc, actionCode);
-      } else if (mounted) {
-        Navigator.of(context).pop();
-      }
-    });
   }
 }
 

@@ -366,20 +366,8 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.rackAddVocoderSubtitle,
               onTap: () {
                 Navigator.pop(context);
-                final ch = rack.nextAvailableMidiChannel();
-                if (ch == -1) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.rackAddNoFreeMidiChannel)),
-                  );
-                  return;
-                }
-                rack.addPlugin(
-                  GFpaPluginInstance(
-                    id: rack.generateSlotId(),
-                    pluginId: 'com.grooveforge.vocoder',
-                    midiChannel: ch,
-                  ),
-                );
+                // No MIDI channel: it plays the keyboard cabled into it.
+                rack.addVocoder();
               },
             ),
 
@@ -711,9 +699,9 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               title: l10n.rackAddAudioHarmonizer,
               subtitle: l10n.rackAddAudioHarmonizerSubtitle,
               onTap: () => _addDescriptorPlugin(
-                // Distinct id from `com.grooveforge.harmonizer` (MIDI FX) —
-                // the audio Harmonizer is a separate plugin that pitch-shifts
-                // an incoming audio stream via the phase-vocoder library.
+                // Shown as "Harmonizer", but its id keeps the "audio_" it
+                // shipped with: the old MIDI Harmonizer owns
+                // `com.grooveforge.harmonizer`, and saved projects name both.
                 context, rack, 'com.grooveforge.audio_harmonizer',
               ),
             ),
@@ -753,15 +741,9 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
                 ),
               ),
             ),
-            _PluginTile(
-              icon: Icons.music_note,
-              iconColor: Colors.pinkAccent,
-              title: l10n.rackAddHarmonizer,
-              subtitle: l10n.rackAddHarmonizerSubtitle,
-              onTap: () => _addDescriptorPlugin(
-                context, rack, 'com.grooveforge.harmonizer',
-              ),
-            ),
+            // The MIDI Harmonizer is no longer offered: the Harmonizer above
+            // does the same on any sound. It still loads, so projects that
+            // use it play as they did.
             _PluginTile(
               icon: Icons.piano,
               iconColor: Colors.purpleAccent,

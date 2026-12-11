@@ -75,41 +75,36 @@ midi_nodes:
       interval4:   { param: interval4 }
       snapToScale: { param: snap_to_scale }
 
-# One lane per voice, matching the Audio Harmonizer. Lanes past the voice
-# count grey out, so a three-voice setting no longer shows four live rows.
+# One card: how many voices and the scale lock, then the voices, one
+# semitone ruler each. The rulers share one scale, so the handles stacked
+# read as the shape of the chord; voices past the count are hidden. The
+# host ends the card with the keyboard to take chords from (ChordSourceRow).
+# See GFUiLayout.panel.
 ui:
-  layout: lanes
+  layout: panel
   groups:
-    - label: "Setup"
-      controls:
-        - type: selector
-          param: voice_count
-          label: "Voices"
-        - type: toggle
-          param: snap_to_scale
-          label: "Scale Lock"
-          size: small
-
-    - label: "V1"
-      activeWhen: { param: voice_count, atLeast: 1 }
-      controls:
-        - type: interval
-          param: interval1
-
-    - label: "V2"
-      activeWhen: { param: voice_count, atLeast: 2 }
-      controls:
-        - type: interval
-          param: interval2
-
-    - label: "V3"
-      activeWhen: { param: voice_count, atLeast: 3 }
-      controls:
-        - type: interval
-          param: interval3
-
-    - label: "V4"
-      activeWhen: { param: voice_count, atLeast: 4 }
-      controls:
-        - type: interval
-          param: interval4
+    - label: "Harmonizer"
+      blocks:
+        - controls:
+            - type: selector
+              param: voice_count
+              label: "Voices"
+            - param: snap_to_scale
+              label: "Scale Lock"
+              caption: "Keeps every voice in the Jam Mode scale, so a third stays a third whatever the chord."
+        - controls:
+            - type: interval
+              param: interval1
+              label: "V1"
+            - type: interval
+              param: interval2
+              label: "V2"
+              visibleWhen: { param: voice_count, atLeast: 2 }
+            - type: interval
+              param: interval3
+              label: "V3"
+              visibleWhen: { param: voice_count, atLeast: 3 }
+            - type: interval
+              param: interval4
+              label: "V4"
+              visibleWhen: { param: voice_count, atLeast: 4 }

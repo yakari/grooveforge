@@ -28,6 +28,7 @@ import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/cc_param_registry.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge/widgets/patch_cable_edits.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
 /// Records what the engine hands to the guitar.
@@ -148,13 +149,53 @@ void main() {
       );
     });
 
-    test('pickups dim on an acoustic guitar, the body on the electric', () {
-      final groups = {for (final g in descriptor.groups) g.label: g};
-      double? on(String id, double guitar) => id == 'guitar' ? guitar : null;
-      expect(groups['Pickups']!.isActive((id) => on(id, 0)), isTrue);
-      expect(groups['Pickups']!.isActive((id) => on(id, 1)), isFalse);
-      expect(groups['Body']!.isActive((id) => on(id, 0)), isFalse);
-      expect(groups['Body']!.isActive((id) => on(id, 2)), isTrue);
+    test('pickups show on the electric, the body on simulated acoustics', () {
+      final guitar = descriptor.groups.firstWhere((g) => g.label == 'Guitar');
+      final blocks = {for (final b in guitar.effectiveBlocks) b.label: b};
+      bool shows(String block, double guitar, double hd) =>
+          blocks[block]!.isVisible(
+            (id) => switch (id) {
+              'guitar' => guitar,
+              'hd' => hd,
+              _ => null,
+            },
+          );
+      expect(shows('Pickups', 0, 0), isTrue);
+      expect(shows('Pickups', 1, 0), isFalse);
+      expect(shows('Body', 0, 0), isFalse);
+      expect(shows('Body', 2, 0), isTrue);
+      expect(
+        shows('Body', 1, 1),
+        isFalse,
+        reason: 'recorded strings carry their own body',
+      );
+    });
+
+    test('recorded strings are a choice locked off on the electric', () {
+      final strings = descriptor.groups
+          .expand((g) => g.controls)
+          .firstWhere((c) => c.paramId == 'hd');
+      expect(strings.type, GFControlType.selector);
+      expect(strings.options, ['Simulated', 'Recorded']);
+      double? locked(double guitar) =>
+          strings.lockedValue((id) => id == 'guitar' ? guitar : null);
+      expect(locked(0), 0);
+      expect(locked(1), isNull);
+      expect(locked(2), isNull);
+    });
+
+    test('the panel uses every parameter, with switches as pads', () {
+      expect(descriptor.uiLayout, GFUiLayout.panel);
+      final shown = {
+        for (final c in descriptor.groups.expand((g) => g.controls)) c.paramId,
+      };
+      expect(shown, {for (final p in descriptor.parameters) p.id});
+      for (final c in descriptor.groups.expand((g) => g.controls)) {
+        final param = descriptor.paramById(c.paramId!)!;
+        if (param.type == GFDescriptorParamType.toggle) {
+          expect(c.type, isNot(GFControlType.knob), reason: c.paramId);
+        }
+      }
     });
 
     test('feedback harmonic options follow the native table', () {
@@ -432,10 +473,12 @@ void main() {
       expect(sink.events, ['tune 2 -50', 'tune 2 -50', 'tune 2 off']);
     });
 
-    test('a Xen cabled to a Riff slot retunes that guitar in Rast', () async {
+    test('a Xen cabled to a Riff slot both retunes and locks it in Rast',
+        () async {
       final engine = AudioEngine();
       final sink = _RecordingSink();
-      final rack = RackState(engine, TransportEngine(), AudioGraph());
+      final graph = AudioGraph();
+      final rack = RackState(engine, TransportEngine(), graph);
       engine.riffSink = sink;
       rack.addPlugin(
           GFpaPluginInstance(id: 'riff', pluginId: kRiffPluginId, midiChannel: 2));
@@ -451,10 +494,20 @@ void main() {
           'tuneEnabled': true,
         },
       ));
-      rack.addXenTuningTarget('xen', 'riff');
+      expect(
+        connectPatchCable(graph, rack,
+            fromSlotId: 'xen',
+            fromPort: AudioPortId.midiOut,
+            toSlotId: 'riff',
+            toPort: AudioPortId.midiIn),
+        isNull,
+      );
 
       expect(sink.events, contains('tune 1 -50'),
           reason: 'Rast on C lowers E by a quarter tone');
+      // The same cable locks it: C# is not in Rast, and lands on C.
+      engine.playNote(channel: 1, key: 61, velocity: 90);
+      expect(sink.events, contains('on 1 60 90'));
       await Future<void>.delayed(const Duration(seconds: 2));
       rack.dispose();
     });

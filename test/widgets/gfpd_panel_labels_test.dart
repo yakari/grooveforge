@@ -270,4 +270,59 @@ void main() {
       );
     });
   }
+
+  // The rendered panel shows one state only: a caption for the folk guitar
+  // or a block hidden on the electric would slip through the test above.
+  // This one walks the descriptor itself, every state at once.
+  for (final name in _bundled) {
+    test('$name: every panel text, in every state, has a translation', () {
+      final d = bundled[name]!;
+      final l10n = lookupAppLocalizations(const Locale('fr'));
+      final missing = [
+        for (final (kind, key, text) in _panelTexts(d))
+          if (gfpaLabel(l10n, d.id, kind, key, '\u0000') == '\u0000' &&
+              !_neutral.hasMatch(text))
+            '${kind.name} $key "$text"',
+      ];
+      expect(missing, isEmpty);
+    });
+  }
+}
+
+/// Every text the panel layout may draw for [d] in some state, as the
+/// (kind, key, English text) the panel would hand its label resolver.
+List<(GFLabelKind, String, String)> _panelTexts(GFPluginDescriptor d) {
+  if (d.uiLayout != GFUiLayout.panel) return const [];
+  final texts = <(GFLabelKind, String, String)>[
+    (GFLabelKind.panel, 'fine_tuning', 'Fine tuning'),
+  ];
+  for (final group in d.groups) {
+    final slug = gfLabelSlug(group.label);
+    final blocks = group.effectiveBlocks;
+    for (var b = 0; b < blocks.length; b++) {
+      final block = blocks[b];
+      if (block.label != null) {
+        texts.add((GFLabelKind.block, '$slug.$b', block.label!));
+      }
+      for (var c = 0; c < block.captions.length; c++) {
+        texts.add((GFLabelKind.caption, '$slug.$b.$c', block.captions[c].text));
+      }
+      for (final control in block.controls) {
+        final id = control.paramId;
+        if (id == null) continue;
+        if (control.caption != null) {
+          texts.add((GFLabelKind.caption, id, control.caption!));
+        }
+        for (var o = 0; o < control.options.length; o++) {
+          texts.add((GFLabelKind.option, '$id.$o', control.options[o]));
+        }
+      }
+    }
+  }
+  for (final param in d.parameters) {
+    if (param.zeroLabel != null) {
+      texts.add((GFLabelKind.zeroLabel, param.id, param.zeroLabel!));
+    }
+  }
+  return texts;
 }

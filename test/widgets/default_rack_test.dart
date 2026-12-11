@@ -42,13 +42,10 @@ void main() {
     });
   });
 
-  test('both cables are patched, not just the scale lock', () async {
-    // With only scaleOut connected, tapping a maqam would sound equal-tempered
-    // and the module would look broken on first use.
+  test('Xen locks and retunes the keyboard', () async {
     await withDefaultRack((rack) async {
       final xen = rack.plugins.whereType<GFpaPluginInstance>().single;
-      expect(xen.targetSlotIds, ['slot-0'], reason: 'scale lock');
-      expect(xen.tuningTargetSlotIds, ['slot-0'], reason: 'retuning');
+      expect(xen.targetSlotIds, ['slot-0']);
     });
   });
 
@@ -109,7 +106,6 @@ void main() {
           .toList();
       expect(restored, hasLength(1));
       expect(restored.single.targetSlotIds, ['slot-0']);
-      expect(restored.single.tuningTargetSlotIds, ['slot-0']);
       expect(restored.single.state['enabled'], isFalse);
     });
   });

@@ -24,6 +24,8 @@ parameters:
     max: 12.0
     default: 0.0
     unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
 
   # Low-mid peaking band.
   - id: lmid_freq
@@ -46,6 +48,8 @@ parameters:
     max: 12.0
     default: 0.0
     unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
 
   # High-mid peaking band.
   - id: hmid_freq
@@ -68,6 +72,8 @@ parameters:
     max: 12.0
     default: 0.0
     unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
 
   # High shelf — boosts/cuts treble above the corner frequency.
   - id: high_freq
@@ -84,6 +90,8 @@ parameters:
     max: 12.0
     default: 0.0
     unit: "dB"
+    # Drawn from 0 dB: the knob shows a boost or a cut.
+    center: 0.0
 
 graph:
   nodes:
@@ -131,45 +139,53 @@ graph:
       to: out.in
 
 ui:
+  # The four gains up front, as faders drawn from 0 dB: what is reached
+  # for while playing, and side by side the faders draw the curve. Where each band sits (its frequency, and how wide the two mid
+  # bands are) is set once, under fine tuning. See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Low"
-      controls:
-        - type: knob
-          param: low_freq
-          size: small
-        - type: slider
-          param: low_gain
-    - label: "Low Mid"
-      controls:
-        - type: knob
-          param: lmid_freq
-          size: small
-        - type: knob
-          param: lmid_q
-          size: small
-        - type: slider
-          param: lmid_gain
-    - label: "High Mid"
-      controls:
-        - type: knob
-          param: hmid_freq
-          size: small
-        - type: knob
-          param: hmid_q
-          size: small
-        - type: slider
-          param: hmid_gain
-    - label: "High"
-      controls:
-        - type: knob
-          param: high_freq
-          size: small
-        - type: slider
-          param: high_gain
-    - label: "Output"
-      controls:
-        - type: vumeter
-          source: out
-        - type: button
-          action: reset
-          label: "Flat"
+    - label: "Gains"
+      blocks:
+        - controls:
+            - type: slider
+              param: low_gain
+              label: "Low"
+            - type: slider
+              param: lmid_gain
+              label: "Low Mid"
+            - type: slider
+              param: hmid_gain
+              label: "High Mid"
+            - type: slider
+              param: high_gain
+              label: "High"
+            - type: vumeter
+              source: out
+        # Under the gains: back to every default, frequencies included.
+        - below: true
+          controls:
+            - type: button
+              action: reset
+              label: "Flat"
+
+    - label: "Frequencies"
+      zone: fine
+      blocks:
+        - controls:
+            - param: low_freq
+              label: "Low"
+            - param: lmid_freq
+              label: "Low Mid"
+            - param: hmid_freq
+              label: "High Mid"
+            - param: high_freq
+              label: "High"
+        # The shelves (bass and treble) have no width: only the mid bands.
+        - label: "Width (Q)"
+          captions:
+            - text: "A high Q narrows the band to a few notes; a low Q spreads it wide."
+          controls:
+            - param: lmid_q
+              label: "Low Mid"
+            - param: hmid_q
+              label: "High Mid"

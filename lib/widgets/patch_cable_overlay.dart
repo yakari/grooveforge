@@ -178,8 +178,11 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
     final selectedCable = cables.where((c) => c.id == selected).firstOrNull;
     return Stack(
       children: [
+        // Clipped to the rack's area: a cable whose jack has scrolled out of
+        // view would otherwise run over the transport and pinned bars.
         IgnorePointer(
-          child: CustomPaint(
+          child: ClipRect(
+            child: CustomPaint(
             key: _painterKey,
             painter: _CablePainter(
               cables: cables,
@@ -197,6 +200,7 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
               ]),
             ),
             child: const SizedBox.expand(),
+          ),
           ),
         ),
         if (selectedCable != null && _pillAnchor != null)
@@ -442,14 +446,17 @@ class _DragCableOverlayState extends State<DragCableOverlay> {
       listenable: widget.controller,
       builder:
           (context, _) => IgnorePointer(
-            child: CustomPaint(
-              key: _painterKey,
-              painter: _DragCablePainter(
-                controller: widget.controller,
-                jackKeys: widget.jackKeys,
-                overlayBoxGetter: _getOverlayBox,
+            // Clipped to the rack's area, like the laid cables.
+            child: ClipRect(
+              child: CustomPaint(
+                key: _painterKey,
+                painter: _DragCablePainter(
+                  controller: widget.controller,
+                  jackKeys: widget.jackKeys,
+                  overlayBoxGetter: _getOverlayBox,
+                ),
+                child: const SizedBox.expand(),
               ),
-              child: const SizedBox.expand(),
             ),
           ),
     );

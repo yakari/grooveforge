@@ -1,4 +1,5 @@
 import 'gf_localized_text.dart';
+import 'gf_panel_layout.dart';
 import 'gf_plugin_type.dart';
 
 // ─────────────────────────────────────────────────────────────
@@ -56,6 +57,16 @@ enum GFUiLayout {
   /// list of voices, and every control belonging to a voice sits in that
   /// voice's own lane instead of in a column shared with its siblings.
   lanes,
+
+  /// A front panel plus a collapsible fine-tuning panel, each made of cards
+  /// (the groups, see [GFDescriptorControlGroup.zone]) split into blocks
+  /// ([GFDescriptorControlGroup.blocks]).
+  ///
+  /// Wide screens lay a card's blocks side by side; phones show one card
+  /// per tab. Use for an instrument or effect whose groups are different
+  /// sections of one machine — the picking hand, the guitar, the noises —
+  /// rather than parallel voices, which [lanes] suits better.
+  panel,
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -95,6 +106,11 @@ enum GFParamDisplay {
   /// The raw value with its unit, e.g. `120 ms` or `80 %` — for knobs whose
   /// setting only means something as a number, like a retune time.
   value,
+
+  /// A MIDI note number named as a note, e.g. `C4` (or `Do3` in solfège)
+  /// for 60: a key range reads as the keys, not as numbers. The name is
+  /// supplied by the host, which knows the player's notation.
+  note,
 }
 
 /// A single automatable parameter declared in a `.gfpd` file.
@@ -151,6 +167,21 @@ class GFDescriptorParameter {
   /// [GFParamDisplay.none].
   final GFParamDisplay display;
 
+  /// The raw value a knob's arc starts from, or null to start at [min].
+  ///
+  /// For a parameter with a natural middle: an output level from −24 to
+  /// +12 dB reads best as an arc growing either way from 0 dB, not from
+  /// −24 dB.
+  final double? center;
+
+  /// The word shown instead of the number when the value is [min] and that
+  /// value means "off", e.g. `Off` for a ghost-note velocity threshold of 0.
+  /// Null for none.
+  final String? zeroLabel;
+
+  /// [zeroLabel] in every language the `.gfpd` provides, or null.
+  final GFLocalizedText? localizedZeroLabel;
+
   const GFDescriptorParameter({
     required this.id,
     required this.paramId,
@@ -164,11 +195,18 @@ class GFDescriptorParameter {
     this.display = GFParamDisplay.none,
     this.localizedName,
     this.localizedOptions,
+    this.center,
+    this.zeroLabel,
+    this.localizedZeroLabel,
   });
 
   /// [name] in [languageCode], falling back to the default text.
   String nameIn(String languageCode) =>
       localizedName?.resolve(languageCode) ?? name;
+
+  /// [zeroLabel] in [languageCode], or null when the parameter has none.
+  String? zeroLabelIn(String languageCode) =>
+      localizedZeroLabel?.resolve(languageCode) ?? zeroLabel;
 
   /// [options] in [languageCode], falling back to the default text.
   List<String> optionsIn(String languageCode) {
@@ -318,6 +356,32 @@ class GFDescriptorControl {
   /// For [GFControlType.button]: the action key to fire (e.g. `"reset"`).
   final String? action;
 
+  /// Option labels of the control's own, overriding the parameter's.
+  ///
+  /// Lets an on/off parameter read as a choice between two modes: Riff's
+  /// `hd` toggle shown as a selector with "Simulated" and "Recorded". Empty
+  /// when the control uses the parameter's options.
+  final List<String> options;
+
+  /// [options] in every language the `.gfpd` provides, or null.
+  final List<GFLocalizedText>? localizedOptions;
+
+  /// One sentence explaining the control, or null.
+  ///
+  /// A toggle with a caption is drawn as a wide pad holding its label and
+  /// its sentence, so the whole sentence is the touch target.
+  final String? caption;
+
+  /// [caption] in every language the `.gfpd` provides, or null.
+  final GFLocalizedText? localizedCaption;
+
+  /// When the control is shown, or null for always.
+  final GFCondition? visibleWhen;
+
+  /// When the control is locked, and on which value, or null if it never
+  /// is (see [GFControlLock]).
+  final GFControlLock? lockedWhen;
+
   const GFDescriptorControl({
     required this.type,
     this.paramId,
@@ -326,12 +390,44 @@ class GFDescriptorControl {
     this.size = GFControlSize.medium,
     this.action,
     this.localizedLabel,
+    this.options = const [],
+    this.localizedOptions,
+    this.caption,
+    this.localizedCaption,
+    this.visibleWhen,
+    this.lockedWhen,
   });
 
   /// [label] in [languageCode], falling back to the default text. Null when
   /// the control has no label of its own.
   String? labelIn(String languageCode) =>
       localizedLabel?.resolve(languageCode) ?? label;
+
+  /// [options] in [languageCode], falling back to the default text. Empty
+  /// when the control uses the parameter's options.
+  List<String> optionsIn(String languageCode) {
+    final localized = localizedOptions;
+    if (localized == null || localized.length != options.length) {
+      return options;
+    }
+    return [for (final o in localized) o.resolve(languageCode)];
+  }
+
+  /// [caption] in [languageCode], or null when the control has none.
+  String? captionIn(String languageCode) =>
+      localizedCaption?.resolve(languageCode) ?? caption;
+
+  /// Whether the control is shown for the current parameter values.
+  bool isVisible(GFRawValueOf rawValueOf) =>
+      visibleWhen?.holds(rawValueOf) ?? true;
+
+  /// The raw value the control is locked on for the current parameter
+  /// values, or null when it can be changed.
+  double? lockedValue(GFRawValueOf rawValueOf) {
+    final lock = lockedWhen;
+    if (lock == null || !lock.when.holds(rawValueOf)) return null;
+    return lock.value;
+  }
 }
 
 /// A named group of controls for the responsive plugin UI (Phase 10).
@@ -366,31 +462,41 @@ class GFDescriptorControlGroup {
   /// are playing.
   final GFGroupActiveWhen? activeWhen;
 
+  /// Which part of a [GFUiLayout.panel] the group's card sits in. Other
+  /// layouts ignore it. Defaults to [GFPanelZone.front], so a descriptor
+  /// that never mentions zones shows everything up front.
+  final GFPanelZone zone;
+
+  /// The group's blocks as the `.gfpd` declared them under `blocks:`, or
+  /// empty when it used a plain `controls:` list. Read [effectiveBlocks]
+  /// rather than this to lay the group out.
+  final List<GFDescriptorBlock> blocks;
+
   const GFDescriptorControlGroup({
     required this.label,
     required this.controls,
     this.activeWhen,
     this.localizedLabel,
+    this.zone = GFPanelZone.front,
+    this.blocks = const [],
   });
 
   /// [label] in [languageCode], falling back to the default text.
   String labelIn(String languageCode) =>
       localizedLabel?.resolve(languageCode) ?? label;
 
+  /// The blocks to lay out: [blocks], or the whole of [controls] as a
+  /// single block without a subtitle when the group declared none.
+  List<GFDescriptorBlock> get effectiveBlocks =>
+      blocks.isNotEmpty ? blocks : [GFDescriptorBlock(controls: controls)];
+
   /// Whether this group is active given the plugin's current parameter
   /// values. [rawValueOf] returns a parameter's raw (un-normalised) value by
   /// id, or null when the descriptor has no such parameter.
   ///
   /// Groups with no condition are always active.
-  bool isActive(double? Function(String paramId) rawValueOf) {
-    final condition = activeWhen;
-    if (condition == null) return true;
-    final value = rawValueOf(condition.paramId);
-    if (value == null) return true; // unknown parameter: never dim
-    final atMost = condition.atMost;
-    if (atMost != null && value > atMost) return false;
-    return value >= condition.atLeast;
-  }
+  bool isActive(GFRawValueOf rawValueOf) =>
+      activeWhen?.matches(rawValueOf) ?? true;
 }
 
 /// "This group counts only while [paramId] lies between [atLeast] and
@@ -416,6 +522,19 @@ class GFGroupActiveWhen {
     this.atLeast = double.negativeInfinity,
     this.atMost,
   });
+
+  /// Whether [paramId]'s current value lies within the range.
+  ///
+  /// A parameter the plugin does not have counts as matching: whatever this
+  /// range guards (a dimmed lane, a hidden block) stays in plain sight
+  /// rather than vanishing over a typo.
+  bool matches(GFRawValueOf rawValueOf) {
+    final value = rawValueOf(paramId);
+    if (value == null) return true;
+    final upper = atMost;
+    if (upper != null && value > upper) return false;
+    return value >= atLeast;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

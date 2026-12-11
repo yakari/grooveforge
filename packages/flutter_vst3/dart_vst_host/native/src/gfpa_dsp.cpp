@@ -21,11 +21,13 @@
 #include "gf_amp.h"
 #include "gf_autotune.h"
 #include "gf_harmony.h"
+#include "gf_vocoder.h"
 #include "gf_pitch.h"
 #include "gf_phase_vocoder.h"
 #include "gfpa_riff_pool.h"
 #include "../include/gfpa_graph.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -811,6 +813,23 @@ struct HarmonizerEffect {
     /// asked for harmony it has no input backlog for.
     bool lastMono = true;
 
+    /// Stream rate, for the length of the voices' fade.
+    float sampleRate;
+
+    /// How loud the harmony voices are right now, 0..1. Audio thread only.
+    ///
+    /// Follows [voicesMuted] with a short ramp rather than jumping, because
+    /// cutting a voice mid-cycle is a click.
+    float voiceLevel = 1.0f;
+
+    /// Whether the engines were reset after fading out, so they are not run
+    /// again until the voices come back. Audio thread only.
+    bool voicesIdle = false;
+
+    /// How long the voices take to fade in or out. Long enough not to click,
+    /// short enough that a new chord's voices are there with its first note.
+    static constexpr float kVoiceFadeSeconds = 0.010f;
+
     // Atomic parameters. All written by Dart, read on the audio thread.
     std::atomic<float> voiceCount{2.0f};       // 1..4
     std::atomic<float> voiceSemitones[kMaxVoices] = {
@@ -836,6 +855,13 @@ struct HarmonizerEffect {
     /// set (chromatic) means snapping cannot change anything.
     std::atomic<int> scaleMask{0xFFF};
 
+    /// Whether the harmony voices are switched off, leaving only the dry
+    /// signal. Host state, not a parameter: the host sets it while a single
+    /// key is held on the keyboard patched into the module's MIDI IN, when
+    /// the user has asked for "one key mutes the voices". Saving it would
+    /// reopen a project with its voices silenced by a key nobody is holding.
+    std::atomic<bool> voicesMuted{false};
+
     /// The chord currently patched into CHORD IN, as a 12-bit pitch-class
     /// mask; 0 when no chord source is cabled.
     ///
@@ -846,19 +872,24 @@ struct HarmonizerEffect {
     /// until a new one is played, so the harmony stays put when the keyboard
     /// is released.
 
-    HarmonizerEffect(float sampleRate, int32_t block)
+    HarmonizerEffect(float sr, int32_t block)
         : blockSize(block)
+        , sampleRate(sr)
         , wetL(block, 0.0f)
         , wetR(block, 0.0f)
     {
         harmonyL = gf_harmony_create(block);
         harmonyR = gf_harmony_create(block);
-        pitch    = gf_pitch_create(sampleRate);
+        pitch    = gf_pitch_create(sr);
     }
 
-    /// Follows a stream rate change. Only the pitch tracker cares: the phase
-    /// vocoders shift by ratios, which mean the same thing at any rate.
-    void setSampleRate(float sr) { gf_pitch_set_sample_rate(pitch, sr); }
+    /// Follows a stream rate change. The pitch tracker and the voices' fade
+    /// care; the phase vocoders shift by ratios, which mean the same thing at
+    /// any rate.
+    void setSampleRate(float sr) {
+        sampleRate = sr;
+        gf_pitch_set_sample_rate(pitch, sr);
+    }
 
     ~HarmonizerEffect() {
         gf_harmony_destroy(harmonyL);
@@ -883,12 +914,22 @@ struct HarmonizerEffect {
         // of the saved project too, where a stale scale would be worse than
         // none.
         else if (strcmp(id, "scale_mask")       == 0) scaleMask.store((int)v);
+        // Host state too, for the same reason: see [voicesMuted].
+        else if (strcmp(id, "voices_muted")     == 0) voicesMuted.store(v >= 0.5f);
     }
 
     void process(const float* inL, const float* inR,
                  float* outL, float* outR, int32_t n)
     {
         if (!harmonyL || !harmonyR) return;
+
+        // Voices muted and already faded out: only the dry signal is left,
+        // and running the vocoders would be work nobody hears.
+        if (voicesIdle && voicesMuted.load(std::memory_order_relaxed)) {
+            processDryOnly(inL, inR, outL, outR, n);
+            return;
+        }
+        voicesIdle = false;
 
         // Snapshot atomics once so the block sees a stable value.
         const float dw      = dryWet.load(std::memory_order_relaxed);
@@ -918,25 +959,70 @@ struct HarmonizerEffect {
             lastMono = mono;
         }
 
+        // The voices' level over this block, ramping towards muted or not.
+        // Both channels must follow the same ramp, so it is computed once
+        // into the left channel's pass and replayed for the right one.
+        const float startLevel = voiceLevel;
+        const float target =
+                voicesMuted.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
+        const float step = 1.0f / (kVoiceFadeSeconds * sampleRate);
+
         gf_harmony_process(harmonyL, inL, wetL.data(), n);
-        for (int32_t i = 0; i < n; ++i) {
-            outL[i] = inL[i] * dryGain + wetL[i] * dw;
-        }
+        mixChannel(inL, wetL.data(), outL, n, dryGain, dw, startLevel, target, step);
 
         if (mono) {
             // Same input, same harmony — reuse the left result rather than
             // running a second set of vocoders over identical samples.
             std::memcpy(outR, outL, static_cast<size_t>(n) * sizeof(float));
-            return;
+        } else {
+            gf_harmony_process(harmonyR, inR, wetR.data(), n);
+            mixChannel(inR, wetR.data(), outR, n, dryGain, dw, startLevel, target, step);
         }
 
-        gf_harmony_process(harmonyR, inR, wetR.data(), n);
-        for (int32_t i = 0; i < n; ++i) {
-            outR[i] = inR[i] * dryGain + wetR[i] * dw;
+        voiceLevel = rampLevel(startLevel, target, step, n);
+
+        // Faded right out: restart the engines from clean so the voices do
+        // not replay a stale tail when they come back, and stop running them.
+        if (voiceLevel <= 0.0f && target <= 0.0f) {
+            gf_harmony_reset(harmonyL);
+            gf_harmony_reset(harmonyR);
+            voicesIdle = true;
         }
     }
 
 private:
+    /// Where a linear ramp from [level] towards [target], moving [step] per
+    /// sample, stands after [n] samples.
+    static float rampLevel(float level, float target, float step, int32_t n) {
+        const float moved = step * (float)n;
+        if (level < target) return std::min(target, level + moved);
+        return std::max(target, level - moved);
+    }
+
+    /// Mixes one channel: the dry input at [dryGain], plus the harmony at
+    /// [wetGain] scaled by the voices' level as it ramps from [level] to
+    /// [target].
+    static void mixChannel(const float* in, const float* wet, float* out,
+                           int32_t n, float dryGain, float wetGain,
+                           float level, float target, float step) {
+        for (int32_t i = 0; i < n; ++i) {
+            level = (level < target) ? std::min(target, level + step)
+                                     : std::max(target, level - step);
+            out[i] = in[i] * dryGain + wet[i] * wetGain * level;
+        }
+    }
+
+    /// The dry signal alone, at the level the dry/wet mix gives it: what the
+    /// module sounds like with its voices muted.
+    void processDryOnly(const float* inL, const float* inR,
+                        float* outL, float* outR, int32_t n) {
+        const float dryGain = 1.0f - dryWet.load(std::memory_order_relaxed);
+        for (int32_t i = 0; i < n; ++i) {
+            outL[i] = inL[i] * dryGain;
+            outR[i] = inR[i] * dryGain;
+        }
+    }
+
     /// Nearest note of [mask] to [note], searching downwards first.
     ///
     /// Down-first tie-breaking matches Western harmonic convention and the
@@ -1337,11 +1423,196 @@ private:
     }
 };
 
+// ── Vocoder ──────────────────────────────────────────────────────────────────
+//
+// The Vocoder module: a synth that talks. The voice comes in on the module's
+// audio input, the notes on its MIDI input, and what comes out is the synth
+// shaped by the voice. The signal engine is `gf_vocoder`; this wrapper is the
+// part specific to living in the rack: settings and notes sent from Dart,
+// applied on the audio thread, and where the voice is read from.
+//
+// The voice is normally the module's input. When the source cabled into it is
+// the Live Input, the host hands it a reader for the microphone instead
+// (gfpa_vocoder_set_mic_reader): the Live Input delays its sound by ~64 ms to
+// survive Android's large capture bursts, and 64 ms between singing and
+// hearing the synth is too late to play with. Read directly, the filter-bank
+// modes take the freshest samples, as the module always did.
+struct VocoderEffect {
+    /// One note or controller, queued by Dart for the audio thread.
+    struct Event {
+        enum Kind : int32_t { NoteOn, NoteOff, AllOff, Bend, Cc } kind;
+        int32_t a;
+        int32_t b;
+    };
+    static constexpr uint32_t kQueue = 256;   ///< Power of two.
+
+    gf_vocoder* engine = nullptr;
+    int32_t blockSize;
+    std::vector<float> modBuf;   ///< The voice for this block.
+    std::vector<float> outBuf;   ///< The engine's mono output.
+
+    // Events: single producer (Dart isolate), single consumer (audio thread).
+    Event queue[kQueue];
+    std::atomic<uint32_t> head{0};
+    std::atomic<uint32_t> tail{0};
+
+    // Settings, written by Dart and picked up by the audio thread.
+    std::atomic<int>   mode{0};
+    std::atomic<float> noiseMix{0.05f}, envRelease{0.4f}, bandwidth{0.5f};
+    std::atomic<float> gate{0.01f}, inputGain{1.0f};
+    std::atomic<uint32_t> settingsSerial{1};
+    uint32_t appliedSettings = 0;   ///< Audio thread only.
+
+    // Tuning: Dart writes the table then bumps the serial; the audio thread
+    // copies it when the serial moves. A table written while the audio thread
+    // copies it can come out half old, half new for one block, which is
+    // inaudible and cheaper than a lock.
+    std::atomic<double> pendingCents[128];
+    std::atomic<uint32_t> tuningSerial{0};
+    uint32_t appliedTuning = 0;     ///< Audio thread only.
+    double centsScratch[128];       ///< Audio thread only.
+
+    /// Reads the microphone straight from the capture ring, or 0 for the
+    /// module's own input. See gfpa_vocoder_set_mic_reader.
+    std::atomic<GfpaMicReadFn> micReader{nullptr};
+    uint32_t micState[2] = {0, 0};  ///< The reader's cursor; audio thread only.
+
+    // Meters, the loudest sample since the panel last read them.
+    std::atomic<float> inPeak{0.0f}, outPeak{0.0f};
+
+    VocoderEffect(float sampleRate, int32_t block)
+        : blockSize(block), modBuf(block, 0.0f), outBuf(block, 0.0f)
+    {
+        engine = gf_vocoder_create(sampleRate, block);
+        for (auto& c : pendingCents) c.store(0.0);
+    }
+
+    ~VocoderEffect() { gf_vocoder_destroy(engine); }
+
+    void setSampleRate(float sr) { gf_vocoder_set_sample_rate(engine, sr); }
+
+    void setParam(const char* id, float v) {
+        if      (strcmp(id, "waveform")       == 0) mode.store((int)lroundf(v));
+        else if (strcmp(id, "noiseMix")       == 0) noiseMix.store(v);
+        else if (strcmp(id, "envRelease")     == 0) envRelease.store(v);
+        else if (strcmp(id, "bandwidth")      == 0) bandwidth.store(v);
+        else if (strcmp(id, "gateThreshold")  == 0) gate.store(v);
+        else if (strcmp(id, "inputGain")      == 0) inputGain.store(v);
+        else return;
+        settingsSerial.fetch_add(1, std::memory_order_release);
+    }
+
+    /// Queues an event; dropped when 256 are already waiting, which only a
+    /// stalled audio thread could cause.
+    void push(Event::Kind kind, int32_t a, int32_t b) {
+        const uint32_t h = head.load(std::memory_order_relaxed);
+        if (h - tail.load(std::memory_order_acquire) >= kQueue) return;
+        queue[h & (kQueue - 1)] = Event{kind, a, b};
+        head.store(h + 1, std::memory_order_release);
+    }
+
+    void setTuning(const double* cents) {
+        for (int k = 0; k < 128; ++k) pendingCents[k].store(cents ? cents[k] : 0.0);
+        tuningSerial.fetch_add(1, std::memory_order_release);
+    }
+
+    void process(const float* inL, const float* inR,
+                 float* outL, float* outR, int32_t n)
+    {
+        if (!engine) {
+            std::memset(outL, 0, sizeof(float) * (size_t)n);
+            std::memset(outR, 0, sizeof(float) * (size_t)n);
+            return;
+        }
+        applySettings();
+        applyTuning();
+        drainEvents();
+
+        // Blocks larger than the buffers are run in pieces.
+        int32_t done = 0;
+        while (done < n) {
+            const int32_t chunk = std::min(n - done, blockSize);
+            readVoice(inL + done, inR + done, chunk);
+            gf_vocoder_process(engine, modBuf.data(), outBuf.data(), chunk);
+            std::memcpy(outL + done, outBuf.data(), sizeof(float) * (size_t)chunk);
+            std::memcpy(outR + done, outBuf.data(), sizeof(float) * (size_t)chunk);
+            done += chunk;
+        }
+        publishPeaks();
+    }
+
+private:
+    void applySettings() {
+        const uint32_t serial = settingsSerial.load(std::memory_order_acquire);
+        if (serial == appliedSettings) return;
+        appliedSettings = serial;
+        gf_vocoder_set_mode(engine, mode.load(std::memory_order_relaxed));
+        gf_vocoder_set_knobs(engine,
+                             noiseMix.load(std::memory_order_relaxed),
+                             envRelease.load(std::memory_order_relaxed),
+                             bandwidth.load(std::memory_order_relaxed));
+        gf_vocoder_set_gate(engine, gate.load(std::memory_order_relaxed));
+        gf_vocoder_set_input_gain(engine, inputGain.load(std::memory_order_relaxed));
+    }
+
+    void applyTuning() {
+        const uint32_t serial = tuningSerial.load(std::memory_order_acquire);
+        if (serial == appliedTuning) return;
+        appliedTuning = serial;
+        for (int k = 0; k < 128; ++k) {
+            centsScratch[k] = pendingCents[k].load(std::memory_order_relaxed);
+        }
+        gf_vocoder_set_tuning(engine, centsScratch);
+    }
+
+    void drainEvents() {
+        const uint32_t h = head.load(std::memory_order_acquire);
+        uint32_t t = tail.load(std::memory_order_relaxed);
+        for (; t != h; ++t) {
+            const Event& e = queue[t & (kQueue - 1)];
+            switch (e.kind) {
+                case Event::NoteOn:  gf_vocoder_note_on(engine, e.a, e.b); break;
+                case Event::NoteOff: gf_vocoder_note_off(engine, e.a); break;
+                case Event::AllOff:  gf_vocoder_all_notes_off(engine); break;
+                case Event::Bend:    gf_vocoder_pitch_bend(engine, e.a); break;
+                case Event::Cc:      gf_vocoder_control_change(engine, e.a, e.b); break;
+            }
+        }
+        tail.store(t, std::memory_order_release);
+    }
+
+    /// Fills [modBuf] with [n] frames of voice: from the microphone when a
+    /// reader is set, otherwise the module's input folded to mono. Harmony
+    /// pitch-shifts the voice itself, so it asks the reader for a continuous
+    /// stream; the other modes take the freshest samples.
+    void readVoice(const float* inL, const float* inR, int32_t n) {
+        const GfpaMicReadFn reader = micReader.load(std::memory_order_acquire);
+        if (reader) {
+            const int contiguous =
+                mode.load(std::memory_order_relaxed) == GF_VOCODER_MODE_HARMONY;
+            if (!reader(modBuf.data(), n, contiguous, micState)) {
+                std::memset(modBuf.data(), 0, sizeof(float) * (size_t)n);
+            }
+            return;
+        }
+        for (int32_t i = 0; i < n; ++i) modBuf[i] = 0.5f * (inL[i] + inR[i]);
+    }
+
+    void publishPeaks() {
+        float in = 0.0f, out = 0.0f;
+        gf_vocoder_take_peaks(engine, &in, &out);
+        if (in > inPeak.load(std::memory_order_relaxed)) inPeak.store(in);
+        if (out > outPeak.load(std::memory_order_relaxed)) outPeak.store(out);
+    }
+};
+
 // ── Plugin instance wrapper ───────────────────────────────────────────────────
 
 /// Discriminator for the union inside GfpaDspInstance.
 enum class GfpaEffectType {
     Reverb, Delay, Wah, Eq, Compressor, Chorus, Harmonizer, Autotune, Amp,
+    /// The Vocoder: voice in on the audio input, notes from MIDI.
+    Vocoder,
     /// Not an effect: the Riff guitar, an instrument that only borrows the
     /// handle for its knobs. Its sound comes from gfpa_riff_render_fn.
     Riff,
@@ -1381,6 +1652,7 @@ struct GfpaDspInstance {
             case GfpaEffectType::Harmonizer: harmonizer->setSampleRate(live); break;
             case GfpaEffectType::Autotune:   autotune->setSampleRate(live);   break;
             case GfpaEffectType::Amp:        amp->setSampleRate(live);        break;
+            case GfpaEffectType::Vocoder:    vocoder->setSampleRate(live);    break;
             case GfpaEffectType::Riff:       break;   // the pool follows it
             case GfpaEffectType::Graph:      break;   // its nodes follow it
         }
@@ -1397,6 +1669,7 @@ struct GfpaDspInstance {
         HarmonizerEffect* harmonizer;
         AutotuneEffect*   autotune;
         AmpEffect*        amp;
+        VocoderEffect*    vocoder;
         int               riffSlot;   ///< Index in the Riff pool.
         GfpaGraph*        graph;      ///< A user `.gfpd` graph.
     };
@@ -1439,6 +1712,8 @@ struct GfpaDspInstance {
                 inst->autotune->process(inL, inR, outL, outR, frames); break;
             case GfpaEffectType::Amp:
                 inst->amp->process(inL, inR, outL, outR, frames); break;
+            case GfpaEffectType::Vocoder:
+                inst->vocoder->process(inL, inR, outL, outR, frames); break;
             case GfpaEffectType::Riff:
                 // An instrument is never inserted on another source's path;
                 // pass through rather than silence it if one ever is.
@@ -1504,6 +1779,14 @@ GfpaDspHandle gfpa_dsp_create(const char* pluginId, int32_t sr, int32_t block) {
     } else if (id == "com.grooveforge.amp") {
         inst->type = GfpaEffectType::Amp;
         inst->amp  = new AmpEffect((float)sr, block);
+    } else if (id == "com.grooveforge.vocoder") {
+        inst->type    = GfpaEffectType::Vocoder;
+        inst->vocoder = new VocoderEffect((float)sr, block);
+        if (!inst->vocoder->engine) {   // out of memory
+            delete inst->vocoder;
+            delete inst;
+            return nullptr;
+        }
     } else if (id == "com.grooveforge.riff") {
         inst->type = GfpaEffectType::Riff;
         inst->riffSlot = gfpa_riff_acquire((float)sr);
@@ -1532,6 +1815,7 @@ void gfpa_dsp_set_param(GfpaDspHandle handle, const char* paramId, double v) {
         case GfpaEffectType::Harmonizer: inst->harmonizer->setParam(paramId, fv); break;
         case GfpaEffectType::Autotune:   inst->autotune->setParam(paramId, fv);   break;
         case GfpaEffectType::Amp:        inst->amp->setParam(paramId, fv);        break;
+        case GfpaEffectType::Vocoder:    inst->vocoder->setParam(paramId, fv);    break;
         case GfpaEffectType::Riff:       gfpa_riff_slot_set_param(inst->riffSlot, paramId, fv); break;
         case GfpaEffectType::Graph:      gfpa_graph_param(inst->graph, paramId, fv); break;
     }
@@ -1599,10 +1883,62 @@ void gfpa_dsp_destroy(GfpaDspHandle handle) {
         case GfpaEffectType::Harmonizer: delete inst->harmonizer; break;
         case GfpaEffectType::Autotune:   delete inst->autotune;   break;
         case GfpaEffectType::Amp:        delete inst->amp;        break;
+        case GfpaEffectType::Vocoder:    delete inst->vocoder;    break;
         case GfpaEffectType::Riff:       gfpa_riff_release(inst->riffSlot); break;
         case GfpaEffectType::Graph:      gfpa_graph_free(inst->graph); break;
     }
     delete inst;
+}
+
+// ── Vocoder ──────────────────────────────────────────────────────────────────
+
+/// The Vocoder behind [handle], or null when it is not one.
+static VocoderEffect* vocoderOf(GfpaDspHandle handle) {
+    auto* inst = static_cast<GfpaDspInstance*>(handle);
+    return (inst && inst->type == GfpaEffectType::Vocoder) ? inst->vocoder : nullptr;
+}
+
+void gfpa_vocoder_note_on(GfpaDspHandle handle, int32_t note, int32_t velocity) {
+    if (auto* v = vocoderOf(handle)) v->push(VocoderEffect::Event::NoteOn, note, velocity);
+}
+
+void gfpa_vocoder_note_off(GfpaDspHandle handle, int32_t note) {
+    if (auto* v = vocoderOf(handle)) v->push(VocoderEffect::Event::NoteOff, note, 0);
+}
+
+void gfpa_vocoder_all_notes_off(GfpaDspHandle handle) {
+    if (auto* v = vocoderOf(handle)) v->push(VocoderEffect::Event::AllOff, 0, 0);
+}
+
+void gfpa_vocoder_pitch_bend(GfpaDspHandle handle, int32_t raw) {
+    if (auto* v = vocoderOf(handle)) v->push(VocoderEffect::Event::Bend, raw, 0);
+}
+
+void gfpa_vocoder_control_change(GfpaDspHandle handle, int32_t cc, int32_t value) {
+    if (auto* v = vocoderOf(handle)) v->push(VocoderEffect::Event::Cc, cc, value);
+}
+
+void gfpa_vocoder_set_tuning(GfpaDspHandle handle, const double* cents) {
+    if (auto* v = vocoderOf(handle)) v->setTuning(cents);
+}
+
+void gfpa_vocoder_set_mic_reader(GfpaDspHandle handle, intptr_t readerFn) {
+    auto* v = vocoderOf(handle);
+    if (!v) return;
+    // The cursor is left as it is: a stale one is far behind the writer,
+    // and the reader re-primes itself whenever it finds it so.
+    v->micReader.store(reinterpret_cast<GfpaMicReadFn>(readerFn),
+                       std::memory_order_release);
+}
+
+float gfpa_vocoder_take_input_peak(GfpaDspHandle handle) {
+    auto* v = vocoderOf(handle);
+    return v ? v->inPeak.exchange(0.0f) : 0.0f;
+}
+
+float gfpa_vocoder_take_output_peak(GfpaDspHandle handle) {
+    auto* v = vocoderOf(handle);
+    return v ? v->outPeak.exchange(0.0f) : 0.0f;
 }
 
 // ── Riff guitar ──────────────────────────────────────────────────────────────

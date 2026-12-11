@@ -303,6 +303,43 @@ class VstHost {
   void riffControlChange(Pointer<Void> dspHandle, int cc, int value) =>
       _b.gfpaRiffControlChange(dspHandle, cc, value);
 
+  /// Starts [note] at [velocity] on a Vocoder DSP instance; queued for the
+  /// audio thread's next block.
+  void vocoderNoteOn(Pointer<Void> dspHandle, int note, int velocity) =>
+      _b.gfpaVocoderNoteOn(dspHandle, note, velocity);
+
+  /// Releases [note] on a Vocoder.
+  void vocoderNoteOff(Pointer<Void> dspHandle, int note) =>
+      _b.gfpaVocoderNoteOff(dspHandle, note);
+
+  /// Releases every note on a Vocoder.
+  void vocoderAllNotesOff(Pointer<Void> dspHandle) =>
+      _b.gfpaVocoderAllNotesOff(dspHandle);
+
+  /// Pitch bend on a Vocoder: [raw] is the 14-bit MIDI word, 8192 = centre.
+  void vocoderPitchBend(Pointer<Void> dspHandle, int raw) =>
+      _b.gfpaVocoderPitchBend(dspHandle, raw);
+
+  /// A MIDI controller on a Vocoder (CC 1 = vibrato depth).
+  void vocoderControlChange(Pointer<Void> dspHandle, int cc, int value) =>
+      _b.gfpaVocoderControlChange(dspHandle, cc, value);
+
+  /// Retunes a Vocoder key by key: [cents] points to 128 deviations from
+  /// equal temperament, or is [nullptr]. Copied before returning.
+  void vocoderSetTuning(Pointer<Void> dspHandle, Pointer<Double> cents) =>
+      _b.gfpaVocoderSetTuning(dspHandle, cents);
+
+  /// Makes a Vocoder read its voice through the microphone reader at
+  /// [readerFn] (0 = its own audio input).
+  void vocoderSetMicReader(Pointer<Void> dspHandle, int readerFn) =>
+      _b.gfpaVocoderSetMicReader(dspHandle, readerFn);
+
+  /// The Vocoder's loudest voice and output samples since the last call.
+  (double, double) vocoderTakePeaks(Pointer<Void> dspHandle) => (
+        _b.gfpaVocoderTakeInputPeak(dspHandle),
+        _b.gfpaVocoderTakeOutputPeak(dspHandle),
+      );
+
   /// Address of a Riff guitar's render function, to register as a master
   /// render source (a DvhRenderFn); 0 when [dspHandle] is not a Riff.
   int riffRenderFnAddress(Pointer<Void> dspHandle) =>

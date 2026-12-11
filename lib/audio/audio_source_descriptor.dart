@@ -69,9 +69,6 @@ enum AudioSourceKind {
   /// The stylophone GFPA instrument (`com.grooveforge.stylophone`).
   stylophone,
 
-  /// The vocoder GFPA instrument (`com.grooveforge.vocoder`).
-  vocoder,
-
   /// A live input source slot (hardware microphone / line in
   /// passthrough).
   liveInput,
@@ -104,7 +101,7 @@ class AudioSourceDescriptor {
 
   /// MIDI channel (1–16) for kinds that need a per-channel lookup.
   /// Defaults to 0 and is ignored by kinds that don't care (theremin,
-  /// stylophone, vocoder, live input, VST3).
+  /// stylophone, live input, VST3).
   final int midiChannel;
 
   const AudioSourceDescriptor({

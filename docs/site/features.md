@@ -40,11 +40,11 @@ Limits are marked in the line they apply to: *Desktop only*, *Android only*, *No
 
 - **Riff** is an electric guitar modelled string by string. It has no keys: a keyboard or a controller sends it notes. [How](../guide/#guitar)
 - Riff's palm mute, pick position, pickups, tone and sustain change strings that are already ringing. Legato plays hammer-ons and pull-offs; Feedback makes held notes bloom into a harmonic. *Not in the web demo.*
-- **Vocoder**: sing into the mic and play keys; your voice takes the pitch of the notes. Four modes: Saw, Square, Choral and Harmony (your own voice, pitch-shifted to each key). *Not in the web demo.*
-- **Stylophone**: a 25-key strip played with one finger, one note at a time. Four waveforms, octave shift, vibrato (VIB), and chiptune controls (pulse width, noise, bit crusher, sub-octave, a fast chord arpeggio).
+- **Vocoder**: an effect played by cables: sing into a Live Input and play a keyboard; your voice takes the pitch of the notes, microtones included. Any audio can do the talking. Four modes: Saw, Square, Choral and Harmony (your own voice, pitch-shifted to each key). *Not in the web demo.*
+- **Stiletto** (formerly Stylophone): a pocket stylus synth, a metal keyboard of one or two octaves played one note at a time, with reflections that follow the device's tilt. Four waveforms, duty cycle, vibrato, and 8-bit effects (noise, sub-oscillator, resolution, a fast chord arpeggio).
 - **Theremin**: a touch pad, up and down for pitch, left and right for volume. Base note, range, vibrato and pad height are adjustable.
 - Theremin **CAM** mode plays pitch from how close your hand is to the camera. *Android and macOS.*
-- Stylophone and Theremin have a MIDI OUT socket, and a MUTE button that silences their own sound so they can play another instrument.
+- Stiletto and Theremin have a MIDI OUT socket, and a Mute the sound button that silences their own sound so they can play another instrument.
 - **Live Input** brings a microphone or line input into the rack, so you can send it through effects or into a looper. *Not in the web demo.*
 - On a phone, Live Input mutes itself when the phone's speaker would feed back into its mic. **Unmute anyway** overrides it. *Android only.*
 - **VST3 instruments**: load any installed VST3 instrument, or browse to a .vst3 file. Its settings show as knobs. *Desktop only.*
@@ -68,7 +68,7 @@ To put an effect after an instrument, cable them in Patch view: [Add an effect](
 - **4-Band EQ**: bass, two middle bands and treble.
 - **Compressor**: evens out loud and quiet playing.
 - **Chorus / Flanger**: stereo chorus that can follow the tempo.
-- **Audio Harmonizer**: adds up to 4 harmony voices to any sound. With **Scale Lock** on, the voices follow the scale from Xen or Jam Mode.
+- **Harmonizer**: adds up to 4 harmony voices to any sound: a voice, a guitar, a synth. Set the intervals by hand or by holding a chord on a keyboard cabled into it; **One Key Mutes** lets a single key silence the voices. With **Scale Lock** on, they follow the scale from Xen or Jam Mode.
 - **Autotune**: pulls a voice onto the notes of a key and scale, from a light touch to a robot voice. It shows the note you sing and how many cents off it is.
 - **VST3 effects** go after any instrument or effect. *Desktop only.*
 
@@ -76,7 +76,6 @@ To put an effect after an instrument, cable them in Patch view: [Add an effect](
 
 MIDI FX change the notes before an instrument plays them. More on the [MIDI FX page](../midi-fx/).
 
-- **Harmonizer**: adds up to 4 notes above each note you play. Plug a keyboard's CHORD OUT into it and the chord you hold sets the intervals.
 - **Chord Expand**: turns each note into a full chord (11 chord types, close, open or wide).
 - **Arpeggiator**: plays held notes one after another, in 6 patterns and 12 speeds, over 1 to 3 octaves.
 - **Transposer**: moves every note up or down, up to 24 semitones.

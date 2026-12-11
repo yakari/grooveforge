@@ -69,24 +69,26 @@ graph:
       to: out.in
 
 ui:
+  # A small module: one card, untitled (the slot header names it), no fine
+  # tuning. Wide screens put the time beside the output; a phone stacks
+  # them. See GFUiLayout.panel. When the BPM sets the time, the Time knob
+  # gives way to the division it is taken from.
+  layout: panel
   groups:
-    - label: "Timing"
-      controls:
-        - type: knob
-          param: time
-        - type: toggle
-          param: bpm_sync
-          label: "BPM"
-        - type: selector
-          param: beat_div
-          label: "Div"
-    - label: "Character"
-      controls:
-        - type: knob
-          param: feedback
-    - label: "Output"
-      controls:
-        - type: knob
-          param: mix
-        - type: vumeter
-          source: out
+    - label: "Delay"
+      blocks:
+        - label: "Time"
+          controls:
+            - param: bpm_sync
+              label: "BPM sync"
+            - param: beat_div
+              label: "Division"
+              visibleWhen: { param: bpm_sync, atLeast: 1 }
+            - param: time
+              visibleWhen: { param: bpm_sync, atMost: 0 }
+            - param: feedback
+        - label: "Output"
+          controls:
+            - param: mix
+            - type: vumeter
+              source: out

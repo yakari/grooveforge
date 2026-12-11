@@ -1,11 +1,15 @@
 import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
+    show GFPanelZone;
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/soundfont_sentinels.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/scale_names.dart';
+import '../../models/autotune_pitch.dart';
 import '../../models/chord_detector.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
@@ -14,34 +18,42 @@ import '../../plugins/gf_jam_mode_plugin.dart';
 import '../../services/audio_engine.dart';
 import '../../services/rack_state.dart';
 import '../song_form_link.dart';
+import 'slot_cc_bindings.dart';
 
-// ─── Design tokens (RC-20 inspired hardware palette) ─────────────────────────
+// ─── Design tokens ───────────────────────────────────────────────────────────
 
 const _kPanelBg = Color(0xFF141414);
 const _kPanelBorder = Color(0xFF2C2C2C);
-const _kSeparator = Color(0xFF222222);
 
-// LED status colours
-const _kLedOn = Color(0xFF00E56A); // bright green
+// LED status colour of the pinned bar's ON/OFF switch.
+const _kLedOn = Color(0xFF00E56A);
 
-// Amber "LCD" display
+// Amber "LCD" display.
 const _kLcdAmber = Color(0xFFFFAD2A);
 const _kLcdBg = Color(0xFF080808);
 
-// Routing labels
-const _kMasterColor = Color(0xFFD09030); // warm gold
-const _kTargetColor = Color(0xFF25B8D8); // cyan
+// Channel badge of a module that follows the scale.
+const _kTargetColor = Color(0xFF25B8D8);
 
-// Control accent colours
-const _kModeChord = Color(0xFF8860E0); // purple
-const _kModeBass = Color(0xFF20C0D0); // teal
-const _kBpmColor = Color(0xFFE0A030); // amber
-const _kVisualColor = Color(0xFF6090D0); // blue
+// Accents of the display pads.
+const _kBordersColor = Color(0xFF6090D0);
+const _kDimColor = Color(0xFFEF4444);
 
 // ─── Root widget ─────────────────────────────────────────────────────────────
 
-/// Rack slot body for a GFPA Jam Mode plugin, styled as an RC-20 inspired
-/// hardware panel with signal-flow routing and a glowing LED enable button.
+/// Rack slot body for a GFPA Jam Mode plugin, on the cards every module
+/// shares ([GFModulePanel]), read left to right as the signal flows:
+///
+/// - **Scale** (front): the live scale on an amber display, what it follows
+///   (a keyboard's chords, the song's chord grid, nothing) and its type.
+/// - **Modules** (front): the modules that play in that scale.
+/// - **Listening** (fine): chord or bass note, and when the scale changes.
+/// - **Display** (fine): framed scale keys, dimmed wrong notes, the pinned
+///   bar.
+/// - **MIDI controller** (fine): the CC bindings of the module.
+///
+/// The module is switched on and off by its slot header's power button; a
+/// phone keeps the display above its tabs.
 class GFpaJamModeSlotUI extends StatelessWidget {
   const GFpaJamModeSlotUI({super.key, required this.plugin});
 
@@ -80,508 +92,637 @@ class GFpaJamModeSlotUI extends StatelessWidget {
   Widget build(BuildContext context) {
     final rack = context.read<RackState>();
     final engine = context.read<AudioEngine>();
+    final l10n = AppLocalizations.of(context)!;
 
     return ListenableBuilder(
       listenable: engine.gfpaJamEntries,
       builder: (context, _) {
+        // What can be followed or follow: the modules with a MIDI channel.
         final allSlots = rack.plugins
             .where((p) => p.midiChannel > 0 && p.id != plugin.id)
             .toList();
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 480;
-
-            return Container(
-              margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              decoration: BoxDecoration(
-                color: _kPanelBg,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: _kPanelBorder),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ── Signal-flow routing row ──────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
-                    child: isWide
-                        ? _WideRoutingRow(
-                            plugin: plugin,
-                            rack: rack,
-                            engine: engine,
-                            allSlots: allSlots,
-                            enabled: _enabled,
-                            scaleType: _scaleType,
-                            onUpdate: _update,
-                          )
-                        : _NarrowRoutingRows(
-                            plugin: plugin,
-                            rack: rack,
-                            engine: engine,
-                            allSlots: allSlots,
-                            enabled: _enabled,
-                            scaleType: _scaleType,
-                            onUpdate: _update,
-                          ),
-                  ),
-
-                  // ── The song's chord grid, when it is the master ─────────
-                  if (plugin.masterSlotId == kJamSongMaster)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
-                      child: SongFormLink(),
-                    ),
-
-                  // ── Hairline separator ────────────────────────────────────
-                  Container(height: 1, color: _kSeparator),
-
-                  // ── Controls strip ────────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-                    child: _ControlsStrip(
-                      plugin: plugin,
-                      rack: rack,
-                      engine: engine,
-                      detectionMode: _detectionMode,
-                      bpmLockBeats: _bpmLockBeats,
-                      scaleType: _scaleType,
-                      onUpdate: _update,
-                    ),
-                  ),
-
-                  // ── Pin toggle ────────────────────────────────────────────
-                  Container(height: 1, color: _kSeparator),
-                  _JamModePinToggle(plugin: plugin),
-                ],
-              ),
-            );
-          },
+        final lcd = _JamLcd(
+          plugin: plugin,
+          engine: engine,
+          allSlots: allSlots,
+          scaleType: _scaleType,
+          enabled: _enabled,
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+          child: GFModulePanel(
+            memoryKey: plugin,
+            fineTuningLabel: l10n.gfpaPanelFineTuning,
+            narrowHeader: (_) => lcd,
+            cards: [
+              _scaleCard(rack, allSlots, lcd, l10n),
+              _modulesCard(rack, allSlots, l10n),
+              _listenCard(rack, l10n),
+              _displayCard(rack, engine, l10n),
+              _ccCard(l10n),
+            ],
+          ),
         );
       },
     );
   }
-}
 
-// ─── Wide routing row ─────────────────────────────────────────────────────────
-//
-//  [MASTER section] →→ [Scale LCD selector] →→ [Targets section ···] [LED button]
+  // ── Cards ─────────────────────────────────────────────────────────────────
 
-class _WideRoutingRow extends StatelessWidget {
-  const _WideRoutingRow({
-    required this.plugin,
-    required this.rack,
-    required this.engine,
-    required this.allSlots,
-    required this.enabled,
-    required this.scaleType,
-    required this.onUpdate,
-  });
-
-  final GFpaPluginInstance plugin;
-  final RackState rack;
-  final AudioEngine engine;
-  final List<PluginInstance> allSlots;
-  final bool enabled;
-  final ScaleType scaleType;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        // ── Master ──────────────────────────────────────────────────────────
-        _MasterSection(plugin: plugin, allSlots: allSlots, rack: rack),
-
-        // ── Flow arrow ──────────────────────────────────────────────────────
-        _FlowArrow(enabled: enabled),
-
-        // ── Scale LCD (also the scale-type selector) ─────────────────────────
-        // Flexible so it claims remaining space between master and targets
-        // without overflowing when the scale name is long.
-        Flexible(
-          child: _ScaleLcdSelector(
-            plugin: plugin,
-            allSlots: allSlots,
-            engine: engine,
-            scaleType: scaleType,
-            enabled: enabled,
-            rack: rack,
-            onUpdate: onUpdate,
-            showLabel: true,
-          ),
+  /// Scale: the display (on a wide screen; a phone keeps it above the tabs),
+  /// what the scale follows and its type, the song form when it is followed.
+  GFPanelCard _scaleCard(
+    RackState rack,
+    List<PluginInstance> allSlots,
+    Widget lcd,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'scale',
+      // Named after what is picked first here, so "No source" on the
+      // display points straight at this card (a phone's first tab).
+      title: l10n.jamSourceCard,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 320,
+          builder: (context, width) => _parts(m, [
+            if (m.wide) lcd,
+            _ScaleMenus(
+              plugin: plugin,
+              rack: rack,
+              allSlots: allSlots,
+              scaleType: _scaleType,
+              metrics: m,
+              onScaleType: (t) => _update(rack, {'scaleType': t.name}),
+            ),
+          ]),
         ),
+      ],
+      footer: plugin.masterSlotId == kJamSongMaster
+          ? (_) => const SongFormLink()
+          : null,
+    );
+  }
 
-        // ── Flow arrow ──────────────────────────────────────────────────────
-        _FlowArrow(enabled: enabled),
-
-        // ── Targets (takes remaining space) ─────────────────────────────────
-        Expanded(
-          child: _TargetsSection(plugin: plugin, allSlots: allSlots, rack: rack),
-        ),
-
-        const SizedBox(width: 12),
-
-        // ── LED enable button ────────────────────────────────────────────────
-        _LedButton(
-          enabled: enabled,
-          onTap: () =>
-              rack.setJamModeEnabled(plugin.id, enabled: !enabled),
+  /// Modules: those that play in the scale, and a menu to add one.
+  GFPanelCard _modulesCard(
+    RackState rack,
+    List<PluginInstance> allSlots,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'modules',
+      title: l10n.xenTargets,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 260,
+          builder: (context, width) => _parts(m, [
+            _caption(m, l10n.jamModulesCaption),
+            _TargetList(plugin: plugin, rack: rack, allSlots: allSlots, metrics: m),
+          ]),
         ),
       ],
     );
   }
-}
 
-// ─── Narrow routing rows ──────────────────────────────────────────────────────
+  /// Listening: what the scale is read from, and when it changes.
+  GFPanelCard _listenCard(RackState rack, AppLocalizations l10n) {
+    const syncBeats = [0, 1, 2, 4];
+    final syncIndex = syncBeats.indexOf(_bpmLockBeats).clamp(0, 3);
+    return GFPanelCard(
+      id: 'listen',
+      title: l10n.jamListenCard,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 330,
+          builder: (context, width) => _parts(m, [
+            GFSegmentedChoice(
+              label: l10n.jamDetectLabel,
+              options: [l10n.jamDetectChord, l10n.jamDetectBass],
+              selectedIndex:
+                  _detectionMode == JamDetectionMode.chord ? 0 : 1,
+              segmentHeight: m.segmentHeight,
+              onChanged: (i) => _update(rack, {
+                'detectionMode': (i == 0
+                        ? JamDetectionMode.chord
+                        : JamDetectionMode.bassNote)
+                    .name,
+              }),
+            ),
+            _caption(
+              m,
+              _detectionMode == JamDetectionMode.chord
+                  ? l10n.jamDetectChordCaption
+                  : l10n.jamDetectBassCaption,
+            ),
+            GFSegmentedChoice(
+              label: l10n.jamSyncLabel,
+              options: [
+                l10n.jamSyncNow,
+                l10n.jamSyncBeat,
+                l10n.jamSyncHalfBar,
+                l10n.jamSyncBar,
+              ],
+              selectedIndex: syncIndex,
+              segmentHeight: m.segmentHeight,
+              onChanged: (i) => _update(rack, {'bpmLockBeats': syncBeats[i]}),
+            ),
+            _caption(
+              m,
+              syncIndex == 0
+                  ? l10n.jamSyncNowCaption
+                  : l10n.jamSyncLaterCaption,
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
 
-class _NarrowRoutingRows extends StatelessWidget {
-  const _NarrowRoutingRows({
-    required this.plugin,
-    required this.rack,
-    required this.engine,
-    required this.allSlots,
-    required this.enabled,
-    required this.scaleType,
-    required this.onUpdate,
-  });
+  /// Display: how the keyboards show the scale, and the pinned bar.
+  GFPanelCard _displayCard(
+    RackState rack,
+    AudioEngine engine,
+    AppLocalizations l10n,
+  ) {
+    return GFPanelCard(
+      id: 'display',
+      title: l10n.jamDisplayCard,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 260,
+          builder: (context, width) => ListenableBuilder(
+            // App-wide keyboard settings, not saved with this module.
+            listenable: Listenable.merge([
+              engine.showJamModeBorders,
+              engine.highlightWrongNotes,
+            ]),
+            builder: (context, _) => _parts(m, [
+              GFPadToggle(
+                value: engine.showJamModeBorders.value,
+                label: l10n.jamBorders,
+                caption: l10n.jamBordersCaption,
+                minHeight: m.padHeight,
+                accent: _kBordersColor,
+                onChanged: (v) {
+                  engine.showJamModeBorders.value = v;
+                  engine.stateNotifier.value++;
+                },
+              ),
+              GFPadToggle(
+                value: engine.highlightWrongNotes.value,
+                label: l10n.jamDim,
+                caption: l10n.jamDimCaption,
+                minHeight: m.padHeight,
+                accent: _kDimColor,
+                onChanged: (v) {
+                  engine.highlightWrongNotes.value = v;
+                  engine.stateNotifier.value++;
+                },
+              ),
+              GFPadToggle(
+                value: plugin.pinned,
+                label: l10n.jamModePinBelow,
+                caption: l10n.jamPinCaption,
+                minHeight: m.padHeight,
+                onChanged: (_) => rack.toggleJamModePinned(plugin.id),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
 
-  final GFpaPluginInstance plugin;
-  final RackState rack;
-  final AudioEngine engine;
-  final List<PluginInstance> allSlots;
-  final bool enabled;
-  final ScaleType scaleType;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
+  /// MIDI controller: the CC bindings of this module, learnt in place.
+  GFPanelCard _ccCard(AppLocalizations l10n) {
+    return GFPanelCard(
+      id: 'cc',
+      title: l10n.jamCcCard,
+      zone: GFPanelZone.fine,
+      blocks: (m, _) => [
+        GFPanelBlock(
+          minWidth: 280,
+          builder: (context, width) => SlotCcBindings(
+            slotId: plugin.id,
+            registryId: plugin.pluginId,
+            slotName: plugin.shownName,
+            caption: l10n.jamCcCaption,
+            metrics: m,
+          ),
+        ),
+      ],
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  /// A block's parts, one under the other with the panel's gap.
+  static Widget _parts(GFPanelMetrics m, List<Widget> children) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Row: LED + Scale LCD
-        Row(
-          children: [
-            _LedButton(
-              enabled: enabled,
-              onTap: () =>
-                  rack.setJamModeEnabled(plugin.id, enabled: !enabled),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _ScaleLcdSelector(
-                plugin: plugin,
-                allSlots: allSlots,
-                engine: engine,
-                scaleType: scaleType,
-                enabled: enabled,
-                rack: rack,
-                onUpdate: onUpdate,
-                showLabel: false,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // Master
-        _MasterSection(plugin: plugin, allSlots: allSlots, rack: rack),
-        const SizedBox(height: 6),
-        // Targets
-        _TargetsSection(plugin: plugin, allSlots: allSlots, rack: rack),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(height: m.partGap),
+          children[i],
+        ],
       ],
     );
   }
-}
 
-// ─── LED enable button ────────────────────────────────────────────────────────
-
-class _LedButton extends StatelessWidget {
-  const _LedButton({required this.enabled, required this.onTap});
-
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color:
-              enabled ? _kLedOn.withValues(alpha: 0.1) : const Color(0xFF1A1A1A),
-          border: Border.all(
-            color: enabled ? _kLedOn : Colors.white24,
-            width: enabled ? 2.0 : 1.5,
-          ),
-          boxShadow: enabled
-              ? [
-                  BoxShadow(
-                    color: _kLedOn.withValues(alpha: 0.45),
-                    blurRadius: 12,
-                    spreadRadius: 1,
-                  ),
-                  BoxShadow(
-                    color: _kLedOn.withValues(alpha: 0.15),
-                    blurRadius: 22,
-                    spreadRadius: 4,
-                  ),
-                ]
-              : [],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Inner LED dot
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: enabled ? _kLedOn : const Color(0xFF3A3A3A),
-                boxShadow: enabled
-                    ? [BoxShadow(color: _kLedOn, blurRadius: 5)]
-                    : [],
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              enabled
-                  ? AppLocalizations.of(context)!.jamModeOn
-                  : AppLocalizations.of(context)!.jamModeOff,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: enabled ? _kLedOn : Colors.white54,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ],
-        ),
+  /// A sentence explaining the control above it.
+  static Widget _caption(GFPanelMetrics m, String text) {
+    return Text(
+      text,
+      style: TextStyle(
+        color: const Color(0xFF9D9DB0),
+        fontSize: m.labelFont,
+        height: 1.45,
       ),
     );
   }
 }
 
-// ─── Scale LCD + type selector ────────────────────────────────────────────────
+// ─── Display ──────────────────────────────────────────────────────────────────
 
-/// The amber LCD display that shows the active scale name AND doubles as the
-/// scale-type selector: tap it to open the scale-type popup menu.
-///
-/// [showLabel] adds a "SCALE TYPE ▾" hint below the LCD (use on wide screens).
-class _ScaleLcdSelector extends StatelessWidget {
-  const _ScaleLcdSelector({
+/// The amber display: the scale in play, in full, and what it follows. It
+/// dims while the module is off, and follows the source's chords live.
+class _JamLcd extends StatelessWidget {
+  const _JamLcd({
     required this.plugin,
-    required this.allSlots,
     required this.engine,
+    required this.allSlots,
     required this.scaleType,
     required this.enabled,
-    required this.rack,
-    required this.onUpdate,
-    required this.showLabel,
   });
 
   final GFpaPluginInstance plugin;
-  final List<PluginInstance> allSlots;
   final AudioEngine engine;
+  final List<PluginInstance> allSlots;
   final ScaleType scaleType;
   final bool enabled;
-  final RackState rack;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
-  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final masterSlot = allSlots.cast<PluginInstance?>().firstWhere(
-          (s) => s?.id == plugin.masterSlotId,
-          orElse: () => null,
-        );
-
-    // Build the live scale-name content for the LCD
-    Widget lcdContent;
+    final type = scaleTypeLabel(l10n, scaleType);
     if (plugin.masterSlotId == kJamSongMaster) {
-      lcdContent = ListenableBuilder(
+      return ListenableBuilder(
         listenable: engine.songChord,
-        builder: (context, _) => _buildLcd(
+        builder: (context, _) => _box(
           context,
-          _songScaleLabel(l10n, engine, plugin, scaleType),
-          showChevron: true,
+          _songScaleName(l10n, engine, plugin, scaleType),
+          l10n.jamFollowsSong(type),
         ),
-      );
-    } else if (masterSlot == null) {
-      lcdContent = _buildLcd(context, l10n.jamModeNoMaster, showChevron: true);
-    } else {
-      final masterCh = masterSlot.midiChannel - 1;
-      lcdContent = ListenableBuilder(
-        listenable: Listenable.merge([
-          engine.gfpaJamEntries,
-          engine.channels[masterCh].lastChord,
-          engine.channels[masterCh].activeNotes,
-        ]),
-        builder: (context, _) {
-          final entry = engine.gfpaJamEntries.value
-              .where((e) => e.masterCh == masterCh)
-              .firstOrNull;
-
-          String label;
-          if (entry == null) {
-            label = '— — —';
-          } else {
-            // These types don't appear in the descriptive scale name itself,
-            // so the bracket tag adds useful context.  For all others (Blues,
-            // Pentatonic, Rock, Dorian, etc.) the name already carries the info.
-            const taggedTypes = {
-              ScaleType.standard,
-              ScaleType.jazz,
-              ScaleType.classical,
-              ScaleType.asiatic,
-              ScaleType.oriental,
-            };
-            final rawTag = scaleTypeLabel(l10n, entry.scaleType);
-            final typeTag = taggedTypes.contains(entry.scaleType)
-                ? ' [$rawTag]'
-                : '';
-                
-            if (entry.bassNoteMode) {
-              final active = engine.channels[masterCh].activeNotes.value;
-              if (active.isNotEmpty) {
-                final rootPc = active.reduce(min) % 12;
-                final synth =
-                    ChordMatch(_noteNameFromPc(rootPc), const {}, rootPc, false);
-                final name =
-                    descriptiveScaleName(l10n, engine, synth, entry.scaleType);
-                label = '${_noteNameFromPc(rootPc)} $name$typeTag';
-              } else {
-                label =
-                    '${descriptiveScaleName(l10n, engine, null, entry.scaleType)}$typeTag';
-              }
-            } else {
-              final chord = engine.channels[masterCh].lastChord.value;
-              final name =
-                  descriptiveScaleName(l10n, engine, chord, entry.scaleType);
-              final scalePart = chord != null
-                  ? '${_noteNameFromPc(chord.rootPc)} $name'
-                  : name;
-              label = '$scalePart$typeTag';
-            }
-          }
-          return _buildLcd(context, label, showChevron: true);
-        },
       );
     }
-
-    return Tooltip(
-      message: l10n.jamModeScaleTypeTooltip(scaleTypeLabel(l10n, scaleType)),
-      child: PopupMenuButton<ScaleType>(
-        color: const Color(0xFF1C1C1C),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        onSelected: (s) => onUpdate(rack, {'scaleType': s.name}),
-        itemBuilder: (_) => [
-          for (final s in ScaleType.values)
-            PopupMenuItem(
-              value: s,
-              height: 32,
-              child: Row(
-                children: [
-                  if (s == scaleType)
-                    const Icon(Icons.check, size: 11, color: _kLcdAmber)
-                  else
-                    const SizedBox(width: 11),
-                  const SizedBox(width: 6),
-                  Text(
-                    scaleTypeLabel(l10n, s),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: s == scaleType ? _kLcdAmber : Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        // CrossAxisAlignment.stretch propagates the width constraint that the
-        // parent (Flexible in wide / Expanded in narrow) provides all the way
-        // down to lcdContent, preventing horizontal overflow.
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            lcdContent,
-            if (showLabel) ...[
-              const SizedBox(height: 3),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    l10n.jamModeScaleTypeLabel,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: _kLcdAmber.withValues(alpha: 0.75),
-                      letterSpacing: 1.3,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.arrow_drop_down,
-                    size: 10,
-                    color: _kLcdAmber.withValues(alpha: 0.55),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
+    final master =
+        allSlots.where((s) => s.id == plugin.masterSlotId).firstOrNull;
+    if (master == null) {
+      return _box(context, l10n.jamNoSource, l10n.jamFollowsNothing);
+    }
+    final masterCh = master.midiChannel.clamp(1, 16) - 1;
+    final source = l10n.jamFollowsChords(
+      type,
+      _slotLabel(context, master, separator: ' · '),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        engine.gfpaJamEntries,
+        engine.channels[masterCh].lastChord,
+        engine.channels[masterCh].activeNotes,
+      ]),
+      builder: (context, _) => _box(
+        context,
+        _playedScaleName(l10n, engine, masterCh) ?? '— — —',
+        source,
       ),
     );
   }
 
-  Widget _buildLcd(BuildContext context, String scaleName,
-      {required bool showChevron}) {
-    return _LcdContainer(
-      enabled: enabled,
-      child: Row(
-        // mainAxisSize.max fills the width provided by the stretched Column,
-        // letting Flexible truncate long scale names with an ellipsis.
+  /// The display itself: [name] large, [source] under it.
+  Widget _box(BuildContext context, String name, String source) {
+    final colour = enabled ? _kLcdAmber : _kLcdAmber.withValues(alpha: 0.3);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      decoration: BoxDecoration(
+        color: _kLcdBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: enabled
+              ? _kLcdAmber.withValues(alpha: 0.35)
+              : const Color(0xFF2A2A36),
+        ),
+        boxShadow: enabled
+            ? [
+                BoxShadow(
+                  color: _kLcdAmber.withValues(alpha: 0.06),
+                  blurRadius: 14,
+                ),
+              ]
+            : const [],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Text(
-              scaleName.toUpperCase(),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: enabled ? _kLcdAmber : _kLcdAmber.withValues(alpha: 0.25),
-                letterSpacing: 1.2,
-              ),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colour,
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
             ),
           ),
-          if (showChevron) ...[
-            const SizedBox(width: 4),
-            Icon(
-              Icons.edit,
-              size: 9,
-              color: enabled
-                  ? _kLcdAmber.withValues(alpha: 0.5)
-                  : Colors.white12,
+          const SizedBox(height: 1),
+          Text(
+            source,
+            style: TextStyle(
+              color: colour.withValues(alpha: enabled ? 0.6 : 0.25),
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The scale of what is played on the source channel [masterCh] —
+  /// "A Aeolian" — or null before the module's engine entry exists.
+  String? _playedScaleName(
+    AppLocalizations l10n,
+    AudioEngine engine,
+    int masterCh,
+  ) {
+    final entry = engine.gfpaJamEntries.value
+        .where((e) => e.masterCh == masterCh)
+        .firstOrNull;
+    if (entry == null) return null;
+    if (entry.bassNoteMode) {
+      // Bass-note mode builds the scale on the lowest note held.
+      final active = engine.channels[masterCh].activeNotes.value;
+      if (active.isEmpty) {
+        return descriptiveScaleName(l10n, engine, null, entry.scaleType);
+      }
+      final rootPc = active.reduce(min) % 12;
+      final synth = ChordMatch(_noteNameFromPc(rootPc), const {}, rootPc, false);
+      return '${_noteNameFromPc(rootPc)} '
+          '${descriptiveScaleName(l10n, engine, synth, entry.scaleType)}';
+    }
+    final chord = engine.channels[masterCh].lastChord.value;
+    final name = descriptiveScaleName(l10n, engine, chord, entry.scaleType);
+    return chord == null ? name : '${_noteNameFromPc(chord.rootPc)} $name';
+  }
+}
+
+// ─── Scale menus ──────────────────────────────────────────────────────────────
+
+/// "Follow [source]" and "Scale [type]", their labels right-aligned on the
+/// left so the two menus line up, as in every module.
+class _ScaleMenus extends StatelessWidget {
+  const _ScaleMenus({
+    required this.plugin,
+    required this.rack,
+    required this.allSlots,
+    required this.scaleType,
+    required this.metrics,
+    required this.onScaleType,
+  });
+
+  final GFpaPluginInstance plugin;
+  final RackState rack;
+  final List<PluginInstance> allSlots;
+  final ScaleType scaleType;
+  final GFPanelMetrics metrics;
+  final ValueChanged<ScaleType> onScaleType;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    // Nothing, the song's chord grid, then each module with a channel.
+    final sources = <String?>[null, kJamSongMaster, ...allSlots.map((s) => s.id)];
+    final selected = sources.indexOf(plugin.masterSlotId).clamp(0, sources.length - 1);
+    return Table(
+      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        _row(
+          l10n.jamFollowLabel,
+          GFDropdownSelector(
+            label: '',
+            options: [
+              l10n.jamFollowNone,
+              l10n.jamModeSongMaster,
+              for (final s in allSlots) _slotLabel(context, s, separator: ' · '),
+            ],
+            selectedIndex: selected,
+            onChanged: (i) => rack.setJamModeMaster(plugin.id, sources[i]),
+          ),
+        ),
+        _row(
+          l10n.xenScale,
+          GFDropdownSelector(
+            label: '',
+            options: [for (final t in ScaleType.values) scaleTypeLabel(l10n, t)],
+            selectedIndex: scaleType.index,
+            onChanged: (i) => onScaleType(ScaleType.values[i]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One line of the table: the label, then its menu.
+  TableRow _row(String label, Widget menu) {
+    return TableRow(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 10, top: 4, bottom: 4),
+          child: Text(
+            label,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: const Color(0xFFB9B9C8),
+              fontSize: metrics.labelFont,
+            ),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: menu),
+      ],
+    );
+  }
+}
+
+// ─── Modules that follow the scale ───────────────────────────────────────────
+
+/// The modules that play in the scale, one row each (channel, whole name,
+/// a button to remove it), then a menu to add another.
+class _TargetList extends StatelessWidget {
+  const _TargetList({
+    required this.plugin,
+    required this.rack,
+    required this.allSlots,
+    required this.metrics,
+  });
+
+  final GFpaPluginInstance plugin;
+  final RackState rack;
+  final List<PluginInstance> allSlots;
+  final GFPanelMetrics metrics;
+
+  /// What can follow this module's scale: the modules with a channel, and
+  /// the audio effects that follow a scale (the Autotune), which have none.
+  List<PluginInstance> get _candidates => [
+        ...allSlots,
+        for (final p in rack.plugins)
+          if (p.midiChannel <= 0 &&
+              p is GFpaPluginInstance &&
+              followsScaleAsEffect(p.pluginId)) p,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final candidates = _candidates;
+    final targets = [
+      for (final id in plugin.targetSlotIds)
+        ...candidates.where((s) => s.id == id).take(1),
+    ];
+    final available = candidates
+        .where((s) =>
+            s.id != plugin.masterSlotId && !plugin.targetSlotIds.contains(s.id))
+        .toList();
+    final rowHeight = metrics.wide ? 40.0 : 48.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (targets.isEmpty)
+          Text(
+            l10n.jamNoTargets,
+            style: TextStyle(
+              color: const Color(0xFF8E8EA2),
+              fontSize: metrics.labelFont,
+              height: 1.45,
+            ),
+          ),
+        for (final t in targets) ...[
+          _targetRow(context, t, rowHeight, l10n),
+          const SizedBox(height: 6),
+        ],
+        if (available.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _addButton(context, available, rowHeight, l10n),
+        ],
+      ],
+    );
+  }
+
+  /// One module: its channel badge (none for an audio effect), its name,
+  /// and the button that stops it following the scale.
+  Widget _targetRow(
+    BuildContext context,
+    PluginInstance target,
+    double height,
+    AppLocalizations l10n,
+  ) {
+    return Container(
+      constraints: BoxConstraints(minHeight: height),
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A22),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF2E2E3A)),
+      ),
+      child: Row(
+        children: [
+          if (target.midiChannel > 0) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: _kTargetColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                l10n.rackChannelShort(target.midiChannel),
+                style: const TextStyle(
+                  color: _kTargetColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Text(
+              _shortName(context, target),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFECECF3), fontSize: 13),
+            ),
+          ),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+            onPressed: () => rack.removeJamModeTarget(plugin.id, target.id),
+            icon: const Icon(Icons.close, size: 18, color: Color(0xFF9D9DB0)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Add a module", opening the list of those that could follow.
+  Widget _addButton(
+    BuildContext context,
+    List<PluginInstance> available,
+    double height,
+    AppLocalizations l10n,
+  ) {
+    return PopupMenuButton<String>(
+      tooltip: l10n.xenAddTarget,
+      onSelected: (id) => rack.addJamModeTarget(plugin.id, id),
+      itemBuilder: (menuContext) => [
+        for (final s in available)
+          PopupMenuItem(
+            value: s.id,
+            child: Text(_slotLabel(menuContext, s, separator: ' · ')),
+          ),
+      ],
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _kLcdAmber.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.add, size: 18, color: _kLcdAmber),
+            const SizedBox(width: 8),
+            Text(
+              l10n.xenAddTarget,
+              style: const TextStyle(
+                color: _kLcdAmber,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+/// The amber frame of the pinned bar's display.
 class _LcdContainer extends StatelessWidget {
   const _LcdContainer({required this.enabled, required this.child});
 
@@ -612,679 +753,6 @@ class _LcdContainer extends StatelessWidget {
             : [],
       ),
       child: child,
-    );
-  }
-}
-
-// ─── Flow arrow ───────────────────────────────────────────────────────────────
-
-class _FlowArrow extends StatelessWidget {
-  const _FlowArrow({required this.enabled});
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        child: Icon(
-          Icons.arrow_forward,
-          size: 14,
-          color: enabled ? _kLcdAmber.withValues(alpha: 0.5) : Colors.white12,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Master section ───────────────────────────────────────────────────────────
-
-class _MasterSection extends StatelessWidget {
-  const _MasterSection({
-    required this.plugin,
-    required this.allSlots,
-    required this.rack,
-  });
-
-  final GFpaPluginInstance plugin;
-  final List<PluginInstance> allSlots;
-  final RackState rack;
-
-  @override
-  Widget build(BuildContext context) {
-    final current = allSlots.cast<PluginInstance?>().firstWhere(
-          (s) => s?.id == plugin.masterSlotId,
-          orElse: () => null,
-        );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Label row
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: _kMasterColor,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              AppLocalizations.of(context)!.jamModeMasterLabel,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: _kMasterColor,
-                letterSpacing: 1.4,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        // Dropdown
-        SizedBox(
-          width: 130,
-          child: DropdownButton<String>(
-            value: plugin.masterSlotId == kJamSongMaster
-                ? kJamSongMaster
-                : current?.id,
-            hint: Text(
-              AppLocalizations.of(context)!.jamModePickHint,
-              style: TextStyle(fontSize: 11, color: Colors.white54),
-            ),
-            isExpanded: true,
-            underline: Container(
-              height: 1,
-              color: _kMasterColor.withValues(alpha: 0.5),
-            ),
-            dropdownColor: const Color(0xFF1C1C1C),
-            style: const TextStyle(fontSize: 11, color: Colors.white70),
-            iconSize: 16,
-            icon: Icon(Icons.arrow_drop_down,
-                color: _kMasterColor.withValues(alpha: 0.7)),
-            items: [
-              DropdownMenuItem(
-                value: null,
-                child: Text(AppLocalizations.of(context)!.jamModeNone,
-                    style: const TextStyle(fontSize: 11, color: Colors.white54)),
-              ),
-              // The chords written in the song form, as the transport
-              // plays them.
-              DropdownMenuItem(
-                value: kJamSongMaster,
-                child: Text(
-                  AppLocalizations.of(context)!.jamModeSongMaster,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
-              for (final s in allSlots)
-                DropdownMenuItem(
-                  value: s.id,
-                  child: Text(
-                    _slotLabel(context, s, separator: ' — '),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                ),
-            ],
-            onChanged: (id) => rack.setJamModeMaster(plugin.id, id),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Targets section ──────────────────────────────────────────────────────────
-
-class _TargetsSection extends StatelessWidget {
-  const _TargetsSection({
-    required this.plugin,
-    required this.allSlots,
-    required this.rack,
-  });
-
-  final GFpaPluginInstance plugin;
-  final List<PluginInstance> allSlots;
-  final RackState rack;
-
-  @override
-  Widget build(BuildContext context) {
-    final targetIds = plugin.targetSlotIds;
-    final available = allSlots
-        .where(
-            (s) => s.id != plugin.masterSlotId && !targetIds.contains(s.id))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Label row
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: _kTargetColor,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              AppLocalizations.of(context)!.jamModeTargetsLabel,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: _kTargetColor,
-                letterSpacing: 1.4,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        // Chips + add button
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final id in targetIds) _targetChip(context, id),
-            if (available.isNotEmpty)
-              _AddTargetButton(
-                available: available,
-                onAdd: (id) => rack.addJamModeTarget(plugin.id, id),
-              ),
-            if (targetIds.isEmpty && available.isEmpty)
-              Text(
-                AppLocalizations.of(context)!.xenNoSlots,
-                style: TextStyle(fontSize: 10, color: Colors.white54),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _targetChip(BuildContext context, String id) {
-    final slot = allSlots.cast<PluginInstance?>().firstWhere(
-          (s) => s?.id == id,
-          orElse: () => null,
-        );
-    final label =
-        slot != null ? _slotLabel(context, slot, separator: ' ') : '?';
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(7, 3, 5, 3),
-      decoration: BoxDecoration(
-        color: _kTargetColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: _kTargetColor.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: _kTargetColor,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: () => rack.removeJamModeTarget(plugin.id, id),
-            child: Icon(Icons.close, size: 10, color: _kTargetColor),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddTargetButton extends StatelessWidget {
-  const _AddTargetButton({required this.available, required this.onAdd});
-
-  final List<PluginInstance> available;
-  final ValueChanged<String> onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      color: const Color(0xFF1C1C1C),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      onSelected: onAdd,
-      itemBuilder: (menuCtx) => [
-        for (final s in available)
-          PopupMenuItem(
-            value: s.id,
-            height: 34,
-            child: Text(
-              _slotLabel(menuCtx, s, separator: ' — '),
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-          ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(3),
-          border: Border.all(color: Colors.white24),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add, size: 10, color: _kTargetColor),
-            const SizedBox(width: 3),
-            Text(
-              AppLocalizations.of(context)!.jamModeAddTarget,
-              style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: _kTargetColor),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Controls strip ───────────────────────────────────────────────────────────
-//
-//  DETECT [♪Chord | ♩Bass]   SYNC [Off][1][½][1bar]   · · ·   [□][□]
-
-class _ControlsStrip extends StatelessWidget {
-  const _ControlsStrip({
-    required this.plugin,
-    required this.rack,
-    required this.engine,
-    required this.detectionMode,
-    required this.bpmLockBeats,
-    required this.scaleType,
-    required this.onUpdate,
-  });
-
-  final GFpaPluginInstance plugin;
-  final RackState rack;
-  final AudioEngine engine;
-  final JamDetectionMode detectionMode;
-  final int bpmLockBeats;
-  final ScaleType scaleType;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    // Wrap lets DETECT / SYNC / visual toggles reflow to a second line on
-    // narrow screens instead of causing horizontal overflow.
-    return Wrap(
-      spacing: 10,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      children: [
-        // ── Detection mode ─────────────────────────────────────────────────
-        _LabeledControl(
-          label: l10n.jamModeDetectLabel,
-          tooltip: l10n.jamModeDetectTooltip,
-          child: _ModeToggle(
-              detectionMode: detectionMode, onUpdate: onUpdate, rack: rack),
-        ),
-
-        // ── BPM sync ───────────────────────────────────────────────────────
-        _LabeledControl(
-          label: l10n.jamModeSyncLabel,
-          tooltip: l10n.jamModeSyncTooltip,
-          child: _BpmStrip(
-              bpmLockBeats: bpmLockBeats, onUpdate: onUpdate, rack: rack),
-        ),
-
-        // ── Visual toggles ─────────────────────────────────────────────────
-        _VisualToggles(engine: engine),
-      ],
-    );
-  }
-}
-
-// ─── Labeled control helper ───────────────────────────────────────────────────
-
-/// Wraps [child] with a small uppercase label + help icon above it.
-/// The label row is itself a [Tooltip] trigger so hovering/long-pressing
-/// reveals the explanation on any platform.
-class _LabeledControl extends StatelessWidget {
-  const _LabeledControl({
-    required this.label,
-    required this.tooltip,
-    required this.child,
-  });
-
-  final String label;
-  final String tooltip;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Tooltip(
-          message: tooltip,
-          preferBelow: false,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white60,
-                  letterSpacing: 1.3,
-                ),
-              ),
-              const SizedBox(width: 3),
-              const Icon(Icons.help_outline, size: 9, color: Colors.white54),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        child,
-      ],
-    );
-  }
-}
-
-// ── Detection mode: [Chord] [Bass] ───────────────────────────────────────────
-
-class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({
-    required this.detectionMode,
-    required this.onUpdate,
-    required this.rack,
-  });
-
-  final JamDetectionMode detectionMode;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
-  final RackState rack;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ModeTab(
-            label: AppLocalizations.of(context)!.jamModeDetectChord,
-            icon: Icons.music_note,
-            selected: detectionMode == JamDetectionMode.chord,
-            color: _kModeChord,
-            rounded: const BorderRadius.horizontal(left: Radius.circular(3)),
-            onTap: () => onUpdate(rack, {'detectionMode': JamDetectionMode.chord.name}),
-          ),
-          Container(width: 1, height: 20, color: Colors.white10),
-          _ModeTab(
-            label: AppLocalizations.of(context)!.jamModeDetectBass,
-            icon: Icons.piano,
-            selected: detectionMode == JamDetectionMode.bassNote,
-            color: _kModeBass,
-            rounded: const BorderRadius.horizontal(right: Radius.circular(3)),
-            onTap: () => onUpdate(rack, {'detectionMode': JamDetectionMode.bassNote.name}),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeTab extends StatelessWidget {
-  const _ModeTab({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.color,
-    required this.rounded,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color color;
-  final BorderRadius rounded;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.18) : Colors.transparent,
-          borderRadius: rounded,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 10, color: selected ? color : Colors.white54),
-            const SizedBox(width: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: selected ? color : Colors.white60,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── BPM lock strip: [Off] [1] [½] [1bar] ─────────────────────────────────────
-
-class _BpmStrip extends StatelessWidget {
-  const _BpmStrip({
-    required this.bpmLockBeats,
-    required this.onUpdate,
-    required this.rack,
-  });
-
-  final int bpmLockBeats;
-  final void Function(RackState, Map<String, dynamic>) onUpdate;
-  final RackState rack;
-
-  /// The sync choices, as beats to wait before applying a new scale (0 means
-  /// apply at once) paired with their localized button label.
-  static List<({int val, String label})> _options(AppLocalizations l10n) => [
-        (val: 0, label: l10n.jamModeSyncOff),
-        (val: 1, label: l10n.jamModeSyncBeat),
-        (val: 2, label: l10n.jamModeSyncHalfBar),
-        (val: 4, label: l10n.jamModeSyncBar),
-      ];
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Wrap(
-      spacing: 3,
-      runSpacing: 3,
-      children: _options(l10n).map((opt) {
-        final sel = bpmLockBeats == opt.val;
-        return GestureDetector(
-          onTap: () => onUpdate(rack, {'bpmLockBeats': opt.val}),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: BoxDecoration(
-              color: sel ? _kBpmColor.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(
-                color: sel ? _kBpmColor.withValues(alpha: 0.65) : Colors.white12,
-              ),
-            ),
-            child: Text(
-              opt.label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: sel ? _kBpmColor : Colors.white54,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-// ── Visual toggles: borders + highlight ──────────────────────────────────────
-
-class _VisualToggles extends StatelessWidget {
-  const _VisualToggles({required this.engine});
-  final AudioEngine engine;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        engine.showJamModeBorders,
-        engine.highlightWrongNotes,
-      ]),
-      builder: (context, _) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _VisualToggle(
-            icon: Icons.border_outer,
-            tooltip: AppLocalizations.of(context)!.jamModeShowBordersTooltip,
-            active: engine.showJamModeBorders.value,
-            color: _kVisualColor,
-            onToggle: () {
-              engine.showJamModeBorders.value =
-                  !engine.showJamModeBorders.value;
-              engine.stateNotifier.value++;
-            },
-          ),
-          const SizedBox(width: 4),
-          _VisualToggle(
-            icon: Icons.highlight_off,
-            tooltip: AppLocalizations.of(context)!.jamModeDimWrongNotesTooltip,
-            active: engine.highlightWrongNotes.value,
-            color: Colors.redAccent,
-            onToggle: () {
-              engine.highlightWrongNotes.value =
-                  !engine.highlightWrongNotes.value;
-              engine.stateNotifier.value++;
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VisualToggle extends StatelessWidget {
-  const _VisualToggle({
-    required this.icon,
-    required this.tooltip,
-    required this.active,
-    required this.color,
-    required this.onToggle,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final bool active;
-  final Color color;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: onToggle,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: active ? color.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(
-              color: active ? color.withValues(alpha: 0.65) : Colors.white12,
-            ),
-          ),
-          child: Icon(
-            icon,
-            size: 12,
-            color: active ? color : Colors.white54,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Pin toggle ───────────────────────────────────────────────────────────────
-
-/// A small row that toggles whether this Jam Mode slot is pinned below
-/// the transport bar for quick access.
-class _JamModePinToggle extends StatelessWidget {
-  const _JamModePinToggle({required this.plugin});
-
-  final GFpaPluginInstance plugin;
-
-  @override
-  Widget build(BuildContext context) {
-    final rack = context.read<RackState>();
-    final l10n = AppLocalizations.of(context)!;
-    final pinned = plugin.pinned;
-
-    return GestureDetector(
-      onTap: () => rack.toggleJamModePinned(plugin.id),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              pinned ? Icons.push_pin : Icons.push_pin_outlined,
-              size: 13,
-              color: pinned ? _kLcdAmber : Colors.white38,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              l10n.jamModePinBelow,
-              style: TextStyle(
-                color: pinned ? _kLcdAmber : Colors.white54,
-                fontSize: 10,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1635,6 +1103,27 @@ String _songScaleLabel(
   return '${_noteNameFromPc(chord.rootPc)} $name$typeTag';
 }
 
+/// The scale of the chord the song's grid gives at the transport position,
+/// in full ("A Aeolian"), or the scale type alone when no chord sounds —
+/// the display's large line, which says the type on its own line.
+String _songScaleName(
+  AppLocalizations l10n,
+  AudioEngine engine,
+  GFpaPluginInstance plugin,
+  ScaleType scaleType,
+) {
+  final chord = engine.songChord.value;
+  if (chord == null) return descriptiveScaleName(l10n, engine, null, scaleType);
+  // Bass-note mode builds the scale on the chord's root alone.
+  final bassNote = plugin.state['detectionMode'] == 'bassNote';
+  final named = bassNote
+      ? ChordMatch(_noteNameFromPc(chord.rootPc), const {}, chord.rootPc, false)
+      : chord;
+  return '${_noteNameFromPc(chord.rootPc)} '
+      '${descriptiveScaleName(l10n, engine, named, scaleType)}';
+}
+
+/// The note name of pitch class [pc] (0 = C), with flats for the black keys.
 String _noteNameFromPc(int pc) {
   const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   return names[pc % 12];
@@ -1644,6 +1133,8 @@ String _noteNameFromPc(int pc) {
 /// ("CH 2") followed by [separator] and its short name.
 String _slotLabel(BuildContext context, PluginInstance s,
     {required String separator}) {
+  // An audio effect (the Autotune) has no channel to show.
+  if (s.midiChannel <= 0) return _shortName(context, s);
   final channel = AppLocalizations.of(context)!.rackChannelShort(s.midiChannel);
   return '$channel$separator${_shortName(context, s)}';
 }

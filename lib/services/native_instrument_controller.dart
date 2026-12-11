@@ -44,7 +44,6 @@ class NativeInstrumentController {
 
   int _stylophoneRefCount = 0;
   int _thereminRefCount = 0;
-  int _vocoderRefCount = 0;
   int _liveInputRefCount = 0;
 
   /// Bring up the stylophone for a rack slot that has just been added or
@@ -108,6 +107,12 @@ class NativeInstrumentController {
     final vibrato =
         (s['vibrato'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 0.0;
     if (vibrato > 0.0) AudioInputFFI().styloSetVibrato(vibrato);
+    // Always pushed: a slot added earlier may have left another level.
+    AudioInputFFI().styloSetVolume(
+      GFStyloPhonePlugin.volumeGain(
+        (s['volume'] as num?)?.toDouble() ?? GFStyloPhonePlugin.defaultVolume,
+      ),
+    );
 
     // ── Chiptune parameters ────────────────────────────────────────────────
     final dutyCycle =
@@ -188,61 +193,10 @@ class NativeInstrumentController {
     AudioInputFFI().thereminSetVibrato(vibrato);
   }
 
-  /// Bring up Android Oboe-bus routing for the vocoder when a rack slot is
-  /// added or restored from disk.
-  ///
-  /// **This method is Android-only and a pure routing switch.** Unlike
-  /// [onStylophoneAdded] / [onThereminAdded], it does NOT start or stop any
-  /// miniaudio device — the vocoder's mic capture device is managed
-  /// independently by [AudioEngine.startCapture] / [stopCapture] (called
-  /// from the preferences screen and on-demand when the user grants mic
-  /// permission). What changes here is only which code path produces the
-  /// playback signal:
-  ///
-  ///   - **Without a vocoder slot in the rack** (ref count 0): miniaudio's
-  ///     `data_callback` owns playback and writes the DSP output directly
-  ///     to the device.
-  ///   - **With ≥1 vocoder slot in the rack** (ref count > 0): capture mode
-  ///     is enabled — miniaudio writes silence — and `vocoder_bus_render`
-  ///     is registered on Oboe bus slot [kBusSlotVocoder] so the shared
-  ///     AAudio callback pulls the DSP on demand. This is what makes
-  ///     GFPA effect insert chains and the audio looper able to see the
-  ///     vocoder signal.
-  ///
-  /// On non-Android platforms the call is a no-op because desktop drives
-  /// the vocoder through the JACK / CoreAudio master-render list instead.
-  void onVocoderAdded() {
-    _vocoderRefCount += 1;
-    if (kIsWeb || !Platform.isAndroid) return;
-    if (_vocoderRefCount == 1) {
-      AudioInputFFI().vocoderSetCaptureMode(enabled: true);
-      final fnAddr = AudioInputFFI().vocoderBusRenderFnAddr();
-      GfpaAndroidBindings.instance
-          .oboeStreamAddSource(fnAddr, kBusSlotVocoder);
-    }
-  }
-
-  /// Tear down Android Oboe-bus routing for the vocoder when a rack slot is
-  /// removed. On the last slot removal, removes the bus source BEFORE
-  /// disabling capture mode so the audio callback cannot dereference the
-  /// render function after it may have been unloaded. Mirrors the theremin
-  /// teardown order.
-  ///
-  /// No-op on non-Android platforms.
-  void onVocoderRemoved() {
-    if (_vocoderRefCount == 0) return;
-    _vocoderRefCount -= 1;
-    if (kIsWeb || !Platform.isAndroid) return;
-    if (_vocoderRefCount == 0) {
-      GfpaAndroidBindings.instance.oboeStreamRemoveSource(kBusSlotVocoder);
-      AudioInputFFI().vocoderSetCaptureMode(enabled: false);
-    }
-  }
-
   /// Bring up shared capture for a Live Input Source slot. First slot
   /// added starts the shared miniaudio capture device; subsequent slots
-  /// are a no-op. Capture is shared with the vocoder, so it is left
-  /// running until the last capture consumer goes away.
+  /// are a no-op. Capture is left running afterwards: Vocoder slots read
+  /// the same mic ring directly (see `gf_mic_read`).
   ///
   /// The Android Oboe-bus source registration is **not** done here — it
   /// lives in [syncLiveInputBusSource] because the bus mixer always sums
@@ -258,8 +212,8 @@ class NativeInstrumentController {
   /// source (if any) is torn down separately via [syncLiveInputBusSource]
   /// on the next routing rebuild.
   ///
-  /// Capture itself is left running because it is shared with the vocoder.
-  /// Stopping it here would silence the vocoder too.
+  /// Capture itself is left running: restarting the device on every
+  /// add/remove would glitch, and Vocoder slots may still read the mic ring.
   void onLiveInputRemoved() {
     if (_liveInputRefCount == 0) return;
     _liveInputRefCount -= 1;

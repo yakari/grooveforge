@@ -20,6 +20,7 @@ parameters:
     max: 24
     default: 0
     unit: "st"
+    display: interval
 
 midi_nodes:
   - id: tr
@@ -28,10 +29,12 @@ midi_nodes:
       semitones: { param: semitones }
 
 ui:
-  layout: grid
+  # One card: a semitone ruler naming the interval, with step buttons
+  # either side. See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Pitch Shift"
+    - label: "Transposer"
       controls:
-        - type: knob
+        - type: interval
           param: semitones
           label: "Semitones"

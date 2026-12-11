@@ -67,22 +67,23 @@ graph:
       to: out.in
 
 ui:
+  # A small module: one card, untitled (the slot header names it), no fine
+  # tuning. See GFUiLayout.panel. Blocks in signal order: what is squeezed,
+  # how fast, then the volume given back.
+  layout: panel
   groups:
-    - label: "Compression"
-      controls:
-        - type: knob
-          param: threshold
-        - type: knob
-          param: ratio
-    - label: "Envelope"
-      controls:
-        - type: knob
-          param: attack
-        - type: knob
-          param: release
-    - label: "Output"
-      controls:
-        - type: knob
-          param: makeup
-        - type: vumeter
-          source: out
+    - label: "Compressor"
+      blocks:
+        - label: "Compression"
+          controls:
+            - param: threshold
+            - param: ratio
+        - label: "Envelope"
+          controls:
+            - param: attack
+            - param: release
+        - label: "Output"
+          controls:
+            - param: makeup
+            - type: vumeter
+              source: out

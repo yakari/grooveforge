@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart' show GFPanelZone;
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -16,10 +19,10 @@ import '../../services/audio_graph.dart';
 import '../../services/audio_looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
+import 'slot_cc_bindings.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
-const _kBg = Color(0xFF15151F);
 const _kBorder = Color(0xFF2A2A3F);
 const _kRecColor = Color(0xFFE53935);
 const _kPlayColor = Color(0xFF43A047);
@@ -81,25 +84,112 @@ class _AudioLooperSlotUIState extends State<AudioLooperSlotUI> {
   Widget build(BuildContext context) {
     final engine = context.watch<AudioLooperEngine>();
     final clip = engine.clips[widget.plugin.id];
+    final slotId = widget.plugin.id;
+    final l10n = AppLocalizations.of(context)!;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: _kBg,
-        border: Border(top: BorderSide(color: _kBorder, width: 0.5)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _SourceSelector(looperSlotId: widget.plugin.id),
-          const SizedBox(height: 6),
-          _WaveformDisplay(clip: clip),
-          const SizedBox(height: 8),
-          _TransportStrip(clip: clip, slotId: widget.plugin.id),
-          const SizedBox(height: 6),
-          _VolumeRow(clip: clip, slotId: widget.plugin.id),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+      child: GFModulePanel(
+        memoryKey: widget.plugin,
+        fineTuningLabel: l10n.gfpaPanelFineTuning,
+        narrowHeader: (_) =>
+            _AudioLoopDeck(clip: clip, slotId: slotId, wide: false),
+        cards: [
+          // Loop: the waveform and the pedal. A phone keeps them above the
+          // settings instead, so this card is for a wide screen only.
+          GFPanelCard(
+            id: 'loop',
+            title: l10n.looperLoopCard,
+            blocks: (m, _) => [
+              if (m.wide)
+                GFPanelBlock(
+                  minWidth: 420,
+                  builder: (context, width) =>
+                      _AudioLoopDeck(clip: clip, slotId: slotId, wide: true),
+                ),
+            ],
+          ),
+          // Settings: where the sound comes from and how the loop plays.
+          GFPanelCard(
+            id: 'settings',
+            title: l10n.audioLooperSettingsCard,
+            blocks: (m, _) => [
+              GFPanelBlock(
+                minWidth: 300,
+                builder: (context, width) => _AudioLooperSettings(
+                  clip: clip,
+                  slotId: slotId,
+                  metrics: m,
+                  // A phone puts Volume beside Reverse rather than on a
+                  // row of its own.
+                  volume: m.wide
+                      ? null
+                      : _VolumeKnob(clip: clip, slotId: slotId, metrics: m),
+                ),
+              ),
+              if (m.wide)
+                GFPanelBlock(
+                  index: 1,
+                  minWidth: m.knobCellWidth + 20,
+                  builder: (context, width) =>
+                      _VolumeKnob(clip: clip, slotId: slotId, metrics: m),
+                ),
+            ],
+          ),
+          // MIDI pedal: the controller buttons bound to the looper.
+          GFPanelCard(
+            id: 'pedal',
+            title: l10n.looperPedalCard,
+            zone: GFPanelZone.fine,
+            blocks: (m, _) => [
+              GFPanelBlock(
+                minWidth: 280,
+                builder: (context, width) => SlotCcBindings(
+                  slotId: slotId,
+                  registryId: '_audio_looper',
+                  slotName: widget.plugin.shownName,
+                  labels: {
+                    'loop_button': l10n.looperActionLoop,
+                    'stop': l10n.looperActionStop,
+                  },
+                  legacyActions: const {'loop_button': 1015, 'stop': 1016},
+                  caption: l10n.looperPedalCaption,
+                  metrics: m,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+// ── Loop deck: waveform + pedal ───────────────────────────────────────────────
+
+/// The waveform and the pedal, together: the Loop card on a wide screen,
+/// the header above the settings on a phone.
+class _AudioLoopDeck extends StatelessWidget {
+  final AudioLooperClip? clip;
+  final String slotId;
+  final bool wide;
+
+  const _AudioLoopDeck({
+    required this.clip,
+    required this.slotId,
+    required this.wide,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _WaveformDisplay(clip: clip, height: wide ? 96 : 76),
+        SizedBox(height: wide ? 10 : 8),
+        _AudioPedalRow(clip: clip, slotId: slotId, wide: wide),
+      ],
     );
   }
 }
@@ -108,7 +198,12 @@ class _AudioLooperSlotUIState extends State<AudioLooperSlotUI> {
 
 class _WaveformDisplay extends StatefulWidget {
   final AudioLooperClip? clip;
-  const _WaveformDisplay({required this.clip});
+
+  /// Height of the display: lower on a phone, where it sits above the
+  /// settings.
+  final double height;
+
+  const _WaveformDisplay({required this.clip, this.height = 96});
 
   @override
   State<_WaveformDisplay> createState() => _WaveformDisplayState();
@@ -124,7 +219,25 @@ class _WaveformDisplayState extends State<_WaveformDisplay>
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
-    )..repeat(reverse: true);
+    );
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(_WaveformDisplay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncPulse();
+  }
+
+  /// Pulses while a take is under way, and only then: an idle looper has
+  /// nothing to animate.
+  void _syncPulse() {
+    if (_isRecording && !_pulseCtrl.isAnimating) {
+      _pulseCtrl.repeat(reverse: true);
+    } else if (!_isRecording && _pulseCtrl.isAnimating) {
+      _pulseCtrl.stop();
+      _pulseCtrl.value = 0;
+    }
   }
 
   @override
@@ -159,7 +272,7 @@ class _WaveformDisplayState extends State<_WaveformDisplay>
       builder: (context, child) {
         final recAlpha = _isRecording ? 0.08 + _pulseCtrl.value * 0.12 : 0.0;
         return Container(
-          height: 60,
+          height: widget.height,
           decoration: BoxDecoration(
             color: Color.lerp(_kWaveBg, _kRecColor, recAlpha)!,
             borderRadius: BorderRadius.circular(4),
@@ -170,9 +283,46 @@ class _WaveformDisplayState extends State<_WaveformDisplay>
               width: _isRecording ? 1.0 : 0.5,
             ),
           ),
-          child: hasWaveform
+          child: Stack(
+            children: [
+              // The waveform under a band for the state word and the length,
+              // which would hide its peaks if drawn over it.
+              Positioned.fill(
+                top: 26,
+                bottom: 4,
+                child: _waveOrPlaceholder(hasWaveform, placeholder),
+              ),
+              Positioned(
+                left: 10,
+                top: 6,
+                child: _StateWord(state: clip?.state ?? AudioLooperState.idle),
+              ),
+              if ((clip?.durationSeconds ?? 0) > 0)
+                Positioned(
+                  right: 10,
+                  top: 6,
+                  child: Text(
+                    '${clip!.durationSeconds.toStringAsFixed(1)} s',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// The recorded waveform, or a sentence saying what to do to get one.
+  Widget _waveOrPlaceholder(bool hasWaveform, String placeholder) {
+    final clip = widget.clip;
+    return hasWaveform
               ? CustomPaint(
-                  painter: _WaveformPainter(clip: clip),
+                  painter: _WaveformPainter(clip: clip!),
                   size: Size.infinite,
                 )
               : Center(
@@ -184,10 +334,7 @@ class _WaveformDisplayState extends State<_WaveformDisplay>
                       fontWeight: _isRecording ? FontWeight.w600 : FontWeight.normal,
                     ),
                   ),
-                ),
-        );
-      },
-    );
+                );
   }
 }
 
@@ -253,146 +400,318 @@ class _WaveformPainter extends CustomPainter {
   bool shouldRepaint(_WaveformPainter old) => true;
 }
 
-// ── Transport strip ───────────────────────────────────────────────────────────
+// ── State word ────────────────────────────────────────────────────────────────
 
-class _TransportStrip extends StatelessWidget {
+/// The clip's state as a word in its colour, over the waveform.
+class _StateWord extends StatelessWidget {
+  final AudioLooperState state;
+  const _StateWord({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final (label, color) = switch (state) {
+      AudioLooperState.idle => (l10n.audioLooperStatusIdle, Colors.white54),
+      AudioLooperState.armed => (l10n.audioLooperStatusArmed, _kArmedColor),
+      AudioLooperState.recording =>
+        (l10n.audioLooperStatusRecording, _kRecColor),
+      AudioLooperState.playing => (l10n.audioLooperStatusPlaying, _kPlayColor),
+      AudioLooperState.overdubbing =>
+        (l10n.audioLooperStatusOverdubbing, _kOdColor),
+      AudioLooperState.stopping =>
+        (l10n.audioLooperStatusStopping, _kArmedColor),
+    };
+    return Text(
+      label,
+      style: TextStyle(
+        color: color,
+        fontSize: 13,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 1.4,
+        fontFamily: 'monospace',
+      ),
+    );
+  }
+}
+
+// ── Pedal ─────────────────────────────────────────────────────────────────────
+
+/// What pressing the main button does next, as (icon, colour, label): the
+/// button names its action rather than the state.
+(IconData, Color, String) _pedalAction(
+  AudioLooperState state,
+  bool hasAudio,
+  AppLocalizations l10n,
+) =>
+    switch (state) {
+      AudioLooperState.idle when !hasAudio =>
+        (Icons.fiber_manual_record, _kRecColor, l10n.looperRecord),
+      AudioLooperState.idle =>
+        (Icons.play_arrow_rounded, _kPlayColor, l10n.looperPedalPlay),
+      AudioLooperState.armed =>
+        (Icons.close_rounded, _kArmedColor, l10n.looperPedalCancel),
+      AudioLooperState.recording =>
+        (Icons.play_arrow_rounded, _kRecColor, l10n.looperPedalPlayLoop),
+      AudioLooperState.stopping =>
+        (Icons.hourglass_top, _kArmedColor, l10n.audioLooperPedalPadding),
+      AudioLooperState.playing =>
+        (Icons.layers, _kOdColor, l10n.looperPedalOverdub),
+      AudioLooperState.overdubbing =>
+        (Icons.stop_rounded, _kOdColor, l10n.looperPedalEndLayer),
+    };
+
+/// The pedal: the main button, Stop, and Clear — which asks once more
+/// before erasing the take.
+class _AudioPedalRow extends StatefulWidget {
   final AudioLooperClip? clip;
   final String slotId;
-  const _TransportStrip({required this.clip, required this.slotId});
+  final bool wide;
+
+  const _AudioPedalRow({
+    required this.clip,
+    required this.slotId,
+    required this.wide,
+  });
+
+  @override
+  State<_AudioPedalRow> createState() => _AudioPedalRowState();
+}
+
+class _AudioPedalRowState extends State<_AudioPedalRow> {
+  /// Whether Clear waits for a second tap; it gives up after a moment.
+  bool _confirming = false;
+  Timer? _confirmTimer;
+
+  @override
+  void dispose() {
+    _confirmTimer?.cancel();
+    super.dispose();
+  }
+
+  /// First tap: ask. Second tap within the delay: erase the take.
+  void _onClear(AudioLooperEngine engine) {
+    if (_confirming) {
+      _confirmTimer?.cancel();
+      setState(() => _confirming = false);
+      engine.clear(widget.slotId);
+      return;
+    }
+    setState(() => _confirming = true);
+    _confirmTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _confirming = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final engine = context.read<AudioLooperEngine>();
     final l10n = AppLocalizations.of(context)!;
-    final state = clip?.state ?? AudioLooperState.idle;
-    final hasAudio = (clip?.lengthFrames ?? 0) > 0;
-
-    // Single loop button props.
-    final (loopIcon, loopColor, loopActive, loopTooltip) =
-        _loopButtonProps(state, hasAudio, l10n);
-
+    final state = widget.clip?.state ?? AudioLooperState.idle;
+    final hasAudio = (widget.clip?.lengthFrames ?? 0) > 0;
+    final (icon, color, label) = _pedalAction(state, hasAudio, l10n);
+    final height = widget.wide ? 52.0 : 46.0;
     return Row(
       children: [
-        // ── Single loop button (large) ───────────────────────────
-        _ControlButton(
-          icon: loopIcon,
-          color: loopColor,
-          active: loopActive,
-          onPressed: () => engine.looperButtonPress(slotId),
-          tooltip: loopTooltip,
-          large: true,
+        Expanded(
+          child: _PedalButton(
+            icon: icon,
+            label: label,
+            color: color,
+            height: height,
+            emphasis: true,
+            onTap: () => engine.looperButtonPress(widget.slotId),
+          ),
         ),
         const SizedBox(width: 8),
-        // ── Stop ─────────────────────────────────────────────────
-        _ControlButton(
-          icon: Icons.stop,
-          color: Colors.grey,
-          active: false,
-          onPressed: state != AudioLooperState.idle
-              ? () => engine.stop(slotId)
-              : null,
-          tooltip: l10n.audioLooperTooltipStop,
+        _PedalButton(
+          icon: Icons.stop_rounded,
+          label: l10n.audioLooperTooltipStop,
+          color: Colors.white70,
+          height: height,
+          iconOnly: !widget.wide,
+          onTap: state == AudioLooperState.idle
+              ? null
+              : () => engine.stop(widget.slotId),
         ),
-        const SizedBox(width: 4),
-        // ── Reverse ──────────────────────────────────────────────
-        _ControlButton(
-          icon: Icons.swap_horiz,
-          color: (clip?.reversed ?? false) ? _kWaveColor : Colors.grey,
-          active: clip?.reversed ?? false,
-          onPressed: hasAudio ? () => engine.toggleReversed(slotId) : null,
-          tooltip: l10n.audioLooperTooltipReverse,
-        ),
-        const SizedBox(width: 4),
-        // ── Bar sync toggle ──────────────────────────────────────
-        _ControlButton(
-          icon: Icons.timer,
-          color: (clip?.barSyncEnabled ?? true) ? _kArmedColor : Colors.grey,
-          active: clip?.barSyncEnabled ?? true,
-          onPressed: () => engine.toggleBarSync(slotId),
-          tooltip: (clip?.barSyncEnabled ?? true)
-              ? l10n.audioLooperTooltipBarSyncOn
-              : l10n.audioLooperTooltipBarSyncOff,
-        ),
-        const Spacer(),
-        // ── Status ───────────────────────────────────────────────
-        _StatusChip(state: state),
         const SizedBox(width: 8),
-        // ── Clear ────────────────────────────────────────────────
-        _ControlButton(
-          icon: Icons.delete_outline,
-          color: Colors.redAccent,
-          active: false,
-          onPressed: hasAudio ? () => engine.clear(slotId) : null,
-          tooltip: l10n.audioLooperTooltipClear,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 190),
+          child: _PedalButton(
+            icon: Icons.delete_outline,
+            label: _confirming
+                ? l10n.audioLooperClearConfirm
+                : l10n.audioLooperTooltipClear,
+            color: _confirming ? _kRecColor : Colors.white54,
+            height: height,
+            warning: _confirming,
+            iconOnly: !widget.wide && !_confirming,
+            onTap: hasAudio ? () => _onClear(engine) : null,
+          ),
         ),
       ],
     );
   }
-
-  /// Returns (icon, color, isActive, tooltip) for the single loop button.
-  ///
-  /// The tooltip branches on both the current [state] and whether the clip
-  /// has any recorded audio — the "idle" state has two meanings: "empty,
-  /// press to record" and "has content, press to play". [l10n] is threaded
-  /// in rather than fetched per call so the compiler keeps one lookup for
-  /// the whole switch.
-  (IconData, Color, bool, String) _loopButtonProps(
-    AudioLooperState state,
-    bool hasAudio,
-    AppLocalizations l10n,
-  ) =>
-      switch (state) {
-        AudioLooperState.idle when !hasAudio => (
-            Icons.fiber_manual_record,
-            _kRecColor,
-            false,
-            l10n.audioLooperTooltipRecord,
-          ),
-        AudioLooperState.idle => (
-            Icons.play_arrow,
-            _kPlayColor,
-            false,
-            l10n.audioLooperTooltipPlay,
-          ),
-        AudioLooperState.armed => (
-            Icons.fiber_manual_record,
-            _kArmedColor,
-            true,
-            l10n.audioLooperTooltipCancel,
-          ),
-        AudioLooperState.recording => (
-            Icons.play_arrow,
-            _kRecColor,
-            true,
-            l10n.audioLooperTooltipStopRecordingAndPlay,
-          ),
-        AudioLooperState.stopping => (
-            Icons.hourglass_top,
-            _kArmedColor,
-            true,
-            l10n.audioLooperTooltipPaddingToBar,
-          ),
-        AudioLooperState.playing => (
-            Icons.layers,
-            _kPlayColor,
-            true,
-            l10n.audioLooperTooltipOverdub,
-          ),
-        AudioLooperState.overdubbing => (
-            Icons.play_arrow,
-            _kOdColor,
-            true,
-            l10n.audioLooperTooltipStopOverdub,
-          ),
-      };
 }
 
-// ── Volume row ────────────────────────────────────────────────────────────────
+/// One button of the pedal: an icon and its action's name. The main one
+/// ([emphasis]) glows in the colour of what it does next.
+class _PedalButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final double height;
+  final bool emphasis;
+  final bool warning;
 
-class _VolumeRow extends StatelessWidget {
+  /// Whether the button shows its icon alone, its label as a tooltip.
+  final bool iconOnly;
+
+  final VoidCallback? onTap;
+
+  const _PedalButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.height,
+    required this.onTap,
+    this.emphasis = false,
+    this.warning = false,
+    this.iconOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = emphasis || warning;
+    final button = Opacity(
+      opacity: onTap != null ? 1 : 0.4,
+      child: Material(
+        color: lit ? color.withValues(alpha: 0.16) : const Color(0xFF20202A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: lit ? color : const Color(0xFF363644),
+            width: emphasis ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: Container(
+            height: height,
+            constraints: BoxConstraints(minWidth: iconOnly ? height : 0),
+            padding: EdgeInsets.symmetric(
+              horizontal: iconOnly ? 0 : (emphasis ? 20 : 14),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: emphasis ? 22 : 20, color: color),
+                if (!iconOnly) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: emphasis
+                            ? Colors.white
+                            : (warning
+                                ? const Color(0xFFFECACA)
+                                : const Color(0xFFD6D6E0)),
+                        fontSize: emphasis ? 15 : 13,
+                        fontWeight:
+                            emphasis ? FontWeight.bold : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return iconOnly ? Tooltip(message: label, child: button) : button;
+  }
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+
+/// Where the sound comes from, whether the take snaps to the bar, and
+/// whether the loop plays backwards.
+class _AudioLooperSettings extends StatelessWidget {
   final AudioLooperClip? clip;
   final String slotId;
-  const _VolumeRow({required this.clip, required this.slotId});
+  final GFPanelMetrics metrics;
+
+  /// The volume knob, beside Reverse on a phone; null on a wide screen,
+  /// where it is a block of its own.
+  final Widget? volume;
+
+  const _AudioLooperSettings({
+    required this.clip,
+    required this.slotId,
+    required this.metrics,
+    this.volume,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final engine = context.read<AudioLooperEngine>();
+    final l10n = AppLocalizations.of(context)!;
+    final m = metrics;
+    final hasAudio = (clip?.lengthFrames ?? 0) > 0;
+    final reverse = GFPadToggle(
+      value: clip?.reversed ?? false,
+      label: l10n.audioLooperTooltipReverse,
+      minHeight: m.padHeight,
+      accent: const Color(0xFFC084FC),
+      enabled: hasAudio,
+      onChanged: (_) => engine.toggleReversed(slotId),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SourceSelector(looperSlotId: slotId, metrics: m),
+        SizedBox(height: m.partGap),
+        GFPadToggle(
+          value: clip?.barSyncEnabled ?? true,
+          label: l10n.audioLooperBarSync,
+          caption: l10n.audioLooperBarSyncCaption,
+          minHeight: m.padHeight,
+          onChanged: (_) => engine.toggleBarSync(slotId),
+        ),
+        SizedBox(height: m.partGap),
+        if (volume case final knob?)
+          Row(
+            children: [
+              Expanded(child: reverse),
+              const SizedBox(width: 12),
+              knob,
+            ],
+          )
+        else
+          reverse,
+      ],
+    );
+  }
+}
+
+/// The loop's volume, with the take's length and the memory it holds under
+/// it — tinted as the looper's memory pool fills up.
+class _VolumeKnob extends StatelessWidget {
+  final AudioLooperClip? clip;
+  final String slotId;
+  final GFPanelMetrics metrics;
+
+  const _VolumeKnob({
+    required this.clip,
+    required this.slotId,
+    required this.metrics,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -400,43 +719,43 @@ class _VolumeRow extends StatelessWidget {
     // created/destroyed, and the label tint depends on a ratio over the
     // whole engine, not just this clip.
     final engine = context.watch<AudioLooperEngine>();
+    final l10n = AppLocalizations.of(context)!;
     final vol = clip?.volume ?? 1.0;
     final duration = clip?.durationSeconds ?? 0.0;
-
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.volume_up, size: 14, color: Colors.grey),
-        Expanded(
-          child: Slider(
-            value: vol,
-            onChanged: (v) => engine.setVolume(slotId, v),
-            activeColor: _kWaveColor,
-            inactiveColor: _kBorder,
-          ),
+        RotaryKnob(
+          value: vol,
+          label: l10n.audioLooperVolume,
+          valueLabel: '${(vol * 100).round()} %',
+          size: metrics.knob,
+          labelFontSize: metrics.labelFont,
+          valueFontSize: metrics.valueFont,
+          onChanged: (v) => engine.setVolume(slotId, v),
         ),
-        SizedBox(
-          width: 50,
-          child: Text(
-            duration > 0 ? '${duration.toStringAsFixed(1)}s' : '--',
-            style: const TextStyle(color: Colors.grey, fontSize: 11),
-            textAlign: TextAlign.right,
+        if (duration > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.audioLooperLength(
+              duration.toStringAsFixed(1),
+              _memoryLabel(clip),
+            ),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _memoryLabelColor(engine.memoryUsedRatio),
+              fontSize: 11,
+              fontWeight: engine.memoryUsedRatio >= 0.9
+                  ? FontWeight.w600
+                  : FontWeight.normal,
+            ),
           ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          _memoryLabel(clip),
-          style: TextStyle(
-            color: _memoryLabelColor(engine.memoryUsedRatio),
-            fontSize: 10,
-            fontWeight: engine.memoryUsedRatio >= 0.9
-                ? FontWeight.w600
-                : FontWeight.normal,
-          ),
-        ),
+        ],
       ],
     );
   }
 
+  /// The take's size in memory: stereo 32-bit float frames.
   String _memoryLabel(AudioLooperClip? clip) {
     if (clip == null) return '';
     final bytes = clip.lengthFrames * 2 * 4;
@@ -452,80 +771,8 @@ class _VolumeRow extends StatelessWidget {
   ///   - ≥ 0.9 → red (at/over cap)
   Color _memoryLabelColor(double ratio) {
     if (ratio >= 0.9) return Colors.redAccent;
-    if (ratio >= 0.75) return _kArmedColor; // amber accent reused from transport
+    if (ratio >= 0.75) return _kArmedColor;
     return Colors.grey;
-  }
-}
-
-// ── Reusable control button ───────────────────────────────────────────────────
-
-class _ControlButton extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final bool active;
-  final VoidCallback? onPressed;
-  final String tooltip;
-  final bool large;
-
-  const _ControlButton({
-    required this.icon,
-    required this.color,
-    required this.active,
-    required this.onPressed,
-    required this.tooltip,
-    this.large = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final size = large ? 26.0 : 20.0;
-    final pad = large ? 8.0 : 6.0;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: active ? color.withValues(alpha: 0.15) : Colors.transparent,
-        borderRadius: BorderRadius.circular(4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: onPressed,
-          child: Padding(
-            padding: EdgeInsets.all(pad),
-            child: Icon(icon, size: size,
-                color: onPressed != null ? color : color.withValues(alpha: 0.3)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Status chip ───────────────────────────────────────────────────────────────
-
-class _StatusChip extends StatelessWidget {
-  final AudioLooperState state;
-  const _StatusChip({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final (label, color) = switch (state) {
-      AudioLooperState.idle => (l10n.audioLooperStatusIdle, Colors.grey),
-      AudioLooperState.armed => (l10n.audioLooperStatusArmed, _kArmedColor),
-      AudioLooperState.recording => (l10n.audioLooperStatusRecording, _kRecColor),
-      AudioLooperState.playing => (l10n.audioLooperStatusPlaying, _kPlayColor),
-      AudioLooperState.overdubbing => (l10n.audioLooperStatusOverdubbing, _kOdColor),
-      AudioLooperState.stopping => (l10n.audioLooperStatusStopping, _kArmedColor),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: color.withValues(alpha: 0.5), width: 0.5),
-      ),
-      child: Text(label,
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600)),
-    );
   }
 }
 
@@ -554,7 +801,8 @@ class _StatusChip extends StatelessWidget {
 /// yet implemented on any of the three backends.
 class _SourceSelector extends StatelessWidget {
   final String looperSlotId;
-  const _SourceSelector({required this.looperSlotId});
+  final GFPanelMetrics metrics;
+  const _SourceSelector({required this.looperSlotId, required this.metrics});
 
   @override
   Widget build(BuildContext context) {
@@ -565,62 +813,33 @@ class _SourceSelector extends StatelessWidget {
 
     final audioSources = _collectAudioSources(rack.plugins);
     final currentCables = _currentAudioInputCables(graph);
-    final label = _currentLabel(currentCables, audioSources, l10n);
+    final sourceIds = currentCables.map((c) => c.fromSlotId).toSet();
+    final options = [
+      l10n.audioLooperSourceNone,
+      for (final source in audioSources) _labelFor(source, rack.plugins),
+    ];
+    // One source among the list: its entry. Several, or one the list does
+    // not know: an extra entry naming that, so the menu never misleads.
+    var selected = 0;
+    if (sourceIds.length == 1) {
+      selected = audioSources.indexWhere((p) => p.id == sourceIds.first) + 1;
+    }
+    if (sourceIds.isNotEmpty && selected == 0) {
+      options.add(_currentLabel(currentCables, audioSources, l10n));
+      selected = options.length - 1;
+    }
 
-    return Row(
-      children: [
-        Icon(Icons.input, size: 14, color: Colors.grey.shade400),
-        const SizedBox(width: 6),
-        Text(
-          l10n.audioLooperSourceLabel,
-          style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: PopupMenuButton<String?>(
-            tooltip: l10n.audioLooperSourceTooltip,
-            onSelected: (selectedSlotId) => _applySelection(
-              graph,
-              rack,
-              selectedSlotId,
-            ),
-            itemBuilder: (context) => <PopupMenuEntry<String?>>[
-              PopupMenuItem<String?>(
-                value: null,
-                child: Text(l10n.audioLooperSourceNone),
-              ),
-              if (audioSources.isNotEmpty) const PopupMenuDivider(),
-              for (final source in audioSources)
-                PopupMenuItem<String?>(
-                  value: source.id,
-                  child: Text(_labelFor(source, rack.plugins)),
-                ),
-            ],
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: _kWaveBg,
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: _kBorder),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 11),
-                    ),
-                  ),
-                  Icon(Icons.arrow_drop_down,
-                      size: 16, color: Colors.grey.shade400),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Tooltip(
+      message: l10n.audioLooperSourceTooltip,
+      child: GFDropdownSelector(
+        label: l10n.audioLooperSourceLabel,
+        options: options,
+        selectedIndex: selected,
+        onChanged: (i) {
+          if (i > audioSources.length) return; // the "several" entry
+          _applySelection(graph, rack, i == 0 ? null : audioSources[i - 1].id);
+        },
+      ),
     );
   }
 

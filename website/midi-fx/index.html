@@ -59,7 +59,7 @@
   <main id="main" class="prose">
     <div class="page-hero">
       <h1>MIDI FX</h1>
-      <p class="lead">Modules that change the notes you play before an instrument hears them: add harmony, turn one key into a chord, play an arpeggio.</p>
+      <p class="lead">Modules that change the notes you play before an instrument hears them: turn one key into a chord, play an arpeggio, shift or filter notes.</p>
     </div>
 
     <p>
@@ -69,7 +69,6 @@
 
     <ul class="recipe-index" aria-label="MIDI FX">
       <li><a href="#connect">Connect a MIDI FX</a></li>
-      <li><a href="#harmonizer">Harmonizer</a></li>
       <li><a href="#chord-expand">Chord Expand</a></li>
       <li><a href="#arpeggiator">Arpeggiator</a></li>
       <li><a href="#transposer">Transposer</a></li>
@@ -80,35 +79,24 @@
     </ul>
 
     <h2 id="connect">Connect a MIDI FX</h2>
-    <p class="recipe-goal">Here a Harmonizer adds two notes above every key you press on the keyboard.</p>
+    <p class="recipe-goal">Here a Chord Expand turns every key you press on the keyboard into a chord.</p>
     <ol>
-      <li>Tap <span class="ui">+</span> and pick <span class="ui">Harmonizer</span>.</li>
+      <li>Tap <span class="ui">+</span> and pick <span class="ui">Chord Expand</span>.</li>
       <li>Tap the cable icon at the top to open <span class="ui">Patch view</span>.</li>
-      <li>Long-press the keyboard's yellow <code>MIDI OUT</code> and drag it to the Harmonizer's <code>MIDI IN</code>.</li>
+      <li>Long-press the keyboard's yellow <code>MIDI OUT</code> and drag it to the Chord Expand's <code>MIDI IN</code>.</li>
       <li>Tap the back arrow and play.</li>
     </ol>
-    <p class="recipe-result">Each key now plays three notes. You do not cable anything out of the Harmonizer: the keyboard plays what it sends back.</p>
+    <p class="recipe-result">Each key now plays a chord. You do not cable anything out of the Chord Expand: the keyboard plays what it sends back.</p>
+    <p>For harmony voices, use the <a href="../modules/#harmonizer">Harmonizer</a>: it works on any sound, a voice included,
+      and takes its chords from a keyboard. The old MIDI Harmonizer is no longer offered; projects that use it still play.</p>
     <ul>
-      <li>It works on instruments that make their own sound: the keyboard with a soundfont, the Vocoder, the Stylophone and the Theremin.
+      <li>It works on instruments that make their own sound: the keyboard with a soundfont, the Vocoder, the Stiletto and the Theremin.
         A keyboard set to <span class="ui">None (MIDI only)</span> passes the result on to the instruments its <code>MIDI OUT</code> is cabled to.</li>
       <li>To use two MIDI FX on one keyboard, cable the keyboard's <code>MIDI OUT</code> to each of them.
         They apply from top to bottom, in the order they sit in the rack, whether you play on the screen or on a controller.</li>
       <li>The power button at the top of a MIDI FX switches it off (<span class="ui">Bypass</span>). To flip it from a pad on your controller,
         see <a href="../guide/#learn">Map a knob</a>.</li>
     </ul>
-
-    <h2 id="harmonizer">Harmonizer</h2>
-    <p>
-      Adds up to four notes above each note you play. <span class="ui">Voices</span> sets how many, and each voice
-      (<span class="ui">V1</span> to <span class="ui">V4</span>) sets its distance in semitones, up to two octaves. The readout names the interval:
-      +4 is a major third, +7 a perfect fifth, which is the default pair.
-    </p>
-    <p>
-      With <span class="ui">Scale Lock</span> on, harmony notes move to the nearest note of the scale your keyboard is locked to by Xen or Jam Mode,
-      so the harmony stays in key. To set the intervals by playing, cable a keyboard's <code>CHORD OUT</code> into the Harmonizer's
-      <code>CHORD IN</code> and hold a chord: the notes above the lowest one become the voices.
-      For harmony on a voice or a guitar instead of on notes, use the <a href="../modules/#audio-harmonizer">Audio Harmonizer</a>.
-    </p>
 
     <h2 id="chord-expand">Chord Expand</h2>
     <p>

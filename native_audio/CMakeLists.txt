@@ -12,6 +12,7 @@ add_library(audio_input SHARED
     gf_phase_vocoder.c
     gf_fft.c
     gf_harmony.c
+    gf_vocoder.c
     gf_pitch.c
     gf_latency.c
     gf_rehearsal.c
@@ -244,6 +245,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
+            gf_vocoder.c
             gf_pitch.c
             gf_autotune.c
             gf_amp.c
@@ -254,6 +256,30 @@ if (NOT ANDROID AND NOT IOS)
             ${CMAKE_CURRENT_SOURCE_DIR})
         if (UNIX)
             target_link_libraries(gf_harmonizer_smoke_test PRIVATE m)
+        endif()
+
+        # Vocoder. Same DSP library, driven through the host's C API.
+        add_executable(gf_vocoder_smoke_test EXCLUDE_FROM_ALL
+            gf_vocoder_smoke_test.c
+            ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
+            ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_graph.cpp
+            gf_riff.c
+            gf_riff_samples.c
+            gf_phase_vocoder.c
+            gf_fft.c
+            gf_harmony.c
+            gf_vocoder.c
+            gf_pitch.c
+            gf_autotune.c
+            gf_amp.c
+            gf_convolver.c)
+        set_target_properties(gf_vocoder_smoke_test PROPERTIES LINKER_LANGUAGE CXX)
+        target_include_directories(gf_vocoder_smoke_test PRIVATE
+            ${GF_GFPA_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR})
+        if (UNIX)
+            target_link_libraries(gf_vocoder_smoke_test PRIVATE m)
         endif()
 
         # Autotune. Same DSP library, measured with an estimator that shares
@@ -268,6 +294,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
+            gf_vocoder.c
             gf_pitch.c
             gf_autotune.c
             gf_amp.c
@@ -292,6 +319,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
+            gf_vocoder.c
             gf_pitch.c
             gf_autotune.c
             gf_amp.c
@@ -317,6 +345,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_phase_vocoder.c
             gf_fft.c
             gf_harmony.c
+            gf_vocoder.c
             gf_pitch.c
             gf_autotune.c
             gf_amp.c

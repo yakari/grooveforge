@@ -87,7 +87,6 @@ enum CaptureModeGroup {
   none,
   theremin,
   stylophone,
-  vocoder,
 }
 
 /// One audio source in the plan.

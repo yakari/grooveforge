@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/autotune_pitch.dart';
 import '../../models/gfpa_plugin_instance.dart';
-import '../../models/grooveforge_keyboard_plugin.dart';
+import '../../models/plugin_instance.dart';
 import '../../services/audio_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
@@ -15,6 +15,21 @@ import 'autotune_pitch_display.dart';
 import 'gfpa_label.dart';
 import 'gfpa_param_readout.dart';
 import 'riff_hd_guard.dart';
+import 'slot_cc_bindings.dart';
+import 'source_menus.dart';
+
+/// The MIDI controller card of a descriptor module's panel, when it has
+/// parameters a CC can drive.
+List<GFPanelCard> _ccCards(GFpaPluginInstance instance, AppLocalizations l10n) {
+  final card = slotCcCard(
+    slotId: instance.id,
+    registryId: instance.pluginId,
+    slotName: instance.shownName,
+    title: l10n.ccCardTitle,
+    caption: l10n.ccCardCaption,
+  );
+  return [if (card != null) card];
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Effect slot UI (type: effect / instrument)
@@ -115,13 +130,41 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
               labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
               languageCode: gfpaLanguageCode(l10n),
               laneEnabled: scalePatched ? _isNotScaleLane : null,
+              groupFooters: _groupFooters(),
+              extraCards: _ccCards(widget.instance, l10n),
             ),
           ),
         ),
-        if (widget.instance.pluginId == kAmpPluginId)
-          AmpCabinetIrRow(slotId: widget.instance.id),
       ],
     );
+  }
+
+  /// Host rows that end a card of the panel: the Amp's cabinet card ends
+  /// with the row that loads an impulse-response file, the Autotune's Notes
+  /// card with the module that sets its key and scale, the Harmonizer's
+  /// Following card with its chord and scale sources, and the old MIDI Harmonizer's card
+  /// with what replaces it.
+  Map<String, WidgetBuilder>? _groupFooters() {
+    final slotId = widget.instance.id;
+    return switch (widget.instance.pluginId) {
+      kAmpPluginId => {'cab': (_) => AmpCabinetIrRow(slotId: slotId)},
+      kAutotunePluginId => {
+          'notes': (_) => SourceMenus(slotId: slotId, scale: true),
+        },
+      // Where the voices' chords and scale come from, as the cables do.
+      'com.grooveforge.audio_harmonizer' => {
+          'following': (_) =>
+              SourceMenus(slotId: slotId, chords: true, scale: true),
+        },
+      // No longer offered; its panel says what replaces it.
+      'com.grooveforge.harmonizer' => {
+          'harmonizer': (context) => Text(
+                AppLocalizations.of(context)!.midiHarmonizerReplaced,
+                style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+              ),
+        },
+      _ => null,
+    };
   }
 
   /// Riff's panel goes under [RiffHdGuard], which offers the FG460s pack
@@ -247,6 +290,16 @@ class _GFpaMidiFxDescriptorSlotUIState
     rack.markDirty();
   }
 
+  /// Host rows that end a MIDI FX's card: the Harmonizer's keyboard to
+  /// take chords from.
+  Map<String, WidgetBuilder>? _midiFxFooters() {
+    if (widget.instance.pluginId != 'com.grooveforge.harmonizer') return null;
+    return {
+      'harmonizer': (_) =>
+          SourceMenus(slotId: widget.instance.id, chords: true),
+    };
+  }
+
   /// Opens the per-slot CC assign dialog listing all CC-controllable
   /// parameters for this MIDI FX plugin.
   @override
@@ -275,77 +328,29 @@ class _GFpaMidiFxDescriptorSlotUIState
       mainAxisSize: MainAxisSize.min,
       children: [
         // The on/off button lives in the slot header (RackSlotWidget).
-        if (widget.instance.pluginId == 'com.grooveforge.harmonizer')
-          _HarmonizerChordSource(instance: widget.instance, rack: rack),
         // ── Parameter controls ────────────────────────────────────────────
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: GFDescriptorPluginUI(
-            plugin: plugin,
-            paramNotifier: _paramNotifier,
-            valueFormatter: (param, raw) => gfpaParamReadout(l10n, param, raw),
-            labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
-            languageCode: gfpaLanguageCode(l10n),
+          // Rebuilt when the notation changes: the Gate names its notes.
+          child: ValueListenableBuilder<String>(
+            valueListenable: context.read<AudioEngine>().notationFormat,
+            builder: (_, format, _) => GFDescriptorPluginUI(
+              plugin: plugin,
+              paramNotifier: _paramNotifier,
+              valueFormatter: (param, raw) => gfpaParamReadout(
+                l10n,
+                param,
+                raw,
+                solfege: format.toLowerCase() == 'solfege',
+              ),
+              labelResolver: gfpaLabelResolver(l10n, widget.instance.pluginId),
+              languageCode: gfpaLanguageCode(l10n),
+              groupFooters: _midiFxFooters(),
+              extraCards: _ccCards(widget.instance, l10n),
+            ),
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The MIDI Harmonizer's "Chords from" menu: the keyboard whose held chord
-/// sets its voices, or none to set them by hand.
-///
-/// The Audio Harmonizer takes that keyboard by a MIDI cable. The MIDI
-/// Harmonizer cannot: its MIDI IN already takes the notes it harmonizes, and
-/// a second MIDI cable would read as more notes to play. So it is picked
-/// here, and stored in the same field ([GFpaPluginInstance.masterSlotId]).
-class _HarmonizerChordSource extends StatelessWidget {
-  const _HarmonizerChordSource({required this.instance, required this.rack});
-
-  /// The harmonizer slot.
-  final GFpaPluginInstance instance;
-
-  /// The rack, for the keyboards to list and to store the choice.
-  final RackState rack;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final keyboards = rack.plugins.whereType<GrooveForgeKeyboardPlugin>();
-    // A keyboard removed since keeps no entry: show "none" rather than throw.
-    final current = keyboards.any((k) => k.id == instance.masterSlotId)
-        ? instance.masterSlotId
-        : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Row(
-        children: [
-          Text(
-            l10n.harmonizerChordSourceLabel,
-            style: const TextStyle(fontSize: 12, color: Colors.white70),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DropdownButton<String?>(
-              isExpanded: true,
-              value: current,
-              items: [
-                DropdownMenuItem(
-                  value: null,
-                  child: Text(l10n.harmonizerChordSourceNone),
-                ),
-                for (final k in keyboards)
-                  DropdownMenuItem(
-                    value: k.id,
-                    child: Text(gfpaSlotHeaderName(l10n, k)),
-                  ),
-              ],
-              onChanged: (id) => rack.setChordSource(instance.id, id),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

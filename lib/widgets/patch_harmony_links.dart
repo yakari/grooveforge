@@ -16,15 +16,14 @@ import '../services/rack_state.dart';
 /// - a keyboard's MIDI OUT into Jam Mode, Xen or the Audio Harmonizer: the
 ///   module follows that keyboard's chords (Jam Mode's master, Xen's tonic,
 ///   the voices of the Audio Harmonizer). This is a **chord link**.
-/// - Jam Mode's or Xen's MIDI OUT into a keyboard, the Vocoder, the Autotune
-///   or the Audio Harmonizer: that module follows the scale. From Xen, a
-///   keyboard, the Vocoder or Riff is also retuned to the scale's intonation
-///   (Riff is retuned only; the Xen panel can turn either half off per
-///   target). This is a **scale link**.
+/// - Jam Mode's or Xen's MIDI OUT into a keyboard, the Vocoder, Riff, the
+///   Autotune or the Audio Harmonizer: that module follows the scale. From Xen, a
+///   keyboard, the Vocoder or Riff is locked to the scale and retuned to its
+///   intonation, always both. This is a **scale link**.
 ///
 /// Harmony links are not [AudioGraph] connections. They are stored in the
-/// modules' own fields (`masterSlotId`, `targetSlotIds`,
-/// `tuningTargetSlotIds`), which the modules' panels edit too, so the cable
+/// modules' own fields (`masterSlotId`, `targetSlotIds`), which the
+/// modules' panels edit too, so the cable
 /// and the panel can never disagree. It also keeps them out of the graph's
 /// loop check: a keyboard driving Xen and locked by it (the factory rack) is
 /// a loop in the drawing only — no note goes round it.
@@ -52,21 +51,21 @@ bool isScaleSource(PluginInstance? p) =>
     p is GFpaPluginInstance &&
     (p.pluginId == kJamModePluginId || p.pluginId == kXenPluginId);
 
-/// Whether [p] can follow a scale from Jam Mode or Xen: a keyboard, the
-/// Vocoder, or an audio effect that tunes to a scale.
+/// Whether [p] can follow a scale from Jam Mode or Xen: a keyboard, Riff, or
+/// an audio effect that tunes to a scale. The Vocoder is not one: it plays
+/// the notes of the keyboard cabled into it, already in the scale.
 bool takesScale(PluginInstance? p) {
   if (p is GrooveForgeKeyboardPlugin) return true;
   if (p is! GFpaPluginInstance) return false;
-  return p.pluginId == 'com.grooveforge.vocoder' ||
+  return p.pluginId == kRiffPluginId ||
       kScaleFollowingAudioEffects.contains(p.pluginId);
 }
 
-/// Whether [p] can be retuned by Xen: a keyboard, the Vocoder or Riff.
+/// Whether [p] can be retuned by Xen: a keyboard or Riff. The Vocoder takes
+/// the tuning of the keyboard cabled into it instead.
 bool takesTuning(PluginInstance? p) =>
     p is GrooveForgeKeyboardPlugin ||
-    (p is GFpaPluginInstance &&
-        (p.pluginId == 'com.grooveforge.vocoder' ||
-            p.pluginId == kRiffPluginId));
+    (p is GFpaPluginInstance && p.pluginId == kRiffPluginId);
 
 /// Whether [p] follows the chords of a keyboard patched into its MIDI IN.
 bool takesChordsByCable(PluginInstance? p) =>
@@ -207,15 +206,13 @@ void _addChordLink(
   );
 }
 
-/// The scale links out of [module]: one per target, whether it is locked,
-/// retuned or both (Xen keeps the two lists apart; the cable is one).
+/// The scale links out of [module]: one per target.
 void _addScaleLinks(
   GFpaPluginInstance module,
   Color color,
   List<PatchHarmonyCable> cables,
 ) {
-  final targets = {...module.targetSlotIds, ...module.tuningTargetSlotIds};
-  for (final targetId in targets) {
+  for (final targetId in module.targetSlotIds) {
     cables.add(
       PatchHarmonyCable(fromSlotId: module.id, toSlotId: targetId, color: color),
     );
@@ -238,15 +235,12 @@ void connectHarmonyLink(
     return;
   }
   if (kind != MidiCableKind.scale) return;
-  final target = _slot(rack, toSlotId);
-  if (takesScale(target)) {
+  // Only the call matching the sending module does anything. A Xen target
+  // is locked and retuned at once: a maqam needs both to be itself.
+  if (takesScale(_slot(rack, toSlotId))) {
     rack.addJamModeTarget(fromSlotId, toSlotId);
-    rack.addXenTarget(fromSlotId, toSlotId);
   }
-  // A Xen cable both locks and retunes, as the factory rack is patched: on
-  // a tempered scale retuning changes nothing, and on a maqam a lock alone
-  // would sound wrong. The Xen panel can take either half off.
-  if (takesTuning(target)) rack.addXenTuningTarget(fromSlotId, toSlotId);
+  rack.addXenTarget(fromSlotId, toSlotId);
 }
 
 /// Removes the harmony link [cableId] from the modules' fields.
@@ -262,8 +256,7 @@ void disconnectHarmonyLink(RackState rack, String cableId) {
   rack.setXenMaster(toSlotId, null);
   rack.setChordSource(toSlotId, null);
   rack.removeJamModeTarget(fromSlotId, toSlotId);
-  rack.removeXenTarget(fromSlotId, toSlotId);
   // Also returns the channel to equal temperament: unpatching must undo
   // the retune, not leave the synth detuned.
-  rack.removeXenTuningTarget(fromSlotId, toSlotId);
+  rack.removeXenTarget(fromSlotId, toSlotId);
 }

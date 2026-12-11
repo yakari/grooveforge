@@ -8,6 +8,7 @@ import '../models/cabinet_ir.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/harmonizer_voicing.dart';
+import '../models/vocoder_settings.dart';
 import '../models/keyboard_display_config.dart';
 import '../models/audio_looper_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
@@ -17,7 +18,6 @@ import '../models/grooveforge_keyboard_plugin.dart';
 import '../constants/soundfont_sentinels.dart';
 import '../models/vst3_plugin_instance.dart';
 import '../plugins/gf_stylophone_plugin.dart';
-import '../plugins/gf_vocoder_plugin.dart';
 import '../plugins/gf_xen_plugin.dart';
 import 'audio_engine.dart';
 import 'audio_input_ffi.dart';
@@ -143,7 +143,7 @@ class RackState extends ChangeNotifier {
     _engine.isPlayingProvider = () => _transport.isPlaying;
     _transport.onBeat = (bool isDownbeat) {
       if (_transport.metronomeEnabled) {
-        _engine.playMetronomeClick(isDownbeat);
+        _engine.playMetronomeClick(isDownbeat, channel: metronomeChannel());
       }
     };
     _lastMetronomeEnabled = _transport.metronomeEnabled;
@@ -174,6 +174,8 @@ class RackState extends ChangeNotifier {
     // nothing heard them, so the chord jack did nothing on any real project
     // while working perfectly on a fresh rack.
     _engine.activeNotesRevision.addListener(_onChordChanged);
+    // A Vocoder plays in the tuning of the keyboard cabled into it.
+    _engine.channelTuningRevision.addListener(_refreshVocoderTunings);
 
     // Drive arpeggiators with an independent 10 ms tick so they advance even
     // when the user is holding notes and no fresh MIDI events are arriving.
@@ -315,6 +317,9 @@ class RackState extends ChangeNotifier {
     );
     // Re-apply bypass states after a full routing rebuild (inserts are fresh).
     _syncBypassStatesToNative();
+    // A cable into a Vocoder decides where its voice and its tuning come from.
+    _syncVocoderInputs();
+    _refreshVocoderTunings();
   }
 
   void _onTransportChanged() {
@@ -415,6 +420,7 @@ class RackState extends ChangeNotifier {
     _audioGraph.removeListener(_onAudioGraphChanged);
     _engine.channelSynthsRevision.removeListener(_onChannelSynthsChanged);
     _engine.activeNotesRevision.removeListener(_onChordChanged);
+    _engine.channelTuningRevision.removeListener(_refreshVocoderTunings);
     for (final channel in _engine.channels) {
       channel.validPitchClasses.removeListener(_onScaleChanged);
     }
@@ -422,6 +428,10 @@ class RackState extends ChangeNotifier {
       plugin.dispose();
     }
     _midiFxInstances.clear();
+    for (final timer in _pendingVoiceMutes.values) {
+      timer.cancel();
+    }
+    _pendingVoiceMutes.clear();
     for (final slotId in _audioEffectInstances.keys.toList()) {
       _disposeAudioEffectPlugin(slotId);
     }
@@ -609,7 +619,6 @@ class RackState extends ChangeNotifier {
         pluginId: 'com.grooveforge.xen',
         midiChannel: 0,
         targetSlotIds: ['slot-0'],
-        tuningTargetSlotIds: ['slot-0'],
         state: {
           // Off until the player asks for it — see the doc comment above.
           'enabled': false,
@@ -659,8 +668,8 @@ class RackState extends ChangeNotifier {
           NativeInstrumentController.instance.onStylophoneAdded(plugin);
         case 'com.grooveforge.theremin':
           NativeInstrumentController.instance.onThereminAdded(plugin);
-        case 'com.grooveforge.vocoder':
-          NativeInstrumentController.instance.onVocoderAdded();
+        case kVocoderPluginId:
+          _initVocoderDsp(plugin);
       }
     } else if (plugin is LiveInputSourcePluginInstance) {
       // The Live Input slot has its own rack-lifetime lifecycle so the
@@ -692,6 +701,9 @@ class RackState extends ChangeNotifier {
     // Same for eagerly-initialised audio-effect plugins (also unregisters
     // the native DSP handle).
     _disposeAudioEffectPlugin(id);
+    _pendingVoiceMutes.remove(id)?.cancel();
+    _mutedHarmonizers.remove(id);
+    _chordPeakCount.remove(id);
     // Global-singleton monophonic instruments — decrement ref count and, on
     // the last slot removed, stop the native oscillator and unregister the
     // Oboe bus source. See [NativeInstrumentController] for rationale.
@@ -702,8 +714,9 @@ class RackState extends ChangeNotifier {
           NativeInstrumentController.instance.onStylophoneRemoved();
         case 'com.grooveforge.theremin':
           NativeInstrumentController.instance.onThereminRemoved();
-        case 'com.grooveforge.vocoder':
-          NativeInstrumentController.instance.onVocoderRemoved();
+        case kVocoderPluginId:
+          VstHostService.instance.vocoderAllNotesOff(id);
+          VstHostService.instance.unregisterGfpaDsp(id);
       }
     } else if (removed is LiveInputSourcePluginInstance) {
       NativeInstrumentController.instance.onLiveInputRemoved();
@@ -720,8 +733,8 @@ class RackState extends ChangeNotifier {
     for (final p in _plugins) {
       if (p is GFpaPluginInstance) {
         if (p.masterSlotId == id) p.masterSlotId = null;
-        p.targetSlotIds.remove(id);
-        if (p.tuningTargetSlotIds.remove(id)) {
+        final wasTarget = p.targetSlotIds.remove(id);
+        if (wasTarget && p.pluginId == 'com.grooveforge.xen') {
           final ch = _midiChannelForSlot(id);
           if (ch != null) _engine.applyChannelTuning(ch, null);
         }
@@ -797,8 +810,6 @@ class RackState extends ChangeNotifier {
         final oldIdx = oldChannel - 1;
         final oldPath = _engine.channels[oldIdx].soundfontPath;
         final shouldClear =
-            (plugin.pluginId == 'com.grooveforge.vocoder' &&
-                oldPath == vocoderMode) ||
             (plugin.pluginId == 'com.grooveforge.stylophone' &&
                 oldPath == stylophoneMode) ||
             (plugin.pluginId == 'com.grooveforge.theremin' &&
@@ -966,29 +977,6 @@ class RackState extends ChangeNotifier {
     _notifyChanged();
   }
 
-  /// Snapshot the engine's current vocoder params into a GFPA vocoder slot's
-  /// [GFpaPluginInstance.state] so they are persisted in .gf files.
-  void snapshotGfpaVocoderParams(String id) {
-    final plugin = _findGfpaById(id);
-    if (plugin == null || plugin.pluginId != 'com.grooveforge.vocoder') return;
-    final registry = GFPluginRegistry.instance;
-    final gfPlugin = registry.findById('com.grooveforge.vocoder');
-    if (gfPlugin is GFVocoderPlugin) {
-      gfPlugin.snapshotFromEngine();
-      plugin.state = gfPlugin.getState();
-    } else {
-      // Fallback: read directly from engine notifiers.
-      plugin.state = {
-        'waveform': _engine.vocoderWaveform.value,
-        'noiseMix': _engine.vocoderNoiseMix.value,
-        'envRelease': _engine.vocoderEnvRelease.value,
-        'bandwidth': _engine.vocoderBandwidth.value,
-        'gateThreshold': _engine.vocoderGateThreshold.value,
-        'inputGain': _engine.vocoderInputGain.value,
-      };
-    }
-  }
-
   /// Update the master slot for a Jam Mode GFPA slot.
   void setJamModeMaster(String id, String? masterSlotId) {
     final plugin = _findGfpaById(id);
@@ -1120,7 +1108,7 @@ class RackState extends ChangeNotifier {
   void _applyXenTuning(String slotId, Float64List? table) {
     final instance = _findGfpaById(slotId);
     if (instance == null) return;
-    for (final targetId in instance.tuningTargetSlotIds) {
+    for (final targetId in instance.targetSlotIds) {
       final ch = _midiChannelForSlot(targetId);
       if (ch == null) continue;
       _engine.applyChannelTuning(ch, table);
@@ -1170,26 +1158,14 @@ class RackState extends ChangeNotifier {
       }
       _applyXenTuning(entry.key, plugin.tuningTable);
 
-      final lockedChannels = _channelsForSlots(instance.targetSlotIds);
-      final tunedChannels = _channelsForSlots(instance.tuningTargetSlotIds);
-
-      for (final ch in {...lockedChannels, ...tunedChannels}) {
+      for (final ch in _channelsForSlots(instance.targetSlotIds)) {
         // Two Xen slots on one channel would fight; the first wins, which is
         // at least stable. The patch view makes the double cable visible.
         locks.putIfAbsent(
           ch,
           () => XenChannelLock(
-            // Only a scale cable greys and snaps keys; only a tuning cable
-            // marks their detuning. A channel patched to one jack must not
-            // show the other's effect.
-            allowedPitchClasses:
-                lockedChannels.contains(ch)
-                    ? (plugin.validPitchClasses ?? const {})
-                    : const {},
-            centsByPitchClass:
-                tunedChannels.contains(ch)
-                    ? plugin.centsByPitchClass
-                    : const {},
+            allowedPitchClasses: plugin.validPitchClasses ?? const {},
+            centsByPitchClass: plugin.centsByPitchClass,
             rootPitchClass: plugin.rootPc,
           ),
         );
@@ -1256,34 +1232,13 @@ class RackState extends ChangeNotifier {
     _notifyChanged();
   }
 
-  /// Add a scale-lock target to a Xen slot (the `scaleOut → scaleIn` cable).
+  /// Add a target to a Xen slot: it is locked to the scale and retuned to
+  /// its intonation (the Xen MIDI OUT → MIDI IN cable).
   void addXenTarget(String id, String targetSlotId) {
     final plugin = _findGfpaById(id);
     if (plugin == null || plugin.pluginId != 'com.grooveforge.xen') return;
     if (!plugin.targetSlotIds.contains(targetSlotId)) {
       plugin.targetSlotIds.add(targetSlotId);
-    }
-    _syncXenLocksToEngine();
-    notifyListeners();
-    _notifyChanged();
-  }
-
-  /// Remove a scale-lock target from a Xen slot.
-  void removeXenTarget(String id, String targetSlotId) {
-    final plugin = _findGfpaById(id);
-    if (plugin == null || plugin.pluginId != 'com.grooveforge.xen') return;
-    plugin.targetSlotIds.remove(targetSlotId);
-    _syncXenLocksToEngine();
-    notifyListeners();
-    _notifyChanged();
-  }
-
-  /// Add a retuning target to a Xen slot (the `tuningOut → tuningIn` cable).
-  void addXenTuningTarget(String id, String targetSlotId) {
-    final plugin = _findGfpaById(id);
-    if (plugin == null || plugin.pluginId != 'com.grooveforge.xen') return;
-    if (!plugin.tuningTargetSlotIds.contains(targetSlotId)) {
-      plugin.tuningTargetSlotIds.add(targetSlotId);
     }
     // Push the current table down the freshly patched cable, and republish so
     // the target's piano starts showing the cent markers.
@@ -1293,11 +1248,12 @@ class RackState extends ChangeNotifier {
     _notifyChanged();
   }
 
-  /// Remove a retuning target, returning that channel to equal temperament.
-  void removeXenTuningTarget(String id, String targetSlotId) {
+  /// Remove a target from a Xen slot, returning its channel to equal
+  /// temperament.
+  void removeXenTarget(String id, String targetSlotId) {
     final plugin = _findGfpaById(id);
     if (plugin == null || plugin.pluginId != 'com.grooveforge.xen') return;
-    if (!plugin.tuningTargetSlotIds.remove(targetSlotId)) return;
+    if (!plugin.targetSlotIds.remove(targetSlotId)) return;
     // Unpatching must undo the retune, not leave the synth detuned with
     // nothing on screen to explain why.
     final ch = _midiChannelForSlot(targetSlotId);
@@ -1516,24 +1472,6 @@ class RackState extends ChangeNotifier {
             plugin.midiChannel - 1,
             thereminMode,
           );
-        }
-      case 'com.grooveforge.vocoder':
-        if (plugin.midiChannel > 0) {
-          _engine.assignSoundfontToChannel(plugin.midiChannel - 1, vocoderMode);
-          // Restore saved params into the engine.
-          final s = plugin.state;
-          _engine.vocoderWaveform.value = (s['waveform'] as num?)?.toInt() ?? 0;
-          _engine.vocoderNoiseMix.value =
-              (s['noiseMix'] as num?)?.toDouble() ?? 0.05;
-          _engine.vocoderEnvRelease.value =
-              (s['envRelease'] as num?)?.toDouble() ?? 0.02;
-          _engine.vocoderBandwidth.value =
-              (s['bandwidth'] as num?)?.toDouble() ?? 0.2;
-          _engine.vocoderGateThreshold.value =
-              (s['gateThreshold'] as num?)?.toDouble() ?? 0.01;
-          _engine.vocoderInputGain.value =
-              (s['inputGain'] as num?)?.toDouble() ?? 1.0;
-          _engine.updateVocoderParameters();
         }
     }
   }
@@ -1879,9 +1817,8 @@ class RackState extends ChangeNotifier {
     }
 
     // ── Vocoder special params ─────────────────────────────────────────
-    if (plugin is GFpaPluginInstance &&
-        plugin.pluginId == 'com.grooveforge.vocoder') {
-      _handleVocoderParamCc(paramKey, mode, ccValue);
+    if (plugin is GFpaPluginInstance && plugin.pluginId == kVocoderPluginId) {
+      _handleVocoderParamCc(plugin, paramKey, ccValue);
       return;
     }
 
@@ -2191,27 +2128,29 @@ class RackState extends ChangeNotifier {
     reg?.loadState(plugin.state);
   }
 
-  void _handleVocoderParamCc(String paramKey, CcParamMode mode, int ccValue) {
+  /// A CC bound to one of the Vocoder in [plugin]'s settings. The ranges are
+  /// the panel's, so a knob on the controller covers what the panel does.
+  void _handleVocoderParamCc(
+    GFpaPluginInstance plugin,
+    String paramKey,
+    int ccValue,
+  ) {
     final norm = ccValue / 127.0;
     switch (paramKey) {
       case 'waveform':
-        // Cycle through 4 waveforms: 0=saw, 1=square, 2=choral, 3=neutral.
-        final current = _engine.vocoderWaveform.value;
-        _engine.vocoderWaveform.value = (current + 1) % 4;
+        // A button: each press moves to the next mode.
+        final current = vocoderSetting(plugin.state, kVocoderMode).round();
+        setVocoderSetting(plugin.id, kVocoderMode, ((current + 1) % 4).toDouble());
       case 'noise_mix':
-        _engine.vocoderNoiseMix.value = norm;
+        setVocoderSetting(plugin.id, kVocoderBreath, norm);
       case 'env_release':
-        // Range 0.005–0.5 seconds.
-        _engine.vocoderEnvRelease.value = 0.005 + norm * 0.495;
+        setVocoderSetting(plugin.id, kVocoderResponse, norm);
       case 'bandwidth':
-        // Range 0.05–1.0.
-        _engine.vocoderBandwidth.value = 0.05 + norm * 0.95;
+        setVocoderSetting(plugin.id, kVocoderSharpness, norm);
       case 'gate_threshold':
-        // Range 0.0–0.1.
-        _engine.vocoderGateThreshold.value = norm * 0.1;
+        setVocoderSetting(plugin.id, kVocoderGate, norm * 0.1);
       case 'input_gain':
-        // Range 0.0–20.0.
-        _engine.vocoderInputGain.value = norm * 20.0;
+        setVocoderSetting(plugin.id, kVocoderSensitivity, norm * 20.0);
       case 'volume':
         // CC 0-127 → FluidSynth level 0 to +6 dB over the reference.
         _engine.fluidSynthGain.value = norm * AudioEngine.kFluidSynthGainMax;
@@ -2455,6 +2394,10 @@ class RackState extends ChangeNotifier {
         await _initAudioEffectPlugin(plugin);
       }
     }
+    // Vocoders are not descriptor plugins: theirs is a separate path.
+    for (final plugin in _plugins.whereType<GFpaPluginInstance>()) {
+      if (plugin.pluginId == kVocoderPluginId) _initVocoderDsp(plugin);
+    }
   }
 
   /// Finish loading a project the player opened from inside the app.
@@ -2503,6 +2446,10 @@ class RackState extends ChangeNotifier {
     }
 
     _audioEffectInstances[instance.id] = plugin;
+    // A new native DSP starts with its voices on: forget any mute left by a
+    // slot of the same id from before a project reload.
+    _pendingVoiceMutes.remove(instance.id)?.cancel();
+    _mutedHarmonizers.remove(instance.id);
 
     // Register the matching native C++ DSP so the JACK/Oboe insert chain can
     // call into it. Guarded: if the symbol is missing (e.g. outdated .so) we
@@ -2579,6 +2526,9 @@ class RackState extends ChangeNotifier {
       ..addAll(meta);
 
     _syncAudioEffectParamsToNative(slotId);
+    // One Key Mutes switched off while a single key had the voices muted:
+    // nothing would bring them back until the next chord.
+    if (!_wantsSingleNoteMute(plugin)) _setVoicesMuted(slotId, false);
     markDirty();
   }
 
@@ -2719,6 +2669,8 @@ class RackState extends ChangeNotifier {
     }
     if (slot.masterSlotId == sourceSlotId) return;
     slot.masterSlotId = sourceSlotId;
+    // Whatever muted the voices was a key on the keyboard being unplugged.
+    _setVoicesMuted(slotId, false);
     // Voice it now rather than waiting for the next chord: patching a cable
     // while holding a chord should do something.
     final notes = _chordNotesForSlot(slotId);
@@ -2753,19 +2705,27 @@ class RackState extends ChangeNotifier {
     final peak = _chordPeakCount[slotId] ?? 0;
     if (notes.isEmpty) {
       _chordPeakCount[slotId] = 0;
+      // A key tapped and released before a second one came was a single
+      // note all along: mute now rather than wait for the timer.
+      _firePendingVoiceMute(slotId);
       return;
     }
     if (notes.length < peak) return;
     _chordPeakCount[slotId] = notes.length;
 
-    if (notes.length < 2) return;
-
     // Either harmonizer: the audio effect and the MIDI FX are separate
-    // plugins in separate registries, and the user sees two modules that look
-    // almost identical. Serving only one is indistinguishable from the
-    // feature being broken.
+    // plugins in separate registries. The MIDI one is no longer offered but
+    // still loads, so old projects keep following their chords.
     final plugin = _audioEffectInstances[slotId] ?? _midiFxInstances[slotId];
     if (plugin == null) return;
+
+    // A single key is not a chord. It leaves the intervals alone, and with
+    // One Key Mutes on it silences the voices instead.
+    if (notes.length < 2) {
+      if (_wantsSingleNoteMute(plugin)) _scheduleVoiceMute(slotId);
+      return;
+    }
+    _setVoicesMuted(slotId, false);
 
     // The voice ceiling comes from the descriptor rather than a constant
     // here, so adding a fifth voice to the module needs no change in the host.
@@ -2819,6 +2779,74 @@ class RackState extends ChangeNotifier {
     notifyListeners();
     markDirty();
   }
+
+  /// How long a single key must stay alone before it counts as a single
+  /// note rather than the first key of a chord.
+  ///
+  /// Fingers never land together: the keys of a chord arrive a few
+  /// milliseconds apart. Muting on the first one would make the voices dip
+  /// out and back at the start of every chord.
+  static const _kSingleNoteWindow = Duration(milliseconds: 40);
+
+  /// Single keys waiting out [_kSingleNoteWindow], per harmonizer slot.
+  final Map<String, Timer> _pendingVoiceMutes = {};
+
+  /// Harmonizer slots whose voices are muted by a single key.
+  final Set<String> _mutedHarmonizers = {};
+
+  /// Whether [plugin] has One Key Mutes switched on. Only the Harmonizer
+  /// declares it; the old MIDI Harmonizer never mutes.
+  bool _wantsSingleNoteMute(GFAbstractDescriptorPlugin plugin) {
+    final param =
+        plugin.descriptor.parameters
+            .where((p) => p.id == 'single_note_mute')
+            .firstOrNull;
+    if (param == null) return false;
+    return plugin.getParameter(param.paramId) >= 0.5;
+  }
+
+  /// Mutes [slotId]'s voices once the key held alone has stayed alone for
+  /// [_kSingleNoteWindow]. A second key before then cancels it.
+  void _scheduleVoiceMute(String slotId) {
+    if (_mutedHarmonizers.contains(slotId)) return;
+    _pendingVoiceMutes[slotId]?.cancel();
+    _pendingVoiceMutes[slotId] = Timer(_kSingleNoteWindow, () {
+      _pendingVoiceMutes.remove(slotId);
+      _setVoicesMuted(slotId, true);
+    });
+  }
+
+  /// Mutes [slotId]'s voices now if a single key was waiting to.
+  void _firePendingVoiceMute(String slotId) {
+    final pending = _pendingVoiceMutes.remove(slotId);
+    if (pending == null) return;
+    pending.cancel();
+    _setVoicesMuted(slotId, true);
+  }
+
+  /// Mutes or brings back [slotId]'s harmony voices.
+  ///
+  /// `voices_muted` is host state, like `scale_mask`: it is never written to
+  /// the plugin's parameters, so a project never reopens with its voices
+  /// silenced by a key nobody is holding. Bringing the voices back also
+  /// drops a single key still waiting to mute them.
+  void _setVoicesMuted(String slotId, bool muted) {
+    if (!muted) _pendingVoiceMutes.remove(slotId)?.cancel();
+    final changed = muted
+        ? _mutedHarmonizers.add(slotId)
+        : _mutedHarmonizers.remove(slotId);
+    if (!changed) return;
+    VstHostService.instance.setGfpaDspParam(
+      slotId,
+      'voices_muted',
+      muted ? 1.0 : 0.0,
+    );
+  }
+
+  /// Whether [slotId]'s harmony voices are muted by a single key.
+  @visibleForTesting
+  bool harmonizerVoicesMuted(String slotId) =>
+      _mutedHarmonizers.contains(slotId);
 
   /// Writes [physical] to the descriptor parameter named [id], converting to
   /// the normalised form plugins store.
@@ -2930,6 +2958,45 @@ class RackState extends ChangeNotifier {
 
     return 0xFFF; // nothing patched: chromatic, so Scale Lock is a no-op
   }
+
+  /// The Xen or Jam Mode module whose scale [slotId] follows, or null when
+  /// none sends it one: the first one, in rack order, that lists [slotId]
+  /// among its targets. That target list is the scale cable itself, so the
+  /// Autotune's own picker and the back panel's cable always agree.
+  String? scaleSourceFor(String slotId) {
+    for (final p in _plugins.whereType<GFpaPluginInstance>()) {
+      if (!_isScaleSourcePlugin(p)) continue;
+      if (p.targetSlotIds.contains(slotId)) return p.id;
+    }
+    return null;
+  }
+
+  /// Makes [slotId] follow the scale of the Xen or Jam Mode module
+  /// [sourceId], or of none when it is null: it is unpatched from every
+  /// other one first, so it never follows two at once.
+  void setScaleSource(String slotId, String? sourceId) {
+    for (final p in _plugins.whereType<GFpaPluginInstance>().toList()) {
+      if (!_isScaleSourcePlugin(p) || p.id == sourceId) continue;
+      if (!p.targetSlotIds.contains(slotId)) continue;
+      if (p.pluginId == 'com.grooveforge.xen') {
+        removeXenTarget(p.id, slotId);
+      } else {
+        removeJamModeTarget(p.id, slotId);
+      }
+    }
+    final source = sourceId == null ? null : _findGfpaById(sourceId);
+    if (source == null) return;
+    if (source.pluginId == 'com.grooveforge.xen') {
+      addXenTarget(source.id, slotId);
+    } else if (source.pluginId == 'com.grooveforge.jammode') {
+      addJamModeTarget(source.id, slotId);
+    }
+  }
+
+  /// Whether [p] hands out a scale: Xen or Jam Mode.
+  static bool _isScaleSourcePlugin(GFpaPluginInstance p) =>
+      p.pluginId == 'com.grooveforge.xen' ||
+      p.pluginId == 'com.grooveforge.jammode';
 
   /// Whether a Xen or Jam Mode module is patched into [slotId]'s SCALE IN
   /// jack and currently giving it a scale.
@@ -3221,8 +3288,8 @@ class RackState extends ChangeNotifier {
   ) {
     final ch = (target.midiChannel - 1).clamp(0, 15);
     for (final e in events) {
-      if (target is Vst3PluginInstance) {
-        _playMidiFxEventOnVst3(target.id, e);
+      if (takesNotesBySlot(target)) {
+        _playMidiFxEventBySlot(target.id, e);
       } else if (e.isNoteOn) {
         _engine.playNote(channel: ch, key: e.data1, velocity: e.data2);
       } else if (e.isNoteOff) {
@@ -3239,17 +3306,17 @@ class RackState extends ChangeNotifier {
     }
   }
 
-  /// [_playMidiFxOutputOn] for a VST3 instrument, which takes its notes
-  /// from the plugin host rather than from the engine's channels.
-  void _playMidiFxEventOnVst3(String slotId, TimestampedMidiEvent e) {
+  /// [_playMidiFxOutputOn] for an instrument that takes its notes by slot
+  /// ([takesNotesBySlot]) rather than from the engine's channels.
+  void _playMidiFxEventBySlot(String slotId, TimestampedMidiEvent e) {
     if (e.isNoteOn) {
-      vst3NoteOn(slotId, e.data1, e.data2);
+      slotNoteOn(slotId, e.data1, e.data2);
     } else if (e.isNoteOff) {
-      vst3NoteOff(slotId, e.data1);
+      slotNoteOff(slotId, e.data1);
     } else if (e.isPitchBend) {
-      VstHostService.instance.pitchBend(slotId, 0, e.pitchBendValue);
+      slotPitchBend(slotId, e.pitchBendValue);
     } else if ((e.status & 0xF0) == 0xB0) {
-      VstHostService.instance.controlChange(slotId, 0, e.data1, e.data2);
+      slotControlChange(slotId, e.data1, e.data2);
     }
   }
 
@@ -3342,7 +3409,7 @@ class RackState extends ChangeNotifier {
   PluginInstance? _loopableSlotOnChannel(int midiChannel) {
     for (final p in _plugins) {
       if (p.midiChannel != midiChannel) continue;
-      if (p is Vst3PluginInstance) continue; // reported by [vst3NoteOn]
+      if (p is Vst3PluginInstance) continue; // reported by [slotNoteOn]
       if (isLoopableInstrument(p)) return p;
     }
     return null;
@@ -3401,25 +3468,213 @@ class RackState extends ChangeNotifier {
     }
   }
 
-  /// Plays a note-on on the VST3 instrument [slotId] and reports it to the
-  /// looper, like [AudioEngine.playNote] does for the other instruments.
-  void vst3NoteOn(String slotId, int key, int velocity) {
-    VstHostService.instance.noteOn(slotId, 0, key, velocity / 127.0);
+  // ─── Vocoder ────────────────────────────────────────────────────────────
+  //
+  // A Vocoder is an audio effect with notes: its voice comes in on its AUDIO
+  // IN (usually from the Live Input), its notes on its MIDI IN (usually from
+  // a keyboard), and each one has its own native engine. It has no MIDI
+  // channel of its own.
+
+  /// Adds a Vocoder ready to sing into: the rack's Live Input (one is added
+  /// when there is none) is cabled into its audio inputs, and the first
+  /// keyboard of the rack into its MIDI IN. Without a keyboard, its panel
+  /// says what to cable. Returns the new slot.
+  GFpaPluginInstance addVocoder() {
+    final liveInput =
+        _plugins.whereType<LiveInputSourcePluginInstance>().firstOrNull ??
+            _addLiveInputForVocoder();
+    final vocoder =
+        GFpaPluginInstance(id: generateSlotId(), pluginId: kVocoderPluginId);
+    addPlugin(vocoder);
+    _tryConnect(liveInput.id, AudioPortId.audioOutL, vocoder.id,
+        AudioPortId.audioInL);
+    _tryConnect(liveInput.id, AudioPortId.audioOutR, vocoder.id,
+        AudioPortId.audioInR);
+    final keyboard = _plugins.whereType<GrooveForgeKeyboardPlugin>().firstOrNull;
+    if (keyboard != null) {
+      _tryConnect(
+          keyboard.id, AudioPortId.midiOut, vocoder.id, AudioPortId.midiIn);
+    }
+    return vocoder;
+  }
+
+  /// Adds the Live Input a new Vocoder takes its voice from.
+  LiveInputSourcePluginInstance _addLiveInputForVocoder() {
+    final liveInput = LiveInputSourcePluginInstance(id: generateSlotId());
+    addPlugin(liveInput);
+    return liveInput;
+  }
+
+  /// Lays a cable, unless the graph refuses it (it already exists, or would
+  /// close a loop): an automatic cable is a convenience, never an error.
+  void _tryConnect(
+    String fromSlotId,
+    AudioPortId fromPort,
+    String toSlotId,
+    AudioPortId toPort,
+  ) {
+    try {
+      _audioGraph.connect(fromSlotId, fromPort, toSlotId, toPort);
+    } on ArgumentError {
+      // Left uncabled; the Vocoder's panel names what is missing.
+    }
+  }
+
+  /// Creates the native engine of the Vocoder [plugin] and sends it the
+  /// slot's settings. A no-op until the audio host is up; startup calls it
+  /// again from [initializeAudioEffects].
+  void _initVocoderDsp(GFpaPluginInstance plugin) {
+    final created =
+        VstHostService.instance.registerGfpaDsp(plugin.id, kVocoderPluginId);
+    if (!created) return;
+    for (final key in kVocoderDefaults.keys) {
+      VstHostService.instance.setGfpaDspParam(
+        plugin.id,
+        key,
+        vocoderSetting(plugin.state, key),
+      );
+    }
+    _syncVocoderInputs();
+    _refreshVocoderTunings();
+    // The engine only now exists for the routing to put it in its chain.
+    VstHostService.instance.syncAudioRouting(
+      _audioGraph,
+      _plugins,
+      keyboardSfIds: _buildKeyboardSfIds(),
+    );
+  }
+
+  /// Sets the Vocoder [slotId]'s setting [key] (see vocoder_settings.dart):
+  /// stored in the slot, so it is saved with the project, and sent to its
+  /// engine.
+  void setVocoderSetting(String slotId, String key, double value) {
+    final plugin = _findGfpaById(slotId);
+    if (plugin == null || plugin.pluginId != kVocoderPluginId) return;
+    if (plugin.state[key] == value) return;
+    plugin.state[key] = value;
+    VstHostService.instance.setGfpaDspParam(slotId, key, value);
+    notifyListeners();
+    markDirty();
+  }
+
+  /// The Vocoders of the rack.
+  Iterable<GFpaPluginInstance> get _vocoders => _plugins
+      .whereType<GFpaPluginInstance>()
+      .where((p) => p.pluginId == kVocoderPluginId);
+
+  /// Points every Vocoder at its voice. With the Live Input cabled into it,
+  /// it reads the microphone directly: the Live Input's own output trails it
+  /// by ~64 ms, too late to play a vocoder with. Anything else cabled into it
+  /// is read from its input as an ordinary effect's would be.
+  void _syncVocoderInputs() {
+    for (final v in _vocoders) {
+      VstHostService.instance.vocoderSetMicDirect(v.id, _fedByLiveInput(v.id));
+    }
+  }
+
+  /// Whether an audio cable runs from a Live Input into [slotId].
+  bool _fedByLiveInput(String slotId) => _audioGraph.connections.any(
+        (c) =>
+            c.toSlotId == slotId &&
+            !c.toPort.isMidi &&
+            _findById(c.fromSlotId) is LiveInputSourcePluginInstance,
+      );
+
+  /// Whether any audio cable runs into [slotId], so the panel can say what to
+  /// cable when nothing does.
+  bool hasAudioInput(String slotId) => _audioGraph.connections
+      .any((c) => c.toSlotId == slotId && !c.toPort.isMidi);
+
+  /// The keyboard whose notes the Vocoder [slotId] plays: the first one
+  /// cabled into its MIDI IN, or null.
+  PluginInstance? vocoderKeyboard(String slotId) {
+    for (final c in _audioGraph.connections) {
+      if (c.toSlotId != slotId || c.toPort != AudioPortId.midiIn) continue;
+      final from = _findById(c.fromSlotId);
+      if (from is GrooveForgeKeyboardPlugin) return from;
+    }
+    return null;
+  }
+
+  /// Gives every Vocoder the tuning of the keyboard that plays it, so the
+  /// microtonal scale Xen puts on that keyboard reaches the Vocoder too, held
+  /// notes included. Equal temperament when no keyboard is cabled.
+  void _refreshVocoderTunings() {
+    for (final v in _vocoders) {
+      final keyboard = vocoderKeyboard(v.id);
+      final ch = keyboard == null ? -1 : keyboard.midiChannel - 1;
+      final table = (ch >= 0 && ch < 16) ? _engine.channelTuning(ch) : null;
+      VstHostService.instance.vocoderSetTuning(v.id, table);
+    }
+  }
+
+  /// Whether [p] takes its notes by slot rather than through an engine
+  /// channel: a VST3 instrument (addressed in the plugin host) or a Vocoder
+  /// (which has no channel: it plays what its MIDI IN cables send it).
+  bool takesNotesBySlot(PluginInstance? p) =>
+      p is Vst3PluginInstance ||
+      (p is GFpaPluginInstance && p.pluginId == kVocoderPluginId);
+
+  /// Plays a note-on on the slot-addressed instrument [slotId]
+  /// ([takesNotesBySlot]) and reports it to the looper, like
+  /// [AudioEngine.playNote] does for the other instruments.
+  void slotNoteOn(String slotId, int key, int velocity) {
     final slot = _findById(slotId);
     if (slot == null) return;
+    _sendSlotNoteOn(slot, key, velocity);
     final ch = (slot.midiChannel - 1).clamp(0, 15);
-    _engine.noteOnUiOnly(channel: ch, key: key);
+    // A Vocoder has no channel whose keys could light up.
+    if (slot.midiChannel > 0) _engine.noteOnUiOnly(channel: ch, key: key);
     onSlotNoteVoiced?.call(slotId, 0x90 | ch, key, velocity);
   }
 
-  /// Note-off counterpart of [vst3NoteOn].
-  void vst3NoteOff(String slotId, int key) {
-    VstHostService.instance.noteOff(slotId, 0, key);
+  /// Note-off counterpart of [slotNoteOn].
+  void slotNoteOff(String slotId, int key) {
     final slot = _findById(slotId);
     if (slot == null) return;
+    _sendSlotNoteOff(slot, key);
     final ch = (slot.midiChannel - 1).clamp(0, 15);
-    _engine.noteOffUiOnly(channel: ch, key: key);
+    if (slot.midiChannel > 0) _engine.noteOffUiOnly(channel: ch, key: key);
     onSlotNoteVoiced?.call(slotId, 0x80 | ch, key, 0);
+  }
+
+  /// Pitch bend ([value] the 14-bit MIDI word) on a slot-addressed
+  /// instrument.
+  void slotPitchBend(String slotId, int value) {
+    final slot = _findById(slotId);
+    if (slot is Vst3PluginInstance) {
+      VstHostService.instance.pitchBend(slotId, 0, value);
+    } else if (slot != null) {
+      VstHostService.instance.vocoderPitchBend(slotId, value);
+    }
+  }
+
+  /// A MIDI controller on a slot-addressed instrument.
+  void slotControlChange(String slotId, int controller, int value) {
+    final slot = _findById(slotId);
+    if (slot is Vst3PluginInstance) {
+      VstHostService.instance.controlChange(slotId, 0, controller, value);
+    } else if (slot != null) {
+      VstHostService.instance.vocoderControlChange(slotId, controller, value);
+    }
+  }
+
+  /// The note-on itself, without reporting it: for loop playback.
+  void _sendSlotNoteOn(PluginInstance slot, int key, int velocity) {
+    if (slot is Vst3PluginInstance) {
+      VstHostService.instance.noteOn(slot.id, 0, key, velocity / 127.0);
+    } else {
+      VstHostService.instance.vocoderNoteOn(slot.id, key, velocity);
+    }
+  }
+
+  /// The note-off itself, without reporting it: for loop playback.
+  void _sendSlotNoteOff(PluginInstance slot, int key) {
+    if (slot is Vst3PluginInstance) {
+      VstHostService.instance.noteOff(slot.id, 0, key);
+    } else {
+      VstHostService.instance.vocoderNoteOff(slot.id, key);
+    }
   }
 
   /// Replays one note of a loop track on the instrument [slotId].
@@ -3460,13 +3715,14 @@ class RackState extends ChangeNotifier {
     int velocity,
   ) {
     final ch = (target.midiChannel - 1).clamp(0, 15);
-    if (target is Vst3PluginInstance) {
+    if (takesNotesBySlot(target)) {
+      final lit = target.midiChannel > 0;
       if (isNoteOn) {
-        VstHostService.instance.noteOn(target.id, 0, key, velocity / 127.0);
-        _engine.noteOnUiOnly(channel: ch, key: key);
+        _sendSlotNoteOn(target, key, velocity);
+        if (lit) _engine.noteOnUiOnly(channel: ch, key: key);
       } else {
-        VstHostService.instance.noteOff(target.id, 0, key);
-        _engine.noteOffUiOnly(channel: ch, key: key);
+        _sendSlotNoteOff(target, key);
+        if (lit) _engine.noteOffUiOnly(channel: ch, key: key);
       }
       return;
     }
@@ -3491,7 +3747,8 @@ class RackState extends ChangeNotifier {
   /// the note "on their channel" sounded it a second time on channel 1.
   /// Loopers record MIDI rather than play it, and are fed separately.
   bool playsMidiNotes(PluginInstance target) =>
-      target.midiChannel > 0 && target is! LooperPluginInstance;
+      (target.midiChannel > 0 && target is! LooperPluginInstance) ||
+      (target is GFpaPluginInstance && target.pluginId == kVocoderPluginId);
 
   /// The instruments that play what [source] sends down its MIDI OUT cables
   /// ([playsMidiNotes]).
@@ -3558,6 +3815,41 @@ class RackState extends ChangeNotifier {
 
   /// Returns the next unused MIDI channel (1–16), or -1 if all are taken.
   /// Slots with [midiChannel] == 0 (MIDI FX / pure effect) are not counted.
+  /// Channels the metronome may borrow when no Drum Generator is in the
+  /// rack, 0-based: MIDI channel 10 first, the GM percussion channel, then
+  /// from the top down, away from the channels new slots take first.
+  static const List<int> _metronomeCandidates = [
+    9, 15, 14, 13, 12, 11, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0,
+  ];
+
+  /// The 0-based MIDI channel the metronome clicks on, set to the GM drum
+  /// bank so its notes sound as percussion rather than piano.
+  ///
+  /// A Drum Generator's channel is already on the drum bank, so the click
+  /// uses it. Without one, the click borrows a channel no slot plays —
+  /// channel 10 when free — and moves it to the drum bank; an instrument
+  /// that later takes that channel selects its own bank and program. When
+  /// every channel is taken, the click stays on channel 10 as it is.
+  int metronomeChannel() {
+    for (final p in _plugins) {
+      if (p is DrumGeneratorPluginInstance &&
+          p.midiChannel >= 1 &&
+          p.midiChannel <= 16) {
+        return p.midiChannel - 1;
+      }
+    }
+    final used = {
+      for (final p in _plugins)
+        if (p.midiChannel > 0) p.midiChannel - 1,
+    };
+    for (final ch in _metronomeCandidates) {
+      if (used.contains(ch) || !_engine.channelPlaysSoundfont(ch)) continue;
+      _engine.ensureDrumBank(ch);
+      return ch;
+    }
+    return 9;
+  }
+
   int nextAvailableMidiChannel() {
     final used =
         _plugins

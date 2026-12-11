@@ -13,7 +13,8 @@ import '../../services/rack_state.dart';
 const kAmpPluginId = 'com.grooveforge.amp';
 
 /// The Amp panel's impulse-response row: which cabinet IR is loaded, a
-/// button to remove it, and one to load another from a `.wav` file.
+/// button to remove it, and one to load another from a `.wav` file. It ends
+/// the panel's cabinet card.
 ///
 /// Loading an IR also switches the Cabinet selector to "IR", so the player
 /// hears the new cabinet straight away. The IR is saved inside the project.
@@ -40,33 +41,31 @@ class _AmpCabinetIrRowState extends State<AmpCabinetIrRow> {
     final l10n = AppLocalizations.of(context)!;
     final name = context.watch<RackState>().cabinetIrName(widget.slotId);
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
-      child: Row(
-        children: [
-          Icon(Icons.graphic_eq, size: 16, color: theme.hintColor),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              name == null ? l10n.ampIrNone : l10n.ampIrLoaded(name),
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
+    // No padding of its own: the card around it pads it.
+    return Row(
+      children: [
+        Icon(Icons.graphic_eq, size: 16, color: theme.hintColor),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            name == null ? l10n.ampIrNone : l10n.ampIrLoaded(name),
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
           ),
-          if (name != null)
-            IconButton(
-              tooltip: l10n.ampIrRemove,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close, size: 16),
-              onPressed: _loading ? null : _remove,
-            ),
-          TextButton.icon(
-            onPressed: _loading ? null : _pickAndLoad,
-            icon: const Icon(Icons.folder_open, size: 16),
-            label: Text(l10n.ampIrLoad),
+        ),
+        if (name != null)
+          IconButton(
+            tooltip: l10n.ampIrRemove,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close, size: 16),
+            onPressed: _loading ? null : _remove,
           ),
-        ],
-      ),
+        TextButton.icon(
+          onPressed: _loading ? null : _pickAndLoad,
+          icon: const Icon(Icons.folder_open, size: 16),
+          label: Text(l10n.ampIrLoad),
+        ),
+      ],
     );
   }
 

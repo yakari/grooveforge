@@ -53,20 +53,26 @@ midi_nodes:
       snapToScale: { param: snap_to_scale }
 
 ui:
-  layout: grid
+  # One card: the chord and how it is spread, the sentence under them
+  # saying what the spread does; then the scale lock as a pad.
+  # See GFUiLayout.panel.
+  layout: panel
   groups:
-    - label: "Chord"
-      controls:
-        - type: selector
-          param: chord_type
-          label: "Chord Type"
-    - label: "Voicing"
-      controls:
-        - type: selector
-          param: spread
-          label: "Spread"
-    - label: "Scale"
-      controls:
-        - type: toggle
-          param: snap_to_scale
-          label: "Scale Lock"
+    - label: "Chord Expand"
+      blocks:
+        - captions:
+            - when: { param: spread, atMost: 0 }
+              text: "Every added note within the octave above the one played."
+            - when: { param: spread, atLeast: 1, atMost: 1 }
+              text: "Every other added note an octave up, as in a drop-2 voicing."
+            - when: { param: spread, atLeast: 2 }
+              text: "Every added note an octave up, the one played left alone."
+          controls:
+            - param: chord_type
+              label: "Chord Type"
+            - param: spread
+              label: "Spread"
+        - controls:
+            - param: snap_to_scale
+              label: "Scale Lock"
+              caption: "Keeps the added notes in the Jam Mode scale."

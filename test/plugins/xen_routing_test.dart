@@ -14,42 +14,34 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
 void main() {
   group('slot persistence', () {
-    test('the two target lists round-trip independently', () {
+    test('the targets round-trip', () {
       final slot = GFpaPluginInstance(
         id: 'slot-3',
         pluginId: 'com.grooveforge.xen',
-        targetSlotIds: ['slot-0'],
-        tuningTargetSlotIds: ['slot-0', 'slot-1'],
+        targetSlotIds: ['slot-0', 'slot-1'],
         state: {'scaleId': 'maqamRast', 'rootPc': 2},
       );
 
       final restored = GFpaPluginInstance.fromJson(slot.toJson());
-      expect(restored.targetSlotIds, ['slot-0']);
-      expect(restored.tuningTargetSlotIds, ['slot-0', 'slot-1']);
+      expect(restored.targetSlotIds, ['slot-0', 'slot-1']);
       expect(restored.state['scaleId'], 'maqamRast');
       expect(restored.state['rootPc'], 2);
     });
 
-    test('a project saved before Xen existed loads with no tuning targets', () {
-      // The key is simply absent in older files; an empty list is the correct
-      // reading, not a parse failure.
+    test('an older project\'s separate lock and retune lists join into one',
+        () {
+      // Xen used to lock some slots and retune others. A slot in either
+      // list is now both locked and retuned.
       final restored = GFpaPluginInstance.fromJson({
-        'id': 'slot-1',
+        'id': 'slot-3',
         'type': 'gfpa',
-        'pluginId': 'com.grooveforge.jammode',
+        'pluginId': 'com.grooveforge.xen',
         'midiChannel': 0,
         'targetSlotIds': ['slot-0'],
+        'tuningTargetSlotIds': ['slot-0', 'slot-1'],
       });
-      expect(restored.tuningTargetSlotIds, isEmpty);
-    });
-
-    test('copyWith carries the tuning targets', () {
-      final slot = GFpaPluginInstance(
-        id: 'slot-3',
-        pluginId: 'com.grooveforge.xen',
-        tuningTargetSlotIds: ['slot-0'],
-      );
-      expect(slot.copyWith(midiChannel: 2).tuningTargetSlotIds, ['slot-0']);
+      expect(restored.targetSlotIds, ['slot-0', 'slot-1']);
+      expect(restored.toJson().containsKey('tuningTargetSlotIds'), isFalse);
     });
 
     test('the slot is named Xen in the rack', () {

@@ -1,14 +1,10 @@
-// Widget tests for the generated harmonizer panels.
+// Widget tests for the generated harmonizer panels: one card, the voice
+// count and the scale lock, then one semitone ruler per voice in play,
+// stacked on a shared scale so the handles read as the chord.
 //
-// Both harmonizers now print a value under several of their knobs, which is
-// the first time the generated `.gfpd` UI puts a second line of text under a
-// control. Two things are worth pinning:
-//
-//   1. The readouts are actually rendered, and localised — a French user
-//      reads `5J`, not `P5`.
-//   2. Adding that line did not break Rule 1. An interval readout is wider
-//      than the knob above it, so a phone-width panel is the case that
-//      would overflow.
+// Pinned here: the readouts are rendered and localised (a French user
+// reads "Quinte juste"), voices past the count are hidden, each voice's
+// level sits on its ruler's row, and no width overflows (Rule 1).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,11 +43,17 @@ void main() {
     required String asset,
     required double width,
     Locale locale = const Locale('en'),
+    int? voices,
   }) async {
     final descriptor = descriptors[asset]!;
     final plugin = descriptor.type == GFPluginType.midiFx
         ? GFMidiDescriptorPlugin(descriptor) as GFAbstractDescriptorPlugin
         : GFDescriptorPlugin(descriptor);
+    if (voices != null) {
+      // Voice count runs 1..4: normalised as (count - 1) / 3.
+      final count = descriptor.paramById('voice_count')!;
+      plugin.setParameter(count.paramId, (voices - 1) / 3);
+    }
 
     tester.view.physicalSize = Size(width, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -88,16 +90,50 @@ void main() {
   }
 
   group('Audio Harmonizer panel', () {
-    testWidgets('each voice gets its own lane, with an interval bar',
+    for (final width in [1280.0, 390.0]) {
+      testWidgets('Dry/Wet sits in the levels\' column, at their size '
+          '(${width.toInt()} px)', (tester) async {
+        await pumpPanel(tester,
+            asset: 'assets/plugins/audio_harmonizer.gfpd',
+            width: width,
+            voices: 2);
+        expect(find.text('Number of voices'), findsOneWidget);
+        final knobs = find.byType(RotaryKnob);
+        expect(knobs, findsNWidgets(3), reason: 'Dry/Wet and two levels');
+        final x = tester.getCenter(knobs.first).dx;
+        double dial(int i) => tester.widget<RotaryKnob>(knobs.at(i)).size;
+        for (var i = 1; i < 3; i++) {
+          expect(tester.getCenter(knobs.at(i)).dx, closeTo(x, 0.5));
+          expect(dial(i), dial(0));
+        }
+        // Dry/Wet is on the count's row, above the voices.
+        expect(
+          tester.getCenter(knobs.first).dy,
+          lessThan(tester.getTopLeft(find.byType(GFIntervalBar).first).dy),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('each voice gets its own ruler, all on one scale',
         (tester) async {
       await pumpPanel(tester,
-          asset: 'assets/plugins/audio_harmonizer.gfpd', width: 1280);
+          asset: 'assets/plugins/audio_harmonizer.gfpd',
+          width: 1280,
+          voices: 4);
 
-      // One lane per voice plus the setup lane.
-      for (final lane in ['Setup', 'V1', 'V2', 'V3', 'V4']) {
-        expect(find.text(lane), findsOneWidget);
+      for (final voice in ['V1', 'V2', 'V3', 'V4']) {
+        expect(find.text(voice), findsOneWidget);
       }
-      expect(find.byType(GFIntervalBar), findsNWidgets(4));
+      final bars = find.byType(GFIntervalBar);
+      expect(bars, findsNWidgets(4));
+      // The rulers line up, so the handles stack as the chord's shape.
+      final left = tester.getTopLeft(bars.first).dx;
+      final width = tester.getSize(bars.first).width;
+      for (var i = 1; i < 4; i++) {
+        expect(tester.getTopLeft(bars.at(i)).dx, left, reason: 'bar $i');
+        expect(tester.getSize(bars.at(i)).width, width, reason: 'bar $i');
+      }
 
       // Defaults are +7, +12, +4 and -5 semitones, each shown as the count
       // and the interval it names.
@@ -116,51 +152,47 @@ void main() {
       await pumpPanel(tester,
           asset: 'assets/plugins/audio_harmonizer.gfpd', width: 1280);
 
-      // Every count is on screen as its own segment — the whole point of
-      // the change: a four-position choice should not need a drag.
-      expect(find.byType(GFOptionSelector), findsOneWidget);
+      // Every count is on screen as its own segment: a four-position
+      // choice should not need a drag.
+      expect(find.byType(GFSegmentedChoice), findsOneWidget);
       for (final n in ['1', '2', '3', '4']) {
         expect(find.text(n), findsOneWidget);
       }
     });
 
-    testWidgets('each voice keeps its level in its own lane', (tester) async {
-      // Pitch and level used to live in two separate groups, so V1's
-      // interval sat four controls away from V1's level.
+    testWidgets('each voice keeps its level on its ruler\'s row',
+        (tester) async {
       await pumpPanel(tester,
-          asset: 'assets/plugins/audio_harmonizer.gfpd', width: 1280);
-      expect(find.text('Level'), findsNWidgets(4));
-
-      for (final lane in ['V1', 'V2', 'V3', 'V4']) {
-        final row = find.ancestor(
-          of: find.text(lane),
-          matching: find.byType(Row),
-        );
+          asset: 'assets/plugins/audio_harmonizer.gfpd',
+          width: 1280,
+          voices: 4);
+      final levels = find.ancestor(
+        of: find.text('Level'),
+        matching: find.byType(RotaryKnob),
+      );
+      expect(levels, findsNWidgets(4));
+      final bars = find.byType(GFIntervalBar);
+      for (var i = 0; i < 4; i++) {
+        final bar = tester.getRect(bars.at(i));
+        final level = tester.getRect(levels.at(i));
+        expect(level.left, greaterThan(bar.right), reason: 'voice $i');
         expect(
-          find.descendant(of: row.first, matching: find.text('Level')),
-          findsOneWidget,
-          reason: '$lane should carry its own level control',
+          level.top < bar.center.dy && level.bottom > bar.center.dy,
+          isTrue,
+          reason: 'voice $i level beside its ruler',
         );
       }
     });
 
-    testWidgets('lanes past the voice count are dimmed', (tester) async {
-      // The descriptor defaults to two voices, so V3 and V4 are silent and
-      // must not look as live as V1 and V2.
+    testWidgets('voices past the count are hidden', (tester) async {
+      // The descriptor defaults to two voices: V3 and V4 are silent.
       await pumpPanel(tester,
           asset: 'assets/plugins/audio_harmonizer.gfpd', width: 1280);
-
-      double laneOpacity(String lane) {
-        final opacity = find
-            .ancestor(of: find.text(lane), matching: find.byType(Opacity))
-            .first;
-        return tester.widget<Opacity>(opacity).opacity;
-      }
-
-      expect(laneOpacity('V1'), 1.0);
-      expect(laneOpacity('V2'), 1.0);
-      expect(laneOpacity('V3'), lessThan(1.0));
-      expect(laneOpacity('V4'), lessThan(1.0));
+      expect(find.text('V1'), findsOneWidget);
+      expect(find.text('V2'), findsOneWidget);
+      expect(find.text('V3'), findsNothing);
+      expect(find.text('V4'), findsNothing);
+      expect(find.text('Level'), findsNWidgets(2));
     });
 
     testWidgets('the step button moves the interval one semitone',
@@ -221,15 +253,16 @@ void main() {
   });
 
   group('MIDI Harmonizer panel', () {
-    testWidgets('four voice lanes and a count selector', (tester) async {
+    testWidgets('four voice rulers and a count selector', (tester) async {
       await pumpPanel(tester,
-          asset: 'assets/plugins/harmonizer.gfpd', width: 1280);
+          asset: 'assets/plugins/harmonizer.gfpd', width: 1280, voices: 4);
 
-      for (final lane in ['Setup', 'V1', 'V2', 'V3', 'V4']) {
-        expect(find.text(lane), findsOneWidget);
+      for (final voice in ['V1', 'V2', 'V3', 'V4']) {
+        expect(find.text(voice), findsOneWidget);
       }
       expect(find.byType(GFIntervalBar), findsNWidgets(4));
-      expect(find.byType(GFOptionSelector), findsOneWidget);
+      expect(find.byType(GFSegmentedChoice), findsOneWidget);
+      expect(find.byType(GFPadToggle), findsOneWidget, reason: 'scale lock');
       expect(find.text('+4 st'), findsOneWidget);
       expect(find.text('+7 st'), findsOneWidget);
       expect(find.text('+12 st'), findsOneWidget);
@@ -248,11 +281,13 @@ void main() {
   });
 
   group('responsive layout (Rule 1)', () {
-    for (final width in [360.0, 600.0, 900.0, 1280.0]) {
+    for (final width in [360.0, 390.0, 600.0, 900.0, 1280.0]) {
       testWidgets('audio harmonizer renders without overflow at $width dp',
           (tester) async {
         await pumpPanel(tester,
-            asset: 'assets/plugins/audio_harmonizer.gfpd', width: width);
+            asset: 'assets/plugins/audio_harmonizer.gfpd',
+            width: width,
+            voices: 4);
         expect(tester.takeException(), isNull);
         // The readout survives every width — below the track on a phone,
         // beside it on a tablet — rather than being dropped to make room.
@@ -263,7 +298,7 @@ void main() {
       testWidgets('midi harmonizer renders without overflow at $width dp',
           (tester) async {
         await pumpPanel(tester,
-            asset: 'assets/plugins/harmonizer.gfpd', width: width);
+            asset: 'assets/plugins/harmonizer.gfpd', width: width, voices: 4);
         expect(tester.takeException(), isNull);
       });
     }

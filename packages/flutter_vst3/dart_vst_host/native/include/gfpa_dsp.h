@@ -38,6 +38,7 @@ typedef void (*GfpaInsertFn)(const float* inL, const float* inR,
 /// [pluginId] must be one of:
 ///   "com.grooveforge.reverb", "com.grooveforge.delay", "com.grooveforge.wah",
 ///   "com.grooveforge.eq", "com.grooveforge.compressor", "com.grooveforge.chorus",
+///   "com.grooveforge.vocoder",
 ///   "com.grooveforge.audio_harmonizer", "com.grooveforge.autotune",
 ///   "com.grooveforge.amp"
 ///
@@ -88,6 +89,40 @@ DVH_API int32_t gfpa_dsp_load_ir(GfpaDspHandle handle, const float* samples,
 ///
 /// Returns 0 on success, -1 when [handle] is not an Amp.
 DVH_API int32_t gfpa_dsp_clear_ir(GfpaDspHandle handle);
+
+// ── Vocoder ──────────────────────────────────────────────────────────────────
+//
+// gfpa_dsp_create("com.grooveforge.vocoder") returns a Vocoder: an insert
+// effect whose input is the voice and whose notes arrive through the calls
+// below (queued, applied on the audio thread). Its knobs go through
+// gfpa_dsp_set_param: "waveform" (0..3), "noiseMix", "envRelease",
+// "bandwidth" (0..1 each), "gateThreshold" (0..0.5), "inputGain" (0..20).
+
+/// Reads [frames] microphone samples into [dst]. With [contiguous] set, every
+/// sample exactly once (a cursor kept in [state], two words owned by the
+/// caller and zeroed before the first call); otherwise the freshest [frames]
+/// samples. Returns 0 when not enough have been captured yet.
+typedef int (*GfpaMicReadFn)(float* dst, int32_t frames, int32_t contiguous,
+                             uint32_t* state);
+
+DVH_API void gfpa_vocoder_note_on(GfpaDspHandle handle, int32_t note, int32_t velocity);
+DVH_API void gfpa_vocoder_note_off(GfpaDspHandle handle, int32_t note);
+/// Releases every held note.
+DVH_API void gfpa_vocoder_all_notes_off(GfpaDspHandle handle);
+/// [raw]: the 14-bit MIDI pitch-bend word, 8192 = centre, ±2 semitones.
+DVH_API void gfpa_vocoder_pitch_bend(GfpaDspHandle handle, int32_t raw);
+/// CC 1 (mod wheel) sets the vibrato depth; others are ignored.
+DVH_API void gfpa_vocoder_control_change(GfpaDspHandle handle, int32_t cc, int32_t value);
+/// 128 cents offsets from equal temperament, one per MIDI note; NULL resets.
+/// Held notes move to the new tuning.
+DVH_API void gfpa_vocoder_set_tuning(GfpaDspHandle handle, const double* cents);
+/// Reads the voice from the microphone through [readerFn] (a GfpaMicReadFn
+/// address, from audio_input's gf_mic_read_fn_addr) instead of the module's
+/// audio input; 0 goes back to the input.
+DVH_API void gfpa_vocoder_set_mic_reader(GfpaDspHandle handle, intptr_t readerFn);
+/// The loudest voice / output sample since the last call, for the meters.
+DVH_API float gfpa_vocoder_take_input_peak(GfpaDspHandle handle);
+DVH_API float gfpa_vocoder_take_output_peak(GfpaDspHandle handle);
 
 // ── Riff guitar ──────────────────────────────────────────────────────────────
 //

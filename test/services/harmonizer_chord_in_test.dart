@@ -152,4 +152,125 @@ void main() {
 
     rack.dispose();
   });
+
+  group('One Key Mutes', () {
+    /// Switches the harmonizer's One Key Mutes on or off the way the panel
+    /// does: the parameter, then a bump of the slot's notifier.
+    void setSingleNoteMute(RackState rack, bool on) {
+      final plugin = rack.audioEffectInstanceForSlot('harm')!;
+      final p =
+          descriptor.parameters.firstWhere((e) => e.id == 'single_note_mute');
+      plugin.setParameter(p.paramId, on ? 1.0 : 0.0);
+      rack.audioEffectParamNotifierForSlot('harm')!.value++;
+    }
+
+    /// Releases every key in [notes] on channel 0.
+    Future<void> release(AudioEngine engine, List<int> notes) async {
+      for (final n in notes) {
+        engine.noteOffUiOnly(channel: 0, key: n);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    /// Waits past the window in which a lone key may still become a chord.
+    Future<void> outlastWindow() =>
+        Future<void>.delayed(const Duration(milliseconds: 80));
+
+    test('off by default: a single key keeps the last chord', () async {
+      final engine = AudioEngine();
+      final rack = await buildRack(engine);
+      rack.setChordSource('harm', 'kb');
+
+      await holdChord(engine, const [60, 64, 67]);
+      await release(engine, const [60, 64, 67]);
+      await holdChord(engine, const [62]);
+      await outlastWindow();
+
+      expect(rack.harmonizerVoicesMuted('harm'), isFalse);
+      expect(paramOf(rack, 'voice1_semitones'), 4,
+          reason: 'a melody note must leave the harmony alone');
+
+      rack.dispose();
+    });
+
+    test('on: a single key mutes, the next chord brings the voices back',
+        () async {
+      final engine = AudioEngine();
+      final rack = await buildRack(engine);
+      rack.setChordSource('harm', 'kb');
+      setSingleNoteMute(rack, true);
+
+      await holdChord(engine, const [60, 64, 67]);
+      await release(engine, const [60, 64, 67]);
+      await holdChord(engine, const [62]);
+      await outlastWindow();
+      expect(rack.harmonizerVoicesMuted('harm'), isTrue);
+
+      await release(engine, const [62]);
+      expect(rack.harmonizerVoicesMuted('harm'), isTrue,
+          reason: 'releasing the key leaves the voices off until a chord');
+
+      await holdChord(engine, const [57, 60, 64]);
+      expect(rack.harmonizerVoicesMuted('harm'), isFalse);
+      expect(paramOf(rack, 'voice1_semitones'), 3);
+
+      rack.dispose();
+    });
+
+    test('on: the first key of a chord does not mute', () async {
+      // The keys of a chord land a few milliseconds apart. Muting on the
+      // first one would make the voices dip at the start of every chord.
+      final engine = AudioEngine();
+      final rack = await buildRack(engine);
+      rack.setChordSource('harm', 'kb');
+      setSingleNoteMute(rack, true);
+
+      await holdChord(engine, const [60]);
+      await holdChord(engine, const [64]);
+      await outlastWindow();
+
+      expect(rack.harmonizerVoicesMuted('harm'), isFalse);
+
+      rack.dispose();
+    });
+
+    test('on: a key tapped and released alone still mutes', () async {
+      final engine = AudioEngine();
+      final rack = await buildRack(engine);
+      rack.setChordSource('harm', 'kb');
+      setSingleNoteMute(rack, true);
+
+      engine.noteOnUiOnly(channel: 0, key: 62);
+      engine.noteOffUiOnly(channel: 0, key: 62);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(rack.harmonizerVoicesMuted('harm'), isTrue);
+
+      rack.dispose();
+    });
+
+    test('switching it off or unplugging the keyboard brings the voices back',
+        () async {
+      final engine = AudioEngine();
+      final rack = await buildRack(engine);
+      rack.setChordSource('harm', 'kb');
+      setSingleNoteMute(rack, true);
+
+      await holdChord(engine, const [62]);
+      await outlastWindow();
+      expect(rack.harmonizerVoicesMuted('harm'), isTrue);
+      setSingleNoteMute(rack, false);
+      expect(rack.harmonizerVoicesMuted('harm'), isFalse);
+
+      setSingleNoteMute(rack, true);
+      await release(engine, const [62]);
+      await holdChord(engine, const [62]);
+      await outlastWindow();
+      expect(rack.harmonizerVoicesMuted('harm'), isTrue);
+      rack.setChordSource('harm', null);
+      expect(rack.harmonizerVoicesMuted('harm'), isFalse);
+
+      rack.dispose();
+    });
+  });
 }
