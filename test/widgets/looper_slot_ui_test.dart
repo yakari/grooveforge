@@ -34,6 +34,7 @@ import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/looper_slot_ui.dart';
+import 'package:grooveforge/widgets/song_form_link.dart';
 
 /// Builds the panel inside the providers it reads, runs [body], then tears
 /// the tree down.
@@ -246,6 +247,22 @@ void main() {
           expect(s.passBlock?.kind, DrumBlockKind.chorus);
         },
       );
+    });
+
+    testWidgets('one song form strip: the display one once the form is on', (
+      tester,
+    ) async {
+      await withLooperPanel(tester, width: 1280, body: (looper, s) async {
+        // Form off: the link in Recording is the way to switch it on.
+        expect(find.byType(SongFormLink), findsOneWidget);
+        expect(find.byKey(const ValueKey('looperSongFormLine')), findsNothing);
+
+        looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
+        await tester.pump();
+        // Form on: only the display strip, which opens the editor itself.
+        expect(find.byType(SongFormLink), findsNothing);
+        expect(find.byKey(const ValueKey('looperSongFormLine')), findsOneWidget);
+      });
     });
 
     testWidgets('a track names its instrument and channel', (tester) async {

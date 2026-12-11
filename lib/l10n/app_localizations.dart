@@ -10376,6 +10376,12 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get looperQuantizeNone;
 
+  /// No description provided for @looperTransportCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop only silences the loops: the transport keeps running for the drums and bass. Stop it from the top bar.'**
+  String get looperTransportCaption;
+
   /// No description provided for @looperQuantizeCaption.
   ///
   /// In en, this message translates to:

@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Modifié
+- MIDI Looper : toucher la barre de song form dans l'écran ouvre l'éditeur de la song form ; la deuxième barre, dans Enregistrement, disparaît (elle n'y reste que si la song form est désactivée). Une phrase sous les boutons précise que Stop coupe seulement les boucles, et que le transport continue pour la batterie et la basse.
+
 ## [4.0.1] - 2026-12-11
 
 ### Ajouté

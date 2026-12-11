@@ -5857,6 +5857,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperQuantizeNone => 'Non';
 
   @override
+  String get looperTransportCaption =>
+      'Stop coupe seulement les boucles : le transport continue pour la batterie et la basse. Arrête-le depuis la barre du haut.';
+
+  @override
   String get looperQuantizeCaption =>
       'Les notes enregistrées se calent sur cette grille à la fin de la prise.';
 

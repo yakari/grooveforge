@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Changed
+- MIDI Looper: tapping the song form strip in the display opens the song form editor; the second strip in Recording is gone (it stays there only while the song form is off). A line under the buttons says Stop silences the loops only, while the transport keeps running for the drums and bass.
+
 ## [4.0.1] - 2026-12-11
 
 ### Added

@@ -3237,6 +3237,7 @@
   "looperInstrumentsLabel": "Instruments",
   "looperQuantizeLabel": "Snap notes to",
   "looperQuantizeNone": "Off",
+  "looperTransportCaption": "Stop only silences the loops: the transport keeps running for the drums and bass. Stop it from the top bar.",
   "looperQuantizeCaption": "Recorded notes land on this grid when the take ends.",
   "looperGroupFree": "plays all the time",
   "looperGroupSection": "plays in every {section}",

@@ -18,6 +18,7 @@ import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_editor.dart' show blockColor;
 import '../song_form_link.dart';
+import '../song_form_panel.dart' show showSongFormPanel;
 import 'looper_labels.dart';
 import 'slot_cc_bindings.dart';
 
@@ -157,7 +158,10 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
           ),
         ),
       ],
-      footer: (_) => const SongFormLink(),
+      // With the song form on, the strip in the display opens its editor;
+      // the link stays here only while the form is off, so it can still be
+      // switched on from the looper.
+      footer: engine.sectionsActive ? null : (_) => const SongFormLink(),
     );
   }
 
@@ -279,6 +283,18 @@ class _LoopDeck extends StatelessWidget {
           l10n: l10n,
           wide: wide,
         ),
+        SizedBox(height: wide ? 8 : 6),
+        // Stop silences the loops, not the song: the drum and bass modules
+        // follow the same transport, so it keeps running until it is
+        // stopped from the transport bar.
+        Text(
+          l10n.looperTransportCaption,
+          style: TextStyle(
+            color: const Color(0xFF9D9DB0),
+            fontSize: wide ? 12 : 11,
+            height: 1.4,
+          ),
+        ),
       ],
     );
   }
@@ -399,7 +415,7 @@ class _LoopDisplay extends StatelessWidget {
               ),
             ),
           if (s != null && engine.sectionsActive) ...[
-            SizedBox(height: compact ? 5 : 8),
+            SizedBox(height: compact ? 0 : 2),
             _SongFormLine(song: engine.song!, session: s),
           ],
         ],
@@ -438,7 +454,8 @@ class _LoopDisplay extends StatelessWidget {
 /// The song form in one thin line under the display: each block in its
 /// section's colour and as wide as its bars, a cursor where the song is,
 /// and the block a section pass waits for or records outlined.
-/// Rebuilt on each beat of the transport.
+/// Rebuilt on each beat of the transport. Tapping it opens the song-form
+/// editor, so it doubles as the looper's link to the form.
 class _SongFormLine extends StatelessWidget {
   final SongStructure song;
   final LooperSession session;
@@ -448,6 +465,27 @@ class _SongFormLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final transport = context.read<TransportEngine>();
+    return Tooltip(
+      message: AppLocalizations.of(context)!.songFormTitle,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          key: const ValueKey('looperSongFormLine'),
+          // Opaque with vertical padding: the 10 px strip alone is too thin
+          // a target for a finger.
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showSongFormPanel(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: _strip(transport),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The painted strip, repainted on each beat of [transport].
+  Widget _strip(TransportEngine transport) {
     return ValueListenableBuilder<int>(
       valueListenable: transport.beatCount,
       builder: (context, _, _) => SizedBox(

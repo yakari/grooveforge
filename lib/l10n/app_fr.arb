@@ -2148,6 +2148,7 @@
   "looperInstrumentsLabel": "Instruments",
   "looperQuantizeLabel": "Caler les notes sur",
   "looperQuantizeNone": "Non",
+  "looperTransportCaption": "Stop coupe seulement les boucles : le transport continue pour la batterie et la basse. Arrête-le depuis la barre du haut.",
   "looperQuantizeCaption": "Les notes enregistrées se calent sur cette grille à la fin de la prise.",
   "looperGroupFree": "joue tout le temps",
   "looperGroupSection": "joue à chaque {section}",

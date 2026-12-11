@@ -5825,6 +5825,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperQuantizeNone => 'Off';
 
   @override
+  String get looperTransportCaption =>
+      'Stop only silences the loops: the transport keeps running for the drums and bass. Stop it from the top bar.';
+
+  @override
   String get looperQuantizeCaption =>
       'Recorded notes land on this grid when the take ends.';
 
