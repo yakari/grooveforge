@@ -1661,6 +1661,8 @@
   "masterZoomLevel": "×{zoom}",
   "masterBeatLinesHint": "Les traits rouges sont les temps. Zoomez et ajustez le tempo jusqu'à ce qu'ils tombent sur le son.",
   "rehearsalTempoFromMaster": "Donné par l'enregistrement — se règle sur l'écran de calage de la grille.",
+  "rackAddOnlyOne": "{name} est déjà dans le rack : un seul à la fois pour l'instant, car il n'a qu'un synthé.",
+  "rackAddOnlyOneTheremin": "Le Thérémine est déjà dans le rack : il n'y en a qu'un, car il peut se jouer à la caméra.",
   "rackDuplicateModule": "Dupliquer",
   "rackDuplicateCopyName": "{name} (copie)",
   "rackFlipToBack": "Retourner le rack : prises et câbles",

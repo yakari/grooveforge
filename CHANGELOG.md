@@ -5,17 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [X.x.x]
+## [4.0.1] - 2026-12-11
 
 ### Added
 - Rack: Duplicate, in a module's header (the ⋮ menu on a phone), adds a copy with all its settings right under it, on a free MIDI channel; cables and CC mappings stay with the original. Not offered for the MIDI Looper, Jam Mode, Stiletto, Theremin, Live Input and VST3 plugins.
 
-### Fixed
-- Stiletto: a project saved with the arpeggio on "Held notes" played an arpeggio (a fifth) on a single key once reopened; a lone key now plays alone until more keys are held.
-
-## [4.0.0] - 2026-12-11
-
 ### Changed
+- Stiletto and Theremin: one of each per rack, and the add menu says so for a second one. The Theremin stays single, as it can play from the camera; the Stiletto has one synth for now.
 - Rack back (cables): each module has the same header as its front, with its family colour, and a button in every front header turns the rack around, with the same icon as the app bar toggle; the [FRONT] text becomes an icon button, next to a × that removes the module, as on the front.
 - Jam Mode: the card holding what the scale follows is now called Source (it was Scale), so the "No source" display points to it.
 - Module panels: on a short screen under 900 px wide (an unfolded Fold 6, portrait or landscape) they use tabs, as on a phone, instead of stacking every card; there, a tab's blocks sit side by side when they fit (Riff's Ringing and Howl). On a phone, a knob alone in its block sits left of the selector or sentence after it (Riff's Feedback and Sliding hand).
@@ -49,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Harmonizer: no longer offered; the Harmonizer does the same on any sound. Projects that use it still open and sound the same.
 
 ### Fixed
+- Stiletto: a project saved with the arpeggio on "Held notes" played an arpeggio (a fifth) on a single key once reopened; a lone key now plays alone until more keys are held.
 - Stiletto (was Stylophone): with the arpeggio on "Held notes", a chord held with several fingers on the touch keyboard now plays, as from a MIDI keyboard; otherwise it stays one note at a time, and lifting the last key pressed brings back the one still held, as in Riff's legato.
 - Patch view: cables whose jack had scrolled out of view were drawn over the transport and pinned bars; they now stop at the rack's edge.
 - Stylophone (now Stiletto): with the arpeggio on, the last step no longer rings on alone after the key lifts; the arpeggio now stops short, as on a console.

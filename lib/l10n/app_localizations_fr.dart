@@ -4252,6 +4252,15 @@ class AppLocalizationsFr extends AppLocalizations {
       'Donné par l\'enregistrement — se règle sur l\'écran de calage de la grille.';
 
   @override
+  String rackAddOnlyOne(String name) {
+    return '$name est déjà dans le rack : un seul à la fois pour l\'instant, car il n\'a qu\'un synthé.';
+  }
+
+  @override
+  String get rackAddOnlyOneTheremin =>
+      'Le Thérémine est déjà dans le rack : il n\'y en a qu\'un, car il peut se jouer à la caméra.';
+
+  @override
   String get rackDuplicateModule => 'Dupliquer';
 
   @override

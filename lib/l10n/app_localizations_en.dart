@@ -4229,6 +4229,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set by the recording — change it on the grid alignment screen.';
 
   @override
+  String rackAddOnlyOne(String name) {
+    return '$name is already in the rack: one at a time for now, as it has a single synth.';
+  }
+
+  @override
+  String get rackAddOnlyOneTheremin =>
+      'The Theremin is already in the rack: there is only one, as it can play from the camera.';
+
+  @override
   String get rackDuplicateModule => 'Duplicate';
 
   @override

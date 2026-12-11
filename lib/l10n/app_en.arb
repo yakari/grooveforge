@@ -2663,6 +2663,19 @@
   "@rehearsalTempoFromMaster": {
     "description": "Tempo panel, when a recording sets the tempo."
   },
+  "rackAddOnlyOne": "{name} is already in the rack: one at a time for now, as it has a single synth.",
+  "@rackAddOnlyOne": {
+    "description": "Add menu: refusing a second Stiletto or Theremin, which share one native synth.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rackAddOnlyOneTheremin": "The Theremin is already in the rack: there is only one, as it can play from the camera.",
+  "@rackAddOnlyOneTheremin": {
+    "description": "Add menu: refusing a second Theremin (one camera, one Theremin)."
+  },
   "rackDuplicateModule": "Duplicate",
   "@rackDuplicateModule": {
     "description": "Module header action: adds a copy of the module, with its settings, right under it."

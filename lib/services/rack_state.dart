@@ -770,14 +770,21 @@ class RackState extends ChangeNotifier {
 
   // ─── Duplication ──────────────────────────────────────────────────────────
 
-  /// Plugin ids of modules that exist only once, or that share one native
-  /// engine: a copy would fight the original over it. Jam Mode is one per
-  /// rack; the Stiletto and the Theremin each have a single synth.
+  /// Plugin ids of modules that exist only once: a copy would fight the
+  /// original. Jam Mode is one per rack; the Theremin can play from the
+  /// camera, which only one can hold; the Stiletto has a single native
+  /// synth until it gets one per slot (planned for 4.1.0).
   static const Set<String> _singleInstancePluginIds = {
     'com.grooveforge.jammode',
     'com.grooveforge.stylophone',
     'com.grooveforge.theremin',
   };
+
+  /// Whether the rack holds a GFPA module [pluginId] (the add menu keeps
+  /// the Stiletto and the Theremin to one each).
+  bool hasPlugin(String pluginId) => _plugins
+      .whereType<GFpaPluginInstance>()
+      .any((p) => p.pluginId == pluginId);
 
   /// Whether [plugin] offers "Duplicate".
   ///

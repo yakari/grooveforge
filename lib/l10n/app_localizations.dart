@@ -7454,6 +7454,18 @@ abstract class AppLocalizations {
   /// **'Set by the recording — change it on the grid alignment screen.'**
   String get rehearsalTempoFromMaster;
 
+  /// Add menu: refusing a second Stiletto or Theremin, which share one native synth.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already in the rack: one at a time for now, as it has a single synth.'**
+  String rackAddOnlyOne(String name);
+
+  /// Add menu: refusing a second Theremin (one camera, one Theremin).
+  ///
+  /// In en, this message translates to:
+  /// **'The Theremin is already in the rack: there is only one, as it can play from the camera.'**
+  String get rackAddOnlyOneTheremin;
+
   /// Module header action: adds a copy of the module, with its settings, right under it.
   ///
   /// In en, this message translates to:

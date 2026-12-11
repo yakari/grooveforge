@@ -434,6 +434,16 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.rackAddStyloPhoneSubtitle,
               onTap: () {
                 Navigator.pop(context);
+                // One at a time: every copy would share the one native
+                // synth, and fight the other over its settings.
+                if (rack.hasPlugin('com.grooveforge.stylophone')) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.rackAddOnlyOne(l10n.rackAddStylophone)),
+                    ),
+                  );
+                  return;
+                }
                 final ch = rack.nextAvailableMidiChannel();
                 if (ch == -1) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -459,6 +469,14 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.rackAddThereminSubtitle,
               onTap: () {
                 Navigator.pop(context);
+                // Only one, for good: it can play from the camera, and
+                // two would fight over it.
+                if (rack.hasPlugin('com.grooveforge.theremin')) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.rackAddOnlyOneTheremin)),
+                  );
+                  return;
+                }
                 final ch = rack.nextAvailableMidiChannel();
                 if (ch == -1) {
                   ScaffoldMessenger.of(context).showSnackBar(

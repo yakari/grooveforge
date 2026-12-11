@@ -115,6 +115,16 @@ void main() {
     expect(rack.plugins, hasLength(16));
   });
 
+  test('hasPlugin tells whether a module type is in the rack', () {
+    expect(rack.hasPlugin('com.grooveforge.reverb'), isFalse);
+    rack.addPlugin(GFpaPluginInstance(
+      id: 'rev',
+      pluginId: 'com.grooveforge.reverb',
+      midiChannel: 0,
+    ));
+    expect(rack.hasPlugin('com.grooveforge.reverb'), isTrue);
+  });
+
   test('single modules do not offer it', () {
     expect(RackState.canDuplicate(LooperPluginInstance(id: 'l')), isFalse);
     for (final id in [

@@ -5,17 +5,13 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [4.0.1] - 2026-12-11
 
 ### Ajouté
 - Rack : Dupliquer, dans l'en-tête d'un module (le menu ⋮ sur téléphone), ajoute juste en dessous une copie avec tous ses réglages, sur un canal MIDI libre ; les câbles et les assignations CC restent à l'original. Absent du MIDI Looper, du Mode Jam, du Stiletto, du Thérémine, du Live Input et des plugins VST3.
 
-### Corrigé
-- Stiletto : un projet enregistré avec l'arpège sur « Notes tenues » jouait un arpège (une quinte) sur une seule touche à sa réouverture ; une touche seule joue maintenant seule, jusqu'à ce que d'autres touches soient tenues.
-
-## [4.0.0] - 2026-12-11
-
 ### Modifié
+- Stiletto et Thérémine : un de chaque par rack, et le menu d'ajout le dit pour un deuxième. Le Thérémine reste unique, car il peut se jouer à la caméra ; le Stiletto n'a qu'un synthé pour l'instant.
 - Dos du rack (câbles) : chaque module a le même en-tête que sur sa face avant, avec la couleur de sa famille, et un bouton dans chaque en-tête de face avant retourne le rack, avec la même icône que le bouton de la barre du haut ; le texte [FACE] devient un bouton à icône, à côté d'une × qui supprime le module, comme sur la face avant.
 - Mode Jam : la carte où l'on choisit ce que suit la gamme s'appelle maintenant Source (au lieu de Gamme), pour que l'écran « Aucune source » y renvoie.
 - Panneaux des modules : sur un écran bas de moins de 900 px de large (un Fold 6 ouvert, en portrait ou en paysage), ils passent en onglets comme sur téléphone, au lieu d'empiler toutes leurs cartes ; les blocs d'un onglet s'y placent côte à côte quand ils tiennent (Tenue et Larsen de Riff). Sur téléphone, un potard seul dans son bloc se place à gauche du sélecteur ou de la phrase qui le suit (Feedback et Main qui glisse de Riff).
@@ -49,6 +45,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Harmoniseur MIDI : plus proposé ; l'Harmoniseur fait la même chose sur n'importe quel son. Les projets qui l'utilisent s'ouvrent toujours et sonnent pareil.
 
 ### Corrigé
+- Stiletto : un projet enregistré avec l'arpège sur « Notes tenues » jouait un arpège (une quinte) sur une seule touche à sa réouverture ; une touche seule joue maintenant seule, jusqu'à ce que d'autres touches soient tenues.
 - Stiletto (anciennement Stylophone) : avec l'arpège sur « Notes tenues », un accord tenu à plusieurs doigts sur le clavier tactile joue maintenant, comme depuis un clavier MIDI ; sinon il reste à une note à la fois, et relâcher la dernière touche appuyée fait rejouer celle encore tenue, comme le legato de Riff.
 - Vue des câbles : un câble dont la prise sortait de l'écran passait par-dessus la barre de transport et les barres épinglées ; il s'arrête maintenant au bord du rack.
 - Stylophone (désormais Stiletto) : avec l'arpège, la dernière note ne résonne plus seule après le relâchement ; l'arpège s'arrête net, comme sur une console.
