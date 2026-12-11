@@ -59,8 +59,24 @@ class GFpaStyloPhoneSlotUI extends StatefulWidget {
 
 class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
     with SingleTickerProviderStateMixin {
-  /// The sounding MIDI note, or -1 when silent.
+  /// The sounding MIDI note (the one last pressed), or -1 when silent.
   int _activeNote = -1;
+
+  /// The note each finger on the keyboard holds, by pointer id, in the
+  /// order the fingers landed.
+  final Map<int, int> _fingers = {};
+
+  /// The notes this panel has sent a note-on for and not yet a note-off:
+  /// what the oscillator and the MIDI OUT jack are playing.
+  final Set<int> _sounding = {};
+
+  /// The finger that landed first: it alone drives the swipe vibrato and
+  /// the stylus, so a second finger does not jerk them around.
+  int? _leadFinger;
+
+  /// Where each finger last was, so a finger still down can take over the
+  /// stylus when the first one lifts.
+  final Map<int, Offset> _fingerAt = {};
 
   /// Where the stylus touches the keyboard while a finger plays.
   Offset? _penPosition;
@@ -376,6 +392,8 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
       _pushChipArpPattern(_chipArpChord);
       _ffi?.styloSetChipArpRate(_chipArpRate);
     }
+    // Keys held while the mode changes join or leave the chord.
+    _syncSound(context);
     _persist(rack);
   }
 
@@ -383,6 +401,7 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
   void _setChipArpChord(int chord, RackState rack) {
     widget.plugin.state['chipArpChord'] = chord;
     _pushChipArpPattern(chord);
+    _syncSound(context);
     _persist(rack);
   }
 
@@ -470,6 +489,8 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
   /// Plays the events the MIDI FX chain returned on the built-in
   /// oscillator (the engine routes this slot's channel to it).
   void _playChainEvents(BuildContext ctx, List<TimestampedMidiEvent> events) {
+    // Tests have no native synth to play (see [debugNoPlatform]).
+    if (GFpaStyloPhoneSlotUI.debugNoPlatform) return;
     final engine = ctx.read<AudioEngine>();
     final ch = (widget.plugin.midiChannel - 1).clamp(0, 15);
     for (final e in events) {
@@ -487,62 +508,117 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
 
   // ─── Notes ────────────────────────────────────────────────────────────────
 
-  /// Starts or slides to [note], one note at a time.
+  /// Whether held fingers make a chord: only with the arpeggio on and its
+  /// chord set to "Held notes", where every key held joins the arpeggio.
+  /// Otherwise the keyboard stays one note at a time, as on the original.
+  bool get _chordMode =>
+      _chipArpEnabled &&
+      _chipArpChord == GFStyloPhonePlugin.chipArpCustomIndex;
+
+  /// The notes that should sound for the fingers down now.
   ///
-  /// The previous note is released through the MIDI FX chain first, so a
-  /// harmonizer or chord expander ends every voice it added. The new note
-  /// goes through the chain to the built-in oscillator, and out raw to the
-  /// MIDI OUT jack, whose instruments run their own FX.
-  void _pressNote(int note, BuildContext ctx) {
-    if (note == _activeNote) return;
-    if (_activeNote >= 0) {
-      _playChainEvents(ctx, _applyMidiChain(ctx, _activeNote, 0));
-      _dispatchNoteOff(ctx, _activeNote);
+  /// In chord mode, every held key. Otherwise only the key pressed last,
+  /// like Riff's legato: lift it and the key still held under another
+  /// finger sounds again, whether it is higher or lower.
+  Set<int> _wantedNotes() {
+    if (_fingers.isEmpty) return {};
+    if (_chordMode) return _fingers.values.toSet();
+    return {_fingers.values.last};
+  }
+
+  /// Brings what sounds in line with the fingers: new notes start first,
+  /// then the ones no longer wanted stop. In that order the one-voice
+  /// oscillator glides from note to note without a gap, as in a legato.
+  void _syncSound(BuildContext ctx) {
+    final wanted = _wantedNotes();
+    for (final note in wanted.difference(_sounding)) {
+      _playChainEvents(ctx, _applyMidiChain(ctx, note, 100));
+      _dispatchNoteOn(ctx, note);
     }
-    _playChainEvents(ctx, _applyMidiChain(ctx, note, 100));
-    _dispatchNoteOn(ctx, note);
-    _activeNote = note;
+    for (final note in _sounding.difference(wanted)) {
+      _playChainEvents(ctx, _applyMidiChain(ctx, note, 0));
+      _dispatchNoteOff(ctx, note);
+    }
+    _sounding
+      ..clear()
+      ..addAll(wanted);
+    _activeNote = _fingers.isEmpty ? -1 : _fingers.values.last;
   }
 
-  /// Releases the sounding note, through the MIDI FX chain and MIDI OUT.
-  void _releaseNote(BuildContext ctx) {
-    if (_activeNote < 0) return;
-    _playChainEvents(ctx, _applyMidiChain(ctx, _activeNote, 0));
-    _dispatchNoteOff(ctx, _activeNote);
-    _activeNote = -1;
-  }
-
-  /// Silences a held note before the keyboard changes under the finger.
+  /// Lifts every finger and silences what sounds, before the keyboard
+  /// changes under them (an octave or span change).
   void _releaseIfPlaying() {
-    if (_activeNote >= 0) _releaseNote(context);
+    _fingers.clear();
+    _fingerAt.clear();
+    _syncSound(context);
   }
 
   // ─── Keyboard pointer ─────────────────────────────────────────────────────
 
-  /// A finger lands: remember where, then sound the note under it.
-  void _onBoardDown(Offset position, int note) {
-    context.read<AudioEngine>().updateGestureState(true);
-    _swipeAnchorY = position.dy;
-    _pressNote(note, context);
-    setState(() => _penPosition = position);
+  /// A finger lands on the note under it. The first finger also anchors
+  /// the swipe vibrato and carries the stylus.
+  ///
+  /// A finger landing again on the key it holds (re-pressed in place) is
+  /// moved to the end, so it becomes the key pressed last.
+  void _onBoardDown(int pointer, Offset position, int note) {
+    if (_fingers.isEmpty) {
+      context.read<AudioEngine>().updateGestureState(true);
+      _leadFinger = pointer;
+      _swipeAnchorY = position.dy;
+    }
+    _fingers.remove(pointer);
+    _fingers[pointer] = note;
+    _fingerAt[pointer] = position;
+    _syncSound(context);
+    setState(() {
+      if (pointer == _leadFinger) _penPosition = position;
+    });
   }
 
-  /// The finger moves: sideways slides between keys, up or down wobbles
-  /// the pitch (see [_applySwipeVibrato]).
-  void _onBoardMove(Offset position, int note) {
-    if (_swipeAnchorY == null) return;
-    _pressNote(note, context);
-    _applySwipeVibrato(position.dy);
-    setState(() => _penPosition = position);
+  /// A finger moves: sideways it slides its note between keys; the first
+  /// finger, moved up or down, wobbles the pitch (see [_applySwipeVibrato]).
+  void _onBoardMove(int pointer, Offset position, int note) {
+    if (!_fingers.containsKey(pointer)) return;
+    _fingerAt[pointer] = position;
+    if (_fingers[pointer] != note) {
+      // In place, so a slide keeps the finger's turn in the legato.
+      _fingers[pointer] = note;
+      _syncSound(context);
+    }
+    if (pointer == _leadFinger) {
+      _applySwipeVibrato(position.dy);
+      _penPosition = position;
+    }
+    setState(() {});
   }
 
-  /// The finger lifts: silence the note and hand vibrato back to the knob.
-  void _onBoardUp() {
+  /// A finger lifts. With another finger still down, its key sounds again
+  /// (one note at a time) or stays in the chord (held notes). The last
+  /// finger up silences the keyboard and hands vibrato back to the knob.
+  void _onBoardUp(int pointer) {
+    if (_fingers.remove(pointer) == null) return;
+    _fingerAt.remove(pointer);
+    _syncSound(context);
+    if (_fingers.isNotEmpty) {
+      if (pointer == _leadFinger) _handOverLead();
+      setState(() {});
+      return;
+    }
     context.read<AudioEngine>().updateGestureState(false);
-    _releaseNote(context);
+    _leadFinger = null;
     _swipeAnchorY = null;
     _restoreKnobVibrato();
     setState(() => _penPosition = null);
+  }
+
+  /// The first finger lifted while others still hold keys: the earliest of
+  /// them takes the stylus, and its swipe vibrato starts from where it is.
+  void _handOverLead() {
+    final next = _fingers.keys.first;
+    _leadFinger = next;
+    _swipeAnchorY = _fingerAt[next]?.dy;
+    _restoreKnobVibrato();
+    _penPosition = _fingerAt[next];
   }
 
   /// Deepens the vibrato as the finger moves away vertically from where it
@@ -626,6 +702,8 @@ class _GFpaStyloPhoneSlotUIState extends State<GFpaStyloPhoneSlotUI>
           baseNote: _baseNote,
           keyCount: _keyCount,
           activeNote: _activeNote,
+          // Lit like the sounding key: a held chord, or the one note.
+          heldNotes: Set.of(_sounding),
           penPosition: _penPosition,
           tilt: _tilt,
           compact: compact,

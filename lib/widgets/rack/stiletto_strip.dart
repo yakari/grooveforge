@@ -29,6 +29,7 @@ class StilettoStrip extends StatefulWidget {
     required this.baseNote,
     required this.keyCount,
     required this.activeNote,
+    this.heldNotes = const {},
     required this.penPosition,
     required this.tilt,
     required this.compact,
@@ -61,6 +62,10 @@ class StilettoStrip extends StatefulWidget {
   /// The sounding note, or -1 when silent: its plate turns orange.
   final int activeNote;
 
+  /// Every key a finger holds down, [activeNote] included: their plates
+  /// turn orange too, so a chord held for the arpeggio shows whole.
+  final Set<int> heldNotes;
+
   /// Where the stylus touches the keyboard, in the keyboard's coordinates,
   /// or null when it rests on its rail.
   final Offset? penPosition;
@@ -90,11 +95,13 @@ class StilettoStrip extends StatefulWidget {
   /// Picks a span of 1, 2 or 3 octaves.
   final ValueChanged<int> onSpan;
 
-  /// The finger lands, moves, or lifts on the keyboard. Down and move give
-  /// the position and the note under it.
-  final void Function(Offset position, int note) onBoardDown;
-  final void Function(Offset position, int note) onBoardMove;
-  final VoidCallback onBoardUp;
+  /// A finger lands, moves, or lifts on the keyboard. Each finger has its
+  /// own [pointer] id, so several can hold keys at once (a chord for the
+  /// "Held notes" arpeggio). Down and move give the position and the note
+  /// under it.
+  final void Function(int pointer, Offset position, int note) onBoardDown;
+  final void Function(int pointer, Offset position, int note) onBoardMove;
+  final ValueChanged<int> onBoardUp;
 
   /// "Arpeggio Major" while the arpeggio runs, shown on a wide grille.
   final String? arpTag;
@@ -474,6 +481,8 @@ class _StilettoStripState extends State<StilettoStrip> {
   /// The metal keyboard and the finger on it.
   Widget _board(StilettoBoardGeometry g) {
     return SizedBox(
+      // Found by tests that play the keyboard.
+      key: const ValueKey('stilettoBoard'),
       width: g.size.width,
       height: g.size.height,
       // Raw pointer events catch both taps and slides without entering the
@@ -482,17 +491,24 @@ class _StilettoStripState extends State<StilettoStrip> {
       child: GestureDetector(
         onVerticalDragUpdate: (_) {},
         child: Listener(
-          onPointerDown: (e) =>
-              widget.onBoardDown(e.localPosition, g.noteAt(e.localPosition)),
-          onPointerMove: (e) =>
-              widget.onBoardMove(e.localPosition, g.noteAt(e.localPosition)),
-          onPointerUp: (_) => widget.onBoardUp(),
-          onPointerCancel: (_) => widget.onBoardUp(),
+          onPointerDown: (e) => widget.onBoardDown(
+            e.pointer,
+            e.localPosition,
+            g.noteAt(e.localPosition),
+          ),
+          onPointerMove: (e) => widget.onBoardMove(
+            e.pointer,
+            e.localPosition,
+            g.noteAt(e.localPosition),
+          ),
+          onPointerUp: (e) => widget.onBoardUp(e.pointer),
+          onPointerCancel: (e) => widget.onBoardUp(e.pointer),
           child: RepaintBoundary(
             child: CustomPaint(
               painter: _BoardPainter(
                 geometry: g,
                 activeNote: widget.activeNote,
+                heldNotes: widget.heldNotes,
                 penPosition: widget.penPosition,
                 tilt: widget.tilt,
                 reflection: _reflection,
@@ -782,6 +798,7 @@ class _BoardPainter extends CustomPainter {
   _BoardPainter({
     required this.geometry,
     required this.activeNote,
+    required this.heldNotes,
     required this.penPosition,
     required this.tilt,
     required this.reflection,
@@ -789,6 +806,9 @@ class _BoardPainter extends CustomPainter {
 
   final StilettoBoardGeometry geometry;
   final int activeNote;
+
+  /// Every key a finger holds, lit like [activeNote].
+  final Set<int> heldNotes;
   final Offset? penPosition;
   final ValueListenable<Offset> tilt;
   final _ReflectionCache reflection;
@@ -888,7 +908,7 @@ class _BoardPainter extends CustomPainter {
   ) {
     final w = size.width;
     final h = size.height;
-    final pressed = key.note == activeNote;
+    final pressed = key.note == activeNote || heldNotes.contains(key.note);
     // No two plates lie quite flat alike: each mirrors the room a little
     // offset, and is a little darker or lighter.
     final own = Offset(
@@ -968,6 +988,7 @@ class _BoardPainter extends CustomPainter {
       old.geometry.naturals.first.note != geometry.naturals.first.note ||
       old.geometry.naturals.length != geometry.naturals.length ||
       old.activeNote != activeNote ||
+      !setEquals(old.heldNotes, heldNotes) ||
       old.penPosition != penPosition ||
       old.tilt != tilt;
 }

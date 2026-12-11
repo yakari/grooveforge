@@ -41,6 +41,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Harmoniseur MIDI : plus proposé ; l'Harmoniseur fait la même chose sur n'importe quel son. Les projets qui l'utilisent s'ouvrent toujours et sonnent pareil.
 
 ### Corrigé
+- Stiletto (anciennement Stylophone) : avec l'arpège sur « Notes tenues », un accord tenu à plusieurs doigts sur le clavier tactile joue maintenant, comme depuis un clavier MIDI ; sinon il reste à une note à la fois, et relâcher la dernière touche appuyée fait rejouer celle encore tenue, comme le legato de Riff.
 - Vue des câbles : un câble dont la prise sortait de l'écran passait par-dessus la barre de transport et les barres épinglées ; il s'arrête maintenant au bord du rack.
 - Stylophone (désormais Stiletto) : avec l'arpège, la dernière note ne résonne plus seule après le relâchement ; l'arpège s'arrête net, comme sur une console.
 - Vocodeur : ses réglages n'étaient plus enregistrés avec le projet, et le rouvrir remettait ceux de sa création.

@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Harmonizer: no longer offered; the Harmonizer does the same on any sound. Projects that use it still open and sound the same.
 
 ### Fixed
+- Stiletto (was Stylophone): with the arpeggio on "Held notes", a chord held with several fingers on the touch keyboard now plays, as from a MIDI keyboard; otherwise it stays one note at a time, and lifting the last key pressed brings back the one still held, as in Riff's legato.
 - Patch view: cables whose jack had scrolled out of view were drawn over the transport and pinned bars; they now stop at the rack's edge.
 - Stylophone (now Stiletto): with the arpeggio on, the last step no longer rings on alone after the key lifts; the arpeggio now stops short, as on a console.
 - Bluetooth MIDI: a controller switched on after the app now reconnects by itself, without a new scan.

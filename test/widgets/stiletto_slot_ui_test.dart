@@ -27,6 +27,7 @@ import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/gfpa_stylophone_slot_ui.dart';
+import 'package:grooveforge/plugins/gf_stylophone_plugin.dart';
 import 'package:grooveforge/widgets/rack/stiletto_strip.dart';
 
 /// Builds the panel [width] × [height] inside the providers it reads, runs
@@ -179,6 +180,94 @@ void main() {
   });
 
   group('settings reach the slot', () {
+    /// Fingers on the keyboard of the panel under test: [press] lands a
+    /// finger on the natural that plays a note, [held] reads the lit keys.
+    Future<(Future<TestGesture> Function(int note), Set<int> Function(),
+        int Function())> fingers(WidgetTester tester) async {
+      final board = find.byKey(const ValueKey('stilettoBoard'));
+      final strip = tester.widget<StilettoStrip>(stripFinder);
+      final g = StilettoBoardGeometry(
+        size: tester.getSize(board),
+        baseNote: strip.baseNote,
+        keyCount: strip.keyCount,
+      );
+      final origin = tester.getTopLeft(board);
+      var pointer = 1;
+      Future<TestGesture> press(int note) async {
+        final i = g.naturals.indexWhere((k) => k.note == note);
+        final at = origin +
+            Offset((i + 0.5) * g.naturalWidth, g.size.height * 0.8);
+        final finger = await tester.startGesture(at, pointer: pointer++);
+        await tester.pump();
+        return finger;
+      }
+
+      StilettoStrip now() => tester.widget<StilettoStrip>(stripFinder);
+      return (press, () => now().heldNotes, () => now().activeNote);
+    }
+
+    testWidgets('held notes: several fingers make the chord', (tester) async {
+      await withStilettoPanel(tester, width: 1280, body: (slot) async {
+        slot.state['chipArpEnabled'] = true;
+        slot.state['chipArpChord'] = GFStyloPhonePlugin.chipArpCustomIndex;
+        final (press, lit, active) = await fingers(tester);
+        final c = tester.widget<StilettoStrip>(stripFinder).baseNote;
+        final one = await press(c);
+        final two = await press(c + 4);
+        final three = await press(c + 7);
+        expect(lit(), {c, c + 4, c + 7});
+
+        await three.up();
+        await tester.pump();
+        expect(lit(), {c, c + 4});
+
+        await one.up();
+        await two.up();
+        await tester.pump();
+        expect(lit(), isEmpty);
+        expect(active(), -1);
+      });
+    });
+
+    testWidgets('otherwise one note at a time, back to the key still held',
+        (tester) async {
+      await withStilettoPanel(tester, width: 1280, body: (slot) async {
+        final (press, lit, active) = await fingers(tester);
+        final c = tester.widget<StilettoStrip>(stripFinder).baseNote;
+        // A high key first, then a lower one: the lower one sounds alone.
+        final high = await press(c + 7);
+        final low = await press(c);
+        expect(lit(), {c});
+        expect(active(), c);
+
+        // Lifting it brings back the high key, still held.
+        await low.up();
+        await tester.pump();
+        expect(lit(), {c + 7});
+        expect(active(), c + 7);
+
+        await high.up();
+        await tester.pump();
+        expect(lit(), isEmpty);
+      });
+    });
+
+    testWidgets('a finger lifted that is not sounding changes nothing',
+        (tester) async {
+      await withStilettoPanel(tester, width: 1280, body: (slot) async {
+        final (press, lit, _) = await fingers(tester);
+        final c = tester.widget<StilettoStrip>(stripFinder).baseNote;
+        final first = await press(c);
+        final second = await press(c + 4);
+        await first.up();
+        await tester.pump();
+        expect(lit(), {c + 4});
+        await second.up();
+        await tester.pump();
+        expect(lit(), isEmpty);
+      });
+    });
+
     testWidgets('waveform, duty cycle and mute', (tester) async {
       await withStilettoPanel(tester, width: 390, body: (s) async {
         // A quarter turn until the player turns it: an eighth of the old
