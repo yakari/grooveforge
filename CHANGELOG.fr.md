@@ -5,21 +5,14 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
-
-### Modifié
-- Song form : une barre sous la barre de transport montre les blocs et l'endroit où en est le morceau. Toucher un bloc y emmène : à l'arrêt, Play fait le décompte et démarre à ce bloc ; en lecture, le morceau y saute à la mesure suivante. La batterie, la basse, les accords et les loopers suivent.
-- MIDI Looper : son écran n'affiche plus la song form, passée sous la barre de transport ; le lien dans Enregistrement ne reste que si la song form est désactivée. Stop coupe les boucles, et un deuxième appui arrête le transport, que suivent la batterie et la basse ; une phrase sous les boutons le précise. Play et Tout effacer n'affichent plus que leur icône. Quand le transport s'arrête, le curseur de la song form et Bloc suivant reviennent au début du morceau. Le bouton Rec d'une section affiche sa couleur et, en Bloc suivant, le bloc réellement enregistré ; une ligne en dessous indique l'attente (mesures et secondes), et la barre de song form surligne tous les blocs de cette section. Un saut pendant l'attente d'une section la recherche depuis le nouvel endroit ; une section en cours d'enregistrement est abandonnée.
-
-### Corrigé
-- MIDI Looper : sur un pliable ouvert (ou une fenêtre basse d'environ 700 px de large), l'onglet Pistes affichait une erreur rouge au lieu des pistes.
-
-## [4.0.1] - 2026-12-11
+## [4.0.2] - 2026-12-11
 
 ### Ajouté
 - Rack : Dupliquer, dans l'en-tête d'un module (le menu ⋮ sur téléphone), ajoute juste en dessous une copie avec tous ses réglages, sur un canal MIDI libre ; les câbles et les assignations CC restent à l'original. Absent du MIDI Looper, du Mode Jam, du Stiletto, du Thérémine, du Live Input et des plugins VST3.
 
 ### Modifié
+- Song form : une barre sous la barre de transport montre les blocs et l'endroit où en est le morceau. Toucher un bloc y emmène : à l'arrêt, Play fait le décompte et démarre à ce bloc ; en lecture, le morceau y saute à la mesure suivante. La batterie, la basse, les accords et les loopers suivent.
+- MIDI Looper : son écran n'affiche plus la song form, passée sous la barre de transport ; le lien dans Enregistrement ne reste que si la song form est désactivée. Stop coupe les boucles, et un deuxième appui arrête le transport, que suivent la batterie et la basse ; une phrase sous les boutons le précise. Play et Tout effacer n'affichent plus que leur icône. Quand le transport s'arrête, le curseur de la song form et Bloc suivant reviennent au début du morceau. Le bouton Rec d'une section affiche sa couleur et, en Bloc suivant, le bloc réellement enregistré ; une ligne en dessous indique l'attente (mesures et secondes), et la barre de song form surligne tous les blocs de cette section. Un saut pendant l'attente d'une section la recherche depuis le nouvel endroit ; une section en cours d'enregistrement est abandonnée.
 - Stiletto et Thérémine : un de chaque par rack, et le menu d'ajout le dit pour un deuxième. Le Thérémine reste unique, car il peut se jouer à la caméra ; le Stiletto n'a qu'un synthé pour l'instant.
 - Dos du rack (câbles) : chaque module a le même en-tête que sur sa face avant, avec la couleur de sa famille, et un bouton dans chaque en-tête de face avant retourne le rack, avec la même icône que le bouton de la barre du haut ; le texte [FACE] devient un bouton à icône, à côté d'une × qui supprime le module, comme sur la face avant.
 - Mode Jam : la carte où l'on choisit ce que suit la gamme s'appelle maintenant Source (au lieu de Gamme), pour que l'écran « Aucune source » y renvoie.
@@ -54,6 +47,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Harmoniseur MIDI : plus proposé ; l'Harmoniseur fait la même chose sur n'importe quel son. Les projets qui l'utilisent s'ouvrent toujours et sonnent pareil.
 
 ### Corrigé
+- MIDI Looper : sur un pliable ouvert (ou une fenêtre basse d'environ 700 px de large), l'onglet Pistes affichait une erreur rouge au lieu des pistes.
 - Stiletto : un projet enregistré avec l'arpège sur « Notes tenues » jouait un arpège (une quinte) sur une seule touche à sa réouverture ; une touche seule joue maintenant seule, jusqu'à ce que d'autres touches soient tenues.
 - Stiletto (anciennement Stylophone) : avec l'arpège sur « Notes tenues », un accord tenu à plusieurs doigts sur le clavier tactile joue maintenant, comme depuis un clavier MIDI ; sinon il reste à une note à la fois, et relâcher la dernière touche appuyée fait rejouer celle encore tenue, comme le legato de Riff.
 - Vue des câbles : un câble dont la prise sortait de l'écran passait par-dessus la barre de transport et les barres épinglées ; il s'arrête maintenant au bord du rack.

@@ -5,21 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [X.x.x]
-
-### Changed
-- Song form: a strip under the transport bar shows the blocks and where the song is. Tap a block to go there: stopped, Play counts in and starts at it; playing, the song moves there at the next bar. The drums, bass, chords and loopers follow.
-- MIDI Looper: its display no longer shows the song form, which moved under the transport bar; the link in Recording stays only while the song form is off. Stop silences the loops, and a second press stops the transport, which the drums and bass follow; a line under the buttons says so. Play and Clear all show their icon only. When the transport stops, the song form cursor and Next block go back to the start of the song. A section's Rec button shows its colour and, with Next block, the block it will really record; a line under it says how long it waits (bars and seconds), and the song form strip highlights every block of that section. A jump while a section waits finds it again from the new place; one that is recording is dropped.
-
-### Fixed
-- MIDI Looper: on an unfolded foldable (or a short window around 700 px wide), the Tracks tab showed a red error instead of the tracks.
-
-## [4.0.1] - 2026-12-11
+## [4.0.2] - 2026-12-11
 
 ### Added
 - Rack: Duplicate, in a module's header (the ⋮ menu on a phone), adds a copy with all its settings right under it, on a free MIDI channel; cables and CC mappings stay with the original. Not offered for the MIDI Looper, Jam Mode, Stiletto, Theremin, Live Input and VST3 plugins.
 
 ### Changed
+- Song form: a strip under the transport bar shows the blocks and where the song is. Tap a block to go there: stopped, Play counts in and starts at it; playing, the song moves there at the next bar. The drums, bass, chords and loopers follow.
+- MIDI Looper: its display no longer shows the song form, which moved under the transport bar; the link in Recording stays only while the song form is off. Stop silences the loops, and a second press stops the transport, which the drums and bass follow; a line under the buttons says so. Play and Clear all show their icon only. When the transport stops, the song form cursor and Next block go back to the start of the song. A section's Rec button shows its colour and, with Next block, the block it will really record; a line under it says how long it waits (bars and seconds), and the song form strip highlights every block of that section. A jump while a section waits finds it again from the new place; one that is recording is dropped.
 - Stiletto and Theremin: one of each per rack, and the add menu says so for a second one. The Theremin stays single, as it can play from the camera; the Stiletto has one synth for now.
 - Rack back (cables): each module has the same header as its front, with its family colour, and a button in every front header turns the rack around, with the same icon as the app bar toggle; the [FRONT] text becomes an icon button, next to a × that removes the module, as on the front.
 - Jam Mode: the card holding what the scale follows is now called Source (it was Scale), so the "No source" display points to it.
@@ -54,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Harmonizer: no longer offered; the Harmonizer does the same on any sound. Projects that use it still open and sound the same.
 
 ### Fixed
+- MIDI Looper: on an unfolded foldable (or a short window around 700 px wide), the Tracks tab showed a red error instead of the tracks.
 - Stiletto: a project saved with the arpeggio on "Held notes" played an arpeggio (a fifth) on a single key once reopened; a lone key now plays alone until more keys are held.
 - Stiletto (was Stylophone): with the arpeggio on "Held notes", a chord held with several fingers on the touch keyboard now plays, as from a MIDI keyboard; otherwise it stays one note at a time, and lifting the last key pressed brings back the one still held, as in Riff's legato.
 - Patch view: cables whose jack had scrolled out of view were drawn over the transport and pinned bars; they now stop at the rack's edge.

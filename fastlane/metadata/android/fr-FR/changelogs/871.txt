@@ -1,0 +1,12 @@
+Modifié
+- Tous les modules redessinés, onglets sur téléphone
+- Dupliquer un module avec tous ses réglages
+- Rack : une couleur par famille
+- Le Stylophone devient Stiletto : touches métal, reflets, volume
+- Vocoder joué par un clavier, voix via Live Input
+- Harmoniseur sur n'importe quel son
+- Song form sous le transport : touchez un bloc pour y sauter
+- MIDI Looper : une section enregistrée en un appui
+
+Corrigé
+- Câbles sur les barres du haut, métronome sans batterie, arpège du Stiletto
