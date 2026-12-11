@@ -1,0 +1,12 @@
+Changed
+- Every module redesigned: clear cards, tabs on phones
+- Rack: colour per module family, same look on the cable side
+- Stylophone becomes Stiletto: metal keys, tilt reflections, volume
+- Vocoder: played by a keyboard cable, voice from Live Input
+- Harmonizer works on any sound
+- MIDI Looper: record a song section in one tap
+- MIDI controller card in each module
+
+Fixed
+- Cables drawn over the top bars
+- Metronome playing piano without drums

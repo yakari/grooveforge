@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [4.0.0] - 2026-12-11
 
 ### Modifié
 - Dos du rack (câbles) : chaque module a le même en-tête que sur sa face avant, avec la couleur de sa famille, et un bouton dans chaque en-tête de face avant retourne le rack, avec la même icône que le bouton de la barre du haut ; le texte [FACE] devient un bouton à icône, à côté d'une × qui supprime le module, comme sur la face avant.

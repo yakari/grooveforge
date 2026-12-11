@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [X.x.x]
+## [4.0.0] - 2026-12-11
 
 ### Changed
 - Rack back (cables): each module has the same header as its front, with its family colour, and a button in every front header turns the rack around, with the same icon as the app bar toggle; the [FRONT] text becomes an icon button, next to a × that removes the module, as on the front.
