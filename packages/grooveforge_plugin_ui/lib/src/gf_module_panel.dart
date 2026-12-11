@@ -586,6 +586,11 @@ class _GFModulePanelState extends State<GFModulePanel> {
   ) {
     final free = inner - _blockGap * (mins.length - 1);
     final total = mins.fold(0.0, (a, b) => a + b);
+    // Each column's share of the line, in proportion to its minimum width.
+    // Blocks that ask for no minimum (0) share the line evenly: dividing by
+    // a total of 0 would give NaN widths.
+    double widthOf(int i) =>
+        total > 0 ? free * mins[i] / total : free / mins.length;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -594,8 +599,8 @@ class _GFModulePanelState extends State<GFModulePanel> {
           // Exact widths, not flex: a block lays its knobs out for the
           // width it is told, and flex rounding would make it narrower.
           SizedBox(
-            width: free * mins[i] / total,
-            child: _column(card, columns[i], free * mins[i] / total),
+            width: widthOf(i),
+            child: _column(card, columns[i], widthOf(i)),
           ),
         ],
       ],

@@ -148,6 +148,28 @@ void main() {
       expect(plans[1].barInBlock, 0);
     });
 
+    test('a song started further in plays from that block', () {
+      final form = formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 4),
+        DrumSongBlock(kind: DrumBlockKind.chorus, bars: 2),
+      ]);
+      final startBars = DrumFormArranger.barsBefore(1, form, pattern);
+      expect(startBars, 4);
+      final plans = [
+        for (var bar = 0; bar < 4; bar++)
+          DrumArranger.planBar(
+            bar: bar,
+            config: noCountIn,
+            pattern: pattern,
+            seed: 7,
+            form: form,
+            startBars: startBars,
+          ),
+      ];
+      expect([for (final p in plans) p.blockIndex], [1, 1, 0, 0]);
+      expect([for (final p in plans) p.barInBlock], [0, 1, 0, 1]);
+    });
+
     test('a turned-off form leaves the phrase arranging as it was', () {
       const config = noCountIn;
       final form = formOf(const [DrumSongBlock(kind: DrumBlockKind.verse, bars: 2)])

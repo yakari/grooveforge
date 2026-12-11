@@ -34,6 +34,7 @@ import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/looper_slot_ui.dart';
+import 'package:grooveforge/widgets/song_form_editor.dart' show blockKindLabel;
 import 'package:grooveforge/widgets/song_form_link.dart';
 
 /// Builds the panel inside the providers it reads, runs [body], then tears
@@ -48,6 +49,7 @@ import 'package:grooveforge/widgets/song_form_link.dart';
 Future<void> withLooperPanel(
   WidgetTester tester, {
   required double width,
+  double height = 1600,
   bool withTracks = false,
   CcMappingService? cc,
   required Future<void> Function(LooperEngine looper, LooperSession session)
@@ -73,7 +75,7 @@ Future<void> withLooperPanel(
     ]);
   }
 
-  tester.view.physicalSize = Size(width, 1600);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -135,7 +137,7 @@ void main() {
         width: 1280,
         withTracks: true,
         body: (looper, s) async {
-          expect(find.text('Play'), findsOneWidget);
+          expect(find.byTooltip('Play'), findsOneWidget);
           expect(find.text('Record'), findsNothing);
         },
       );
@@ -147,7 +149,7 @@ void main() {
         width: 1280,
         withTracks: true,
         body: (looper, s) async {
-          await tester.tap(find.text('Clear all'));
+          await tester.tap(find.byTooltip('Clear all'));
           await tester.pump();
           expect(s.tracks, hasLength(2), reason: 'one tap only asks');
           await tester.tap(find.text('Clear 2 tracks?'));
@@ -163,9 +165,9 @@ void main() {
         width: 1280,
         withTracks: true,
         body: (looper, s) async {
-          await tester.tap(find.text('Clear all'));
+          await tester.tap(find.byTooltip('Clear all'));
           await tester.pump(const Duration(seconds: 4));
-          expect(find.text('Clear all'), findsOneWidget);
+          expect(find.byTooltip('Clear all'), findsOneWidget);
           expect(s.tracks, hasLength(2));
         },
       );
@@ -240,13 +242,56 @@ void main() {
           looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
           looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
           await tester.pump();
-          expect(find.text('Play'), findsOneWidget);
+          expect(find.byTooltip('Play'), findsOneWidget);
           await tester.tap(find.text('Rec Chorus'));
           await tester.pump();
           expect(s.state, LooperState.waitingForSection);
           expect(s.passBlock?.kind, DrumBlockKind.chorus);
         },
       );
+    });
+
+    testWidgets('an unfolded Fold (wide but short) lays the tracks out', (
+      tester,
+    ) async {
+      // 697 x 800: tabs for the short screen, blocks side by side for the
+      // width. The Tracks block asks for no minimum width there.
+      await withLooperPanel(
+        tester,
+        width: 697,
+        height: 800,
+        withTracks: true,
+        body: (looper, s) async {
+          expect(tester.takeException(), isNull);
+          expect(find.text('Mute'), findsNWidgets(2));
+        },
+      );
+    });
+
+    testWidgets('a section Rec names its block and says how long it waits', (
+      tester,
+    ) async {
+      await withLooperPanel(tester, width: 1280, body: (looper, s) async {
+        looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
+        looper.setRecordTarget('looper', free: false, kind: null);
+        await tester.pump();
+        // "Next block" names the block it will really record.
+        final first = looper.sectionPassPreview(s)!;
+        expect(find.text('Rec ${_sectionLabel(first.kind)}'), findsOneWidget);
+        expect(find.text('Rec next'), findsNothing);
+
+        // A chorus further in the song: the wait is spelled out.
+        looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
+        await tester.pump();
+        final wait = looper.sectionPassWait(s)!;
+        expect(wait.bars, greaterThan(0));
+        expect(
+          find.text('Starts in ${wait.bars} bars · ${wait.seconds.round()} s'),
+          findsOneWidget,
+        );
+        // Stopped, with the chorus further in: Start here skips to it.
+        expect(find.byKey(const ValueKey('looperRecSectionNow')), findsOneWidget);
+      });
     });
 
     testWidgets('one song form strip: the display one once the form is on', (
@@ -397,7 +442,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('1/8'), findsOneWidget);
           // The pedal is still there on another tab.
-          await tester.tap(find.text('Play'));
+          await tester.tap(find.byTooltip('Play'));
           await tester.pump();
           expect(s.state, isNot(LooperState.idle));
         },
@@ -405,3 +450,7 @@ void main() {
     });
   });
 }
+
+/// English name of a song section, as the looper's Rec button writes it.
+String _sectionLabel(DrumBlockKind kind) =>
+    blockKindLabel(lookupAppLocalizations(const Locale('en')), kind);

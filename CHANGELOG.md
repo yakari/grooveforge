@@ -8,7 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Changed
-- MIDI Looper: tapping the song form strip in the display opens the song form editor; the second strip in Recording is gone (it stays there only while the song form is off). A line under the buttons says Stop silences the loops only, while the transport keeps running for the drums and bass.
+- MIDI Looper: tapping the song form strip in the display opens the song form editor; the second strip in Recording is gone (it stays there only while the song form is off). Stop silences the loops, and a second press stops the transport, which the drums and bass follow; a line under the buttons says so. Play and Clear all show their icon only. When the transport stops, the song form cursor and Next block go back to the start of the song. A section's Rec button shows its colour and, with Next block, the block it will really record; a line under it says how long it waits (bars and seconds), and the song form strip highlights every block of that section. Start here, beside the wait, starts the song at that section after the count-in and records it: the drums, bass and chords start there too.
+
+### Fixed
+- MIDI Looper: on an unfolded foldable (or a short window around 700 px wide), the Tracks tab showed a red error instead of the tracks.
 
 ## [4.0.1] - 2026-12-11
 

@@ -544,7 +544,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideLoopersBody =>
-      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
+      'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. Under the buttons, the looper says how long it waits; Start here skips the song straight to that section, after the count-in. Stop silences the loops; a second press stops the transport, which the drums and bass follow. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.';
 
   @override
   String get guideMidiFxTitle => 'MIDI FX';
@@ -5826,7 +5826,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get looperTransportCaption =>
-      'Stop only silences the loops: the transport keeps running for the drums and bass. Stop it from the top bar.';
+      'Stop silences the loops; a second press stops the transport, which the drums and bass follow.';
+
+  @override
+  String looperSectionWait(int bars, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      bars,
+      locale: localeName,
+      other: '$bars bars',
+      one: '1 bar',
+    );
+    return 'Starts in $_temp0 · $seconds s';
+  }
+
+  @override
+  String get looperSectionWaitNow => 'Starts right away';
+
+  @override
+  String get looperRecSectionNow => 'Start here';
+
+  @override
+  String get looperRecSectionNowTooltip =>
+      'Start the song at this section and record it after the count-in, without playing what comes before';
+
+  @override
+  String get looperStopTransport => 'Stop transport';
 
   @override
   String get looperQuantizeCaption =>

@@ -1055,7 +1055,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideLoopersBody.
   ///
   /// In en, this message translates to:
-  /// **'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
+  /// **'The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. Under the buttons, the looper says how long it waits; Start here skips the song straight to that section, after the count-in. Stop silences the loops; a second press stops the transport, which the drums and bass follow. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.'**
   String get guideLoopersBody;
 
   /// No description provided for @guideMidiFxTitle.
@@ -10379,8 +10379,38 @@ abstract class AppLocalizations {
   /// No description provided for @looperTransportCaption.
   ///
   /// In en, this message translates to:
-  /// **'Stop only silences the loops: the transport keeps running for the drums and bass. Stop it from the top bar.'**
+  /// **'Stop silences the loops; a second press stops the transport, which the drums and bass follow.'**
   String get looperTransportCaption;
+
+  /// Under the looper buttons: how long a Rec of a song section waits before recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts in {bars, plural, =1{1 bar} other{{bars} bars}} · {seconds} s'**
+  String looperSectionWait(int bars, int seconds);
+
+  /// No description provided for @looperSectionWaitNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts right away'**
+  String get looperSectionWaitNow;
+
+  /// No description provided for @looperRecSectionNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start here'**
+  String get looperRecSectionNow;
+
+  /// No description provided for @looperRecSectionNowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the song at this section and record it after the count-in, without playing what comes before'**
+  String get looperRecSectionNowTooltip;
+
+  /// No description provided for @looperStopTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop transport'**
+  String get looperStopTransport;
 
   /// No description provided for @looperQuantizeCaption.
   ///

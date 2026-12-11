@@ -8,7 +8,10 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Modifié
-- MIDI Looper : toucher la barre de song form dans l'écran ouvre l'éditeur de la song form ; la deuxième barre, dans Enregistrement, disparaît (elle n'y reste que si la song form est désactivée). Une phrase sous les boutons précise que Stop coupe seulement les boucles, et que le transport continue pour la batterie et la basse.
+- MIDI Looper : toucher la barre de song form dans l'écran ouvre l'éditeur de la song form ; la deuxième barre, dans Enregistrement, disparaît (elle n'y reste que si la song form est désactivée). Stop coupe les boucles, et un deuxième appui arrête le transport, que suivent la batterie et la basse ; une phrase sous les boutons le précise. Play et Tout effacer n'affichent plus que leur icône. Quand le transport s'arrête, le curseur de la song form et Bloc suivant reviennent au début du morceau. Le bouton Rec d'une section affiche sa couleur et, en Bloc suivant, le bloc réellement enregistré ; une ligne en dessous indique l'attente (mesures et secondes), et la barre de song form surligne tous les blocs de cette section. Démarrer ici, à côté de l'attente, lance le morceau à cette section après le décompte et l'enregistre : la batterie, la basse et les accords démarrent là aussi.
+
+### Corrigé
+- MIDI Looper : sur un pliable ouvert (ou une fenêtre basse d'environ 700 px de large), l'onglet Pistes affichait une erreur rouge au lieu des pistes.
 
 ## [4.0.1] - 2026-12-11
 

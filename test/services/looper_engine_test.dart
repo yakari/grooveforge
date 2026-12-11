@@ -181,6 +181,18 @@ void main() {
     reloaded.dispose();
   });
 
+  test('Stop stops the loops first, then the transport', () {
+    looper.ensureSession(_looperId);
+    final s = looper.session(_looperId)!;
+    s.state = LooperState.playing;
+    looper.stopPressed(_looperId);
+    expect(s.state, LooperState.idle);
+    expect(transport.playing, isTrue, reason: 'the drums keep going');
+    expect(looper.stopsTransportNext(s), isTrue);
+    looper.stopPressed(_looperId);
+    expect(transport.playing, isFalse);
+  });
+
   group('with a song form', () {
     // 4/4: verse bars 0-1 (beats 1-9), chorus bar 2 (beats 9-13), and the
     // form loops: verse 13-21, chorus 21-25…
@@ -235,6 +247,24 @@ void main() {
       expect(track.events.map((e) => (e.data1, e.beatOffset)),
           [(60, 0.0), (60, 0.5)]);
       expect(sec().state, LooperState.playing);
+    });
+
+    test('Start here skips the song to the section and records it', () {
+      transport.playing = false;
+      sectioned.setRecordTarget(_looperId,
+          free: false, kind: DrumBlockKind.chorus);
+      // Stopped: the chorus is 2 bars after Play.
+      expect(sectioned.sectionPassWait(sec())!.bars, 2);
+      expect(sectioned.canRecordSectionNow(sec()), isTrue);
+
+      sectioned.recordSectionNow(_looperId);
+      expect(transport.playing, isTrue);
+      expect(song.startBlock, 1);
+      expect(sec().state, LooperState.waitingForSection);
+      // The chorus now starts on the first bar.
+      expect(sec().passBlock!.block, 1);
+      expect(sec().passBlock!.startBeat, 1.0);
+      expect(sectioned.canRecordSectionNow(sec()), isFalse);
     });
 
     test('by default the pass takes whichever block comes next', () {

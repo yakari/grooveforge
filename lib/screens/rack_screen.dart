@@ -277,7 +277,7 @@ class _RackScreenState extends State<RackScreen> {
         case 1009:
           _looperEngine.looperButtonPress(slotId);
         case 1012:
-          _looperEngine.stop(slotId);
+          _looperEngine.stopPressed(slotId);
       }
     };
 

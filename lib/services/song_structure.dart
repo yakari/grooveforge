@@ -95,7 +95,51 @@ class SongStructure extends ChangeNotifier {
   static const double songStartBeat = 1.0;
 
   /// Creates the song structure of a project, following [_transport].
-  SongStructure(this._transport);
+  SongStructure(this._transport) {
+    _transport.addListener(_onTransportChanged);
+  }
+
+  /// Index of the block the song starts at on the next Play (0: the
+  /// beginning). Not saved: it lasts until the transport stops.
+  int _startBlock = 0;
+
+  /// Index of the block the song starts at, after the count-in.
+  int get startBlock => _startBlock;
+
+  /// Bars of the blocks the song skips by starting at [startBlock].
+  int get startBars {
+    var bars = 0;
+    for (var i = 0; i < _startBlock && i < _form.blocks.length; i++) {
+      bars += blockBars(_form.blocks[i]);
+    }
+    return bars;
+  }
+
+  /// Makes the next Play start the song at block [block] (after the usual
+  /// count-in), so a section deep in the form can be reached at once. Only
+  /// while the transport is stopped; it goes back to the beginning when the
+  /// transport stops again. Every module reading the form (drums, bass,
+  /// chords, the loopers) follows it.
+  void startAtBlock(int block) {
+    if (_transport.isPlaying) return;
+    final clamped = block.clamp(0, _form.blocks.isEmpty ? 0 : _form.blocks.length - 1);
+    if (clamped == _startBlock) return;
+    _startBlock = clamped;
+    notifyListeners();
+  }
+
+  /// Back to the beginning once the transport stops.
+  void _onTransportChanged() {
+    if (_transport.isPlaying || _startBlock == 0) return;
+    _startBlock = 0;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _transport.removeListener(_onTransportChanged);
+    super.dispose();
+  }
 
   /// The song form.
   DrumSongForm get form => _form;
@@ -106,6 +150,7 @@ class SongStructure extends ChangeNotifier {
   /// Replaces the song form.
   void setForm(DrumSongForm form) {
     _form = form;
+    if (_startBlock >= form.blocks.length) _startBlock = 0;
     notifyListeners();
     onDataChanged?.call();
   }
@@ -175,6 +220,7 @@ class SongStructure extends ChangeNotifier {
   /// Empties the song for a new project: no form, no chords.
   void reset() {
     _form = const DrumSongForm();
+    _startBlock = 0;
     _chords.clear();
     notifyListeners();
     onDataChanged?.call();
@@ -209,9 +255,11 @@ class SongStructure extends ChangeNotifier {
 
   /// The block at song bar [bar] (count-in included), or null.
   SongSpot? _spotOfBar(int bar, double barBeats) {
-    final rel = bar - countInBars;
+    if (bar < countInBars) return null;
+    // Bars into the form, counting the blocks skipped by [startBlock].
+    final rel = bar - countInBars + startBars;
     final total = formBars;
-    if (rel < 0 || total <= 0) return null;
+    if (total <= 0) return null;
     if (_form.hasEnding && rel >= total) return null;
     // A form without an ending loops: find the bar within one pass.
     var pos = rel % total;
@@ -248,11 +296,12 @@ class SongStructure extends ChangeNotifier {
     final from = ((beat - tolerance - songStartBeat) / barBeats).ceil();
     // Two passes cover every block of a looping form; an ending form has
     // fewer bars than that before it stops.
+    final formEnd = countInBars + formBars - startBars;
     final last = countInBars + 2 * formBars;
     for (var bar = from < 0 ? 0 : from; bar <= last; bar++) {
       final spot = _spotOfBar(bar, barBeats);
       if (spot == null) {
-        if (_form.hasEnding && bar >= countInBars + formBars) return null;
+        if (_form.hasEnding && bar >= formEnd) return null;
         continue; // count-in
       }
       if (spot.bar != 0) continue;

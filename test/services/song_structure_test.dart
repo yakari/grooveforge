@@ -73,6 +73,31 @@ void main() {
         _bar(3));
   });
 
+  test('a song started at a block begins there, after the count-in', () {
+    final transport = TransportEngine();
+    final started = SongStructure(transport)
+      ..timing = (() => (countInBars: 1, endingBars: 2))
+      ..setForm(_form(tail: const [DrumSongBlock(kind: DrumBlockKind.ending)]));
+    started.startAtBlock(1); // the chorus
+    expect(started.startBars, 2);
+    expect(started.spotAt(_bar(0)), isNull, reason: 'count-in');
+    final first = started.spotAt(_bar(1))!;
+    expect((first.kind, first.block, first.startBeat),
+        (DrumBlockKind.chorus, 1, _bar(1)));
+    expect(started.spotAt(_bar(2))!.kind, DrumBlockKind.ending);
+    expect(started.spotAt(_bar(4)), isNull, reason: 'after the ending');
+    expect(started.nextBlockStart(_bar(0), kind: DrumBlockKind.chorus)!.startBeat,
+        _bar(1));
+
+    // The next stop of the transport brings the song back to its start.
+    transport.play();
+    transport.stop();
+    expect(started.startBlock, 0);
+    expect(started.spotAt(_bar(1))!.kind, DrumBlockKind.verse);
+    started.dispose();
+    transport.dispose();
+  });
+
   test('the kinds are listed in the order of the song', () {
     song.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.rock));
     expect(song.kinds, [

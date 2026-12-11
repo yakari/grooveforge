@@ -780,6 +780,65 @@ class LooperEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The block a section pass of [s] records, or would record if started
+  /// now: the block it waits for or records, otherwise the next block of
+  /// the chosen section from where the song is. A stopped transport starts
+  /// at the song's first beat, so that is where the search starts. Null
+  /// when [s] records free loops or no such block is left.
+  SongSpot? sectionPassPreview(LooperSession s) {
+    final song = this.song;
+    if (song == null || !recordsSections(s)) return null;
+    final current = s.passBlock;
+    if (current != null) return current;
+    return song.nextBlockStart(
+      _previewFromBeat,
+      kind: s.recordKind,
+      tolerance: _kBarBoundaryTolerance,
+    );
+  }
+
+  /// How long a section pass of [s] started now waits before recording:
+  /// whole bars (rounded up) and seconds at the current tempo. Null when
+  /// there is nothing to wait for (see [sectionPassPreview]).
+  ({int bars, double seconds})? sectionPassWait(LooperSession s) {
+    final target = sectionPassPreview(s);
+    if (target == null) return null;
+    final beats = (target.startBeat - _previewFromBeat).clamp(0.0, double.infinity);
+    final bpm = _transport.bpm;
+    return (
+      bars: (beats / target.barBeats - 1e-6).ceil().clamp(0, 1 << 20),
+      seconds: bpm <= 0 ? 0.0 : beats * 60.0 / bpm,
+    );
+  }
+
+  /// Where a section pass started now would look from: the transport's
+  /// position, or the song's first beat when it is stopped (Play starts
+  /// there).
+  double get _previewFromBeat => _transport.isPlaying
+      ? _transport.positionInBeats
+      : SongStructure.songStartBeat;
+
+  /// Whether [recordSectionNow] can skip ahead for [s]: the transport is
+  /// stopped and the block to record is not the song's first one, so the
+  /// song can start at it instead of playing everything before.
+  bool canRecordSectionNow(LooperSession s) {
+    if (_transport.isPlaying || s.state != LooperState.idle) return false;
+    final target = sectionPassPreview(s);
+    return target != null && target.block > 0;
+  }
+
+  /// Records the section of [s] without playing the song up to it: the
+  /// song starts at that block (after the usual count-in, see
+  /// [SongStructure.startAtBlock]) and the pass records it. The drums, the
+  /// bass and the chords start there too.
+  void recordSectionNow(String slotId) {
+    final s = _requireSession(slotId);
+    final song = this.song;
+    if (song == null || !canRecordSectionNow(s)) return;
+    song.startAtBlock(sectionPassPreview(s)!.block);
+    recordSection(slotId);
+  }
+
   /// Whole bars left before the block a section pass waits for, rounded
   /// up; null outside a wait.
   int? barsUntilSectionPass(LooperSession s) {
@@ -929,6 +988,24 @@ class LooperEngine extends ChangeNotifier {
     _updateTicker();
     notifyListeners();
   }
+
+  /// The Stop button and pedal: a first press stops the looper's loops
+  /// ([stop]); a second one, once the looper is already stopped, stops the
+  /// transport too. The transport keeps running after the first press
+  /// because the drum and bass modules follow it.
+  void stopPressed(String slotId) {
+    final s = _requireSession(slotId);
+    if (s.state != LooperState.idle) {
+      stop(slotId);
+      return;
+    }
+    if (_transport.isPlaying) _transport.stop();
+  }
+
+  /// Whether the next press of Stop stops the transport rather than the
+  /// loops (see [stopPressed]).
+  bool stopsTransportNext(LooperSession s) =>
+      s.state == LooperState.idle && _transport.isPlaying;
 
   /// Queues an overdub pass for [slotId], or stops the current overdub.
   ///

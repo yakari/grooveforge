@@ -563,8 +563,9 @@ class DrumGeneratorEngine extends ChangeNotifier {
       session.formPosition.value = null;
       return false;
     }
-    final rel = bar - DrumArranger.introBarCount(
-        session.instance.structureConfig, pattern);
+    final rel = bar -
+        DrumArranger.introBarCount(session.instance.structureConfig, pattern) +
+        DrumFormArranger.barsBefore(song.startBlock, form, pattern);
     final spot = DrumFormArranger.locate(rel, form, pattern);
     session.formPosition.value =
         spot == null ? null : DrumFormPosition(spot.block, spot.bar);
@@ -653,6 +654,8 @@ class DrumGeneratorEngine extends ChangeNotifier {
       pattern: pattern,
       seed: session.seed,
       form: song.form,
+      // A song started further in (see SongStructure.startAtBlock).
+      startBars: DrumFormArranger.barsBefore(song.startBlock, song.form, pattern),
     );
     if (plan.section == DrumBarPlan.silence) return;
     // A "drop" bar plays the first step of the crash section: the single

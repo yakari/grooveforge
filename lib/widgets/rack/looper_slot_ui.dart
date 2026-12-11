@@ -416,7 +416,7 @@ class _LoopDisplay extends StatelessWidget {
             ),
           if (s != null && engine.sectionsActive) ...[
             SizedBox(height: compact ? 0 : 2),
-            _SongFormLine(song: engine.song!, session: s),
+            _SongFormLine(song: engine.song!, session: s, engine: engine),
           ],
         ],
       ),
@@ -460,7 +460,14 @@ class _SongFormLine extends StatelessWidget {
   final SongStructure song;
   final LooperSession session;
 
-  const _SongFormLine({required this.song, required this.session});
+  /// Says which block a section pass records or would record.
+  final LooperEngine engine;
+
+  const _SongFormLine({
+    required this.song,
+    required this.session,
+    required this.engine,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -484,21 +491,27 @@ class _SongFormLine extends StatelessWidget {
     );
   }
 
-  /// The painted strip, repainted on each beat of [transport].
+  /// The painted strip, repainted on each beat of [transport] and when it
+  /// starts or stops.
   Widget _strip(TransportEngine transport) {
-    return ValueListenableBuilder<int>(
-      valueListenable: transport.beatCount,
-      builder: (context, _, _) => SizedBox(
+    return ListenableBuilder(
+      listenable: Listenable.merge([transport.beatCount, transport]),
+      builder: (context, _) => SizedBox(
         height: 10,
         width: double.infinity,
         child: CustomPaint(
           painter: _SongFormPainter(
             blocks: [for (final b in song.form.blocks) song.blockBars(b)],
             colors: [for (final b in song.form.blocks) blockColor(b.kind)],
+            kinds: [for (final b in song.form.blocks) b.kind],
+            // Every block of the chosen section stays bright; the one a
+            // pass records, or would record, is outlined.
+            focusKind: engine.recordsSections(session) ? session.recordKind : null,
+            // Stopped, the cursor waits where the next Play starts the song.
             cursorBar: transport.isPlaying
                 ? _cursorBar(transport.positionInBeats)
-                : null,
-            passBlock: session.passBlock?.block,
+                : song.startBars.toDouble(),
+            passBlock: engine.sectionPassPreview(session)?.block,
             passColor: session.state == LooperState.recordingSection
                 ? _kRecColor
                 : _kArmedColor,
@@ -514,9 +527,12 @@ class _SongFormLine extends StatelessWidget {
   double? _cursorBar(double beat) {
     final total = song.formBars;
     if (total <= 0) return null;
-    final bar = (beat - SongStructure.songStartBeat) / song.barBeats -
+    final fromStart = (beat - SongStructure.songStartBeat) / song.barBeats -
         song.countInBars;
-    if (bar < 0) return null;
+    if (fromStart < 0) return null;
+    // A song started further in (SongStructure.startAtBlock) is that many
+    // bars into the form from its first bar.
+    final bar = fromStart + song.startBars;
     if (song.form.hasEnding) return bar >= total ? null : bar;
     return bar % total;
   }
@@ -531,6 +547,13 @@ class _SongFormPainter extends CustomPainter {
   /// Colour of each block's section.
   final List<Color> colors;
 
+  /// Section of each block, in form order.
+  final List<DrumBlockKind> kinds;
+
+  /// The section a pass records: its blocks are not dimmed. Null: only
+  /// [passBlock] stays bright.
+  final DrumBlockKind? focusKind;
+
   /// Cursor position in bars from the form's start, or null to hide it.
   final double? cursorBar;
 
@@ -541,6 +564,8 @@ class _SongFormPainter extends CustomPainter {
   _SongFormPainter({
     required this.blocks,
     required this.colors,
+    required this.kinds,
+    required this.focusKind,
     required this.cursorBar,
     required this.passBlock,
     required this.passColor,
@@ -561,7 +586,7 @@ class _SongFormPainter extends CustomPainter {
         Rect.fromLTWH(x + 1, barTop, (w - 2).clamp(1, double.infinity), barHeight),
         const Radius.circular(2),
       );
-      final dimmed = passBlock != null && i != passBlock;
+      final dimmed = passBlock != null && i != passBlock && kinds[i] != focusKind;
       canvas.drawRRect(
         rect,
         Paint()..color = colors[i].withValues(alpha: dimmed ? 0.45 : 0.9),
@@ -594,6 +619,7 @@ class _SongFormPainter extends CustomPainter {
       old.cursorBar != cursorBar ||
       old.passBlock != passBlock ||
       old.passColor != passColor ||
+      old.focusKind != focusKind ||
       !listEquals(old.blocks, blocks) ||
       !listEquals(old.colors, colors);
 }
@@ -676,13 +702,23 @@ class _BeatDots extends StatelessWidget {
 }
 
 /// "Rec Chorus": what a section pass of [s] records, short enough for a
-/// phone's pedal row.
-String _sectionRecLabel(AppLocalizations l10n, LooperSession s) {
-  final kind = s.recordKind;
+/// phone's pedal row. With "Next block" chosen, it names the block that
+/// will really be recorded ([LooperEngine.sectionPassPreview]).
+String _sectionRecLabel(
+  AppLocalizations l10n,
+  LooperSession s,
+  LooperEngine engine,
+) {
+  final kind = _sectionPassKind(s, engine);
   return l10n.looperRecSection(
     kind == null ? l10n.looperSectionNextShort : looperSectionName(l10n, kind),
   );
 }
+
+/// The section a section pass of [s] records: the chosen one, or the kind
+/// of the next block when "Next block" is chosen; null if none is left.
+DrumBlockKind? _sectionPassKind(LooperSession s, LooperEngine engine) =>
+    s.recordKind ?? engine.sectionPassPreview(s)?.kind;
 
 /// The pedal: the main button, Stop, and Clear all — which asks once more
 /// before erasing every track.
@@ -733,12 +769,92 @@ class _PedalRowState extends State<_PedalRow> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilt on each beat: with "Next block" chosen and the song playing,
+    // the block a Rec records changes as the song moves on.
+    final transport = context.read<TransportEngine>();
+    // The transport itself too: when it stops, the next block goes back to
+    // the song's first one.
+    return ListenableBuilder(
+      listenable: Listenable.merge([transport.beatCount, transport]),
+      builder: (context, _) => _buildPedal(context),
+    );
+  }
+
+  /// The row of buttons, with the wait before a section pass under it.
+  Widget _buildPedal(BuildContext context) {
+    final row = _buildRow(context);
+    final wait = _waitLine();
+    if (wait == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [row, const SizedBox(height: 6), wait],
+    );
+  }
+
+  /// "Starts in 16 bars · 34 s": how long a Rec of a section waits, while
+  /// one of the buttons offers it. Null otherwise.
+  Widget? _waitLine() {
+    final s = widget.session;
+    if (s == null || !widget.engine.recordsSections(s)) return null;
+    final offered = s.state == LooperState.idle || s.state == LooperState.playing;
+    if (!offered) return null;
+    final wait = widget.engine.sectionPassWait(s);
+    if (wait == null) return null;
+    final kind = _sectionPassKind(s, widget.engine);
+    return Row(
+      children: [
+        if (kind != null) ...[
+          _SectionBadge(color: blockColor(kind)),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
+          child: Text(
+            wait.bars == 0
+                ? widget.l10n.looperSectionWaitNow
+                : widget.l10n.looperSectionWait(wait.bars, wait.seconds.round()),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _kArmedColor, fontSize: 12),
+          ),
+        ),
+        if (widget.engine.canRecordSectionNow(s)) _nowButton(),
+      ],
+    );
+  }
+
+  /// "Start here": skips the song up to the section and records it after
+  /// the count-in, instead of waiting through every block before it.
+  Widget _nowButton() {
+    final l10n = widget.l10n;
+    return Tooltip(
+      message: l10n.looperRecSectionNowTooltip,
+      child: TextButton.icon(
+        key: const ValueKey('looperRecSectionNow'),
+        onPressed: () => widget.engine.recordSectionNow(widget.slotId),
+        icon: const Icon(Icons.skip_next_rounded, size: 18),
+        label: Text(l10n.looperRecSectionNow),
+        style: TextButton.styleFrom(
+          foregroundColor: _kRecColor,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  /// The pedal's buttons.
+  Widget _buildRow(BuildContext context) {
     final l10n = widget.l10n;
     final s = widget.session;
     final trackCount = s?.tracks.length ?? 0;
     final sectionMode = s != null && widget.engine.recordsSections(s);
     final hasContent = s?.hasCompletedTracks ?? false;
-    final sectionRec = s == null ? '' : _sectionRecLabel(l10n, s);
+    final sectionRec = s == null ? '' : _sectionRecLabel(l10n, s, widget.engine);
+    final sectionKind = sectionMode ? _sectionPassKind(s, widget.engine) : null;
+    final sectionColor = sectionKind == null ? null : blockColor(sectionKind);
     final (icon, color, label) = _pedalAction(
       s?.state ?? LooperState.idle,
       hasContent: hasContent,
@@ -747,33 +863,42 @@ class _PedalRowState extends State<_PedalRow> {
       l10n: l10n,
     );
     final height = widget.wide ? 52.0 : 46.0;
+    // Play needs no word: its triangle says it, and the room goes to the
+    // section Rec beside it.
+    final playOnly = label == l10n.looperPedalPlay;
     final main = _PedalButton(
       icon: icon,
       label: label,
       color: color,
       height: height,
       emphasis: true,
+      iconOnly: playOnly,
+      // The section's colour beside its name, when the main button records it.
+      badge: label == sectionRec ? sectionColor : null,
       onTap: s == null ? null : () => widget.engine.looperButtonPress(widget.slotId),
     );
-    // A phone keeps Stop and Clear to their icons, leaving the main button
-    // its whole label; Clear spells out its question while it asks.
+    // A phone keeps Stop to its icon, leaving the main button its whole
+    // label. Once the loops are stopped, the next press stops the transport,
+    // and Stop says so.
+    final stopsTransport = s != null && widget.engine.stopsTransportNext(s);
     final stop = _PedalButton(
       icon: Icons.stop_rounded,
-      label: l10n.looperStop,
+      label: stopsTransport ? l10n.looperStopTransport : l10n.looperStop,
       iconOnly: !widget.wide,
       color: Colors.white70,
       height: height,
-      onTap: s == null ? null : () => widget.engine.stop(widget.slotId),
+      onTap: s == null ? null : () => widget.engine.stopPressed(widget.slotId),
     );
+    // Clear is a bin alone; it spells out its question while it asks.
     final clear = _PedalButton(
       icon: Icons.delete_outline,
       label: _confirming
           ? l10n.looperClearConfirm(trackCount)
-          : (widget.wide ? l10n.looperClearAll : l10n.looperClear),
+          : l10n.looperClearAll,
       color: _confirming ? _kRecColor : Colors.white54,
       height: height,
       warning: _confirming,
-      iconOnly: !widget.wide && !_confirming,
+      iconOnly: !_confirming,
       onTap: trackCount == 0 ? null : () => _onClear(trackCount),
     );
     // Stopped with loops and a section chosen, the main button plays them:
@@ -783,23 +908,25 @@ class _PedalRowState extends State<_PedalRow> {
         sectionMode && hasContent && s.state == LooperState.idle;
     // The main button takes what is left; Clear is capped so its question
     // never pushes the row past the card.
+    // Beside a section Rec, the icon-only Play keeps a square's width and
+    // the Rec takes the rest.
+    final sectionRecButton = _PedalButton(
+      icon: Icons.fiber_manual_record,
+      label: sectionRec,
+      color: _kRecColor,
+      height: height,
+      badge: sectionColor,
+      onTap: () => widget.engine.recordSection(widget.slotId),
+    );
     return Row(
       children: [
-        Expanded(child: main),
-        const SizedBox(width: 8),
         if (showSectionRec) ...[
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: _PedalButton(
-              icon: Icons.fiber_manual_record,
-              label: sectionRec,
-              color: _kRecColor,
-              height: height,
-              onTap: () => widget.engine.recordSection(widget.slotId),
-            ),
-          ),
+          SizedBox(width: height + 12, child: main),
           const SizedBox(width: 8),
-        ],
+          Expanded(child: sectionRecButton),
+        ] else
+          Expanded(child: main),
+        const SizedBox(width: 8),
         stop,
         const SizedBox(width: 8),
         ConstrainedBox(
@@ -824,6 +951,10 @@ class _PedalButton extends StatelessWidget {
   /// Whether the button shows its icon alone, its label as a tooltip.
   final bool iconOnly;
 
+  /// Colour of the section the button records, shown as a small square
+  /// before its label; null for none.
+  final Color? badge;
+
   final VoidCallback? onTap;
 
   const _PedalButton({
@@ -835,6 +966,7 @@ class _PedalButton extends StatelessWidget {
     this.emphasis = false,
     this.warning = false,
     this.iconOnly = false,
+    this.badge,
   });
 
   @override
@@ -868,6 +1000,10 @@ class _PedalButton extends StatelessWidget {
                 Icon(icon, size: emphasis ? 22 : 20, color: color),
                 if (!iconOnly) ...[
                 const SizedBox(width: 8),
+                if (badge != null) ...[
+                  _SectionBadge(color: badge!),
+                  const SizedBox(width: 6),
+                ],
                 Flexible(
                   child: Text(
                     label,
@@ -891,6 +1027,23 @@ class _PedalButton extends StatelessWidget {
     );
     return iconOnly ? Tooltip(message: label, child: button) : button;
   }
+}
+
+/// A section's colour as a small rounded square, as in the song form.
+class _SectionBadge extends StatelessWidget {
+  final Color color;
+
+  const _SectionBadge({required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      );
 }
 
 // ── Recording settings ────────────────────────────────────────────────────────
@@ -1846,7 +1999,7 @@ class _TransportStrip extends StatelessWidget {
             color: Colors.white70,
             active: false,
             tooltip: l10n.looperStop,
-            onTap: () => engine.stop(slotId),
+            onTap: () => engine.stopPressed(slotId),
           ),
           const SizedBox(width: 6),
 
