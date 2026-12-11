@@ -168,6 +168,8 @@ L'onglet **Répéter**. Chaque musicien enregistre sa partie d'un morceau sur so
 - Un projet (fichier .gf) garde vos modules, câbles, réglages, tempo, associations, boucles MIDI et gammes perso. [Comment](../guide/#projets)
 - L'icône de dossier propose **Nouveau projet**, **Ouvrir un projet** et **Enregistrer sous…**.
 - L'app garde votre session en cours d'un lancement à l'autre. *Pas dans la démo web : utilisez* **Enregistrer sous…** *pour télécharger un fichier .gf.*
+- **Annuler**, en haut, revient d'un changement en arrière (Ctrl+Z sur ordinateur ; Ctrl+Maj+Z pour rétablir). **Historique**, dans le menu du dossier, liste chaque changement avec son heure : touchez-en un pour ramener le projet à ce moment. Les 100 derniers états sont gardés d'un lancement à l'autre. *Pas dans la démo web.* [Sauvegarder et ouvrir un projet](../guide/#projets)
+- **Mode compact** (Préférences) : contrôles plus petits et modules plus serrés, pour en voir davantage à l'écran. Les explications passent derrière un **?** dans l'en-tête de chaque module, les réglages du contrôleur MIDI derrière son bouton **CC**.
 - Les boucles audio sont enregistrées en WAV à côté du projet ; l'IR de l'Ampli est enregistrée dedans.
 - **Préférences** : réglages par défaut des claviers, soundfonts, appareils MIDI, choix du micro et de la sortie, langue (anglais ou français).
 - La barre audio sous le transport règle le gain des claviers, la sensibilité du micro et le micro. Sur Android, elle choisit aussi la sortie.

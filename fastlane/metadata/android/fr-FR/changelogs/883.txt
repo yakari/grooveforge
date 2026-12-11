@@ -1,0 +1,11 @@
+Ajouté
+- Mode compact (Préférences > Affichage) : bien plus de modules à l'écran, aide derrière un « ? »
+- Historique du projet : Annuler, Rétablir et la liste des changements pour revenir à un état antérieur
+
+Modifié
+- L'Harmoniseur MIDI revient, à côté de l'Harmoniseur audio
+- Le Mode Jam affiche les noms des modules et le patch des claviers
+
+Corrigé
+- La corbeille du MIDI Looper épinglé demande avant de tout effacer
+- Les potards se tournent de nouveau dans un rack qui défile

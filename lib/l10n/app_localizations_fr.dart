@@ -608,7 +608,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideMidiCcMappingsBody =>
-      'Pour les réglages d\'un module : touchez l\'icône de curseurs en haut du module, touchez Learn à côté d\'un réglage, puis tournez un bouton ou frappez un pad.\nPour les actions qui concernent toute l\'app (looper, transport, échange de canaux et autres) : ouvrez les Préférences, puis Préférences de mapping CC, puis Ajouter un Mapping.';
+      'Pour les réglages d\'un module : ouvrez sa carte Contrôleur MIDI (sous Réglages fins, ou l\'onglet Contrôleur MIDI sur téléphone ; le bouton CC de son en-tête en mode compact), touchez Apprendre à côté d\'un réglage, puis tournez un bouton ou frappez un pad.\nPour les actions qui concernent toute l\'app (looper, transport, échange de canaux et autres) : ouvrez les Préférences, puis Préférences de mapping CC, puis Ajouter un Mapping.';
 
   @override
   String get guideMidiTipSplit =>
@@ -4841,11 +4841,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeProjectsResult =>
-      'L\'app garde aussi votre session en cours d\'un lancement à l\'autre, sauf dans la démo web.';
+      'L\'app garde aussi votre session en cours d\'un lancement à l\'autre, sauf dans la démo web. Une erreur ? Annuler, en haut, revient d\'un changement en arrière (Ctrl+Z sur ordinateur) ; Historique, dans le menu du dossier, liste chaque changement avec son heure : touchez-en un pour ramener le projet à ce moment.';
 
   @override
   String get guideModulesIntro =>
-      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer. Dupliquer, dans son en-tête ou son menu ⋮, ajoute juste en dessous une copie aux mêmes réglages, sans câbles.';
+      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer. Dupliquer, dans son en-tête ou son menu ⋮, ajoute juste en dessous une copie aux mêmes réglages, sans câbles. Pour voir plus de modules à l\'écran, activez le Mode compact dans les Préférences : contrôles plus petits, explications derrière le ? de chaque en-tête, et réglages du contrôleur MIDI derrière son bouton CC.';
 
   @override
   String get guideVocoderNote =>

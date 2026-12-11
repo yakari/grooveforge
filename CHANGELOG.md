@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [X.x.x]
+## [4.1.0] - 2026-12-12
 
 ### Added
 - Compact display mode (Preferences > Display): smaller knobs that show their enlarged bubble while turned, smaller selectors with their label on the same line, smaller tabs and headers, controls sharing their lines instead of stretching across the card, the explanations gathered behind one "?" (headed by card and block) and the MIDI controller settings (MIDI pedal included) behind a CC button in each module's header, and MIDI Looper tracks on one thin line with Mute and Reverse as icons. The top bars fold down to the transport line.

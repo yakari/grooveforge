@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [4.1.0] - 2026-12-12
 
 ### Ajouté
 - Mode d'affichage compact (Préférences > Affichage) : potards plus petits qui affichent leur bulle agrandie pendant qu'on les tourne, sélecteurs plus petits avec leur libellé sur la même ligne, onglets et en-têtes réduits, contrôles qui partagent leurs lignes au lieu de s'étirer sur toute la carte, explications regroupées derrière un seul « ? » (classées par carte et par bloc) et réglages du contrôleur MIDI (pédale MIDI comprise) derrière un bouton CC dans l'en-tête de chaque module, et pistes du MIDI Looper sur une seule ligne fine avec Mute et À l'envers en icônes. Les barres du haut se replient sur la ligne du transport.

@@ -606,7 +606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideMidiCcMappingsBody =>
-      'For a module\'s controls: tap the sliders icon at the top of the module, tap Learn next to a control, then move a knob or press a pad.\nFor actions that concern the whole app (looper, transport, channel swap and more): open Preferences, then CC Mapping Preferences, then Add Mapping.';
+      'For a module\'s controls: open its MIDI controller card (under Fine tuning, or the MIDI controller tab on a phone; the CC button in its header in compact mode), tap Learn next to a control, then move a knob or press a pad.\nFor actions that concern the whole app (looper, transport, channel swap and more): open Preferences, then CC Mapping Preferences, then Add Mapping.';
 
   @override
   String get guideMidiTipSplit =>
@@ -4815,11 +4815,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeProjectsResult =>
-      'The app also keeps your current session between launches, except in the web demo.';
+      'The app also keeps your current session between launches, except in the web demo. Made a mistake? Undo, at the top, steps back one change (Ctrl+Z on a computer); History, in the folder menu, lists every change with its time: tap one to bring the project back to that moment.';
 
   @override
   String get guideModulesIntro =>
-      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables.';
+      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables. To fit more modules on screen, turn on Compact mode in Preferences: smaller controls, explanations behind the ? in each header, and MIDI controller settings behind its CC button.';
 
   @override
   String get guideVocoderNote =>

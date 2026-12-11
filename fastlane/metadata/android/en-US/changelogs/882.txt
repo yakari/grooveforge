@@ -1,0 +1,11 @@
+Added
+- Compact mode (Preferences > Display): far more modules on screen, help behind a "?"
+- Project history: Undo, Redo and a list of changes to go back to any earlier state
+
+Changed
+- MIDI Harmonizer is back, next to the Audio Harmonizer
+- Jam Mode shows module names and keyboard patches
+
+Fixed
+- The pinned MIDI Looper bin now asks before erasing every loop
+- Knobs can be turned in a scrolling rack again

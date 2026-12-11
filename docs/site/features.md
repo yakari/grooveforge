@@ -168,6 +168,8 @@ The **Rehearse** tab. Each player records their own part of a tune on their own 
 - A project (.gf file) keeps your modules, cables, settings, tempo, mappings, MIDI loops and custom scales. [How](../guide/#projects)
 - The folder icon has **New Project**, **Open Project** and **Save As…**.
 - The app keeps your current session between launches. *Not in the web demo: use* **Save As…** *to download a .gf file.*
+- **Undo** at the top steps back one change (Ctrl+Z on a computer; Ctrl+Shift+Z to redo). **History**, in the folder menu, lists every change with its time: tap one to bring the project back to that moment. The last 100 states are kept between launches. *Not in the web demo.* [Save and open projects](../guide/#projects)
+- **Compact mode** (Preferences): smaller controls and tighter modules, so more of them fit on screen. Explanations move behind a **?** in each module's header, MIDI controller settings behind its **CC** button.
 - Audio loops are saved as WAV files beside the project; the Amp's IR is saved inside it.
 - **Preferences**: default keyboard settings, soundfonts, MIDI devices, mic and output choice, language (English or French).
 - The audio bar under the transport sets keyboard gain, mic sensitivity and mic. On Android it also picks the output device.
