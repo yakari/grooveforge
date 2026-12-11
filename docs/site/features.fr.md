@@ -68,7 +68,7 @@ Pour placer un effet après un instrument, câblez-les dans la vue de câblage :
 - **EQ 4 bandes** : graves, deux bandes de médiums et aigus.
 - **Compresseur** : égalise les passages forts et doux.
 - **Chorus / Flanger** : chorus stéréo qui peut suivre le tempo.
-- **Harmoniseur** : ajoute jusqu'à 4 voix d'harmonie à n'importe quel son : une voix, une guitare, un synthé. Les intervalles se règlent à la main ou en tenant un accord sur un clavier câblé dessus ; **Note seule muette** coupe les voix sur une touche seule. Avec **Verrou gamme**, elles suivent la gamme de Xen ou du Mode Jam.
+- **Harmoniseur audio** : ajoute jusqu'à 4 voix d'harmonie à n'importe quel son : une voix, une guitare, un synthé. Les intervalles se règlent à la main ou en tenant un accord sur un clavier câblé dessus ; **Note seule muette** coupe les voix sur une touche seule. Avec **Verrou gamme**, elles suivent la gamme de Xen ou du Mode Jam.
 - **Autotune** : ramène une voix sur les notes d'une tonalité et d'une gamme, de la correction discrète à la voix de robot. Il affiche la note chantée et son écart en cents.
 - Les **effets VST3** se placent après n'importe quel instrument ou effet. *Ordinateur uniquement.*
 
@@ -77,6 +77,7 @@ Pour placer un effet après un instrument, câblez-les dans la vue de câblage :
 Les effets MIDI modifient les notes avant qu'un instrument les joue. Plus de détails sur la [page MIDI FX](../midi-fx/).
 
 - **Chord Expand** : transforme chaque note en accord complet (11 types d'accords, serré, ouvert ou large).
+- **Harmoniseur MIDI** : ajoute jusqu'à 4 notes d'harmonie au-dessus de chaque note, jouées par l'instrument avec son propre son. Intervalles à la main ou pris sur l'accord d'un clavier ; **Verrou gamme** les garde dans la gamme de Xen ou du Mode Jam.
 - **Arpégiateur** : joue les notes tenues l'une après l'autre, avec 6 motifs et 12 vitesses, sur 1 à 3 octaves.
 - **Transposeur** : décale toutes les notes, jusqu'à 24 demi-tons vers le haut ou le bas.
 - **Courbe de vélocité** : change la façon dont la force de jeu se traduit en volume.

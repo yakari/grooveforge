@@ -717,9 +717,8 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               title: l10n.rackAddAudioHarmonizer,
               subtitle: l10n.rackAddAudioHarmonizerSubtitle,
               onTap: () => _addDescriptorPlugin(
-                // Shown as "Harmonizer", but its id keeps the "audio_" it
-                // shipped with: the old MIDI Harmonizer owns
-                // `com.grooveforge.harmonizer`, and saved projects name both.
+                // The MIDI Harmonizer owns `com.grooveforge.harmonizer`,
+                // hence the "audio_" in this one's id.
                 context, rack, 'com.grooveforge.audio_harmonizer',
               ),
             ),
@@ -759,9 +758,6 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
                 ),
               ),
             ),
-            // The MIDI Harmonizer is no longer offered: the Harmonizer above
-            // does the same on any sound. It still loads, so projects that
-            // use it play as they did.
             _PluginTile(
               icon: Icons.piano,
               iconColor: Colors.purpleAccent,
@@ -769,6 +765,18 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.rackAddChordExpandSubtitle,
               onTap: () => _addDescriptorPlugin(
                 context, rack, 'com.grooveforge.chord',
+              ),
+            ),
+            // Adds notes rather than shifted copies of a sound: the
+            // instrument plays them, so they keep its own timbre. The Audio
+            // Harmonizer, in the effects above, is the one for a voice.
+            _PluginTile(
+              icon: Icons.music_note,
+              iconColor: Colors.pinkAccent,
+              title: l10n.rackAddHarmonizer,
+              subtitle: l10n.rackAddHarmonizerSubtitle,
+              onTap: () => _addDescriptorPlugin(
+                context, rack, 'com.grooveforge.harmonizer',
               ),
             ),
             _PluginTile(

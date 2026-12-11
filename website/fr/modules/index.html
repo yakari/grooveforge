@@ -99,7 +99,7 @@
       <li><a href="#eq">EQ 4 bandes</a></li>
       <li><a href="#compressor">Compresseur</a></li>
       <li><a href="#chorus">Chorus / Flanger</a></li>
-      <li><a href="#harmonizer">Harmoniseur</a></li>
+      <li><a href="#harmonizer">Harmoniseur audio</a></li>
       <li><a href="#autotune">Autotune</a></li>
       <li><a href="#amp">Ampli</a></li>
     </ul>
@@ -323,7 +323,7 @@
     <h2 id="live-input">Live Input</h2>
     <p>
       Fait entrer un micro, une guitare ou n'importe quelle entrée ligne dans le rack. Reliez ses <code>AUDIO OUT L/R</code> à un effet,
-      comme l'Autotune, l'Ampli ou l'Harmoniseur, ou au Looper Audio. Applis uniquement.
+      comme l'Autotune, l'Ampli ou l'Harmoniseur audio, ou au Looper Audio. Applis uniquement.
     </p>
     <p>
       L'entrée elle-même se choisit dans <span class="ui">Préférences › Entrée Audio</span>. Sur le module, <span class="ui">Gain</span>
@@ -391,11 +391,15 @@
         </figure>
       </div>
       <div>
-        <h3>Harmoniseur</h3>
+        <h3>Harmoniseur audio</h3>
         <p class="recipe-goal">Ajoute jusqu'à quatre copies transposées de n'importe quel son : chantez une note, entendez un accord.</p>
         <p>
+          Pour ajouter des notes d'harmonie à un instrument joué par des notes, avec son propre son, prenez plutôt
+          l'<a href="../midi-fx/#harmonizer">Harmoniseur MIDI</a>.
+        </p>
+        <p>
           Il travaille sur l'audio : placez-le après n'importe quel son, un <a href="#live-input">Live Input</a> pour une voix ou une guitare,
-          un clavier qui joue une soundfont, Riff, l'Ampli. <span class="ui">Voix</span> règle le nombre de copies.
+          un clavier qui joue une soundfont, Riff, l'Ampli. <span class="ui">Nombre de voix</span> règle le nombre de copies.
           Chaque voix (<span class="ui">V1</span> à <span class="ui">V4</span>) a son intervalle, jusqu'à deux octaves vers le haut ou le bas,
           et son <span class="ui">Niveau</span>. <span class="ui">Dry/Wet</span> dose votre son d'origine face à l'harmonie.
         </p>

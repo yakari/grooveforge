@@ -436,6 +436,7 @@ class _ModulesTab extends StatelessWidget {
     return [
       _buildGroupLabel(l10n.rackAddMidiFxSectionLabel),
       _buildFeatureItem(Icons.piano, l10n.rackAddChordExpand, l10n.rackAddChordExpandSubtitle),
+      _buildFeatureItem(Icons.music_note, l10n.rackAddHarmonizer, l10n.rackAddHarmonizerSubtitle),
       _buildFeatureItem(Icons.auto_awesome, l10n.rackAddArpeggiator, l10n.rackAddArpeggiatorSubtitle),
       _buildFeatureItem(Icons.swap_vert, l10n.rackAddTransposer, l10n.rackAddTransposerSubtitle),
       _buildFeatureItem(Icons.tune, l10n.rackAddVelocityCurve, l10n.rackAddVelocityCurveSubtitle),

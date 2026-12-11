@@ -73,6 +73,7 @@
     <ul class="recipe-index" aria-label="Effets MIDI">
       <li><a href="#connect">Brancher un effet MIDI</a></li>
       <li><a href="#chord-expand">Chord Expand</a></li>
+      <li><a href="#harmonizer">Harmoniseur MIDI</a></li>
       <li><a href="#arpeggiator">Arpégiateur</a></li>
       <li><a href="#transposer">Transposeur</a></li>
       <li><a href="#velocity-curve">Courbe de vélocité</a></li>
@@ -90,8 +91,6 @@
       <li>Touchez la flèche retour et jouez.</li>
     </ol>
     <p class="recipe-result">Chaque touche joue maintenant un accord. Rien à câbler en sortie du Chord Expand : c'est le clavier qui joue ce qu'il lui renvoie.</p>
-    <p>Pour des voix d'harmonie, prenez l'<a href="../modules/#harmonizer">Harmoniseur</a> : il marche sur n'importe quel son, voix comprise,
-      et prend ses accords sur un clavier. L'ancien Harmoniseur MIDI n'est plus proposé ; les projets qui l'utilisent jouent toujours.</p>
     <ul>
       <li>Ça marche avec les instruments qui ont leur propre son : le clavier avec une soundfont, le Vocodeur, le Stiletto et la Thérémine.
         Un clavier réglé sur <span class="ui">Aucune (MIDI seulement)</span> transmet le résultat aux instruments reliés à son <code>MIDI OUT</code>.</li>
@@ -107,6 +106,23 @@
       (Maj, Min, Dim, Aug, Sus2, Sus4, Dom7, Maj7, Min7, m7b5, Dim7). <span class="ui">Écart</span> serre les notes
       (<span class="ui">Serré</span>) ou en monte certaines d'une octave (<span class="ui">Ouvert</span>, <span class="ui">Large</span>).
       <span class="ui">Verrou gamme</span>, activé par défaut, ramène les notes de l'accord dans la gamme verrouillée.
+    </p>
+
+    <h2 id="harmonizer">Harmoniseur MIDI</h2>
+    <p>
+      Ajoute jusqu'à quatre notes au-dessus de chaque note jouée. <span class="ui">Nombre de voix</span> règle combien, et chaque voix
+      (<span class="ui">V1</span> à <span class="ui">V4</span>) règle son écart en demi-tons, jusqu'à deux octaves. L'affichage nomme l'intervalle :
+      +4 est une tierce majeure, +7 une quinte juste, la paire par défaut.
+    </p>
+    <p>
+      Avec <span class="ui">Verrou gamme</span>, les notes d'harmonie passent sur la note la plus proche de la gamme imposée au clavier par Xen ou le Mode Jam :
+      l'harmonie reste dans la tonalité. Pour régler les intervalles en jouant, choisissez un clavier dans <span class="ui">Accords de</span> et tenez un accord :
+      les notes au-dessus de la plus grave deviennent les voix.
+    </p>
+    <p>
+      L'instrument joue les notes ajoutées avec son propre son : elles sonnent aussi propres que celles que vous jouez.
+      Pour harmoniser une voix, une guitare ou n'importe quel autre son, prenez plutôt l'<a href="../modules/#harmonizer">Harmoniseur audio</a> :
+      il transpose des copies du son lui-même.
     </p>
 
     <h2 id="arpeggiator">Arpégiateur</h2>

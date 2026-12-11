@@ -254,7 +254,7 @@ String? _bundledLabel(AppLocalizations l10n, String address) {
       'gate|caption|gate.0.0' => l10n.gfpaGateCaption,
       'harmonizer|pluginName|' => l10n.rackAddHarmonizer,
       'harmonizer|group|setup' => l10n.gfpaLabelSetup,
-      'harmonizer|control|voice_count' => l10n.gfpaLabelVoices,
+      'harmonizer|control|voice_count' => l10n.harmonizerVoiceCount,
       'harmonizer|control|snap_to_scale' => l10n.gfpaLabelScaleLock,
       'harmonizer|group|harmonizer' => l10n.rackAddHarmonizer,
       'harmonizer|caption|snap_to_scale' => l10n.gfpaHarmonizerCaptionScaleLock,

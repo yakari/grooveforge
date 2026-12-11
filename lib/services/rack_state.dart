@@ -2795,8 +2795,7 @@ class RackState extends ChangeNotifier {
     _chordPeakCount[slotId] = notes.length;
 
     // Either harmonizer: the audio effect and the MIDI FX are separate
-    // plugins in separate registries. The MIDI one is no longer offered but
-    // still loads, so old projects keep following their chords.
+    // plugins in separate registries, and both follow a keyboard's chords.
     final plugin = _audioEffectInstances[slotId] ?? _midiFxInstances[slotId];
     if (plugin == null) return;
 
@@ -2876,7 +2875,7 @@ class RackState extends ChangeNotifier {
   final Set<String> _mutedHarmonizers = {};
 
   /// Whether [plugin] has One Key Mutes switched on. Only the Harmonizer
-  /// declares it; the old MIDI Harmonizer never mutes.
+  /// declares it; the MIDI Harmonizer never mutes.
   bool _wantsSingleNoteMute(GFAbstractDescriptorPlugin plugin) {
     final param =
         plugin.descriptor.parameters

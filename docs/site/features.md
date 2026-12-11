@@ -68,7 +68,7 @@ To put an effect after an instrument, cable them in Patch view: [Add an effect](
 - **4-Band EQ**: bass, two middle bands and treble.
 - **Compressor**: evens out loud and quiet playing.
 - **Chorus / Flanger**: stereo chorus that can follow the tempo.
-- **Harmonizer**: adds up to 4 harmony voices to any sound: a voice, a guitar, a synth. Set the intervals by hand or by holding a chord on a keyboard cabled into it; **One Key Mutes** lets a single key silence the voices. With **Scale Lock** on, they follow the scale from Xen or Jam Mode.
+- **Audio Harmonizer**: adds up to 4 harmony voices to any sound: a voice, a guitar, a synth. Set the intervals by hand or by holding a chord on a keyboard cabled into it; **One Key Mutes** lets a single key silence the voices. With **Scale Lock** on, they follow the scale from Xen or Jam Mode.
 - **Autotune**: pulls a voice onto the notes of a key and scale, from a light touch to a robot voice. It shows the note you sing and how many cents off it is.
 - **VST3 effects** go after any instrument or effect. *Desktop only.*
 
@@ -77,6 +77,7 @@ To put an effect after an instrument, cable them in Patch view: [Add an effect](
 MIDI FX change the notes before an instrument plays them. More on the [MIDI FX page](../midi-fx/).
 
 - **Chord Expand**: turns each note into a full chord (11 chord types, close, open or wide).
+- **MIDI Harmonizer**: adds up to 4 harmony notes above each note, played by the instrument in its own sound. Intervals by hand or from a keyboard's chord; **Scale Lock** keeps them in the Xen or Jam Mode scale.
 - **Arpeggiator**: plays held notes one after another, in 6 patterns and 12 speeds, over 1 to 3 octaves.
 - **Transposer**: moves every note up or down, up to 24 semitones.
 - **Velocity Curve**: changes how hard or soft your playing sounds.

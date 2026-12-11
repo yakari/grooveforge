@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Changed
+- The MIDI Harmonizer is back in Built-in MIDI FX: it adds harmony notes that the instrument plays in its own sound, and takes its intervals from a keyboard's chords. The audio effect is now called Audio Harmonizer, and each one's description and the guide say which to pick.
+
 ## [4.0.2] - 2026-12-11
 
 ### Added

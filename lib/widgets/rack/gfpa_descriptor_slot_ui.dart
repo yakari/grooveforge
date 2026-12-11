@@ -141,9 +141,9 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
 
   /// Host rows that end a card of the panel: the Amp's cabinet card ends
   /// with the row that loads an impulse-response file, the Autotune's Notes
-  /// card with the module that sets its key and scale, the Harmonizer's
-  /// Following card with its chord and scale sources, and the old MIDI Harmonizer's card
-  /// with what replaces it.
+  /// card with the module that sets its key and scale, the Audio
+  /// Harmonizer's Following card with its chord and scale sources, and the
+  /// MIDI Harmonizer's card with the keyboard it takes chords from.
   Map<String, WidgetBuilder>? _groupFooters() {
     final slotId = widget.instance.id;
     return switch (widget.instance.pluginId) {
@@ -156,12 +156,10 @@ class _GFpaDescriptorSlotUIState extends State<GFpaDescriptorSlotUI> {
           'following': (_) =>
               SourceMenus(slotId: slotId, chords: true, scale: true),
         },
-      // No longer offered; its panel says what replaces it.
+      // The MIDI Harmonizer takes its intervals from a keyboard's chords
+      // too; its scale comes from the keyboard's own Jam or Xen lock.
       'com.grooveforge.harmonizer' => {
-          'harmonizer': (context) => Text(
-                AppLocalizations.of(context)!.midiHarmonizerReplaced,
-                style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
-              ),
+          'harmonizer': (_) => SourceMenus(slotId: slotId, chords: true),
         },
       _ => null,
     };

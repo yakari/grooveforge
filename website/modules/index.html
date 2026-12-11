@@ -98,7 +98,7 @@
       <li><a href="#eq">4-Band EQ</a></li>
       <li><a href="#compressor">Compressor</a></li>
       <li><a href="#chorus">Chorus / Flanger</a></li>
-      <li><a href="#harmonizer">Harmonizer</a></li>
+      <li><a href="#harmonizer">Audio Harmonizer</a></li>
       <li><a href="#autotune">Autotune</a></li>
       <li><a href="#amp">Amp</a></li>
     </ul>
@@ -320,7 +320,7 @@
     <h2 id="live-input">Live Input</h2>
     <p>
       Brings a microphone, a guitar or any line input into the rack. Cable its <code>AUDIO OUT L/R</code> into an effect,
-      such as the Autotune, the Amp or the Harmonizer, or into the Audio Looper. Apps only.
+      such as the Autotune, the Amp or the Audio Harmonizer, or into the Audio Looper. Apps only.
     </p>
     <p>
       The input itself is chosen in <span class="ui">Preferences › Audio Input</span>. On the module, <span class="ui">Gain</span>
@@ -384,15 +384,19 @@
     <section class="recipe" id="harmonizer">
       <div class="recipe-clips">
         <figure class="clip">
-          <video src="../clips/add-effect.mp4" poster="../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding a Harmonizer and cabling the keyboard into it"></video>
+          <video src="../clips/add-effect.mp4" poster="../clips/add-effect.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Adding an Audio Harmonizer and cabling the keyboard into it"></video>
         </figure>
       </div>
       <div>
-        <h3>Harmonizer</h3>
+        <h3>Audio Harmonizer</h3>
         <p class="recipe-goal">Adds up to four pitch-shifted copies of any sound: sing one note, hear a chord.</p>
         <p>
+          To add harmony notes to an instrument played by notes instead, in its own sound, use the
+          <a href="../midi-fx/#harmonizer">MIDI Harmonizer</a>.
+        </p>
+        <p>
           It works on audio, so put it after any sound: a <a href="#live-input">Live Input</a> for a voice or a guitar,
-          a keyboard playing a soundfont, Riff, the Amp. <span class="ui">Voices</span> sets how many copies play.
+          a keyboard playing a soundfont, Riff, the Amp. <span class="ui">Number of voices</span> sets how many copies play.
           Each voice (<span class="ui">V1</span> to <span class="ui">V4</span>) has an interval, up to two octaves up or down,
           and a <span class="ui">Level</span>. <span class="ui">Dry/Wet</span> balances your own sound against the harmony.
         </p>

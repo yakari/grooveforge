@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Modifié
+- L'Harmoniseur MIDI revient dans les MIDI FX intégrés : il ajoute des notes d'harmonie que l'instrument joue avec son propre son, et prend ses intervalles sur les accords d'un clavier. L'effet audio s'appelle maintenant Harmoniseur audio, et la description de chacun et le guide disent lequel choisir.
+
 ## [4.0.2] - 2026-12-11
 
 ### Ajouté

@@ -1067,7 +1067,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideMidiFxBody.
   ///
   /// In en, this message translates to:
-  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Chord Expand turns one note into a chord. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard. Cable it into another instrument instead, and that instrument plays the result while the keyboard plays your notes as they are. Two FX cabled to the same keyboard run side by side.'**
+  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Chord Expand turns one note into a chord. MIDI Harmonizer adds harmony notes above each note. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard. Cable it into another instrument instead, and that instrument plays the result while the keyboard plays your notes as they are. Two FX cabled to the same keyboard run side by side.'**
   String get guideMidiFxBody;
 
   /// No description provided for @guideMidiTitle.
@@ -3395,13 +3395,13 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddAudioHarmonizer.
   ///
   /// In en, this message translates to:
-  /// **'Harmonizer'**
+  /// **'Audio Harmonizer'**
   String get rackAddAudioHarmonizer;
 
   /// No description provided for @rackAddAudioHarmonizerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Up to 4 harmony voices on any audio: a voice, a guitar, a synth'**
+  /// **'Pitch-shifted copies of any sound, a voice included: sing one note, hear a chord'**
   String get rackAddAudioHarmonizerSubtitle;
 
   /// Label of the Harmonizer selector choosing how many voices it adds.
@@ -3422,22 +3422,16 @@ abstract class AppLocalizations {
   /// **'With a keyboard on MIDI IN, one key on its own leaves only the input; the next chord brings the voices back.'**
   String get harmonizerSingleNoteMuteCaption;
 
-  /// No description provided for @midiHarmonizerReplaced.
-  ///
-  /// In en, this message translates to:
-  /// **'This module is no longer offered. The Harmonizer, in Built-in Effects, does the same on any sound, and can take its chords from a keyboard.'**
-  String get midiHarmonizerReplaced;
-
   /// No description provided for @guideHarmonizerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Harmonizer'**
+  /// **'Audio and MIDI Harmonizers'**
   String get guideHarmonizerTitle;
 
   /// No description provided for @guideHarmonizerBody.
   ///
   /// In en, this message translates to:
-  /// **'The Harmonizer adds up to four voices to a sound, each a set interval above or below it. Put it after any audio: Live Input for a voice or a guitar, a keyboard\'s soundfont, Riff, the Amp.\nSet the intervals by hand, or cable a keyboard\'s MIDI OUT into its MIDI IN (or pick it in Chords from): play a chord and the voices take its shape, measured from its lowest note. A single key changes nothing, so you can play a melody over the last chord. Turn on One Key Mutes and a single key leaves only the input instead, until the next chord. Scale Lock keeps the voices in the scale of a Xen or Jam Mode module.'**
+  /// **'Two modules add harmony. The Audio Harmonizer (Built-in Effects) shifts copies of a sound, so it works on anything, a voice included. The MIDI Harmonizer (Built-in MIDI FX) adds notes before the instrument hears them: they come out in the instrument\'s own sound, with no shifting artefacts, but only on instruments played by notes.\nThe Audio Harmonizer adds up to four voices to a sound, each a set interval above or below it. Put it after any audio: Live Input for a voice or a guitar, a keyboard\'s soundfont, Riff, the Amp.\nSet the intervals by hand, or cable a keyboard\'s MIDI OUT into its MIDI IN (or pick it in Chords from): play a chord and the voices take its shape, measured from its lowest note. A single key changes nothing, so you can play a melody over the last chord. Turn on One Key Mutes and a single key leaves only the input instead, until the next chord. Scale Lock keeps the voices in the scale of a Xen or Jam Mode module.\nThe MIDI Harmonizer adds up to four notes above each key you play, and takes its intervals from a keyboard\'s chords the same way.'**
   String get guideHarmonizerBody;
 
   /// No description provided for @rackAddAutotune.
@@ -3707,13 +3701,13 @@ abstract class AppLocalizations {
   /// No description provided for @rackAddHarmonizer.
   ///
   /// In en, this message translates to:
-  /// **'MIDI Harmonizer (old)'**
+  /// **'MIDI Harmonizer'**
   String get rackAddHarmonizer;
 
   /// No description provided for @rackAddHarmonizerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Add harmony voices to any MIDI input (MIDI FX)'**
+  /// **'Adds harmony notes to what you play: the instrument plays them in its own sound'**
   String get rackAddHarmonizerSubtitle;
 
   /// No description provided for @rackAddChordExpand.

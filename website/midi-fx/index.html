@@ -70,6 +70,7 @@
     <ul class="recipe-index" aria-label="MIDI FX">
       <li><a href="#connect">Connect a MIDI FX</a></li>
       <li><a href="#chord-expand">Chord Expand</a></li>
+      <li><a href="#harmonizer">MIDI Harmonizer</a></li>
       <li><a href="#arpeggiator">Arpeggiator</a></li>
       <li><a href="#transposer">Transposer</a></li>
       <li><a href="#velocity-curve">Velocity Curve</a></li>
@@ -87,8 +88,6 @@
       <li>Tap the back arrow and play.</li>
     </ol>
     <p class="recipe-result">Each key now plays a chord. You do not cable anything out of the Chord Expand: the keyboard plays what it sends back.</p>
-    <p>For harmony voices, use the <a href="../modules/#harmonizer">Harmonizer</a>: it works on any sound, a voice included,
-      and takes its chords from a keyboard. The old MIDI Harmonizer is no longer offered; projects that use it still play.</p>
     <ul>
       <li>It works on instruments that make their own sound: the keyboard with a soundfont, the Vocoder, the Stiletto and the Theremin.
         A keyboard set to <span class="ui">None (MIDI only)</span> passes the result on to the instruments its <code>MIDI OUT</code> is cabled to.</li>
@@ -104,6 +103,23 @@
       (Maj, Min, Dim, Aug, Sus2, Sus4, Dom7, Maj7, Min7, m7b5, Dim7). <span class="ui">Spread</span> stacks the notes
       <span class="ui">Close</span>, or moves some of them an octave up (<span class="ui">Open</span>, <span class="ui">Wide</span>).
       <span class="ui">Scale Lock</span>, on by default, moves chord notes into the locked scale.
+    </p>
+
+    <h2 id="harmonizer">MIDI Harmonizer</h2>
+    <p>
+      Adds up to four notes above each note you play. <span class="ui">Number of voices</span> sets how many, and each voice
+      (<span class="ui">V1</span> to <span class="ui">V4</span>) sets its distance in semitones, up to two octaves. The readout names the interval:
+      +4 is a major third, +7 a perfect fifth, which is the default pair.
+    </p>
+    <p>
+      With <span class="ui">Scale Lock</span> on, harmony notes move to the nearest note of the scale your keyboard is locked to by Xen or Jam Mode,
+      so the harmony stays in key. To set the intervals by playing, pick a keyboard in <span class="ui">Chords from</span> and hold a chord:
+      the notes above the lowest one become the voices.
+    </p>
+    <p>
+      The instrument plays the added notes in its own sound, so they sound as clean as the ones you play.
+      For harmony on a voice, a guitar or any other sound, use the <a href="../modules/#harmonizer">Audio Harmonizer</a> instead:
+      it shifts copies of the sound itself.
     </p>
 
     <h2 id="arpeggiator">Arpeggiator</h2>
