@@ -15,6 +15,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - L'Harmoniseur MIDI revient dans les MIDI FX intégrés : il ajoute des notes d'harmonie que l'instrument joue avec son propre son, et prend ses intervalles sur les accords d'un clavier. L'effet audio s'appelle maintenant Harmoniseur audio, et la description de chacun et le guide disent lequel choisir.
 
 ### Corrigé
+- La corbeille de la barre du MIDI Looper épinglée sous le transport effaçait toutes les boucles en un seul appui, juste sous le bouton Play du transport. Elle demande maintenant confirmation, comme le panneau du looper : un deuxième appui dans les 3 secondes efface.
 - Les potards, faders et sliders verticaux se manipulent de nouveau dans le rack qui défile : le moindre mouvement vertical faisait défiler le rack à la place. Un glissé commencé sur l'un d'eux reste sur lui ; les sliders horizontaux laissent toujours défiler le rack.
 
 ## [4.0.2] - 2026-12-11

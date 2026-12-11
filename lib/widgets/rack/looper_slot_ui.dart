@@ -1928,13 +1928,13 @@ class _TransportStrip extends StatelessWidget {
           ),
           const SizedBox(width: 6),
 
-          // CLEAR — erases all tracks and resets to idle.
-          _TransportButton(
-            icon: Icons.delete_outline,
-            color: Colors.white54,
-            active: false,
-            tooltip: l10n.looperClear,
-            onTap: () => engine.clearAll(slotId),
+          // CLEAR — erases all tracks and resets to idle, on a second tap
+          // only: this strip sits right under the transport bar's Play, and
+          // one stray tap used to wipe every loop.
+          _ConfirmClearButton(
+            slotId: slotId,
+            engine: engine,
+            l10n: l10n,
           ),
           const SizedBox(width: 10),
 
@@ -2044,6 +2044,99 @@ class _TransportStrip extends StatelessWidget {
 // ── Transport button ──────────────────────────────────────────────────────────
 
 /// A single square transport button with glow when active.
+/// The pinned strip's Clear all: the first tap turns it red and asks
+/// ("Clear 2 tracks?" as its tooltip), a second tap within 3 seconds
+/// erases, and waiting gives up — as the panel's own Clear all does.
+class _ConfirmClearButton extends StatefulWidget {
+  final String slotId;
+  final LooperEngine engine;
+  final AppLocalizations l10n;
+
+  const _ConfirmClearButton({
+    required this.slotId,
+    required this.engine,
+    required this.l10n,
+  });
+
+  @override
+  State<_ConfirmClearButton> createState() => _ConfirmClearButtonState();
+}
+
+class _ConfirmClearButtonState extends State<_ConfirmClearButton> {
+  /// Whether the button waits for its second tap.
+  bool _confirming = false;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// First tap: ask. Second tap in time: erase every track.
+  void _onTap(int trackCount) {
+    if (trackCount == 0) return;
+    if (_confirming) {
+      _timer?.cancel();
+      setState(() => _confirming = false);
+      widget.engine.clearAll(widget.slotId);
+      return;
+    }
+    setState(() => _confirming = true);
+    _timer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _confirming = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.engine.session(widget.slotId)?.tracks.length ?? 0;
+    if (!_confirming) {
+      return _TransportButton(
+        icon: Icons.delete_outline,
+        color: _kRecColor,
+        active: false,
+        tooltip: widget.l10n.looperClear,
+        onTap: () => _onTap(count),
+      );
+    }
+    // While it waits, the button spells out its question: a tooltip alone
+    // never shows on a touch screen.
+    return Semantics(
+      button: true,
+      label: widget.l10n.looperClearConfirm(count),
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => _onTap(count),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: _kRecColor.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _kRecColor, width: 1.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.delete_outline, size: 18, color: _kRecColor),
+              const SizedBox(width: 6),
+              Text(
+                widget.l10n.looperClearConfirm(count),
+                style: const TextStyle(
+                  color: Color(0xFFFECACA),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TransportButton extends StatelessWidget {
   final IconData icon;
   final Color color;
