@@ -437,6 +437,14 @@ jobs:
           Remove-Item -Recurse native_audio/fluidsynth_tmp
           Remove-Item fluidsynth-win64.zip
 
+      # flutter-action unpacks the Flutter SDK with `unzip` from Git Bash.
+      # The windows-latest image of 2026-12-07 no longer has it (the image
+      # of 2026-11-29, which built v4.0.1, did), so install it when missing.
+      # Chocolatey's shims folder is on the PATH of every shell.
+      - name: Ensure unzip for flutter-action
+        shell: bash
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.9'
