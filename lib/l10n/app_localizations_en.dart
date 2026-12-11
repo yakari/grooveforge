@@ -6310,4 +6310,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rackHelpTooltip => 'How this module works';
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyUndo => 'Undo';
+
+  @override
+  String get historyRedo => 'Redo';
+
+  @override
+  String get historyEmpty => 'No change yet.';
+
+  @override
+  String get historyNow => 'Now';
+
+  @override
+  String get historyHint =>
+      'Tap a state to bring the project back to it. Nothing is lost: the state you leave stays in the list.';
+
+  @override
+  String historyBackTo(String time) {
+    return 'Back to $time';
+  }
+
+  @override
+  String historyMore(int count) {
+    return '+$count more';
+  }
+
+  @override
+  String get historyStart => 'Project as opened';
+
+  @override
+  String historyTempo(String from, String to) {
+    return 'Tempo $from → $to';
+  }
+
+  @override
+  String historyTimeSignature(String from, String to) {
+    return 'Time signature $from → $to';
+  }
+
+  @override
+  String get historyTransport => 'Swing or metronome';
+
+  @override
+  String historyModuleAdded(String name) {
+    return 'Added $name';
+  }
+
+  @override
+  String historyModuleRemoved(String name) {
+    return 'Removed $name';
+  }
+
+  @override
+  String historyModuleChanged(String name) {
+    return '$name settings';
+  }
+
+  @override
+  String get historyRackReordered => 'Modules reordered';
+
+  @override
+  String get historyCables => 'Cables';
+
+  @override
+  String get historySongForm => 'Song form';
+
+  @override
+  String get historyCcMappings => 'MIDI controller mappings';
+
+  @override
+  String historyLooperAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'MIDI Looper: $count tracks recorded',
+      one: 'MIDI Looper: 1 track recorded',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyLooperRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'MIDI Looper: $count tracks erased',
+      one: 'MIDI Looper: 1 track erased',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLooperEdited => 'MIDI Looper: tracks edited';
+
+  @override
+  String get historyAudioLooper => 'Audio Looper take';
+
+  @override
+  String historyRestored(String time) {
+    return 'Back to the state of $time';
+  }
+
+  @override
+  String get historyOther => 'Other change';
 }

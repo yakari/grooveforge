@@ -22,6 +22,7 @@ import '../services/cc_mapping_service.dart';
 import '../services/drum_generator_engine.dart';
 import '../services/looper_engine.dart';
 import '../services/native_instrument_controller.dart';
+import '../services/project_history.dart';
 import '../services/project_service.dart';
 import '../services/rack_state.dart';
 import '../services/vst_host_service.dart';
@@ -84,6 +85,8 @@ class _SplashScreenState extends State<SplashScreen> {
     // The song form is saved at the project level, shared by every module.
     final song = context.read<SongStructure>();
     projectService.songStructure = song;
+    // Every autosave also feeds the project's history (undo).
+    projectService.history = context.read<ProjectHistory>();
     // Also give VstHostService a reference for syncAudioRouting.
     VstHostService.instance.audioLooperEngine = audioLooper;
     // Set the WAV importer + exporter for native platforms.

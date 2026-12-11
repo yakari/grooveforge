@@ -6341,4 +6341,112 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get rackHelpTooltip => 'Comment marche ce module';
+
+  @override
+  String get historyTitle => 'Historique';
+
+  @override
+  String get historyUndo => 'Annuler';
+
+  @override
+  String get historyRedo => 'Rétablir';
+
+  @override
+  String get historyEmpty => 'Aucune modification pour l\'instant.';
+
+  @override
+  String get historyNow => 'Actuel';
+
+  @override
+  String get historyHint =>
+      'Touchez un état pour y ramener le projet. Rien n\'est perdu : l\'état que vous quittez reste dans la liste.';
+
+  @override
+  String historyBackTo(String time) {
+    return 'Retour à $time';
+  }
+
+  @override
+  String historyMore(int count) {
+    return '+$count autres';
+  }
+
+  @override
+  String get historyStart => 'Projet à l\'ouverture';
+
+  @override
+  String historyTempo(String from, String to) {
+    return 'Tempo $from → $to';
+  }
+
+  @override
+  String historyTimeSignature(String from, String to) {
+    return 'Mesure $from → $to';
+  }
+
+  @override
+  String get historyTransport => 'Swing ou métronome';
+
+  @override
+  String historyModuleAdded(String name) {
+    return 'Ajout : $name';
+  }
+
+  @override
+  String historyModuleRemoved(String name) {
+    return 'Suppression : $name';
+  }
+
+  @override
+  String historyModuleChanged(String name) {
+    return 'Réglages : $name';
+  }
+
+  @override
+  String get historyRackReordered => 'Modules réordonnés';
+
+  @override
+  String get historyCables => 'Câbles';
+
+  @override
+  String get historySongForm => 'Song form';
+
+  @override
+  String get historyCcMappings => 'Assignations du contrôleur MIDI';
+
+  @override
+  String historyLooperAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'MIDI Looper : $count pistes enregistrées',
+      one: 'MIDI Looper : 1 piste enregistrée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyLooperRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'MIDI Looper : $count pistes effacées',
+      one: 'MIDI Looper : 1 piste effacée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLooperEdited => 'MIDI Looper : pistes modifiées';
+
+  @override
+  String get historyAudioLooper => 'Prise de l\'Audio Looper';
+
+  @override
+  String historyRestored(String time) {
+    return 'Retour à l\'état de $time';
+  }
+
+  @override
+  String get historyOther => 'Autre modification';
 }

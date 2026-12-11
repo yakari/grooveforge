@@ -9,6 +9,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ### Ajouté
 - Mode d'affichage compact (Préférences > Affichage) : potards plus petits qui affichent leur bulle agrandie pendant qu'on les tourne, sélecteurs plus petits avec leur libellé sur la même ligne, onglets et en-têtes réduits, contrôles qui partagent leurs lignes au lieu de s'étirer sur toute la carte, explications regroupées derrière un seul « ? » (classées par carte et par bloc) et réglages du contrôleur MIDI (pédale MIDI comprise) derrière un bouton CC dans l'en-tête de chaque module, et pistes du MIDI Looper sur une seule ligne fine avec Mute et À l'envers en icônes. Les barres du haut se replient sur la ligne du transport.
+- Historique du projet : Annuler dans la barre du haut (Ctrl+Z, Ctrl+Maj+Z pour rétablir), et une liste Historique dans le menu du projet qui montre chaque changement avec son heure (« MIDI Looper : 2 pistes effacées », « Ajout : Reverb »). Toucher une entrée ramène le projet à cet état, et ce retour s'annule lui aussi. Les 100 derniers états sont gardés d'un lancement à l'autre.
 
 ### Modifié
 - Le Mode Jam nomme les modules qu'il suit comme le rack (leur nom de module, ou celui que vous leur avez donné) au lieu d'un nom de soundfont coupé à 12 caractères, et affiche le patch d'un clavier à côté dans la liste des modules.

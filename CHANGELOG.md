@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Compact display mode (Preferences > Display): smaller knobs that show their enlarged bubble while turned, smaller selectors with their label on the same line, smaller tabs and headers, controls sharing their lines instead of stretching across the card, the explanations gathered behind one "?" (headed by card and block) and the MIDI controller settings (MIDI pedal included) behind a CC button in each module's header, and MIDI Looper tracks on one thin line with Mute and Reverse as icons. The top bars fold down to the transport line.
+- Project history: Undo in the top bar (Ctrl+Z, Ctrl+Shift+Z to redo), and a History list in the project menu showing each change with its time ("MIDI Looper: 2 tracks erased", "Added Reverb"). Tapping an entry brings the project back to that state, and going back is itself undoable. The last 100 states are kept across restarts.
 
 ### Changed
 - Jam Mode names the modules it follows as the rack does (their module name, or the one you gave them) instead of a soundfont file name cut to 12 characters, and shows a keyboard's patch beside it in the Modules list.

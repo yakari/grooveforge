@@ -11209,6 +11209,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How this module works'**
   String get rackHelpTooltip;
+
+  /// Title of the project history dialog, and its menu entry.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// Tooltip of the undo button in the rack's top bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get historyUndo;
+
+  /// Project menu entry that goes forward again after an undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get historyRedo;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No change yet.'**
+  String get historyEmpty;
+
+  /// Tag of the history entry the project is in.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get historyNow;
+
+  /// No description provided for @historyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a state to bring the project back to it. Nothing is lost: the state you leave stays in the list.'**
+  String get historyHint;
+
+  /// Snackbar after the project was brought back to an earlier state.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {time}'**
+  String historyBackTo(String time);
+
+  /// After the first changes of a history entry, how many more it holds.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String historyMore(int count);
+
+  /// No description provided for @historyStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Project as opened'**
+  String get historyStart;
+
+  /// No description provided for @historyTempo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tempo {from} → {to}'**
+  String historyTempo(String from, String to);
+
+  /// No description provided for @historyTimeSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Time signature {from} → {to}'**
+  String historyTimeSignature(String from, String to);
+
+  /// No description provided for @historyTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Swing or metronome'**
+  String get historyTransport;
+
+  /// No description provided for @historyModuleAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name}'**
+  String historyModuleAdded(String name);
+
+  /// No description provided for @historyModuleRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {name}'**
+  String historyModuleRemoved(String name);
+
+  /// No description provided for @historyModuleChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} settings'**
+  String historyModuleChanged(String name);
+
+  /// No description provided for @historyRackReordered.
+  ///
+  /// In en, this message translates to:
+  /// **'Modules reordered'**
+  String get historyRackReordered;
+
+  /// No description provided for @historyCables.
+  ///
+  /// In en, this message translates to:
+  /// **'Cables'**
+  String get historyCables;
+
+  /// No description provided for @historySongForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Song form'**
+  String get historySongForm;
+
+  /// No description provided for @historyCcMappings.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI controller mappings'**
+  String get historyCcMappings;
+
+  /// No description provided for @historyLooperAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{MIDI Looper: 1 track recorded} other{MIDI Looper: {count} tracks recorded}}'**
+  String historyLooperAdded(int count);
+
+  /// No description provided for @historyLooperRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{MIDI Looper: 1 track erased} other{MIDI Looper: {count} tracks erased}}'**
+  String historyLooperRemoved(int count);
+
+  /// No description provided for @historyLooperEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'MIDI Looper: tracks edited'**
+  String get historyLooperEdited;
+
+  /// No description provided for @historyAudioLooper.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Looper take'**
+  String get historyAudioLooper;
+
+  /// No description provided for @historyRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the state of {time}'**
+  String historyRestored(String time);
+
+  /// No description provided for @historyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other change'**
+  String get historyOther;
 }
 
 class _AppLocalizationsDelegate

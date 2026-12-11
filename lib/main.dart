@@ -20,6 +20,7 @@ import 'services/locale_provider.dart';
 import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'services/display_density.dart';
 import 'services/patch_drag_controller.dart';
+import 'services/project_history.dart';
 import 'services/project_service.dart';
 import 'services/rack_state.dart';
 import 'services/transport_engine.dart';
@@ -265,6 +266,9 @@ void main() async {
           },
           lazy: false,
         ),
+        // The project's history (undo, and going back to an earlier state),
+        // fed by the project service's autosave.
+        ChangeNotifierProvider<ProjectHistory>(create: (_) => ProjectHistory()),
         ChangeNotifierProvider<ProjectService>(create: (_) => ProjectService()),
         // The rehearsal library reads its own folder under the documents
         // directory and never touches ProjectService or the .gf format.

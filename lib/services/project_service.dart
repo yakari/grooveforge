@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'file_picker_service.dart';
 import 'package:path_provider/path_provider.dart';
+import 'project_history.dart';
 import 'vst_host_service.dart';
 import 'audio_engine.dart';
 import 'audio_graph.dart';
@@ -96,6 +97,10 @@ class ProjectService extends ChangeNotifier {
   /// Direct reference to the project's song form for save/load.
   SongStructure? songStructure;
 
+  /// The project's history, fed by every autosave; null keeps none (web,
+  /// tests that do not need it).
+  ProjectHistory? history;
+
   String? _currentProjectPath;
   String? get currentProjectPath => _currentProjectPath;
 
@@ -128,7 +133,52 @@ class ProjectService extends ChangeNotifier {
     }
     final docsDir = await getApplicationDocumentsDirectory();
     final autosavePath = '${docsDir.path}/autosave.gf';
+    // Whatever happens below, the project the session starts with becomes
+    // the history's first state of the session.
+    try {
+      await _loadOrInit(autosavePath, rackState, engine, transport, audioGraph,
+          looperEngine);
+    } finally {
+      await _startHistory(docsDir, rackState, engine, transport, audioGraph,
+          looperEngine);
+    }
+    notifyListeners();
+  }
 
+  /// Opens the history kept in [docsDir] and records the project as it
+  /// starts this session.
+  Future<void> _startHistory(
+    Directory docsDir,
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
+    final h = history;
+    if (h == null) return;
+    try {
+      await h.open(Directory('${docsDir.path}/history'));
+      await h.record(
+        _projectDataToJsonString(
+            rackState, engine, transport, audioGraph, looperEngine),
+        names: _moduleNames(rackState),
+      );
+    } catch (e) {
+      // The history is a safety net: losing it must not stop the app.
+      debugPrint('ProjectService: history unavailable: $e');
+    }
+  }
+
+  /// The autosave project at [autosavePath], or the default rack.
+  Future<void> _loadOrInit(
+    String autosavePath,
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
     if (await File(autosavePath).exists()) {
       try {
         await _readGfFile(
@@ -151,7 +201,81 @@ class ProjectService extends ChangeNotifier {
       // so that GFPA routing works correctly on Android from the start.
       await rackState.initAndroidKeyboardSlots();
     }
+  }
+
+  /// Each module's name by slot id, as the history names it.
+  static Map<String, String> _moduleNames(RackState rackState) => {
+        for (final p in rackState.plugins)
+          p.id: (p.customName?.isNotEmpty ?? false)
+              ? p.customName!
+              : p.displayName,
+      };
+
+  /// Brings the project back to the history's entry [index]: loads its
+  /// snapshot as if the project were opened, keeping the current file
+  /// name. Returns false when there is no such state to go back to.
+  ///
+  /// The snapshot is written over the autosave and read from there, so the
+  /// Audio Looper's takes (sidecar WAV files, which the history does not
+  /// keep) stay those of the autosave.
+  Future<bool> restoreHistory(
+    int index,
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
+    final h = history;
+    if (kIsWeb || h == null) return false;
+    final snapshot = await h.snapshotAt(index);
+    if (snapshot == null) return false;
+    // A change still waiting to be saved belongs to the state being left.
+    _autosaveDebounce?.cancel();
+    final docsDir = await getApplicationDocumentsDirectory();
+    final autosavePath = '${docsDir.path}/autosave.gf';
+    final tmp = File('$autosavePath.tmp');
+    await tmp.writeAsString(snapshot, flush: true);
+    await tmp.rename(autosavePath);
+    await _readGfFile(
+        autosavePath, rackState, engine, transport, audioGraph, looperEngine);
+    await rackState.finishProjectOpen();
+    h.moveTo(
+      index,
+      _projectDataToJsonString(
+          rackState, engine, transport, audioGraph, looperEngine),
+      names: _moduleNames(rackState),
+    );
     notifyListeners();
+    return true;
+  }
+
+  /// Goes back one state in the history; false when there is none.
+  Future<bool> undo(
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
+    final h = history;
+    if (h == null || !h.canUndo) return false;
+    return restoreHistory(h.cursor - 1, rackState, engine, transport,
+        audioGraph, looperEngine);
+  }
+
+  /// Goes forward one state in the history, after an undo.
+  Future<bool> redo(
+    RackState rackState,
+    AudioEngine engine,
+    TransportEngine transport,
+    AudioGraph audioGraph,
+    LooperEngine looperEngine,
+  ) async {
+    final h = history;
+    if (h == null || !h.canRedo) return false;
+    return restoreHistory(h.cursor + 1, rackState, engine, transport,
+        audioGraph, looperEngine);
   }
 
   /// Schedules an autosave, debounced by [_autosaveDelay].
@@ -196,9 +320,18 @@ class ProjectService extends ChangeNotifier {
     try {
       final docsDir = await getApplicationDocumentsDirectory();
       final autosavePath = '${docsDir.path}/autosave.gf';
+      final json = _projectDataToJsonString(
+          rackState, engine, transport, audioGraph, looperEngine);
       await _writeGfFile(
-          autosavePath, rackState, engine, transport, audioGraph, looperEngine);
+          autosavePath, rackState, engine, transport, audioGraph, looperEngine,
+          json: json);
       _currentProjectPath = autosavePath;
+      // Every saved state joins the history, so it can be undone.
+      try {
+        await history?.record(json, names: _moduleNames(rackState));
+      } catch (e) {
+        debugPrint('ProjectService: history record failed: $e');
+      }
     } catch (e) {
       // Log but do not rethrow — autosave failures are non-fatal.
       debugPrint('ProjectService: autosave failed: $e');
@@ -426,10 +559,12 @@ class ProjectService extends ChangeNotifier {
     AudioEngine engine,
     TransportEngine transport,
     AudioGraph audioGraph,
-    LooperEngine looperEngine,
-  ) async {
-    final jsonStr = _projectDataToJsonString(
-        rackState, engine, transport, audioGraph, looperEngine);
+    LooperEngine looperEngine, {
+    String? json,
+  }) async {
+    final jsonStr = json ??
+        _projectDataToJsonString(
+            rackState, engine, transport, audioGraph, looperEngine);
 
     final file = File(path);
     final tmpPath = '$path.tmp';

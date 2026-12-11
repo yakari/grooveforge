@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
@@ -30,6 +31,7 @@ import '../services/drum_generator_engine.dart';
 import '../services/looper_engine.dart';
 import '../services/midi_service.dart';
 import '../services/patch_drag_controller.dart';
+import '../services/project_history.dart';
 import '../services/project_service.dart';
 import '../services/rack_state.dart';
 import '../services/vst_host_service.dart';
@@ -38,6 +40,7 @@ import '../widgets/audio_latency_indicator.dart';
 import '../widgets/add_plugin_sheet.dart';
 import '../widgets/patch_cable_edits.dart';
 import '../widgets/patch_cable_overlay.dart';
+import '../widgets/project_history_dialog.dart';
 import '../widgets/rack/gfpa_jam_mode_slot_ui.dart';
 import '../widgets/rack/looper_slot_ui.dart';
 import '../widgets/rack/slot_back_panel_widget.dart';
@@ -1541,7 +1544,24 @@ class _RackScreenState extends State<RackScreen> {
     debugPrint('RackScreen: build START');
     final l10n = AppLocalizations.of(context)!;
     final dense = GFCompact.of(context);
-    return Scaffold(
+    // Ctrl+Z / Ctrl+Shift+Z (and Ctrl+Y) undo and redo the project's
+    // changes on a computer with a keyboard.
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
+            undoProject(context),
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): () =>
+            undoProject(context),
+        const SingleActivator(LogicalKeyboardKey.keyZ,
+            control: true, shift: true): () => redoProject(context),
+        const SingleActivator(LogicalKeyboardKey.keyZ,
+            meta: true, shift: true): () => redoProject(context),
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+            redoProject(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       appBar: AppBar(
         // Compact display mode: a 44 px bar with tighter icon buttons.
         toolbarHeight: dense ? 44 : null,
@@ -1584,6 +1604,16 @@ class _RackScreenState extends State<RackScreen> {
           // Only visible when the output has gone slow, which is where this
           // failure is actually met: playing, not in a settings page.
           const AudioLatencyIndicator(),
+          // Undo the last change of the project (the web build keeps no
+          // history: it has no autosave).
+          if (!kIsWeb)
+            Consumer<ProjectHistory>(
+              builder: (ctx, history, _) => IconButton(
+                icon: const Icon(Icons.undo),
+                tooltip: l10n.historyUndo,
+                onPressed: history.canUndo ? () => undoProject(ctx) : null,
+              ),
+            ),
           // Patch view toggle — shown always, activates back-panel cable UI.
           ValueListenableBuilder<bool>(
             valueListenable: _isPatchView,
@@ -1612,6 +1642,10 @@ class _RackScreenState extends State<RackScreen> {
                   await _saveProjectAs();
                 case 'new':
                   await _newProject();
+                case 'redo':
+                  if (mounted) await redoProject(context);
+                case 'history':
+                  if (mounted) await showProjectHistoryDialog(context);
               }
             },
             itemBuilder:
@@ -1654,6 +1688,28 @@ class _RackScreenState extends State<RackScreen> {
                       dense: true,
                     ),
                   ),
+                  if (!kIsWeb) ...[
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'redo',
+                      enabled: context.read<ProjectHistory>().canRedo,
+                      child: ListTile(
+                        leading: const Icon(Icons.redo),
+                        title: Text(l10n.historyRedo),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'history',
+                      child: ListTile(
+                        leading: const Icon(Icons.history),
+                        title: Text(l10n.historyTitle),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                  ],
                 ],
           ),
           IconButton(
@@ -1920,6 +1976,8 @@ class _RackScreenState extends State<RackScreen> {
         onPressed: () => showAddPluginSheet(context),
         tooltip: AppLocalizations.of(context)!.rackAddPlugin,
         child: const Icon(Icons.add),
+      ),
+      ),
       ),
     );
   }
