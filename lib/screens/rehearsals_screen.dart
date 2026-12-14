@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/rehearsal.dart';
 import '../services/rehearsal_library.dart';
+import '../widgets/rehearsals_layer.dart';
 import '../widgets/user_guide_modal.dart';
 import 'nearby_screen.dart';
 import 'preferences_screen.dart';
@@ -135,8 +136,19 @@ class _RehearsalsScreenState extends State<RehearsalsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        // This list is the first page of the rehearsals view, which sits over
+        // the rack: its back arrow goes back to the rack. Nothing to go back
+        // to outside the main shell (a widget test pumping this screen alone).
+        leading:
+            RehearsalsLayer.isAvailable(context)
+                ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: l10n.rehearsalsBackToRack,
+                  onPressed: () => RehearsalsLayer.close(context),
+                )
+                : null,
         title: Text(l10n.rehearsalsTitle),
-        // The same two the rack tab offers, so the bar means the same thing
+        // The same two the rack offers, so the bar means the same thing
         // whichever tab you are on. Joining is not here: it is one of the two
         // things you come to this screen to do, and a scanner glyph tucked in
         // the corner both hid it and suggested a camera was the only way in.
@@ -180,8 +192,8 @@ class _RehearsalsScreenState extends State<RehearsalsScreen> {
           ),
           const SizedBox(height: 12),
           FloatingActionButton.extended(
-            // See the rack screen's button: both are alive at once in the
-            // shell, so neither can take the default hero tag.
+            // See the rack screen's button: both views stay alive at once in
+            // the shell, so neither can take the default hero tag.
             heroTag: 'rehearsals-fab',
             onPressed: _create,
             icon: const Icon(Icons.add),

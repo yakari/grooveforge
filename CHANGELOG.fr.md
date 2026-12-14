@@ -5,7 +5,10 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [Unreleased]
+## [X.x.x]
+
+### Modifié
+- Les onglets Rack et Répéter disparaissent et rendent leur hauteur au rack : Répéter s'ouvre depuis le menu Projets (une icône dans la barre du haut sur les écrans larges), et un morceau ouvert le reste quand vous revenez au rack.
 
 ### Corrigé
 - Répétition : « Enlever la fuite du haut-parleur » enlève maintenant aussi les cymbales et les charleys ; il laissait avant l'essentiel des aigus.

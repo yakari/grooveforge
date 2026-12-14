@@ -5,7 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [X.x.x]
+
+### Changed
+- The Rack and Rehearse tabs are gone, giving their height back to the rack: Rehearse opens from the Projects menu (an icon in the top bar on wider screens), and a tune left open stays open while you go back to the rack.
 
 ### Fixed
 - Rehearsal: "Remove the speaker bleed" now removes the cymbals and hi-hats too; it left most of the treble before.

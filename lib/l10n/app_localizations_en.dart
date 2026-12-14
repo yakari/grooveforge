@@ -3556,7 +3556,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep the room quiet and hold the phone so the speaker faces the mic.';
 
   @override
-  String get rackTabLabel => 'Rack';
+  String get rehearsalsBackToRack => 'Back to the rack';
 
   @override
   String get rehearsalsTabLabel => 'Rehearse';
@@ -3992,7 +3992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRehearsalIntroBody =>
-      'The Rehearse tab is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.';
+      'Rehearse, in the rack\'s project menu, is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.';
 
   @override
   String get guideRehearsalStartTitle => 'Starting a tune';
@@ -4017,7 +4017,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRehearsalShareBody =>
-      'The first time, one person opens the tune and taps the share icon; the others join from the Rehearse tab, with Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.';
+      'The first time, one person opens the tune and taps the share icon; the others open Rehearse and tap Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.';
 
   @override
   String get guideRehearsalHotspotTitle => 'When there is no Wi-Fi';

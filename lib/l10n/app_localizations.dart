@@ -6308,11 +6308,11 @@ abstract class AppLocalizations {
   /// **'Keep the room quiet and hold the phone so the speaker faces the mic.'**
   String get latencyProbeHint;
 
-  /// No description provided for @rackTabLabel.
+  /// Tooltip of the icons that leave the rehearsals view (laid over the rack) and show the rack again; an open tune stays open.
   ///
   /// In en, this message translates to:
-  /// **'Rack'**
-  String get rackTabLabel;
+  /// **'Back to the rack'**
+  String get rehearsalsBackToRack;
 
   /// No description provided for @rehearsalsTabLabel.
   ///
@@ -7067,7 +7067,7 @@ abstract class AppLocalizations {
   /// User guide, Rehearsals tab.
   ///
   /// In en, this message translates to:
-  /// **'The Rehearse tab is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.'**
+  /// **'Rehearse, in the rack\'s project menu, is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.'**
   String get guideRehearsalIntroBody;
 
   /// User guide, Rehearsals tab.
@@ -7109,7 +7109,7 @@ abstract class AppLocalizations {
   /// User guide, Rehearsals tab.
   ///
   /// In en, this message translates to:
-  /// **'The first time, one person opens the tune and taps the share icon; the others join from the Rehearse tab, with Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.'**
+  /// **'The first time, one person opens the tune and taps the share icon; the others open Rehearse and tap Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.'**
   String get guideRehearsalShareBody;
 
   /// User guide, Rehearsals tab.

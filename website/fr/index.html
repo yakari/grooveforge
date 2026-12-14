@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="GrooveForge, une app de musique gratuite : reliez des modules par des câbles, jouez dans 92 gammes, jouez une guitare modélisée au clavier, et enregistrez un morceau en groupe sur plusieurs téléphones.">
-  <title>GrooveForge — Travaillez seul, répétez en groupe</title>
+  <meta name="description" content="GrooveForge, une app de musique gratuite : reliez des modules par des câbles, jouez dans 92 gammes, jouez une guitare modélisée au clavier, et construisez un morceau que suivent un batteur et un bassiste virtuels.">
+  <title>GrooveForge — Travaillez avec un groupe virtuel</title>
   <link rel="icon" type="image/png" href="../assets/icon.png">
   <link rel="stylesheet" href="../css/site.css">
   <script src="../js/nav.js" defer></script>
@@ -59,16 +59,16 @@
   <main id="main">
     <section class="hero">
       <div class="hero-copy">
-        <p class="hero-tagline">Gammes · Grooves · Répétitions</p>
-        <h1>Travaillez seul, répétez en groupe</h1>
+        <p class="hero-tagline">Gammes · Grooves · Morceaux</p>
+        <h1>Travaillez avec un groupe virtuel</h1>
         <p>
           GrooveForge est une app de musique gratuite. Vous montez un rack de modules (claviers, guitare, effets,
           batteur, loopers) et vous les reliez par des câbles, comme du vrai matériel. Jouez sur l’écran, ou
           branchez un clavier MIDI.
         </p>
         <p>
-          En répétition, chacun enregistre sa partie du morceau sur son propre téléphone, et les téléphones
-          s’échangent le morceau par le Wi-Fi. Pas de compte, pas besoin d’internet.
+          Posez la structure d’un morceau et ses accords : un batteur et un bassiste les suivent pendant que vous
+          jouez. Pas de compte, pas besoin d’internet.
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="../demo/">Essayer la démo web</a>
@@ -109,15 +109,6 @@
       <h2 class="section-title" id="learn-heading-fr">Ce que vous pouvez en faire</h2>
       <div class="card-grid three">
         <article class="card">
-          <h3><a href="rehearsals/">Répéter un morceau en groupe</a></h3>
-          <p>
-            Chacun enregistre sa partie sur un clic commun. GrooveForge mesure le retard de votre téléphone, à la
-            lecture comme à l’enregistrement, une fois pour le haut-parleur et une fois par casque, puis recale
-            votre prise sur le temps. Importez un enregistrement pour jouer dessus, ralentissez-le jusqu’à la moitié
-            de sa vitesse sans changer la hauteur, notez les accords et ajoutez les partitions.
-          </p>
-        </article>
-        <article class="card">
           <h3><a href="guide/#gamme">Jouer dans une gamme</a></h3>
           <p>
             Dans Xen, tenez une touche et choisissez une gamme : la touche tenue devient la tonique, et tout ce que
@@ -157,6 +148,13 @@
             dans chaque refrain celui que vous avez enregistré. <a href="song/">Pas à pas</a>.
           </p>
         </article>
+        <article class="card">
+          <h3><a href="rehearsals/">Répéter un morceau en groupe</a></h3>
+          <p>
+            Chacun enregistre sa partie sur son propre téléphone, sur un clic commun, et les téléphones s’échangent
+            le morceau par le Wi-Fi. Ouvrez <span class="ui">Répéter</span> depuis le menu <span class="ui">Projets</span> du rack.
+          </p>
+        </article>
       </div>
     </section>
 
@@ -183,11 +181,6 @@
       <figcaption>Le rack d’un nouveau projet : un clavier et un module Xen, avec le tempo et la lecture en haut.</figcaption>
     </figure>
 
-    <figure class="figure-card figure-doc home-app-preview">
-      <img src="../assets/screenshots/rehearsals_chord_grid_fr.png" width="460" height="1129" loading="lazy" alt="Un morceau ouvert dans l’onglet Répéter : grille d’accords, enregistrement importé et une piste par musicien">
-      <figcaption>Un morceau dans l’onglet <span class="ui">Répéter</span> : les accords, l’enregistrement importé et une piste par musicien.</figcaption>
-    </figure>
-
     <h2 class="section-title">Pour aller plus loin</h2>
     <div class="card-grid three">
       <article class="card">
@@ -197,10 +190,6 @@
       <article class="card">
         <h3><a href="song/">Construire un morceau</a></h3>
         <p>Pas à pas : la grille du morceau, ses accords, et la batterie, la basse, le looper et le Mode Jam qui les suivent.</p>
-      </article>
-      <article class="card">
-        <h3><a href="rehearsals/">Répétitions</a></h3>
-        <p>Enregistrer en groupe, comment votre prise tombe sur le temps, jouer sur un enregistrement, et partager un morceau sans box Wi-Fi.</p>
       </article>
       <article class="card">
         <h3><a href="modules/">Modules intégrés</a></h3>
@@ -221,6 +210,10 @@
       <article class="card">
         <h3><a href="gfpd/">Descripteurs (.gfpd)</a></h3>
         <p>Décrivez votre propre effet audio ou MIDI FX dans un fichier texte, sans écrire de code Dart.</p>
+      </article>
+      <article class="card">
+        <h3><a href="rehearsals/">Répétitions</a></h3>
+        <p>Enregistrer en groupe, comment votre prise tombe sur le temps, jouer sur un enregistrement, et partager un morceau sans box Wi-Fi.</p>
       </article>
     </div>
 

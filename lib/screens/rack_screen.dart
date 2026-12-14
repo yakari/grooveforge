@@ -49,6 +49,7 @@ import '../widgets/rack/rack_reorder.dart';
 import '../widgets/rack/rack_slot_icon.dart';
 import '../widgets/rack/patch_panel_list.dart';
 import '../widgets/audio_settings_bar.dart';
+import '../widgets/rehearsals_layer.dart';
 import '../widgets/transport_bar.dart';
 import '../widgets/user_guide_modal.dart';
 import 'preferences_screen.dart';
@@ -1629,6 +1630,16 @@ class _RackScreenState extends State<RackScreen> {
                   },
                 ),
           ),
+          // Rehearsals, straight from the bar when it has room for one more
+          // icon: on a phone in portrait the bar is already full, and the
+          // project menu below carries the same entry.
+          if (MediaQuery.sizeOf(context).width >= 600 &&
+              RehearsalsLayer.isAvailable(context))
+            IconButton(
+              icon: const Icon(Icons.groups_outlined),
+              tooltip: l10n.rehearsalsTabLabel,
+              onPressed: () => RehearsalsLayer.open(context),
+            ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.folder_open),
             tooltip: l10n.rackMenuProject,
@@ -1646,6 +1657,8 @@ class _RackScreenState extends State<RackScreen> {
                   if (mounted) await redoProject(context);
                 case 'history':
                   if (mounted) await showProjectHistoryDialog(context);
+                case 'rehearse':
+                  if (mounted) RehearsalsLayer.open(context);
               }
             },
             itemBuilder:
@@ -1705,6 +1718,22 @@ class _RackScreenState extends State<RackScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.history),
                         title: Text(l10n.historyTitle),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                    ),
+                  ],
+                  // Rehearsals are a view over the rack rather than a tab, so
+                  // the band's tunes are one menu away instead of a bar that
+                  // took height from every screen. Hidden outside the shell
+                  // (a widget test pumping the rack alone).
+                  if (RehearsalsLayer.isAvailable(context)) ...[
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'rehearse',
+                      child: ListTile(
+                        leading: const Icon(Icons.groups_outlined),
+                        title: Text(l10n.rehearsalsTabLabel),
                         contentPadding: EdgeInsets.zero,
                         dense: true,
                       ),

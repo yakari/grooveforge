@@ -11,6 +11,7 @@ import '../services/rehearsal_engine.dart';
 import '../services/rehearsal_library.dart';
 import '../services/rehearsal_protocol.dart';
 import '../services/rehearsal_sync_service.dart';
+import '../widgets/rehearsals_layer.dart';
 import '../widgets/audio_latency_indicator.dart';
 import '../widgets/audio_route_text.dart';
 import '../widgets/audio_settings_bar.dart';
@@ -534,6 +535,15 @@ class _RehearsalScreenState extends State<RehearsalScreen> {
           // Same slow-output warning as the rack: a take recorded through a
           // degraded path is late by the same quarter of a second.
           const AudioLatencyIndicator(),
+          // Back to the rack without leaving the tune: setting up the sound a
+          // part is recorded from happens there, and opening rehearsals again
+          // lands back here with the transport as it was.
+          if (RehearsalsLayer.isAvailable(context))
+            IconButton(
+              icon: const Icon(Icons.view_agenda_outlined),
+              tooltip: l10n.rehearsalsBackToRack,
+              onPressed: () => RehearsalsLayer.close(context),
+            ),
           if (rehearsal != null)
             _SyncChip(
               rehearsalId: rehearsal.id,

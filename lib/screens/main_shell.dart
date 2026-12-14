@@ -1,29 +1,28 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
 import '../services/audio_latency_monitor.dart';
+import '../widgets/rehearsals_layer.dart';
 import 'rack_screen.dart';
 import 'rehearsals_screen.dart';
 
-/// Hosts GrooveForge's main destinations: the rack and the rehearsal library.
+/// Hosts GrooveForge's two views: the rack and, laid over it, rehearsals.
+///
+/// Rehearsals used to be a second tab, and the bar switching between the two
+/// cost about 80 px of height on a phone, rack included, for a view most
+/// sessions never open. There is no bar any more: the rack opens rehearsals
+/// from its project menu (or an icon when its bar has room) through
+/// [RehearsalsLayer], and the rehearsal screens close it with their back arrow.
 ///
 /// The two are kept alive together in an [IndexedStack] rather than swapped.
 /// [RackScreen] owns live audio state, per-slot FluidSynth instances and VST
-/// plugin handles; disposing it on a tab switch would tear the audio graph down
-/// every time someone glanced at the other tab.
+/// plugin handles; disposing it whenever rehearsals open would tear the audio
+/// graph down.
 ///
-/// The rehearsal tab keeps its own [Navigator]. Opening a tune used to push
-/// over the whole shell, which hid the tabs and meant leaving a rehearsal to
-/// glance at the rack — losing the open tune, its transport and its engine.
-/// Nested, the tune is a route *inside* the tab: switching to the rack leaves
-/// it standing, and coming back lands on it exactly as it was.
-///
-/// Navigation chrome follows CLAUDE.md Rule 1:
-///   - phone portrait  — a bottom [NavigationBar]
-///   - phone landscape — a collapsed [NavigationRail]; the rack is already
-///     vertically starved there, so 56 px of width costs less than 80 px of
-///     height
-///   - 900 px and up   — a [NavigationRail], with labels from 1280 px
+/// Rehearsals keep their own [Navigator]. Opening a tune used to push over the
+/// whole app, which meant leaving a rehearsal to glance at the rack — losing
+/// the open tune, its transport and its engine. Nested, the tune is a route
+/// *inside* the rehearsals view: going back to the rack leaves it standing,
+/// and opening rehearsals again lands on it exactly as it was.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -32,21 +31,16 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  int _index = 0;
+  /// Whether the rehearsals view is showing over the rack.
+  final ValueNotifier<bool> _rehearsalsVisible = ValueNotifier(false);
 
-  /// The rehearsal tab's own navigation stack.
+  /// The rehearsals view's own navigation stack.
   ///
-  /// Held here so the system back button can pop a tune before it reaches the
-  /// shell — without this, back from an open tune would leave the app.
+  /// Held here so the system back button can pop a tune before it closes the
+  /// view — without this, back from an open tune would leave rehearsals.
   final GlobalKey<NavigatorState> _rehearsalNav = GlobalKey<NavigatorState>();
 
-  /// Keeps the rack screen alive across layout switches.
-  ///
-  /// Phone portrait puts the tabs straight in the Scaffold body, every other
-  /// layout puts them in a Row beside a NavigationRail. Rotating the phone or
-  /// folding/unfolding a foldable crosses that line, and without a key the
-  /// rack screen would be thrown away and rebuilt, losing its scroll position
-  /// and briefly its CC mapping callbacks.
+  /// Keeps the rack screen alive across rebuilds of the shell.
   final GlobalKey _rackKey = GlobalKey();
 
   /// Whether the rack is showing its back panel.
@@ -56,55 +50,50 @@ class _MainShellState extends State<MainShell> {
   /// is the one thing every other screen lets you do with a swipe.
   final ValueNotifier<bool> _rackPatchView = ValueNotifier(false);
 
-  /// Rebuilds the shell when the rehearsal tab pushes or pops, so [_canPop]
-  /// is never stale.
-  late final _NestedStackObserver _rehearsalObserver =
-      _NestedStackObserver(onChanged: _refreshAfterFrame);
-
   /// Whether the system may handle a back gesture itself.
   ///
-  /// Only the *visible* tab is consulted. Everything in an [IndexedStack] stays
-  /// mounted whether or not it is on screen, so a rack in its back panel would
-  /// otherwise answer for a back gesture made in the rehearsal tab — closing
-  /// something the user cannot even see.
-  ///
-  /// True in the ordinary case, which matters more than it looks: the system
+  /// False while rehearsals are showing or the rack shows its back panel: both
+  /// are views rather than routes of the root navigator, so nothing else would
+  /// close them. True otherwise, which matters more than it looks: the system
   /// then pops whatever route is actually on top. A route pushed above the
-  /// shell — Preferences, the latency probe, a document — is popped by the
-  /// navigator that owns it, and this shell never hears about it. Answering
-  /// "never pop me" instead made the shell take a hand in gestures that were
-  /// none of its business.
-  /// The rehearsal tab's open tune is handled by [NavigatorPopHandler], which
-  /// the framework provides for exactly this — a nested navigator that stays
-  /// in the tree while its tab is inactive. All this shell still owns is the
-  /// rack's back panel, which is a view rather than a route and so has nothing
-  /// else to pop it.
-  bool get _canPop => !(_index == 0 && _rackPatchView.value);
+  /// shell — Preferences, the latency probe — is popped by the navigator that
+  /// owns it, and this shell never hears about it; at the root, back sends the
+  /// app to the background as Android expects.
+  bool get _canPop => !(_rehearsalsVisible.value || _rackPatchView.value);
 
-  /// Handles a system back gesture.
+  /// Handles a back gesture the shell kept for itself (see [_canPop]).
   ///
-  /// A tune open in the rehearsal tab is popped first. Otherwise the app goes
-  /// to the background, which is what back does at the root of an Android app
-  /// — and what `Navigator.pop` cannot do, since the shell *is* the root route
-  /// and popping it does nothing at all.
-  /// Leaves the rack's back panel.
-  ///
-  /// Only ever reached when [_canPop] said it was open, so there is nothing
-  /// else to decide — the system handles every other case itself.
+  /// In rehearsals, back walks their own stack first — a document, the share
+  /// screen, then the open tune — and only closes the view from the tune list.
+  /// The nested navigator gets no back gesture of its own: the system sends
+  /// it to the root navigator, whose top route is this shell.
   void _handleBack() {
-    // Every [PopScope] on this route is notified, including the one belonging
-    // to the other tab. Without this guard, leaving a tune would also fold the
-    // rack's back panel away behind it.
-    if (_index != 0) return;
+    if (_rehearsalsVisible.value) {
+      _backInRehearsals();
+      return;
+    }
     _rackPatchView.value = false;
+  }
+
+  /// Pops the rehearsals stack, or goes back to the rack from its first page.
+  Future<void> _backInRehearsals() async {
+    final nav = _rehearsalNav.currentState;
+    if (nav != null && nav.canPop()) {
+      // maybePop rather than pop: a route in there may ask to stay (a take
+      // being recorded, an unsaved field).
+      await nav.maybePop();
+      return;
+    }
+    _rehearsalsVisible.value = false;
   }
 
   @override
   void initState() {
     super.initState();
-    // The patch view is a value, not a route, so nothing else would rebuild
-    // the shell when it changes — and [_canPop] would go stale.
-    _rackPatchView.addListener(_onPatchViewChanged);
+    // Both are values, not routes, so nothing else would rebuild the shell
+    // when they change — and the IndexedStack and [_canPop] would go stale.
+    _rehearsalsVisible.addListener(_refreshAfterFrame);
+    _rackPatchView.addListener(_refreshAfterFrame);
 
     // Watch the output path for as long as the app is up. Started here rather
     // than from a screen because the indicator lives in more than one, and a
@@ -112,16 +101,12 @@ class _MainShellState extends State<MainShell> {
     AudioLatencyMonitor.instance.start();
   }
 
-  void _onPatchViewChanged() => _refreshAfterFrame();
-
   /// Rebuilds after the current frame rather than inside it.
   ///
-  /// Both callers fire during a build: a navigator pushes its first route
-  /// while it is being built, and the rack flips the patch view from a
-  /// listener. Calling setState there marks an element that is not yet in the
-  /// tree, which trips `_elements.contains(element)` and paints the screen
-  /// red. One frame of staleness in [_canPop] costs nothing — no back gesture
-  /// arrives inside a single frame.
+  /// The rack flips the patch view from a listener, during a build. Calling
+  /// setState there marks an element that is not yet in the tree, which trips
+  /// `_elements.contains(element)` and paints the screen red. One frame of
+  /// staleness costs nothing — no back gesture arrives inside a single frame.
   void _refreshAfterFrame() {
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -131,7 +116,9 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
-    _rackPatchView.removeListener(_onPatchViewChanged);
+    _rehearsalsVisible.removeListener(_refreshAfterFrame);
+    _rackPatchView.removeListener(_refreshAfterFrame);
+    _rehearsalsVisible.dispose();
     _rackPatchView.dispose();
     super.dispose();
   }
@@ -140,15 +127,15 @@ class _MainShellState extends State<MainShell> {
   ///
   /// That transition is what draws the peel-away preview while a back swipe is
   /// in progress, and it does so by listening for the gesture itself — a route
-  /// claims the swipe whenever it is the top of *its own* navigator. A tab that
-  /// is off screen still has a top route, so an open tune would answer a swipe
-  /// made while the rack was showing, closing itself where nobody could see it.
+  /// claims the swipe whenever it is the top of *its own* navigator. With the
+  /// rehearsals view hidden, an open tune is still the top of its navigator,
+  /// and would answer a swipe made on the rack, closing itself where nobody
+  /// could see it.
   ///
-  /// Without the transition the rehearsal tab makes no such claim, and the
-  /// gesture takes the ordinary route: the shell decides, and hands it to
-  /// whichever tab is actually visible. The cost is the drag-along preview on
-  /// this tab; the animation it falls back to is the one Android itself uses
-  /// for every non-gesture navigation.
+  /// Without the transition the rehearsal routes make no such claim, and the
+  /// gesture takes the ordinary route: the shell decides. The cost is the
+  /// drag-along preview in rehearsals; the animation it falls back to is the
+  /// one Android itself uses for every non-gesture navigation.
   ThemeData _withoutPredictiveBack(ThemeData base) {
     final builders = Map<TargetPlatform, PageTransitionsBuilder>.from(
       base.pageTransitionsTheme.builders,
@@ -162,134 +149,33 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final destinations = [
-      (
-        icon: Icons.view_agenda_outlined,
-        selected: Icons.view_agenda,
-        label: l10n.rackTabLabel,
+    final rehearsals = Theme(
+      data: _withoutPredictiveBack(Theme.of(context)),
+      child: Navigator(
+        key: _rehearsalNav,
+        onGenerateRoute:
+            (settings) => MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => const RehearsalsScreen(),
+            ),
       ),
-      (
-        icon: Icons.groups_outlined,
-        selected: Icons.groups,
-        label: l10n.rehearsalsTabLabel,
-      ),
-    ];
+    );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final isPhonePortrait =
-            width < 600 &&
-            MediaQuery.of(context).orientation == Orientation.portrait;
-
-        final body = IndexedStack(
-          index: _index,
+    return RehearsalsLayer(
+      visible: _rehearsalsVisible,
+      child: PopScope(
+        canPop: _canPop,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _handleBack();
+        },
+        child: IndexedStack(
+          index: _rehearsalsVisible.value ? 1 : 0,
           children: [
             RackScreen(key: _rackKey, patchViewVisible: _rackPatchView),
-            NavigatorPopHandler(
-              enabled: _index == 1,
-              onPopWithResult: (_) {
-                // `enabled: false` stops this handler answering for the pop,
-                // but the framework still calls the callback. Only the visible
-                // tab may act on it.
-                if (_index != 1) return;
-                _rehearsalNav.currentState?.pop();
-              },
-              child: Theme(
-                data: _withoutPredictiveBack(Theme.of(context)),
-                child: Navigator(
-                  key: _rehearsalNav,
-                  observers: [_rehearsalObserver],
-                  onGenerateRoute:
-                      (settings) => MaterialPageRoute<void>(
-                        settings: settings,
-                        builder: (_) => const RehearsalsScreen(),
-                      ),
-                ),
-              ),
-            ),
+            rehearsals,
           ],
-        );
-
-        if (isPhonePortrait) {
-          return PopScope(
-            canPop: _canPop,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _handleBack();
-            },
-            child: Scaffold(
-              body: body,
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: _index,
-                onDestinationSelected: (i) => setState(() => _index = i),
-                destinations: [
-                  for (final d in destinations)
-                    NavigationDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selected),
-                      label: d.label,
-                    ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return PopScope(
-          canPop: _canPop,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _handleBack();
-          },
-          child: Scaffold(
-            body: Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
-                  labelType:
-                      width >= 1280
-                          ? NavigationRailLabelType.all
-                          : NavigationRailLabelType.none,
-                  destinations: [
-                    for (final d in destinations)
-                      NavigationRailDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selected),
-                        label: Text(d.label),
-                      ),
-                  ],
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: body),
-              ],
-            ),
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
-}
-
-/// Tells the shell when a nested navigator's stack changes.
-///
-/// The shell's [PopScope] has to know whether the rehearsal tab has a tune
-/// open, and a navigator gives no notification of its own.
-class _NestedStackObserver extends NavigatorObserver {
-  _NestedStackObserver({required this.onChanged});
-
-  final VoidCallback onChanged;
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previous) => onChanged();
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previous) => onChanged();
-
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previous) => onChanged();
-
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
-      onChanged();
 }

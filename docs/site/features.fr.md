@@ -129,7 +129,7 @@ Les effets MIDI modifient les notes avant qu'un instrument les joue. Plus de dé
 
 ## Jouer ensemble : les répétitions
 
-L'onglet **Répéter**. Chaque musicien enregistre sa partie d'un morceau sur son propre appareil. Tout le détail sur la [page Répétitions](../rehearsals/).
+**Répéter**, dans le menu **Projets** du rack (aussi une icône dans la barre du haut sur les écrans larges). Chaque musicien enregistre sa partie d'un morceau sur son propre appareil. Tout le détail sur la [page Répétitions](../rehearsals/).
 
 - **Lancer un morceau** avec un tempo, une signature et un décompte, ou **Rejoindre un morceau** depuis un autre appareil. [Comment](../guide/#repetition)
 - Chacun ajoute une partie pour son instrument et l'enregistre sur un clic commun. Vous pouvez réenregistrer ou supprimer vos parties, jamais celles des autres.

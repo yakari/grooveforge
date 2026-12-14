@@ -3577,7 +3577,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Gardez la pièce silencieuse et orientez le haut-parleur vers le micro.';
 
   @override
-  String get rackTabLabel => 'Rack';
+  String get rehearsalsBackToRack => 'Retour au rack';
 
   @override
   String get rehearsalsTabLabel => 'Répéter';
@@ -4015,7 +4015,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRehearsalIntroBody =>
-      'L\'onglet Répéter sert à un groupe qui apprend un morceau. Chacun enregistre sa partie sur un clic commun, sur son propre appareil, et chaque appareil finit par avoir toutes les parties.\n\nRien n\'est envoyé sur Internet. Les appareils se parlent directement, donc une répétition marche même dans une salle sans connexion.';
+      'Répéter, dans le menu Projet du rack, sert à un groupe qui apprend un morceau. Chacun enregistre sa partie sur un clic commun, sur son propre appareil, et chaque appareil finit par avoir toutes les parties.\n\nRien n\'est envoyé sur Internet. Les appareils se parlent directement, donc une répétition marche même dans une salle sans connexion.';
 
   @override
   String get guideRehearsalStartTitle => 'Démarrer un morceau';
@@ -4040,7 +4040,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRehearsalShareBody =>
-      'La première fois, une personne ouvre le morceau et touche l\'icône de partage ; les autres le rejoignent depuis l\'onglet Répéter, avec Rejoindre un morceau : sur un téléphone ils scannent le code, sur un ordinateur ils collent le lien. Ensuite, les appareils se connaissent : il suffit d\'ouvrir le même morceau, et ils se retrouvent en quelques secondes.\n\nUn point à côté de chaque partie indique si son musicien est connecté. Ce que vous enregistrez arrive chez tout le monde dès que vous arrêtez, et ce que vous avez manqué arrive la prochaine fois que vous êtes réunis.';
+      'La première fois, une personne ouvre le morceau et touche l\'icône de partage ; les autres ouvrent Répéter et touchent Rejoindre un morceau : sur un téléphone ils scannent le code, sur un ordinateur ils collent le lien. Ensuite, les appareils se connaissent : il suffit d\'ouvrir le même morceau, et ils se retrouvent en quelques secondes.\n\nUn point à côté de chaque partie indique si son musicien est connecté. Ce que vous enregistrez arrive chez tout le monde dès que vous arrêtez, et ce que vous avez manqué arrive la prochaine fois que vous êtes réunis.';
 
   @override
   String get guideRehearsalHotspotTitle => 'Quand il n\'y a pas de Wi-Fi';

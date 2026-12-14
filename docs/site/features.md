@@ -129,7 +129,7 @@ MIDI FX change the notes before an instrument plays them. More on the [MIDI FX p
 
 ## Play together: Rehearsals
 
-The **Rehearse** tab. Each player records their own part of a tune on their own device. Full walkthrough on the [Rehearsals page](../rehearsals/).
+**Rehearse**, in the rack's **Projects** menu (also an icon in the top bar on wider screens). Each player records their own part of a tune on their own device. Full walkthrough on the [Rehearsals page](../rehearsals/).
 
 - **Start a tune** with a tempo, time signature and count-in, or **Join a tune** from another device. [How](../guide/#rehearsal)
 - Each player adds a part for their instrument and records it over a shared click. You can record again or delete your own parts, never someone else's.

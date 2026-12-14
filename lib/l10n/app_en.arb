@@ -2072,7 +2072,10 @@
   "latencyProbeSilentInput": "The microphone heard nothing. Check the microphone permission, and play through the speaker rather than headphones.",
   "latencyProbeNeedsAudio": "Audio capture is not running. Open a live input or the vocoder first.",
   "latencyProbeHint": "Keep the room quiet and hold the phone so the speaker faces the mic.",
-  "rackTabLabel": "Rack",
+  "rehearsalsBackToRack": "Back to the rack",
+  "@rehearsalsBackToRack": {
+    "description": "Tooltip of the icons that leave the rehearsals view (laid over the rack) and show the rack again; an open tune stays open."
+  },
   "rehearsalsTabLabel": "Rehearse",
   "rehearsalsTitle": "Rehearsals",
   "rehearsalsEmpty": "No rehearsals yet",
@@ -2361,7 +2364,7 @@
   "@guideRehearsalIntroTitle": {
     "description": "User guide, Rehearsals tab."
   },
-  "guideRehearsalIntroBody": "The Rehearse tab is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.",
+  "guideRehearsalIntroBody": "Rehearse, in the rack's project menu, is for a band learning a tune. Everyone records their own part over a shared click, on their own device, and every device ends up with all the parts.\n\nNothing is uploaded anywhere. The devices talk straight to each other, so a rehearsal works in a room with no internet at all.",
   "@guideRehearsalIntroBody": {
     "description": "User guide, Rehearsals tab."
   },
@@ -2389,7 +2392,7 @@
   "@guideRehearsalShareTitle": {
     "description": "User guide, Rehearsals tab."
   },
-  "guideRehearsalShareBody": "The first time, one person opens the tune and taps the share icon; the others join from the Rehearse tab, with Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.",
+  "guideRehearsalShareBody": "The first time, one person opens the tune and taps the share icon; the others open Rehearse and tap Join a tune: on a phone they scan the code, on a computer they paste the link. After that, the devices know each other: opening the same tune is enough, and they find each other within a few seconds.\n\nA dot next to each part shows whether its player is connected. What you record reaches everyone in the room as soon as you stop, and what you missed while away arrives the next time you are all together.",
   "@guideRehearsalShareBody": {
     "description": "User guide, Rehearsals tab."
   },

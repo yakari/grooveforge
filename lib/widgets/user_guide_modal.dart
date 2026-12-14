@@ -7,7 +7,7 @@ import '../l10n/app_localizations.dart';
 /// The tabs of the user guide, in display order.
 ///
 /// Exposed so a screen can open the guide on the page that concerns it: the
-/// Rehearse tab opens it on [rehearsals], the rack on [start].
+/// rehearsals view opens it on [rehearsals], the rack on [start].
 enum UserGuideTab { start, modules, cables, midi, rehearsals }
 
 /// A modal dialog holding the user guide.
@@ -147,7 +147,7 @@ class _UserGuideModalState extends State<UserGuideModal> {
         tab(l10n.guideTabModules, Icons.view_agenda_outlined),
         tab(l10n.guideTabPatch, Icons.cable_outlined),
         tab(l10n.guideTabMidi, Icons.usb),
-        // The same icon the Rehearse tab itself uses in the shell, so the
+        // The same icon as Rehearse in the rack's bar and menu, so the
         // guide page and the thing it describes look alike.
         tab(l10n.guideTabRehearsals, Icons.groups_outlined),
       ],
