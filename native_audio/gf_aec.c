@@ -450,11 +450,6 @@ static int estimate_one(const float* mic, const float* ref, int n,
 #define AEC_DELAY_SEGMENTS 6
 #define AEC_DELAY_MIN_SEG  (1 << 15)   /* ~0.68 s at 48 kHz */
 
-static int cmp_float(const void* a, const void* b) {
-    const float x = *(const float*)a, y = *(const float*)b;
-    return (x > y) - (x < y);
-}
-
 static int cmp_int(const void* a, const void* b) {
     const int x = *(const int*)a, y = *(const int*)b;
     return (x > y) - (x < y);
@@ -544,28 +539,31 @@ int gf_aec_estimate_delay(const float* mic, const float* ref, int n,
 /// alignment with the room it just learned.
 #define AEC_STEP_LEARN 0.30f
 
-/// Passes spent learning before the one that writes the output.
+/// Passes spent learning before the one that writes the output, every block
+/// of the take learned from.
 ///
-/// One. A second was swept and bought nothing on a real take that the first
-/// had not already found, at twice the time.
-#define AEC_LEARN_PASSES 1
+/// There used to be a near-end detector here, learning only from blocks it
+/// judged to hold speaker alone. Two versions were measured and both did
+/// harm. Comparing microphone to reference energy refused every treble-only
+/// block on a phone speaker, which plays 40 dB down at 100 Hz and near unity
+/// above 4 kHz: 3.9 dB removed on a Fold 6 take whose path was coherent to
+/// 0.99. Judging blocks by what a provisional filter left behind fixed that
+/// but refused the blocks it explained worst — the clicks, the very blocks
+/// that teach the treble — and a performer playing throughout fell to 11 dB.
+///
+/// Learning from everything is safe because the performer is not correlated
+/// with the reference: it slows adaptation down, it does not bias it. Three
+/// passes make up for the slowing. Measured: 23 dB on an empty-room Fold 6
+/// take, 19 and 17 dB under someone talking and clapping, and every case of
+/// the smoke test at or above what the detector reached.
+#define AEC_LEARN_PASSES 3
 
-/// How far above the typical block the microphone may be, relative to what the
-/// speaker was playing, before that block is refused as near-end.
-///
-/// The ratio of microphone energy to reference energy sits at a floor while
-/// only the speaker is sounding, and jumps when the player comes in. Those
-/// jumps are where an adaptive filter destroys itself trying to explain a
-/// guitar with a metronome.
-///
-/// Expressed as a multiple of the median rather than as a percentile. A
-/// percentile always throws away half the take, and with nobody playing the
-/// half it keeps is the half where the coupling happened to be weakest —
-/// which biases the filter into under-estimating the echo. Measured: keeping
-/// the quietest half cost an empty-room take 12.0 dB -> 5.5 dB, while
-/// excluding only the outliers leaves it untouched and still rescues a take
-/// with a player.
-#define AEC_NEAR_END_RATIO 4.0f
+/// Share of a block's energy the output may keep for the block to count in
+/// the reported reduction. Only the report: with a performer 10 dB above the
+/// bleed, a whole-take figure reads as a fraction of a dB however much bleed
+/// went, so the figure is taken where the speaker was what the mic heard.
+#define AEC_SCORE_RATIO 0.3f
+
 #define AEC_STEP_TRACK 0.05f
 
 /// Reads one block of reference, delayed by [delay] frames.
@@ -716,56 +714,10 @@ int gf_aec_render_file(const char* mic_path, const char* ref_path,
         return GF_AEC_ERR_MEMORY;
     }
 
-    // ── Choose what to learn from ───────────────────────────────────────────
-    //
-    // One cheap pass over both files to rank the blocks by how quiet the
-    // microphone was relative to what the speaker was playing. Only the
-    // quietest half is learned from; see AEC_LEARN_PERCENT.
-    const int64_t nblocks = mic.frames / GF_AEC_BLOCK;
-    float* ratio = (nblocks > 0)
-                       ? (float*)malloc((size_t)nblocks * sizeof(float))
-                       : NULL;
-    float limit = 0.0f;
-    if (ratio) {
-        gf_wav_rewind(&mic);
-        gf_wav_rewind(&ref);
-        for (int64_t b = 0; b < nblocks; b++) {
-            const int got = gf_wav_read(&mic, mblk, GF_AEC_BLOCK);
-            read_ref_delayed(&ref, rblk, GF_AEC_BLOCK, b * GF_AEC_BLOCK, delay);
-            double me = 0.0, re = 0.0;
-            for (int i = 0; i < got; i++) {
-                me += (double)mblk[i] * mblk[i];
-                re += (double)rblk[i] * rblk[i];
-            }
-            // A block the speaker was silent through says nothing about the
-            // near-end, so it is never a candidate.
-            ratio[b] = (re > 1e-7) ? (float)(me / re) : FLT_MAX;
-        }
-
-        float* sorted = (float*)malloc((size_t)nblocks * sizeof(float));
-        int usable = 0;
-        if (sorted) {
-            for (int64_t b = 0; b < nblocks; b++) {
-                if (ratio[b] < FLT_MAX) sorted[usable++] = ratio[b];
-            }
-            qsort(sorted, (size_t)usable, sizeof(float), cmp_float);
-            limit = (usable > 0) ? sorted[usable / 2] * AEC_NEAR_END_RATIO : 0.0f;
-            free(sorted);
-        }
-        // Nothing usable: fall back to learning from everything, which is what
-        // this did before and is no worse than not running at all.
-        if (usable == 0) {
-            for (int64_t b = 0; b < nblocks; b++) ratio[b] = 0.0f;
-            limit = 1.0f;
-        }
-    }
-
     // ── Learning passes ─────────────────────────────────────────────────────
     //
-    // The output is thrown away; only what the filter learns survives. Two of
-    // them rather than one: the filter spends the first pass finding the room
-    // from nothing, and a second pass over the same audio starting from what
-    // it found lands measurably closer. A third adds almost nothing.
+    // The output is thrown away; only what the filter learns survives. Each
+    // pass starts from what the previous one found; see AEC_LEARN_PASSES.
     gf_aec_set_step(ctx, AEC_STEP_LEARN);
     for (int pass = 0; pass < AEC_LEARN_PASSES; pass++) {
         gf_aec_rewind_keep_filter(ctx);
@@ -780,9 +732,7 @@ int gf_aec_render_file(const char* mic_path, const char* ref_path,
                        (size_t)(GF_AEC_BLOCK - got) * sizeof(float));
             }
             read_ref_delayed(&ref, rblk, GF_AEC_BLOCK, pos, delay);
-            const int64_t b = pos / GF_AEC_BLOCK;
-            const int clean = !ratio || (b < nblocks && ratio[b] <= limit);
-            gf_aec_process_block(ctx, mblk, rblk, oblk, clean);
+            gf_aec_process_block(ctx, mblk, rblk, oblk, 1);
             pos += GF_AEC_BLOCK;
         }
     }
@@ -813,24 +763,18 @@ int gf_aec_render_file(const char* mic_path, const char* ref_path,
                    (size_t)(GF_AEC_BLOCK - got) * sizeof(float));
         }
         read_ref_delayed(&ref, rblk, GF_AEC_BLOCK, pos, delay);
-        // Still tracking, but only where the player is not covering the
-        // speaker. Freezing outright measured worse on a take with nobody
-        // playing, and adapting everywhere measured worse on one with a
-        // player: the clean blocks are what both want.
-        const int64_t ob_ = pos / GF_AEC_BLOCK;
-        const int clean_out = !ratio || (ob_ < nblocks && ratio[ob_] <= limit);
-        gf_aec_process_block(ctx, mblk, rblk, oblk, clean_out);
+        // Still tracking, slowly: freezing outright measured worse.
+        gf_aec_process_block(ctx, mblk, rblk, oblk, 1);
 
-        // Score only the blocks where the speaker was sounding and the player
-        // was not. Over the whole take the figure is meaningless: a performer
-        // 10 dB above the bleed dominates the energy, so removing every last
-        // bit of echo would still read as a fraction of a dB and the result
-        // would be thrown away as useless.
-        if (clean_out) {
-            for (int i = 0; i < GF_AEC_BLOCK; i++) {
-                scored_in += (double)mblk[i] * mblk[i];
-                scored_out += (double)oblk[i] * oblk[i];
-            }
+        // Score only the blocks the filter explains; see AEC_SCORE_RATIO.
+        double me = 0.0, oe = 0.0;
+        for (int i = 0; i < GF_AEC_BLOCK; i++) {
+            me += (double)mblk[i] * mblk[i];
+            oe += (double)oblk[i] * oblk[i];
+        }
+        if (oe <= AEC_SCORE_RATIO * me) {
+            scored_in += me;
+            scored_out += oe;
         }
 
         // The take decides the length: a block was padded to a whole block to
@@ -852,7 +796,7 @@ int gf_aec_render_file(const char* mic_path, const char* ref_path,
 
     if (reduction_db) *reduction_db = removed;
     gf_aec_destroy(ctx);
-    free(mblk); free(rblk); free(oblk); free(ratio);
+    free(mblk); free(rblk); free(oblk);
     gf_wav_close(&mic);
     gf_wav_close(&ref);
 

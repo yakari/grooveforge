@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [Unreleased]
+
+### Corrigé
+- Répétition : « Enlever la fuite du haut-parleur » enlève maintenant aussi les cymbales et les charleys ; il laissait avant l'essentiel des aigus.
+
 ## [4.1.0] - 2026-12-12
 
 ### Ajouté
