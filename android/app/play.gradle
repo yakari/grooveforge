@@ -10,7 +10,11 @@
 // software, so F-Droid's recipe deletes this file and src/play (its `rm:`
 // list) before building and scanning.
 //
+// Groovy, not Kotlin script: Android lint tries to analyse any .kts file in
+// the module as Kotlin code, cannot place this one in a module, and crashes
+// lintVitalAnalyzeRelease (it broke the v4.1.2 release build).
+//
 // For now it only announces itself, so the -P play=true wiring can be checked
 // before any billing code exists.
 
-println("GrooveForge: Google Play build (play.gradle.kts applied)")
+println("GrooveForge: Google Play build (play.gradle applied)")

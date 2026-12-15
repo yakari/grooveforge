@@ -109,8 +109,8 @@ flutter {
 }
 
 // Google Play only: billing and anything else Play needs that other builds
-// must not contain (see play.gradle.kts). Passed by the release workflow as
+// must not contain (see play.gradle). Passed by the release workflow as
 // `flutter build appbundle -P play=true`.
 if (project.hasProperty("play")) {
-    apply(from = "play.gradle.kts")
+    apply(from = "play.gradle")
 }
