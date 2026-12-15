@@ -15,6 +15,14 @@ const bool kPlayStoreBuild = bool.fromEnvironment('GF_PLAY_STORE');
 /// The developer's Liberapay page.
 const String kLiberapayUrl = 'https://liberapay.com/yakari';
 
+/// The published website (English; French pages are under `fr/`).
+const String kWebsiteUrl = 'https://yakari.github.io/grooveforge/';
+
+/// The website's home page in [languageCode] when the site has it (English
+/// and French), in English otherwise.
+String websiteUrlFor(String languageCode) =>
+    languageCode == 'fr' ? '${kWebsiteUrl}fr/' : kWebsiteUrl;
+
 /// Package name Android reports as the installer of an app that came from
 /// Google Play.
 const String kPlayStoreInstaller = 'com.android.vending';

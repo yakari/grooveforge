@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +25,8 @@ import '../widgets/usb_direct_output_help.dart';
 import '../widgets/midi_device_picker_dialog.dart';
 import '../widgets/credits_dialog.dart';
 import '../constants/distribution.dart';
+import '../services/donation_pitch.dart';
+import '../widgets/liberapay_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/sound_library_card.dart';
 import '../services/vst_host_service.dart';
@@ -51,9 +54,15 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   /// (a localized "Loading..." placeholder is shown meanwhile).
   String? _appVersion;
 
-  /// Whether the Liberapay link may be shown. False until package info has
-  /// loaded, so a Play install never shows it, even for a frame.
-  bool _donationLinkAllowed = false;
+  /// Whether the About card offers the Liberapay button (true) or a link to
+  /// the website (false, on Play Store installs and iOS). Null until package
+  /// info has loaded, so a Play install never shows the button, even for a
+  /// frame.
+  bool? _donationLinkAllowed;
+
+  /// The joke shown next to the Liberapay button, drawn anew each time
+  /// Preferences opens. Null until loaded, and on builds without the button.
+  String? _donationPitch;
 
   @override
   void initState() {
@@ -70,7 +79,47 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
         _donationLinkAllowed =
             donationLinkAllowed(installerStore: info.installerStore);
       });
+      if (_donationLinkAllowed == true) _drawDonationPitch();
     }
+  }
+
+  /// Loads the pitch file for the current language and draws one line.
+  Future<void> _drawDonationPitch() async {
+    final language = Localizations.localeOf(context).languageCode;
+    final pitches = await DonationPitches.load(rootBundle, language);
+    if (!mounted) return;
+    setState(() => _donationPitch = pitches.draw(Random()));
+  }
+
+  /// Opens [url] in the browser, outside the app.
+  void _openExternal(String url) {
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  /// The About card's support row on F-Droid, GitHub and desktop builds: a
+  /// random joke from the pitch files and Liberapay's button. The fixed
+  /// subtitle stands in until the joke has loaded.
+  Widget _buildDonationTile(AppLocalizations loc) {
+    return ListTile(
+      leading: const Icon(Icons.volunteer_activism_outlined, color: Colors.grey),
+      title: Text(loc.donateTitle),
+      subtitle: Text(_donationPitch ?? loc.donateSubtitle),
+      trailing: LiberapayButton(onPressed: () => _openExternal(kLiberapayUrl)),
+      onTap: () => _openExternal(kLiberapayUrl),
+    );
+  }
+
+  /// The About card's row on Play Store installs and iOS, where the donation
+  /// button is not allowed: a link to the website's home page.
+  Widget _buildWebsiteTile(AppLocalizations loc) {
+    final language = Localizations.localeOf(context).languageCode;
+    return ListTile(
+      leading: const Icon(Icons.public, color: Colors.grey),
+      title: Text(loc.websiteTitle),
+      subtitle: Text(loc.websiteSubtitle),
+      trailing: const Icon(Icons.open_in_new),
+      onTap: () => _openExternal(websiteUrlFor(language)),
+    );
   }
 
   void _checkConnectedDevices() {
@@ -1073,20 +1122,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => showCreditsDialog(context),
                   ),
-                  // Hidden on Play Store installs and on iOS: their store
-                  // rules forbid an outside donation link (see
-                  // distribution.dart).
-                  if (_donationLinkAllowed) ...[
+                  // Play Store installs and iOS get the website instead of the
+                  // donation button: their store rules forbid an outside
+                  // donation link (see distribution.dart).
+                  if (_donationLinkAllowed != null) ...[
                     const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.volunteer_activism_outlined,
-                          color: Colors.grey),
-                      title: Text(loc.donateTitle),
-                      subtitle: Text(loc.donateSubtitle),
-                      trailing: const Icon(Icons.open_in_new),
-                      onTap: () => launchUrl(Uri.parse(kLiberapayUrl),
-                          mode: LaunchMode.externalApplication),
-                    ),
+                    _donationLinkAllowed!
+                        ? _buildDonationTile(loc)
+                        : _buildWebsiteTile(loc),
                   ],
                   if (!kIsWeb && Platform.isAndroid) ...[
                     const Divider(height: 1),

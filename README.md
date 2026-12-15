@@ -1,5 +1,7 @@
 # GrooveForge
 
+[![Liberapay patrons](https://img.shields.io/liberapay/patrons/yakari.svg?logo=liberapay)](https://liberapay.com/yakari)
+
 GrooveForge is a free music app for playing, practising and rehearsing. Plug in
 a MIDI keyboard (or use the one on screen), build a rack of instruments and
 effects, lock the keys to a scale, record loops, and rehearse a tune with your
@@ -72,6 +74,9 @@ with a short video: [how sound moves](https://yakari.github.io/grooveforge/guide
 The site is also [in French](https://yakari.github.io/grooveforge/fr/).
 
 ## Support
+
+[![Donate using Liberapay](https://liberapay.com/assets/widgets/donate.svg)](https://liberapay.com/yakari/donate)
+[![Liberapay patrons](https://img.shields.io/liberapay/patrons/yakari.svg?logo=liberapay)](https://liberapay.com/yakari)
 
 GrooveForge is free, with no ads and no account. If it is useful to you, you
 can [support it on Liberapay](https://liberapay.com/yakari). Bug reports, a

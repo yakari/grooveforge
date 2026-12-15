@@ -1309,3 +1309,29 @@ main {
 .blk-bridge { --blk: #a777e3; }
 .blk-break { --blk: #ef5d6c; }
 .blk-ending { --blk: #3cc4b4; }
+
+/* ── Liberapay ───────────────────────────────────────────────── */
+/* The donate button is written by Liberapay's own script (button.js), which
+ * styles it; this only lines it up with the language switch. Below 420 px the
+ * header has no room for it, and the footer link remains. */
+.lp-donate {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lp-donate img {
+  display: block;
+}
+
+@media (max-width: 420px) {
+  .lp-donate {
+    display: none;
+  }
+}
+
+/* Patron count badge, after the footer's Liberapay link. */
+.lp-badge {
+  height: 20px;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+}

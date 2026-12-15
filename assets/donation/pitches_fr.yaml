@@ -1,0 +1,59 @@
+# Lines shown above the Liberapay button in Preferences (F-Droid, GitHub and
+# desktop builds only). A new one is drawn each time Preferences opens.
+#
+# Written in French from scratch, not translated from pitches_en.yaml: jokes
+# don't translate. Add, remove or reorder lines freely.
+#
+# - phrases: complete lines, shown as they are.
+# - templates × items: a template has one {item}, replaced by an item drawn
+#   from the list. EVERY template must read well with EVERY item. Items carry
+#   their own article ("une corde", "des chips", "l'insonorisation"), so a
+#   template must never put "de" or "à" right before {item} (no "de le",
+#   "à les").
+#
+# One draw in three is a phrase, the others a combination.
+#
+# Keep it friendly, for a young audience: no guilt trip, nothing offensive,
+# no real person or brand. No emojis.
+
+phrases:
+  - Un don ne vous fera pas jouer juste. Mais il fera très plaisir au développeur.
+  - Le métronome est gratuit. Le café du développeur, non.
+  - Pas de pub, pas de compte, pas de pistage. Juste un chapeau qui passe après le concert.
+  - Écrit par un mauvais musicien. Votre don n'y changera rien, mais il corrigera des bugs.
+  - Votre don ne servira pas à acheter une quatrième guitare. Enfin, probablement.
+  - Quelque part, un bug attend d'être corrigé. Il carbure au café.
+  - La latence est faible. Le budget, encore plus.
+  - Comme le batteur, le développeur travaille pour des chips.
+  - Personne n'a jamais regretté d'avoir payé le bassiste.
+  - Cinq minutes de gammes par jour, un café par mois pour le développeur.
+  - Le chapeau passe. Rien d'obligatoire, la musique continue.
+  - Chaque don est calé sur le temps le plus proche.
+
+templates:
+  - Votre don financera {item}.
+  - "Prochain achat sur la liste : {item}."
+  - "Objectif de la cagnotte : {item}."
+  - Grâce à vous, le développeur pourra enfin s'offrir {item}.
+  - La cagnotte économise pour {item}.
+  - Aidez à financer {item}.
+
+items:
+  - une corde de si qui ne casse pas
+  - un téléphone de test avec moins de latence qu'un pigeon voyageur
+  - un métronome qui tient vraiment le tempo
+  - un câble qui ne grésille pas
+  - des bouchons d'oreille pour les voisins
+  - une paire de baguettes
+  - un café de plus avant la prochaine chasse aux bugs
+  - l'insonorisation du garage
+  - un accordeur d'accord avec le bassiste
+  - un hub USB qui ne fait pas paniquer le téléphone
+  - des piles neuves pour la keytar
+  - encore plus de cloche à vache
+  - une chaise pour le batteur
+  - des chips pour le batteur
+  - un très, très long câble MIDI
+  - une deuxième paire de mains
+  - un ampli qui monte jusqu'à onze
+  - une grille que le chanteur retient enfin

@@ -10004,6 +10004,24 @@ abstract class AppLocalizations {
   /// **'GrooveForge is free. If it helps you, you can chip in on Liberapay.'**
   String get donateSubtitle;
 
+  /// No description provided for @donateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Donate'**
+  String get donateButton;
+
+  /// No description provided for @websiteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GrooveForge website'**
+  String get websiteTitle;
+
+  /// No description provided for @websiteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The guide with videos, the modules and every feature in detail'**
+  String get websiteSubtitle;
+
   /// No description provided for @creditsAllLicenses.
   ///
   /// In en, this message translates to:

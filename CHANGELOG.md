@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
-- Preferences: a "Support GrooveForge" link, in the F-Droid, GitHub and desktop versions.
+- Preferences: a new entry at the end of the About section.
 
 ## [4.1.1] - 2026-12-15
 

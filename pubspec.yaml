@@ -178,6 +178,7 @@ flutter:
     - assets/soundfonts/
     - assets/plugins/
     - assets/drums/
+    - assets/donation/
     - assets/branding/splash_bg_portrait.png
     - assets/branding/splash_center.png
     - CHANGELOG.md

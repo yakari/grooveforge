@@ -5617,6 +5617,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'GrooveForge est gratuit. S\'il vous est utile, vous pouvez participer sur Liberapay.';
 
   @override
+  String get donateButton => 'Faire un don';
+
+  @override
+  String get websiteTitle => 'Site de GrooveForge';
+
+  @override
+  String get websiteSubtitle =>
+      'Le guide en vidéo, les modules et toutes les fonctionnalités en détail';
+
+  @override
   String get creditsAllLicenses => 'Toutes les licences';
 
   @override

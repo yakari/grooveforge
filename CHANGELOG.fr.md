@@ -8,7 +8,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
-- Préférences : un lien « Soutenir GrooveForge », dans les versions F-Droid, GitHub et ordinateur.
+- Préférences : une nouvelle entrée à la fin de la section À propos.
 
 ## [4.1.1] - 2026-12-15
 

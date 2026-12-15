@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../constants/distribution.dart';
 import '../l10n/app_localizations.dart';
 
 /// The tabs of the user guide, in display order.
@@ -160,17 +161,14 @@ class _UserGuideModalState extends State<UserGuideModal> {
 
 // ─── Website clips ──────────────────────────────────────────────────────────
 
-/// The published website. Every recipe below has a section on its guide page
-/// with a screen recording of the gesture, which the help cannot embed
-/// without growing the app by several megabytes and adding a video player
-/// that does not run on Linux or Windows.
-const _kSiteBase = 'https://yakari.github.io/grooveforge/';
-
 /// The guide page section for [anchor], in the reader's language when the
-/// site has it (English and French).
+/// site has it (English and French). Every recipe below has a section on the
+/// website's guide page with a screen recording of the gesture, which the
+/// help cannot embed without growing the app by several megabytes and adding
+/// a video player that does not run on Linux or Windows.
 String _guideUrl(BuildContext context, String anchor) {
-  final french = Localizations.localeOf(context).languageCode == 'fr';
-  return '$_kSiteBase${french ? 'fr/' : ''}guide/#$anchor';
+  final language = Localizations.localeOf(context).languageCode;
+  return '${websiteUrlFor(language)}guide/#$anchor';
 }
 
 /// One short how-to: a title, steps separated by newlines, an optional line
