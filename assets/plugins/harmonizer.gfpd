@@ -6,9 +6,16 @@ type: midi_fx
 
 # ─── Parameters ────────────────────────────────────────────────────────────
 # Parameters are listed in paramId order, which is the order a saved `.gf`
-# project stores them in. interval1/interval2/snap_to_scale keep the ids
-# they shipped with in 1.0.0 so older projects still load with the same
-# harmony; voice_count and the two extra voices are appended after them.
+# project stores them in. interval1/interval2 keep the ids they shipped
+# with in 1.0.0 so older projects still load with the same harmony;
+# voice_count and the two extra voices are appended after them. paramId 2
+# was the Scale Lock up to 1.1.0: never reuse it, or an old project's
+# saved value and CC mapping would land on another control.
+#
+# No Scale Lock: the voices go back to the keyboard that played the note,
+# which already keeps every note it plays in its scale (Jam Mode, Xen or
+# its own lock). The button changed nothing but could lock to the wrong
+# keyboard's scale.
 #
 # Voice count: integer 1..4 — how many of the intervals below are played.
 #              Defaults to 2, which is exactly what version 1.0.0 did.
@@ -35,13 +42,6 @@ parameters:
     default: 7
     unit: "st"
     display: interval
-  - id: snap_to_scale
-    paramId: 2
-    name: "Scale Lock"
-    min: 0
-    max: 1
-    default: 1
-    type: toggle
 
   - id: voice_count
     paramId: 3
@@ -77,9 +77,8 @@ midi_nodes:
       interval2:   { param: interval2 }
       interval3:   { param: interval3 }
       interval4:   { param: interval4 }
-      snapToScale: { param: snap_to_scale }
 
-# One card: how many voices and the scale lock, then the voices, one
+# One card: how many voices, then the voices, one
 # semitone ruler each. The rulers share one scale, so the handles stacked
 # read as the shape of the chord; voices past the count are hidden. The
 # host ends the card with the keyboard to take chords from (ChordSourceRow).
@@ -93,9 +92,6 @@ ui:
             - type: selector
               param: voice_count
               label: "Voices"
-            - param: snap_to_scale
-              label: "Scale Lock"
-              caption: "Keeps every voice in the Jam Mode scale, so a third stays a third whatever the chord."
         - controls:
             - type: interval
               param: interval1

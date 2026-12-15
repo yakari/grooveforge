@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The Rack and Rehearse tabs are gone, giving their height back to the rack: Rehearse opens from the Projects menu (an icon in the top bar on wider screens), and a tune left open stays open while you go back to the rack.
 - MIDI Harmonizer: each voice now goes up to two octaves below the note as well as above, like the Audio Harmonizer. Saved projects keep their intervals.
+- MIDI Harmonizer and Chord Expand: the Scale Lock button is gone. Their notes are played by your keyboard, which already keeps them in its scale (from Jam Mode, Xen or its own lock); the button changed nothing, except that with nothing patched it locked to keyboard 1's scale (a MIDI Harmonizer voice an octave below C#4 came out as C3).
 
 ### Fixed
 - Rehearsal: "Remove the speaker bleed" now removes the cymbals and hi-hats too; it left most of the treble before.

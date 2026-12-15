@@ -1887,7 +1887,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideHarmonizerBody =>
-      'Two modules add harmony. The Audio Harmonizer (Built-in Effects) shifts copies of a sound, so it works on anything, a voice included. The MIDI Harmonizer (Built-in MIDI FX) adds notes before the instrument hears them: they come out in the instrument\'s own sound, with no shifting artefacts, but only on instruments played by notes.\nThe Audio Harmonizer adds up to four voices to a sound, each a set interval above or below it. Put it after any audio: Live Input for a voice or a guitar, a keyboard\'s soundfont, Riff, the Amp.\nSet the intervals by hand, or cable a keyboard\'s MIDI OUT into its MIDI IN (or pick it in Chords from): play a chord and the voices take its shape, measured from its lowest note. A single key changes nothing, so you can play a melody over the last chord. Turn on One Key Mutes and a single key leaves only the input instead, until the next chord. Scale Lock keeps the voices in the scale of a Xen or Jam Mode module.\nThe MIDI Harmonizer adds up to four notes above each key you play, and takes its intervals from a keyboard\'s chords the same way.';
+      'Two modules add harmony. The Audio Harmonizer (Built-in Effects) shifts copies of a sound, so it works on anything, a voice included. The MIDI Harmonizer (Built-in MIDI FX) adds notes before the instrument hears them: they come out in the instrument\'s own sound, with no shifting artefacts, but only on instruments played by notes.\nThe Audio Harmonizer adds up to four voices to a sound, each a set interval above or below it. Put it after any audio: Live Input for a voice or a guitar, a keyboard\'s soundfont, Riff, the Amp.\nSet the intervals by hand, or cable a keyboard\'s MIDI OUT into its MIDI IN (or pick it in Chords from): play a chord and the voices take its shape, measured from its lowest note. A single key changes nothing, so you can play a melody over the last chord. Turn on One Key Mutes and a single key leaves only the input instead, until the next chord. Scale Lock keeps the voices in the scale of a Xen or Jam Mode module.\nThe MIDI Harmonizer adds up to four notes above or below each key you play, and takes its intervals from a keyboard\'s chords the same way. It needs no scale lock: your keyboard plays its notes and keeps them in its own scale.';
 
   @override
   String get rackAddAutotune => 'Autotune';
@@ -4990,10 +4990,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every other added note an octave up, as in a drop-2 voicing.';
 
   @override
-  String get gfpaChordCaptionScaleLock =>
-      'Keeps the added notes in the Jam Mode scale.';
-
-  @override
   String get gfpaChordCaptionWide =>
       'Every added note an octave up, the one played left alone.';
 
@@ -5119,10 +5115,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gfpaGatePitch => 'Pitch';
-
-  @override
-  String get gfpaHarmonizerCaptionScaleLock =>
-      'Keeps every voice in the Jam Mode scale, so a third stays a third whatever the chord.';
 
   @override
   String get gfpaLabelAttack => 'Attack';

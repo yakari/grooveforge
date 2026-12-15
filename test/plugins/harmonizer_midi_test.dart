@@ -34,12 +34,20 @@ void main() {
       expect(descriptor.type, GFPluginType.midiFx);
     });
 
-    test('the original three paramIds keep their meaning', () {
-      // Version 1.0.0 shipped these three ids. A project saved then must
-      // still load with the same harmony, so the mapping is frozen.
+    test('the original paramIds keep their meaning', () {
+      // Version 1.0.0 shipped these ids. A project saved then must still
+      // load with the same harmony, so the mapping is frozen.
       expect(descriptor.paramById('interval1')!.paramId, 0);
       expect(descriptor.paramById('interval2')!.paramId, 1);
-      expect(descriptor.paramById('snap_to_scale')!.paramId, 2);
+    });
+
+    test('the retired Scale Lock is gone and its paramId stays free', () {
+      // The voices go back through the keyboard, which keeps them in its
+      // own scale; the button changed nothing. paramId 2 must not be
+      // reused, or an old project's saved value would land on another
+      // control.
+      expect(descriptor.paramById('snap_to_scale'), isNull);
+      expect(descriptor.parameters.any((p) => p.paramId == 2), isFalse);
     });
 
     test('the new voices are appended after them', () {

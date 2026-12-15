@@ -1,7 +1,7 @@
 spec: "1.0"
 id: "com.grooveforge.chord"
 name: "Chord Expand"
-version: "1.0.0"
+version: "1.1.0"
 type: midi_fx
 
 # Expands each incoming note into a full chord voicing. The original note
@@ -34,15 +34,11 @@ parameters:
     type: selector
     options: ["Close", "Open", "Wide"]
 
-  # Scale Lock — when on, each chord tone is snapped to the nearest note
-  # in the host's active Jam Mode scale (down-first tie-breaking).
-  - id: snap_to_scale
-    paramId: 2
-    name: "Scale Lock"
-    min: 0
-    max: 1
-    default: 1
-    type: toggle
+  # paramId 2 was the Scale Lock up to 1.0.0: never reuse it, or an old
+  # project's saved value and CC mapping would land on another control. It
+  # is gone because the added notes go back to the keyboard that played the
+  # note, which already keeps every note it plays in its scale (Jam Mode,
+  # Xen or its own lock); the button changed nothing.
 
 midi_nodes:
   - id: chordexp
@@ -50,11 +46,10 @@ midi_nodes:
     params:
       chordType:   { param: chord_type }
       spread:      { param: spread }
-      snapToScale: { param: snap_to_scale }
 
 ui:
   # One card: the chord and how it is spread, the sentence under them
-  # saying what the spread does; then the scale lock as a pad.
+  # saying what the spread does.
   # See GFUiLayout.panel.
   layout: panel
   groups:
@@ -72,7 +67,3 @@ ui:
               label: "Chord Type"
             - param: spread
               label: "Spread"
-        - controls:
-            - param: snap_to_scale
-              label: "Scale Lock"
-              caption: "Keeps the added notes in the Jam Mode scale."

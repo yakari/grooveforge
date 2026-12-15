@@ -3149,19 +3149,57 @@ class RackState extends ChangeNotifier {
   ValueNotifier<int>? audioEffectParamNotifierForSlot(String slotId) =>
       _audioEffectParamNotifiers[slotId];
 
-  /// The pitch classes allowed on the keyboard patched into the CHORD IN of
-  /// the MIDI FX at [fxSlotId], or null when every note is allowed.
+  /// The pitch classes the MIDI FX at [fxSlotId] may lock its notes to, or
+  /// null when nothing sets a scale and every note is allowed.
+  ///
+  /// No bundled MIDI FX locks to a scale any more (their notes go back to a
+  /// keyboard that applies its own); this serves `.gfpd` modules a user
+  /// writes with a `snapToScale` binding.
   ///
   /// Called by the MIDI FX on every block, so the answer follows the patch as
   /// it is now: a cable drawn after the FX was created, or a keyboard moved
-  /// to another channel. The source can be any module with a channel (a
-  /// GrooveForge Keyboard is the usual one), and with no source the FX reads
-  /// channel 1, as it always has.
+  /// to another channel. The scale is the one on the channel of the
+  /// instrument the FX works for ([_scaleChannelForMidiFx]), and only when
+  /// Jam Mode, Xen or that keyboard's own lock sets one there. It used to
+  /// fall back to channel 1, so a harmonizer patched to nothing locked to
+  /// whatever scale another keyboard had: C#4 with a voice an octave down
+  /// played C3.
   Set<int>? _scaleForMidiFx(String fxSlotId) {
-    final sourceId = _findGfpaById(fxSlotId)?.masterSlotId;
-    final source = sourceId == null ? null : _findById(sourceId);
-    final channel = ((source?.midiChannel ?? 1) - 1).clamp(0, 15);
+    final channel = _scaleChannelForMidiFx(fxSlotId);
+    if (channel == null || !_engine.channelHasScaleLock(channel)) return null;
     return _engine.channels[channel].validPitchClasses.value;
+  }
+
+  /// The 0-based channel whose scale the MIDI FX at [fxSlotId] follows, or
+  /// null when it works for no instrument.
+  ///
+  /// That is the instrument feeding it notes, found back through any FX
+  /// chained before it (a transposer, then this harmonizer). Failing that,
+  /// the keyboard on its CHORD IN ("Chords from").
+  int? _scaleChannelForMidiFx(String fxSlotId) {
+    final fx = _findGfpaById(fxSlotId);
+    if (fx == null) return null;
+    final fed = _feedingChannel(fx, {fx.id});
+    if (fed != null) return fed;
+    final sourceId = fx.masterSlotId;
+    final source = sourceId == null ? null : _findById(sourceId);
+    final channel = source?.midiChannel ?? 0;
+    return channel > 0 ? channel - 1 : null;
+  }
+
+  /// The channel of the first instrument whose notes reach [fx], walking
+  /// back through MIDI FX. [visited] guards against a cable loop.
+  int? _feedingChannel(GFpaPluginInstance fx, Set<String> visited) {
+    for (final p in _plugins) {
+      if (visited.contains(p.id) || !_isFedBy(fx, {p.id})) continue;
+      if (p is GFpaPluginInstance && isMidiFxSlot(p)) {
+        final upstream = _feedingChannel(p, {...visited, p.id});
+        if (upstream != null) return upstream;
+        continue;
+      }
+      if (p.midiChannel > 0) return p.midiChannel - 1;
+    }
+    return null;
   }
 
   /// Returns the MIDI channel index (0-based) of the first configured target

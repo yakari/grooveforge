@@ -10,6 +10,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ### Modifié
 - Les onglets Rack et Répéter disparaissent et rendent leur hauteur au rack : Répéter s'ouvre depuis le menu Projets (une icône dans la barre du haut sur les écrans larges), et un morceau ouvert le reste quand vous revenez au rack.
 - Harmoniseur MIDI : chaque voix peut maintenant descendre jusqu'à deux octaves sous la note, en plus de monter, comme l'Harmoniseur audio. Les projets enregistrés gardent leurs intervalles.
+- Harmoniseur MIDI et Chord Expand : le bouton Verrou gamme disparaît. Leurs notes sont jouées par votre clavier, qui les garde déjà dans sa gamme (venant du Mode Jam, de Xen ou de son propre verrou) ; le bouton ne changeait rien, sauf que, sans rien de câblé, il suivait la gamme du clavier 1 (une voix de l'Harmoniseur MIDI à l'octave sous C#4 sortait en C3).
 
 ### Corrigé
 - Répétition : « Enlever la fuite du haut-parleur » enlève maintenant aussi les cymbales et les charleys ; il laissait avant l'essentiel des aigus.

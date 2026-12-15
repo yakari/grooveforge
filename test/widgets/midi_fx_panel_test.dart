@@ -156,7 +156,8 @@ void main() {
     await set(tester, 'spread', 2);
     expect(find.text(close), findsNothing);
     expect(find.text(wide), findsOneWidget);
-    expect(find.byType(GFPadToggle), findsOneWidget, reason: 'scale lock');
+    expect(find.byType(GFPadToggle), findsNothing,
+        reason: 'no scale lock: the keyboard keeps the chord in its scale');
   });
 
   testWidgets('gate: four knobs on one row, notes named', (tester) async {

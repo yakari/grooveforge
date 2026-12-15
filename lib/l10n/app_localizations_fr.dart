@@ -1897,7 +1897,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideHarmonizerBody =>
-      'Deux modules ajoutent de l\'harmonie. L\'Harmoniseur audio (effets intégrés) transpose des copies d\'un son : il marche sur tout, voix comprise. L\'Harmoniseur MIDI (MIDI FX intégrés) ajoute des notes avant que l\'instrument les reçoive : elles sortent avec le son propre de l\'instrument, sans artefact de transposition, mais seulement sur un instrument joué par des notes.\nL\'Harmoniseur audio ajoute jusqu\'à quatre voix à un son, chacune à un intervalle fixe au-dessus ou en dessous. Placez-le après n\'importe quelle source audio : Live Input pour une voix ou une guitare, la soundfont d\'un clavier, Riff, l\'Ampli.\nRéglez les intervalles à la main, ou câblez le MIDI OUT d\'un clavier dans son MIDI IN (ou choisissez-le dans Accords de) : jouez un accord et les voix en prennent la forme, mesurée depuis sa note la plus grave. Une touche seule ne change rien, pour jouer une mélodie sur le dernier accord. Activez Note seule muette et une touche seule ne laisse que l\'entrée, jusqu\'à l\'accord suivant. Verrou gamme garde les voix dans la gamme d\'un module Xen ou Mode Jam.\nL\'Harmoniseur MIDI ajoute jusqu\'à quatre notes au-dessus de chaque touche jouée, et prend ses intervalles sur les accords d\'un clavier de la même façon.';
+      'Deux modules ajoutent de l\'harmonie. L\'Harmoniseur audio (effets intégrés) transpose des copies d\'un son : il marche sur tout, voix comprise. L\'Harmoniseur MIDI (MIDI FX intégrés) ajoute des notes avant que l\'instrument les reçoive : elles sortent avec le son propre de l\'instrument, sans artefact de transposition, mais seulement sur un instrument joué par des notes.\nL\'Harmoniseur audio ajoute jusqu\'à quatre voix à un son, chacune à un intervalle fixe au-dessus ou en dessous. Placez-le après n\'importe quelle source audio : Live Input pour une voix ou une guitare, la soundfont d\'un clavier, Riff, l\'Ampli.\nRéglez les intervalles à la main, ou câblez le MIDI OUT d\'un clavier dans son MIDI IN (ou choisissez-le dans Accords de) : jouez un accord et les voix en prennent la forme, mesurée depuis sa note la plus grave. Une touche seule ne change rien, pour jouer une mélodie sur le dernier accord. Activez Note seule muette et une touche seule ne laisse que l\'entrée, jusqu\'à l\'accord suivant. Verrou gamme garde les voix dans la gamme d\'un module Xen ou Mode Jam.\nL\'Harmoniseur MIDI ajoute jusqu\'à quatre notes au-dessus ou en dessous de chaque touche jouée, et prend ses intervalles sur les accords d\'un clavier de la même façon. Il n\'a pas besoin de verrou de gamme : votre clavier joue ses notes et les garde dans sa propre gamme.';
 
   @override
   String get rackAddAutotune => 'Autotune';
@@ -5017,10 +5017,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une note ajoutée sur deux montée d\'une octave, comme un voicing drop 2.';
 
   @override
-  String get gfpaChordCaptionScaleLock =>
-      'Garde les notes ajoutées dans la gamme du Mode Jam.';
-
-  @override
   String get gfpaChordCaptionWide =>
       'Toutes les notes ajoutées montées d\'une octave, celle jouée restant en place.';
 
@@ -5146,10 +5142,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gfpaGatePitch => 'Hauteur';
-
-  @override
-  String get gfpaHarmonizerCaptionScaleLock =>
-      'Garde chaque voix dans la gamme du Mode Jam : une tierce reste une tierce, quel que soit l\'accord.';
 
   @override
   String get gfpaLabelAttack => 'Attaque';

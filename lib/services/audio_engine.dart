@@ -2423,6 +2423,19 @@ class AudioEngine extends ChangeNotifier {
   /// drops out of the map can be cleared exactly once.
   final Set<int> _lastXenLockedChannels = {};
 
+  /// Whether something keeps channel [channel] (0-15) in a scale: a Xen slot,
+  /// Jam Mode following it, or the keyboard's own scale lock.
+  ///
+  /// This is about the patch, not the moment: a Jam Mode follower counts
+  /// even before its master has played a chord. A MIDI FX locks its notes
+  /// to a channel's scale only when this says there is one.
+  bool channelHasScaleLock(int channel) {
+    if (channel < 0 || channel >= 16) return false;
+    if (xenScaleLocks.value.containsKey(channel)) return true;
+    if (gfpaJamEntries.value.any((e) => e.followerCh == channel)) return true;
+    return channels[channel].isScaleLocked.value;
+  }
+
   /// Forces a resynchronization of valid pitch classes across all channels.
   ///
   /// Called when GFPA jam entries change (follower map, scale type, etc.).

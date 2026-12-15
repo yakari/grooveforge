@@ -262,7 +262,8 @@ void main() {
       }
       expect(find.byType(GFIntervalBar), findsNWidgets(4));
       expect(find.byType(GFSegmentedChoice), findsOneWidget);
-      expect(find.byType(GFPadToggle), findsOneWidget, reason: 'scale lock');
+      expect(find.byType(GFPadToggle), findsNothing,
+          reason: 'no scale lock: the keyboard keeps the voices in its scale');
       expect(find.text('+4 st'), findsOneWidget);
       expect(find.text('+7 st'), findsOneWidget);
       expect(find.text('+12 st'), findsOneWidget);
