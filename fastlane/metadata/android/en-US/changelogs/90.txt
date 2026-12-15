@@ -1,0 +1,2 @@
+Added
+- Preferences: a new entry at the end of the About section

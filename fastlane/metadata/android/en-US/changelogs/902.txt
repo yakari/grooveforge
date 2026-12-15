@@ -1,0 +1,2 @@
+Added
+- Preferences: a Support GrooveForge button that opens Liberapay, with a new joke each time

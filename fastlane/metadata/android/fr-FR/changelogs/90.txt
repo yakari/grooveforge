@@ -1,0 +1,2 @@
+Ajouté
+- Préférences : une nouvelle entrée à la fin de la section À propos

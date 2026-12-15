@@ -1,0 +1,2 @@
+Ajouté
+- Préférences : un bouton Soutenir GrooveForge qui ouvre Liberapay, avec une nouvelle blague à chaque fois
