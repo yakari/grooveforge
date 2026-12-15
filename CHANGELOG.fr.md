@@ -9,6 +9,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ### Modifié
 - Les onglets Rack et Répéter disparaissent et rendent leur hauteur au rack : Répéter s'ouvre depuis le menu Projets (une icône dans la barre du haut sur les écrans larges), et un morceau ouvert le reste quand vous revenez au rack.
+- Harmoniseur MIDI : chaque voix peut maintenant descendre jusqu'à deux octaves sous la note, en plus de monter, comme l'Harmoniseur audio. Les projets enregistrés gardent leurs intervalles.
 
 ### Corrigé
 - Répétition : « Enlever la fuite du haut-parleur » enlève maintenant aussi les cymbales et les charleys ; il laissait avant l'essentiel des aigus.

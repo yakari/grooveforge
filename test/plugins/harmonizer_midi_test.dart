@@ -63,6 +63,15 @@ void main() {
       expect(descriptor.paramById('voice_count')!.display,
           GFParamDisplay.integer);
     });
+
+    test('intervals reach two octaves below and above the note', () {
+      // The same range as the Audio Harmonizer. The 2.5.0 project migration
+      // depends on it: change it and saved projects reopen off-key.
+      for (final id in ['interval1', 'interval2', 'interval3', 'interval4']) {
+        expect(descriptor.paramById(id)!.min, -24.0, reason: id);
+        expect(descriptor.paramById(id)!.max, 24.0, reason: id);
+      }
+    });
   });
 
   group('HarmonizeNode voices', () {
@@ -73,7 +82,8 @@ void main() {
       final node = HarmonizeNode('harm');
       node.setParam('voiceCount', (count - 1) / 3.0);
       for (var i = 0; i < semitones.length; i++) {
-        node.setParam('interval${i + 1}', semitones[i] / 24.0);
+        // -24..+24 semitones over the knob's 0..1, as the descriptor declares.
+        node.setParam('interval${i + 1}', (semitones[i] + 24) / 48.0);
       }
       node.setParam('snapToScale', 0.0);
       return node;
@@ -119,6 +129,22 @@ void main() {
       final node = buildNode(4, [0, 7, 0, 16]);
       final out = node.processMidi([noteOn(60)], transport);
       expect(out.map((e) => e.data1).toList(), [60, 67, 76]);
+    });
+
+    test('a negative interval adds a voice below the note', () {
+      final node = buildNode(2, [-12, -5]);
+      final out = node.processMidi([noteOn(60)], transport);
+      expect(out.map((e) => e.data1).toList(), [60, 48, 55]);
+      final off = node.processMidi([noteOff(60)], transport);
+      expect(off.map((e) => e.data1).toList(), [60, 48, 55]);
+    });
+
+    test('a voice past either end of the MIDI range is left out', () {
+      // Squashing it onto note 0 or 127 would play a wrong pitch.
+      final low = buildNode(2, [-24, 7]).processMidi([noteOn(10)], transport);
+      expect(low.map((e) => e.data1).toList(), [10, 17]);
+      final high = buildNode(2, [24, 3]).processMidi([noteOn(120)], transport);
+      expect(high.map((e) => e.data1).toList(), [120, 123]);
     });
 
     test('note-offs match the note-ons even after the count drops', () {

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The Rack and Rehearse tabs are gone, giving their height back to the rack: Rehearse opens from the Projects menu (an icon in the top bar on wider screens), and a tune left open stays open while you go back to the rack.
+- MIDI Harmonizer: each voice now goes up to two octaves below the note as well as above, like the Audio Harmonizer. Saved projects keep their intervals.
 
 ### Fixed
 - Rehearsal: "Remove the speaker bleed" now removes the cymbals and hi-hats too; it left most of the treble before.

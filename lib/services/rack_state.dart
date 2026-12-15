@@ -2823,8 +2823,8 @@ class RackState extends ChangeNotifier {
     for (var i = 0; i < intervals.length; i++) {
       // The two modules name the same thing differently — `voice1_semitones`
       // on the audio effect, `interval1` on the MIDI FX. Whichever the module
-      // does not declare is simply not found and skipped. The MIDI one only
-      // shifts upward, which its own 0..24 range already enforces.
+      // does not declare is simply not found and skipped. A chord only ever
+      // asks for voices above its lowest note, so both get positive values.
       _setGfpaParamById(
         plugin,
         'voice${i + 1}_semitones',

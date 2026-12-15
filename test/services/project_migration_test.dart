@@ -365,4 +365,34 @@ void main() {
       expect(data['version'], ProjectMigrationService.currentVersion);
     });
   });
+
+  test('a MIDI Harmonizer saved on the 0..24 range keeps its intervals', () {
+    // A major third and a fifth, stored as knob positions over 0..24.
+    final data = <String, dynamic>{
+      'version': '2.4.0',
+      'plugins': [
+        {
+          'id': 'slot-1',
+          'type': 'gfpa',
+          'pluginId': 'com.grooveforge.harmonizer',
+          'state': {'interval1': 4 / 24, 'interval2': 7 / 24, 'voice_count': 1 / 3},
+        },
+        {
+          'id': 'slot-2',
+          'type': 'gfpa',
+          'pluginId': 'com.grooveforge.audio_harmonizer',
+          'state': {'voice1_semitones': 0.25},
+        },
+      ],
+    };
+    expect(ProjectMigrationService.migrate(data), isTrue);
+    final plugins = data['plugins'] as List;
+    final midi = plugins[0]['state'] as Map<String, dynamic>;
+    // Back to semitones on the new -24..+24 range.
+    expect(midi['interval1'] * 48 - 24, closeTo(4, 1e-9));
+    expect(midi['interval2'] * 48 - 24, closeTo(7, 1e-9));
+    expect(midi['voice_count'], 1 / 3, reason: 'not an interval');
+    expect(plugins[1]['state']['voice1_semitones'], 0.25,
+        reason: 'the Audio Harmonizer always had the wide range');
+  });
 }

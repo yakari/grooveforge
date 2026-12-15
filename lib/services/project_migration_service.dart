@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.4.0';
+  static const String currentVersion = '2.5.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -25,6 +25,7 @@ class ProjectMigrationService {
       _dropRetiredCables(data);
     }
     if (isOlderThan(version, '2.4.0')) _migrateVocoders(data);
+    if (isOlderThan(version, '2.5.0')) _migrateMidiHarmonizerIntervals(data);
 
     data['version'] = currentVersion;
     return true;
@@ -42,6 +43,39 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.4.0 → 2.5.0: the MIDI Harmonizer goes below the note too ─────────
+
+  /// The MIDI Harmonizer's interval parameters.
+  static const _midiHarmonizerIntervals = [
+    'interval1',
+    'interval2',
+    'interval3',
+    'interval4',
+  ];
+
+  /// Keeps each MIDI Harmonizer voice on the interval it was saved with.
+  ///
+  /// A project stores a knob's position from 0 to 1, not its value. The
+  /// intervals used to span 0..+24 semitones and now span -24..+24, so the
+  /// same position would mean another interval: a major third (+4, stored
+  /// as 4/24) would reopen 16 semitones below the note. Each position is
+  /// moved to where that interval sits on the wider range.
+  static void _migrateMidiHarmonizerIntervals(Map<String, dynamic> data) {
+    final plugins = data['plugins'];
+    if (plugins is! List) return;
+    for (final p in plugins.whereType<Map<String, dynamic>>()) {
+      if (p['pluginId'] != 'com.grooveforge.harmonizer') continue;
+      final state = p['state'];
+      if (state is! Map<String, dynamic>) continue;
+      for (final key in _midiHarmonizerIntervals) {
+        final old = state[key];
+        if (old is! num) continue;
+        // Old semitones = old * 24; new position = (semitones + 24) / 48.
+        state[key] = 0.5 + old.toDouble().clamp(0.0, 1.0) / 2;
+      }
+    }
   }
 
   // ── 2.3.0 → 2.4.0: the Vocoder is an effect played by cables ────────────

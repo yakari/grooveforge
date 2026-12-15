@@ -218,7 +218,7 @@ class GateNode extends GFMidiNode {
 //  HarmonizeNode  ("harmonize")
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Adds up to four harmony voices above each incoming note, optionally
+/// Adds up to four harmony voices above or below each incoming note, optionally
 /// locked to the host's active Jam Mode scale.
 ///
 /// **Node type key**: `"harmonize"`
@@ -227,7 +227,7 @@ class GateNode extends GFMidiNode {
 /// | name         | normalised range | semantic meaning                          |
 /// |--------------|-----------------|-------------------------------------------|
 /// | voiceCount   | 0.0 → 1.0       | how many voices play: 1–4                 |
-/// | interval1..4 | 0.0 → 1.0       | harmony offset: 0–24 semitones (0=off)    |
+/// | interval1..4 | 0.0 → 1.0       | harmony offset: −24…+24 semitones (0=off) |
 /// | snapToScale  | 0.0 / 1.0       | 0 = chromatic, 1 = snap to host scale     |
 ///
 /// Only the first `voiceCount` intervals are played. The rest keep their
@@ -282,15 +282,15 @@ class HarmonizeNode extends GFMidiNode {
   @override
   void setParam(String paramName, double normalizedValue) {
     switch (paramName) {
-      // Map [0, 1] → [0, 24] semitones.
+      // Map [0, 1] → [-24, +24] semitones: the knob's middle is unison.
       case 'interval1':
-        _intervals[0] = (normalizedValue * 24).round();
+        _intervals[0] = _semitones(normalizedValue);
       case 'interval2':
-        _intervals[1] = (normalizedValue * 24).round();
+        _intervals[1] = _semitones(normalizedValue);
       case 'interval3':
-        _intervals[2] = (normalizedValue * 24).round();
+        _intervals[2] = _semitones(normalizedValue);
       case 'interval4':
-        _intervals[3] = (normalizedValue * 24).round();
+        _intervals[3] = _semitones(normalizedValue);
       // voice_count is declared over 1..4 in the descriptor, so the
       // normalised value spans the three steps between those bounds.
       case 'voiceCount':
@@ -300,6 +300,14 @@ class HarmonizeNode extends GFMidiNode {
         _snapToScale = normalizedValue >= 0.5;
     }
   }
+
+  /// Widest harmony offset, in semitones, either way: two octaves.
+  static const int maxInterval = 24;
+
+  /// The harmony offset in semitones for a knob position [normalizedValue]
+  /// in 0..1, from -[maxInterval] (two octaves below) to +[maxInterval].
+  static int _semitones(double normalizedValue) =>
+      (normalizedValue * 2 * maxInterval).round() - maxInterval;
 
   @override
   List<TimestampedMidiEvent> processMidi(
@@ -336,7 +344,11 @@ class HarmonizeNode extends GFMidiNode {
       final interval = _intervals[voice];
       if (interval == 0) continue; // interval 0 means "off"
 
-      var pitch = (originalPitch + interval).clamp(0, 127);
+      // A voice that would fall off either end of the MIDI range is left
+      // out rather than squashed onto the lowest or highest note, which
+      // would play a wrong pitch.
+      var pitch = originalPitch + interval;
+      if (pitch < 0 || pitch > 127) continue;
       if (scale != null) pitch = _snapPitch(pitch, scale);
 
       emitted.add(pitch);

@@ -1,7 +1,7 @@
 spec: "1.0"
 id: "com.grooveforge.harmonizer"
 name: "Harmonizer"
-version: "1.1.0"
+version: "1.2.0"
 type: midi_fx
 
 # ─── Parameters ────────────────────────────────────────────────────────────
@@ -12,13 +12,17 @@ type: midi_fx
 #
 # Voice count: integer 1..4 — how many of the intervals below are played.
 #              Defaults to 2, which is exactly what version 1.0.0 did.
-# Intervals:   0..24 semitones above the played note. 0 means unison, which
-#              the node skips (a duplicate of the note itself adds nothing).
+# Intervals:   -24..+24 semitones from the played note: negative values add
+#              a voice below it, like the Audio Harmonizer. 0 means unison,
+#              which the node skips (a duplicate of the note adds nothing).
+#              Up to 1.1.0 the range was 0..24; a project saved then stores
+#              the knob position for that range, and the 2.5.0 project
+#              migration converts it.
 parameters:
   - id: interval1
     paramId: 0
     name: "Harmony 1"
-    min: 0
+    min: -24
     max: 24
     default: 4
     unit: "st"
@@ -26,7 +30,7 @@ parameters:
   - id: interval2
     paramId: 1
     name: "Harmony 2"
-    min: 0
+    min: -24
     max: 24
     default: 7
     unit: "st"
@@ -50,7 +54,7 @@ parameters:
   - id: interval3
     paramId: 4
     name: "Harmony 3"
-    min: 0
+    min: -24
     max: 24
     default: 12
     unit: "st"
@@ -58,7 +62,7 @@ parameters:
   - id: interval4
     paramId: 5
     name: "Harmony 4"
-    min: 0
+    min: -24
     max: 24
     default: 16
     unit: "st"
