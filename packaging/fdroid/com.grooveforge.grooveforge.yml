@@ -15,7 +15,7 @@ Repo: https://github.com/yakari/grooveforge.git
 Builds:
   - versionName: 4.1.2
     versionCode: 901
-    commit: de3c3e79680843a8ffc6d47ba3ae3327e39aaff0
+    commit: f537a31eecb7da008a6277466a9342a291c001e9
     submodules: true
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     srclibs:
@@ -50,7 +50,7 @@ Builds:
 
   - versionName: 4.1.2
     versionCode: 902
-    commit: de3c3e79680843a8ffc6d47ba3ae3327e39aaff0
+    commit: f537a31eecb7da008a6277466a9342a291c001e9
     submodules: true
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     srclibs:
@@ -85,7 +85,7 @@ Builds:
 
   - versionName: 4.1.2
     versionCode: 903
-    commit: de3c3e79680843a8ffc6d47ba3ae3327e39aaff0
+    commit: f537a31eecb7da008a6277466a9342a291c001e9
     submodules: true
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     srclibs:
