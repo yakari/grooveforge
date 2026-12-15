@@ -9992,6 +9992,18 @@ abstract class AppLocalizations {
   /// **'Sounds and software GrooveForge is built with'**
   String get creditsSubtitle;
 
+  /// No description provided for @donateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Support GrooveForge'**
+  String get donateTitle;
+
+  /// No description provided for @donateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GrooveForge is free. If it helps you, you can chip in on Liberapay.'**
+  String get donateSubtitle;
+
   /// No description provided for @creditsAllLicenses.
   ///
   /// In en, this message translates to:

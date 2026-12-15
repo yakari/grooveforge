@@ -5582,6 +5582,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creditsSubtitle => 'Sounds and software GrooveForge is built with';
 
   @override
+  String get donateTitle => 'Support GrooveForge';
+
+  @override
+  String get donateSubtitle =>
+      'GrooveForge is free. If it helps you, you can chip in on Liberapay.';
+
+  @override
   String get creditsAllLicenses => 'All licenses';
 
   @override

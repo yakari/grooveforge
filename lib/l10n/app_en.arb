@@ -3162,6 +3162,8 @@
   "soundLibraryCorrupted": "The downloaded file was damaged and has been deleted. Try again.",
   "creditsTitle": "Credits",
   "creditsSubtitle": "Sounds and software GrooveForge is built with",
+  "donateTitle": "Support GrooveForge",
+  "donateSubtitle": "GrooveForge is free. If it helps you, you can chip in on Liberapay.",
   "creditsAllLicenses": "All licenses",
   "creditsModified": "modified",
   "creditsUnmodified": "unmodified",

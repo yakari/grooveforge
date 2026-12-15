@@ -45,7 +45,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build AppBundle
-        run: flutter build appbundle --release
+        # The bundle is what goes to Google Play: GF_PLAY_STORE hides the
+        # Liberapay link, which Play's payments policy does not allow. The
+        # APK above is the GitHub download and keeps it.
+        run: flutter build appbundle --release --dart-define=GF_PLAY_STORE=true
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -58,9 +61,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-build
-          path: |
-            GrooveForge-${{ github.ref_name }}.apk
-            GrooveForge-${{ github.ref_name }}.aab
+          path: GrooveForge-${{ github.ref_name }}.apk
+      # The bundle is for the Play Console only (it cannot be installed, and it
+      # hides the Liberapay link). It stays a workflow artifact, downloaded
+      # from the run's page, and is not attached to the GitHub release.
+      - name: Upload Play bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-bundle
+          path: GrooveForge-${{ github.ref_name }}.aab
+          retention-days: 30
 
   build-linux:
     runs-on: ubuntu-latest

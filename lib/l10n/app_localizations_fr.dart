@@ -5610,6 +5610,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les sons et logiciels sur lesquels repose GrooveForge';
 
   @override
+  String get donateTitle => 'Soutenir GrooveForge';
+
+  @override
+  String get donateSubtitle =>
+      'GrooveForge est gratuit. S\'il vous est utile, vous pouvez participer sur Liberapay.';
+
+  @override
   String get creditsAllLicenses => 'Toutes les licences';
 
   @override

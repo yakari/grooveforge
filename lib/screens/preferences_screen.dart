@@ -23,6 +23,8 @@ import 'usb_audio_debug_screen.dart';
 import '../widgets/usb_direct_output_help.dart';
 import '../widgets/midi_device_picker_dialog.dart';
 import '../widgets/credits_dialog.dart';
+import '../constants/distribution.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../widgets/sound_library_card.dart';
 import '../services/vst_host_service.dart';
 import 'dart:async';
@@ -49,6 +51,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   /// (a localized "Loading..." placeholder is shown meanwhile).
   String? _appVersion;
 
+  /// Whether the Liberapay link may be shown. False until package info has
+  /// loaded, so a Play install never shows it, even for a frame.
+  bool _donationLinkAllowed = false;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +67,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     if (mounted) {
       setState(() {
         _appVersion = '${info.version}+${info.buildNumber}';
+        _donationLinkAllowed =
+            donationLinkAllowed(installerStore: info.installerStore);
       });
     }
   }
@@ -1065,6 +1073,21 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => showCreditsDialog(context),
                   ),
+                  // Hidden on Play Store installs and on iOS: their store
+                  // rules forbid an outside donation link (see
+                  // distribution.dart).
+                  if (_donationLinkAllowed) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.volunteer_activism_outlined,
+                          color: Colors.grey),
+                      title: Text(loc.donateTitle),
+                      subtitle: Text(loc.donateSubtitle),
+                      trailing: const Icon(Icons.open_in_new),
+                      onTap: () => launchUrl(Uri.parse(kLiberapayUrl),
+                          mode: LaunchMode.externalApplication),
+                    ),
+                  ],
                   if (!kIsWeb && Platform.isAndroid) ...[
                     const Divider(height: 1),
                     ListTile(

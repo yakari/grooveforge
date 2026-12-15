@@ -2083,6 +2083,8 @@
   "soundLibraryCorrupted": "Le fichier téléchargé était abîmé et a été supprimé. Réessayez.",
   "creditsTitle": "Crédits",
   "creditsSubtitle": "Les sons et logiciels sur lesquels repose GrooveForge",
+  "donateTitle": "Soutenir GrooveForge",
+  "donateSubtitle": "GrooveForge est gratuit. S'il vous est utile, vous pouvez participer sur Liberapay.",
   "creditsAllLicenses": "Toutes les licences",
   "creditsModified": "modifié",
   "creditsUnmodified": "non modifié",

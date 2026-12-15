@@ -71,6 +71,12 @@ with a short video: [how sound moves](https://yakari.github.io/grooveforge/guide
 
 The site is also [in French](https://yakari.github.io/grooveforge/fr/).
 
+## Support
+
+GrooveForge is free, with no ads and no account. If it is useful to you, you
+can [support it on Liberapay](https://liberapay.com/yakari). Bug reports, a
+star on GitHub and a rating on Google Play help too.
+
 ## Build from source
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) 3.41 or later

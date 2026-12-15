@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Ajouté
+- Préférences : un lien « Soutenir GrooveForge », dans les versions F-Droid, GitHub et ordinateur.
+
 ## [4.1.1] - 2026-12-15
 
 ### Modifié
