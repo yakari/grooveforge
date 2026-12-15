@@ -12,8 +12,8 @@ RepoType: git
 Repo: https://github.com/yakari/grooveforge.git
 
 Builds:
-  - versionName: 4.1.0
-    versionCode: 881
+  - versionName: 4.1.1
+    versionCode: 891
     commit: ffe17016644776005f40261a78d7c5b94e854619
     submodules: true
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
@@ -47,8 +47,8 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
     ndk: r28c
 
-  - versionName: 4.1.0
-    versionCode: 882
+  - versionName: 4.1.1
+    versionCode: 892
     commit: ffe17016644776005f40261a78d7c5b94e854619
     submodules: true
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -82,8 +82,8 @@ Builds:
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
     ndk: r28c
 
-  - versionName: 4.1.0
-    versionCode: 883
+  - versionName: 4.1.1
+    versionCode: 893
     commit: ffe17016644776005f40261a78d7c5b94e854619
     submodules: true
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
@@ -124,5 +124,5 @@ VercodeOperation:
   - '%c * 10 + 2'
   - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 4.1.0
-CurrentVersionCode: 883
+CurrentVersion: 4.1.1
+CurrentVersionCode: 893

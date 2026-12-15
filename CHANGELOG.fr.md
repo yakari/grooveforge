@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [4.1.1] - 2026-12-15
 
 ### Modifié
 - Les onglets Rack et Répéter disparaissent et rendent leur hauteur au rack : Répéter s'ouvre depuis le menu Projets (une icône dans la barre du haut sur les écrans larges), et un morceau ouvert le reste quand vous revenez au rack.

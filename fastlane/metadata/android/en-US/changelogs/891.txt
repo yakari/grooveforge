@@ -1,0 +1,7 @@
+Changed
+- Rehearse opens from the Projects menu: the Rack and Rehearse tabs are gone, the rack gets their height
+- MIDI Harmonizer: voices can now go up to two octaves below the note
+- MIDI Harmonizer and Chord Expand: the Scale Lock button is gone, your keyboard keeps their notes in its scale
+
+Fixed
+- Rehearsal: removing the speaker bleed now removes cymbals and hi-hats too

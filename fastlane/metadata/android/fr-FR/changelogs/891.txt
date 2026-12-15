@@ -1,0 +1,7 @@
+Modifié
+- Répéter s'ouvre depuis le menu Projets : les onglets Rack et Répéter disparaissent, le rack récupère leur hauteur
+- Harmoniseur MIDI : les voix peuvent descendre jusqu'à deux octaves sous la note
+- Harmoniseur MIDI et Chord Expand : plus de bouton Verrou gamme, votre clavier garde leurs notes dans sa gamme
+
+Corrigé
+- Répétition : enlever la fuite du haut-parleur enlève aussi les cymbales et charleys
