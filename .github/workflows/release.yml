@@ -48,7 +48,9 @@ jobs:
         # The bundle is what goes to Google Play: GF_PLAY_STORE hides the
         # Liberapay link, which Play's payments policy does not allow. The
         # APK above is the GitHub download and keeps it.
-        run: flutter build appbundle --release --dart-define=GF_PLAY_STORE=true
+        # -P play=true applies android/app/play.gradle.kts (Play-only Gradle
+        # setup, deleted by F-Droid's recipe).
+        run: flutter build appbundle --release --dart-define=GF_PLAY_STORE=true -P play=true
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
