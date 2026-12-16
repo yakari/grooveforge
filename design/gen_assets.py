@@ -19,7 +19,7 @@ source does not move the logo.
 
 What this writes is the set of MASTERS the Flutter tooling consumes, plus the
 files that tooling does not produce (Linux hicolor set, maskable and Apple
-touch icons, Play Store icon). After running it:
+touch icons, and the store listing's icon and feature graphic). After running it:
 
     dart run flutter_launcher_icons
     dart run flutter_native_splash:create
@@ -288,6 +288,32 @@ def build_splashes(art):
     save(place_in_circle(canvas, art, ANDROID12_CANVAS * ANDROID12_SAFE),
          "splash", "splash_android12.png")
 
+# ----------------------------------------------------------------- store
+
+
+def build_store_graphics():
+    """The two Play Store listing images, cut from files built above.
+
+    - icon.png, 512x512: the full-bleed icon. Play rounds the corners itself
+      and asks for a plain square, so the rounded icon would get its corners
+      cut twice.
+    - featureGraphic.png, 1024x500: the landscape splash (logo, wordmark,
+      slogan), cropped top and bottom to Play's 2.048:1 ratio. The splash
+      leaves enough room above the logo and below the slogan to lose 95 px
+      on each side at 2560x1440.
+
+    F-Droid reads the same two files from fastlane/, so one pair serves both.
+    """
+    icon = Image.open(os.path.join(OUT, "icons", "icon_full_bleed.png"))
+    save(icon.convert("RGB").resize((512, 512), Image.LANCZOS), "store", "icon.png")
+
+    splash = Image.open(os.path.join(OUT, "splash", "splash_landscape.png"))
+    w, h = splash.size
+    crop_h = round(w * 500 / 1024)
+    top = (h - crop_h) // 2
+    feature = splash.crop((0, top, w, top + crop_h)).convert("RGB")
+    save(feature.resize((1024, 500), Image.LANCZOS), "store", "featureGraphic.png")
+
 # ----------------------------------------------------------------- install
 
 
@@ -325,6 +351,15 @@ def install():
         shutil.copy2(os.path.join(OUT, "web", name), d)
         print("  installed: %s" % "/".join(dst))
 
+    # Store listing images, read by Google Play (pasted or uploaded by hand)
+    # and by F-Droid (straight from the repo).
+    for lang in ("en-US", "fr-FR"):
+        for name in ("icon.png", "featureGraphic.png"):
+            d = os.path.join(PROJECT, "fastlane", "metadata", "android", lang,
+                             "images", name)
+            shutil.copy2(os.path.join(OUT, "store", name), d)
+            print("  installed: fastlane/metadata/android/%s/images/%s" % (lang, name))
+
 
 def main():
     global OUT, TMP, written
@@ -343,6 +378,7 @@ def main():
     print("logo source: %s, artwork %dx%d" % (args.logo, art.width, art.height))
     build_icons(art)
     build_splashes(art)
+    build_store_graphics()
     shutil.rmtree(TMP, ignore_errors=True)
 
     for path in written:

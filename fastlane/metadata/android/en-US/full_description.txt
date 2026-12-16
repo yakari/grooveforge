@@ -16,7 +16,7 @@ Instruments
 
 GrooveForge Keyboard — soundfont synth (.sf2) with bank and patch selection and MIDI channel routing. Every slot is independent.
 Vocoder — mic-driven voice synthesis.
-Stylophone — monophonic metal-strip instrument.
+Stiletto — monophonic metal-strip keyboard, played with a stylus.
 Theremin — touch pad with vertical pitch and horizontal volume.
 Drum Generator — beat patterns from bossa nova to metal, with human feel.
 

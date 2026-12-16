@@ -16,7 +16,7 @@ Instruments
 
 GrooveForge Keyboard — synthé soundfont (.sf2), choix de banque et de patch, routage de canal MIDI. Chaque slot est indépendant.
 Vocodeur — synthèse vocale au micro.
-Stylophone — instrument monophonique à lamelles métalliques.
+Stiletto — clavier monophonique à lamelles métalliques, joué au stylet.
 Thérémine — pad tactile, hauteur en vertical et volume en horizontal.
 Générateur de batterie — de la bossa nova au métal, avec un jeu humain.
 
