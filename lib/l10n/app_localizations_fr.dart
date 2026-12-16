@@ -5618,6 +5618,34 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le guide en vidéo, les modules et toutes les fonctionnalités en détail';
 
   @override
+  String get tipButton => 'Pourboire';
+
+  @override
+  String get tipDialogTitle => 'Laisser un pourboire';
+
+  @override
+  String get tipDialogBody =>
+      'Entièrement facultatif : un pourboire ne débloque rien, et tout GrooveForge reste gratuit. C\'est juste un merci, qui aide à payer les téléphones de test et le matériel audio.';
+
+  @override
+  String get tipSmall => 'Quelques médiators';
+
+  @override
+  String get tipMedium => 'Un jeu de cordes';
+
+  @override
+  String get tipLarge => 'Un câble jack';
+
+  @override
+  String get tipThanks => 'Merci ! Ça me touche vraiment.';
+
+  @override
+  String get tipPending => 'Paiement en attente. Merci d\'avance !';
+
+  @override
+  String get tipFailed => 'Google Play n\'a pas pu finaliser le paiement.';
+
+  @override
   String get creditsAllLicenses => 'Toutes les licences';
 
   @override

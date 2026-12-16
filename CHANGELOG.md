@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
+- Preferences (Google Play version): optional tips in three amounts. They unlock nothing; everything stays free.
 - Patch view: a MIDI FX's free MIDI OUT shows a dashed line back to the keyboard it returns the notes to; tap it to see what it does.
 - Patch view: a MIDI FX's MIDI OUT can be cabled back into its own keyboard. With a second cable into another instrument, both play the result.
 

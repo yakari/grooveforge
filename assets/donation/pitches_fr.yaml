@@ -1,5 +1,6 @@
-# Lines shown above the Liberapay button in Preferences (F-Droid, GitHub and
-# desktop builds only). A new one is drawn each time Preferences opens.
+# Lines shown in the support row of Preferences, next to the Liberapay button
+# (F-Droid, GitHub and desktop builds) or the Google Play tip button (Play
+# Store build). A new one is drawn each time Preferences opens.
 #
 # Written in French from scratch, not translated from pitches_en.yaml: jokes
 # don't translate. Add, remove or reorder lines freely.

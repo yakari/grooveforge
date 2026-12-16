@@ -27,6 +27,8 @@ import '../widgets/credits_dialog.dart';
 import '../constants/distribution.dart';
 import '../services/donation_pitch.dart';
 import '../widgets/liberapay_button.dart';
+import '../widgets/play_tip_dialog.dart';
+import '../services/play_tips.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/sound_library_card.dart';
 import '../services/vst_host_service.dart';
@@ -64,6 +66,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   /// Preferences opens. Null until loaded, and on builds without the button.
   String? _donationPitch;
 
+  /// The tips Google Play can sell, on the Play Store build. Empty everywhere
+  /// else, and on Play until the products exist in Play Console; the support
+  /// row is then left out and only the website row shows.
+  List<PlayTip> _playTips = const [];
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +87,41 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             donationLinkAllowed(installerStore: info.installerStore);
       });
       if (_donationLinkAllowed == true) _drawDonationPitch();
+      if (_donationLinkAllowed == false) _loadPlayTips();
+    }
+  }
+
+  /// Asks Google Play for the tips it can sell, and draws a joke for the
+  /// support row if there are any.
+  Future<void> _loadPlayTips() async {
+    final tips = await PlayTips.load();
+    if (!mounted || tips.isEmpty) return;
+    setState(() => _playTips = tips);
+    _drawDonationPitch();
+  }
+
+  /// Lets the user pick a tip, sends it to Google Play, and says how it went.
+  Future<void> _offerPlayTip() async {
+    final tip = await showPlayTipDialog(context, _playTips);
+    if (tip == null || !mounted) return;
+    final outcome = await PlayTips.purchase(tip);
+    if (!mounted) return;
+    final message = _tipOutcomeMessage(AppLocalizations.of(context)!, outcome);
+    if (message == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// What to tell the user after a tip, or null when they cancelled.
+  String? _tipOutcomeMessage(AppLocalizations loc, PlayTipOutcome outcome) {
+    switch (outcome) {
+      case PlayTipOutcome.purchased:
+        return loc.tipThanks;
+      case PlayTipOutcome.pending:
+        return loc.tipPending;
+      case PlayTipOutcome.failed:
+        return loc.tipFailed;
+      case PlayTipOutcome.cancelled:
+        return null;
     }
   }
 
@@ -106,6 +148,22 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
       subtitle: Text(_donationPitch ?? loc.donateSubtitle),
       trailing: LiberapayButton(onPressed: () => _openExternal(kLiberapayUrl)),
       onTap: () => _openExternal(kLiberapayUrl),
+    );
+  }
+
+  /// The About card's support row on the Play Store build: the same joke as
+  /// the Liberapay row, and a button that opens the tip choices. Play does
+  /// not allow a link to Liberapay, so tips go through Google Play Billing.
+  Widget _buildPlayTipTile(AppLocalizations loc) {
+    return ListTile(
+      leading: const Icon(Icons.volunteer_activism_outlined, color: Colors.grey),
+      title: Text(loc.donateTitle),
+      subtitle: Text(_donationPitch ?? loc.tipDialogBody),
+      trailing: FilledButton.tonal(
+        onPressed: _offerPlayTip,
+        child: Text(loc.tipButton),
+      ),
+      onTap: _offerPlayTip,
     );
   }
 
@@ -1124,12 +1182,19 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                   ),
                   // Play Store installs and iOS get the website instead of the
                   // donation button: their store rules forbid an outside
-                  // donation link (see distribution.dart).
-                  if (_donationLinkAllowed != null) ...[
+                  // donation link (see distribution.dart). The Play build
+                  // adds optional tips through Google Play Billing.
+                  if (_donationLinkAllowed == true) ...[
                     const Divider(height: 1),
-                    _donationLinkAllowed!
-                        ? _buildDonationTile(loc)
-                        : _buildWebsiteTile(loc),
+                    _buildDonationTile(loc),
+                  ],
+                  if (_playTips.isNotEmpty) ...[
+                    const Divider(height: 1),
+                    _buildPlayTipTile(loc),
+                  ],
+                  if (_donationLinkAllowed == false) ...[
+                    const Divider(height: 1),
+                    _buildWebsiteTile(loc),
                   ],
                   if (!kIsWeb && Platform.isAndroid) ...[
                     const Divider(height: 1),

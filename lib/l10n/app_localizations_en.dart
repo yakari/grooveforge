@@ -5590,6 +5590,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'The guide with videos, the modules and every feature in detail';
 
   @override
+  String get tipButton => 'Tip';
+
+  @override
+  String get tipDialogTitle => 'Leave a tip';
+
+  @override
+  String get tipDialogBody =>
+      'Completely optional: a tip unlocks nothing, and all of GrooveForge stays free. It\'s just a thank-you that helps pay for test phones and audio gear.';
+
+  @override
+  String get tipSmall => 'A few picks';
+
+  @override
+  String get tipMedium => 'A set of strings';
+
+  @override
+  String get tipLarge => 'A jack cable';
+
+  @override
+  String get tipThanks => 'Thank you! It really means a lot.';
+
+  @override
+  String get tipPending => 'Payment pending. Thank you in advance!';
+
+  @override
+  String get tipFailed => 'Google Play could not complete the payment.';
+
+  @override
   String get creditsAllLicenses => 'All licenses';
 
   @override

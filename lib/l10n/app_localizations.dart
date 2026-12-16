@@ -10004,6 +10004,60 @@ abstract class AppLocalizations {
   /// **'The guide with videos, the modules and every feature in detail'**
   String get websiteSubtitle;
 
+  /// No description provided for @tipButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get tipButton;
+
+  /// No description provided for @tipDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a tip'**
+  String get tipDialogTitle;
+
+  /// No description provided for @tipDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Completely optional: a tip unlocks nothing, and all of GrooveForge stays free. It\'s just a thank-you that helps pay for test phones and audio gear.'**
+  String get tipDialogBody;
+
+  /// No description provided for @tipSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'A few picks'**
+  String get tipSmall;
+
+  /// No description provided for @tipMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'A set of strings'**
+  String get tipMedium;
+
+  /// No description provided for @tipLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'A jack cable'**
+  String get tipLarge;
+
+  /// No description provided for @tipThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you! It really means a lot.'**
+  String get tipThanks;
+
+  /// No description provided for @tipPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment pending. Thank you in advance!'**
+  String get tipPending;
+
+  /// No description provided for @tipFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play could not complete the payment.'**
+  String get tipFailed;
+
   /// No description provided for @creditsAllLicenses.
   ///
   /// In en, this message translates to:

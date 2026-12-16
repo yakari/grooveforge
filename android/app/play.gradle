@@ -3,18 +3,35 @@
 // `--dart-define=GF_PLAY_STORE=true`). Every other build, F-Droid's and the
 // GitHub APK, never reads this file.
 //
-// This is where Google Play Billing will go (a "tip" in-app purchase, since
-// Play does not allow an outside donation link): the
-// com.android.billingclient dependency, and the Kotlin code under
-// src/play/kotlin added as a source directory. That library is not free
-// software, so F-Droid's recipe deletes this file and src/play (its `rm:`
-// list) before building and scanning.
+// Google Play Billing: optional tips, since Play does not allow an outside
+// donation link. It adds the com.android.billingclient dependency and the
+// Kotlin code under src/play/kotlin (PlayTipsPlugin, found by MainActivity
+// through reflection). That library is not free software, so F-Droid's recipe
+// deletes this file and src/play (its `rm:` list) before building and
+// scanning.
 //
 // Groovy, not Kotlin script: Android lint tries to analyse any .kts file in
 // the module as Kotlin code, cannot place this one in a module, and crashes
 // lintVitalAnalyzeRelease (it broke the v4.1.2 release build).
-//
-// For now it only announces itself, so the -P play=true wiring can be checked
-// before any billing code exists.
 
 println("GrooveForge: Google Play build (play.gradle applied)")
+
+android {
+    sourceSets {
+        main {
+            java.srcDirs += 'src/play/kotlin'
+        }
+    }
+    buildTypes {
+        release {
+            // Keeps PlayTipsPlugin, which nothing references by type.
+            proguardFile file('src/play/proguard-rules.pro')
+        }
+    }
+}
+
+dependencies {
+    // Latest Play Billing Library (December 2026). Google requires apps to
+    // move to a new major version within two years of its release.
+    implementation 'com.android.billingclient:billing:9.1.0'
+}

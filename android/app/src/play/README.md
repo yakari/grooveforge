@@ -4,10 +4,13 @@ Code under this folder is compiled into the Google Play bundle only, through
 `android/app/play.gradle`, which `build.gradle.kts` applies when the build
 passes `-P play=true`.
 
-It is meant for Google Play Billing (a "tip" in-app purchase): Play does not
+It holds Google Play Billing (optional "tip" in-app purchases): Play does not
 allow an outside donation link, and the billing library is not free software.
 F-Droid's build recipe deletes this folder and `play.gradle` (its `rm:`
 list) before building, so nothing here may be needed by any other build.
 
-Nothing is here yet. The folder exists so the F-Droid recipe can list it
-before any billing code lands: `rm:` fails a build when a path is missing.
+- `kotlin/.../play/PlayTipsPlugin.kt`: the billing code, on the method channel
+  `com.grooveforge/play_tips` (Dart side: `lib/services/play_tips.dart`).
+  MainActivity finds it by name, so the other builds compile without it.
+- `proguard-rules.pro`: keeps that class from R8, since nothing references it
+  by type.

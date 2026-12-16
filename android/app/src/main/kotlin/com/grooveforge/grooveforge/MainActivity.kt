@@ -235,6 +235,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Registers the Google Play tips plugin when this build contains it.
+     *
+     * PlayTipsPlugin lives under src/play, which only the Play Store bundle
+     * compiles (`-P play=true`, see play.gradle): the billing library is not
+     * free software, so F-Droid deletes that folder before building. Looking
+     * the class up by name lets this file compile in every build; in F-Droid's
+     * and the GitHub APK the class is missing and Dart sees no tips.
+     */
+    private fun registerPlayTips(engine: FlutterEngine) {
+        val plugin = try {
+            Class.forName("com.grooveforge.grooveforge.play.PlayTipsPlugin")
+        } catch (e: ClassNotFoundException) {
+            return
+        }
+        plugin.getMethod("register", FlutterEngine::class.java, android.app.Activity::class.java)
+            .invoke(null, engine, this)
+    }
+
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -290,6 +309,9 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ProjectDocumentPlugin.METHOD_CHANNEL
         ).setMethodCallHandler(projectDocumentPlugin)
+
+        // ── Optional tips through Google Play Billing (Play build only) ─────
+        registerPlayTips(flutterEngine)
 
         channel.setMethodCallHandler { call, result ->
             val am = audioManager!!
