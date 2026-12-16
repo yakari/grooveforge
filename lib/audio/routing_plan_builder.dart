@@ -192,11 +192,11 @@ String? wouldCauseSharedStatefulEffect({
   required String toSlotId,
   required AudioPortId toPort,
 }) {
-  // Only audio cables (fromPort = audioOutL) are subject to the rule.
+  // Only audio cables are subject to the rule.
   // MIDI and data cables bypass the check — they cannot participate in
   // an effect-chain shared-state conflict.
-  if (fromPort != AudioPortId.audioOutL) return null;
-  if (toPort != AudioPortId.audioInL) return null;
+  if (fromPort != AudioPortId.audioOut) return null;
+  if (toPort != AudioPortId.audioIn) return null;
 
   // Look up the target plugin. If it is not a GFPA effect slot, the
   // rule does not apply — the target is either a source (which has no
@@ -208,17 +208,10 @@ String? wouldCauseSharedStatefulEffect({
 
   // Collect the upstream slot IDs of every *existing* incoming audio
   // cable on the target effect, plus the proposed new cable.
-  // `audioInR` is the stereo pair of `audioInL` and contributes the
-  // same logical "incoming signal path" — we treat both as the same
-  // edge for validation purposes, which is why we count cables per
-  // fromSlotId rather than per port.
   final existingUpstreamSlotIds = <String>{};
   for (final conn in graph.connections) {
     if (conn.toSlotId != toSlotId) continue;
-    if (conn.toPort != AudioPortId.audioInL &&
-        conn.toPort != AudioPortId.audioInR) {
-      continue;
-    }
+    if (conn.toPort != AudioPortId.audioIn) continue;
     existingUpstreamSlotIds.add(conn.fromSlotId);
   }
 
@@ -273,8 +266,8 @@ String? wouldExceedEffectFanIn({
   required AudioPortId toPort,
 }) {
   if (caps.supportsEffectFanIn) return null;
-  if (fromPort != AudioPortId.audioOutL) return null;
-  if (toPort != AudioPortId.audioInL) return null;
+  if (fromPort != AudioPortId.audioOut) return null;
+  if (toPort != AudioPortId.audioIn) return null;
 
   // Only GFPA effects run in a per-source insert chain. Loopers sum their
   // inputs natively and are free to take several sources.
@@ -286,10 +279,7 @@ String? wouldExceedEffectFanIn({
   // second source. The same module again is a duplicate the graph rejects.
   for (final conn in graph.connections) {
     if (conn.toSlotId != toSlotId) continue;
-    if (conn.toPort != AudioPortId.audioInL &&
-        conn.toPort != AudioPortId.audioInR) {
-      continue;
-    }
+    if (conn.toPort != AudioPortId.audioIn) continue;
     if (conn.fromSlotId != fromSlotId) return toSlotId;
   }
   return null;
@@ -301,7 +291,7 @@ String? wouldExceedEffectFanIn({
 ///
 /// * [plugins] — every slot currently in the rack, in rack order.
 /// * [graph] — the AudioGraph holding all cables. Only audio cables
-///   (`audioOutL → audioInL`) are consulted; MIDI / chord / scale cables
+///   (`audioOut → audioIn`, each carrying both channels) are consulted; MIDI / chord / scale cables
 ///   are ignored here.
 /// * [caps] — backend capability profile; controls whether VST3 routes
 ///   are emitted and how sources are preferred on Android.
@@ -320,7 +310,7 @@ String? wouldExceedEffectFanIn({
 ///      (master mix, VST3 plugin, or looper clip).
 ///
 ///   3. **Looper binding** — for each cable that terminates at an audio
-///      looper's `audioInL`, walks *upstream* past any effects to find
+///      looper's `audioIn`, walks *upstream* past any effects to find
 ///      the root source, and emits a [LooperSinkEntry] keyed to that
 ///      source's index. Reading the looper's input from the post-chain
 ///      capture of the root source is what makes "Live Input →
@@ -386,7 +376,7 @@ RoutingPlan buildRoutingPlan({
     // audio-out cables branches into two chains.
     for (final conn in graph.connections) {
       if (conn.fromSlotId != source.id) continue;
-      if (conn.fromPort != AudioPortId.audioOutL) continue; // stereo pair
+      if (conn.fromPort != AudioPortId.audioOut) continue;
 
       final chain = _collectChainDownstream(
         startSlotId: source.id,
@@ -518,7 +508,7 @@ RoutingPlan buildRoutingPlan({
   // the looper reads the processed audio for free.
   final looperSinks = <LooperSinkEntry>[];
   for (final conn in graph.connections) {
-    if (conn.toPort != AudioPortId.audioInL) continue;
+    if (conn.toPort != AudioPortId.audioIn) continue;
     final dest = pluginsById[conn.toSlotId];
     if (dest is! AudioLooperPluginInstance) continue;
 
@@ -547,8 +537,8 @@ RoutingPlan buildRoutingPlan({
   final vstRoutes = <VstRouteEntry>[];
   if (caps.supportsVst3) {
     for (final conn in graph.connections) {
-      if (conn.fromPort != AudioPortId.audioOutL) continue;
-      if (conn.toPort != AudioPortId.audioInL) continue;
+      if (conn.fromPort != AudioPortId.audioOut) continue;
+      if (conn.toPort != AudioPortId.audioIn) continue;
       final from = pluginsById[conn.fromSlotId];
       final to = pluginsById[conn.toSlotId];
       if (from is Vst3PluginInstance && to is Vst3PluginInstance) {
@@ -621,7 +611,7 @@ _ChainBuilder? _collectChainDownstream({
       // Find this effect's outgoing audio cable, if any.
       final outgoing = graph.connections.where(
         (c) =>
-            c.fromSlotId == next.id && c.fromPort == AudioPortId.audioOutL,
+            c.fromSlotId == next.id && c.fromPort == AudioPortId.audioOut,
       ).firstOrNull;
       if (outgoing == null) {
         // Effect is a terminal sink (reverb into master mix).
@@ -657,10 +647,10 @@ PluginInstance? _walkUpstreamToSource({
     if (current == null) return null;
     if (_isAudioSource(current)) return current;
 
-    // Current is a pure effect: find the cable feeding its audioInL.
+    // Current is a pure effect: find the cable feeding its AUDIO IN.
     final upstream = graph.connections.where(
       (c) =>
-          c.toSlotId == current!.id && c.toPort == AudioPortId.audioInL,
+          c.toSlotId == current!.id && c.toPort == AudioPortId.audioIn,
     ).firstOrNull;
     if (upstream == null) return null;
 

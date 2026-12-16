@@ -3594,7 +3594,7 @@ class RackState extends ChangeNotifier {
   // channel of its own.
 
   /// Adds a Vocoder ready to sing into: the rack's Live Input (one is added
-  /// when there is none) is cabled into its audio inputs, and the first
+  /// when there is none) is cabled into its audio input, and the first
   /// keyboard of the rack into its MIDI IN. Without a keyboard, its panel
   /// says what to cable. Returns the new slot.
   GFpaPluginInstance addVocoder() {
@@ -3604,10 +3604,8 @@ class RackState extends ChangeNotifier {
     final vocoder =
         GFpaPluginInstance(id: generateSlotId(), pluginId: kVocoderPluginId);
     addPlugin(vocoder);
-    _tryConnect(liveInput.id, AudioPortId.audioOutL, vocoder.id,
-        AudioPortId.audioInL);
-    _tryConnect(liveInput.id, AudioPortId.audioOutR, vocoder.id,
-        AudioPortId.audioInR);
+    _tryConnect(liveInput.id, AudioPortId.audioOut, vocoder.id,
+        AudioPortId.audioIn);
     final keyboard = _plugins.whereType<GrooveForgeKeyboardPlugin>().firstOrNull;
     if (keyboard != null) {
       _tryConnect(

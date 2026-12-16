@@ -288,7 +288,6 @@ void main() {
       expect(cables(data), {
         '${kb['id']}:midiOut>voc:midiIn',
         '${live['id']}:audioOutL>voc:audioInL',
-        '${live['id']}:audioOutR>voc:audioInR',
       });
       // New ids clash with nothing.
       expect(all.map((p) => p['id']).toSet(), hasLength(all.length));
@@ -394,5 +393,97 @@ void main() {
     expect(midi['voice_count'], 1 / 3, reason: 'not an interval');
     expect(plugins[1]['state']['voice1_semitones'], 0.25,
         reason: 'the Audio Harmonizer always had the wide range');
+  });
+
+  group('the audio jacks go stereo (2.6.0)', () {
+    /// An audio cable between [from]'s and [to]'s jacks on [side] (L or R).
+    Map<String, dynamic> audio(String from, String to, String side,
+            {int? color}) =>
+        {
+          'fromSlotId': from,
+          'fromPort': 'audioOut$side',
+          'toSlotId': to,
+          'toPort': 'audioIn$side',
+          if (color != null) 'cableColor': color,
+        };
+
+    Map<String, dynamic> gfpa(String id, String pluginId) =>
+        {'type': 'gfpa', 'id': id, 'pluginId': pluginId};
+
+    /// Migrates a 2.5.0 project with [plugins] and [cables], and returns its
+    /// cables as "from:port>to:port" strings.
+    Set<String> migrated(
+      List<Map<String, dynamic>> plugins,
+      List<Map<String, dynamic>> cables,
+    ) {
+      final data = <String, dynamic>{
+        'version': '2.5.0',
+        'plugins': plugins,
+        'audioGraph': {'connections': cables},
+      };
+      expect(ProjectMigrationService.migrate(data), isTrue);
+      return {
+        for (final c in _connections(data).cast<Map<String, dynamic>>())
+          '${c['fromSlotId']}:${c['fromPort']}>${c['toSlotId']}:${c['toPort']}',
+      };
+    }
+
+    final rack = [
+      _keyboard('kb1', 1),
+      _keyboard('kb2', 2),
+      gfpa('rev', 'com.grooveforge.reverb'),
+    ];
+
+    test('a left and right pair becomes the one stereo cable', () {
+      expect(
+        migrated(rack, [audio('kb1', 'rev', 'L'), audio('kb1', 'rev', 'R')]),
+        {'kb1:audioOutL>rev:audioInL'},
+      );
+    });
+
+    test('a right cable on its own becomes a stereo cable, colour and all',
+        () {
+      final data = <String, dynamic>{
+        'version': '2.5.0',
+        'plugins': rack,
+        'audioGraph': {
+          'connections': [audio('kb1', 'rev', 'R', color: 0xFF00FF00)],
+        },
+      };
+      ProjectMigrationService.migrate(data);
+      expect(_connections(data), [
+        {
+          'fromSlotId': 'kb1',
+          'fromPort': 'audioOutL',
+          'toSlotId': 'rev',
+          'toPort': 'audioInL',
+          'cableColor': 0xFF00FF00,
+        },
+      ]);
+    });
+
+    test('a right cable into a module fed by another one goes', () {
+      // It never made a sound, and a second source into one effect would
+      // be refused.
+      expect(
+        migrated(rack, [audio('kb1', 'rev', 'L'), audio('kb2', 'rev', 'R')]),
+        {'kb1:audioOutL>rev:audioInL'},
+      );
+    });
+
+    test('a MIDI FX loses its audio cables, not its MIDI ones', () {
+      final plugins = [
+        ...rack,
+        gfpa('vel', 'com.grooveforge.velocity_curve'),
+      ];
+      expect(
+        migrated(plugins, [
+          _cable('kb1', 'vel'),
+          audio('vel', 'rev', 'L'),
+          audio('vel', 'rev', 'R'),
+        ]),
+        {'kb1:midiOut>vel:midiIn'},
+      );
+    });
   });
 }

@@ -10,15 +10,12 @@ import '../../l10n/app_localizations.dart';
 import '../../models/audio_graph_connection.dart';
 import '../../models/audio_looper_plugin_instance.dart';
 import '../../models/audio_port_id.dart';
-import '../../models/drum_generator_plugin_instance.dart';
-import '../../models/gfpa_plugin_instance.dart';
-import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/plugin_instance.dart';
-import '../../models/vst3_plugin_instance.dart';
 import '../../services/audio_graph.dart';
 import '../../services/audio_looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
+import 'slot_back_panel_widget.dart';
 import 'slot_cc_bindings.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -814,8 +811,7 @@ class _VolumeKnob extends StatelessWidget {
 /// Picking an item rewrites the cables:
 ///   - **None** → disconnect every audio cable terminating at this looper.
 ///   - **Slot** → disconnect every audio cable terminating at this looper,
-///     then connect `<slot>.audioOutL → looper.audioInL` and
-///     `<slot>.audioOutR → looper.audioInR`.
+///     then connect `<slot>.audioOut → looper.audioIn` (one stereo cable).
 ///
 /// **Master mix** capture is deferred to a future milestone — it requires a
 /// new native routing kind (the audio looper clip would need to read the
@@ -881,51 +877,18 @@ class _SourceSelector extends StatelessWidget {
     return result;
   }
 
-  /// Returns true if [plugin] exposes an `audioOutL` port on its back panel
-  /// — matching the logic in [slot_back_panel_widget.dart]. Kept in sync
-  /// manually; a mismatch just means a slot type is missing from the
-  /// dropdown, not a crash.
-  bool _producesAudio(PluginInstance plugin) {
-    if (plugin is GrooveForgeKeyboardPlugin) return true;
-    if (plugin is DrumGeneratorPluginInstance) return true;
-    if (plugin is Vst3PluginInstance) return true;
-    if (plugin is GFpaPluginInstance) {
-      // Jam Mode and bare MIDI FX plugins don't produce audio.
-      const audioPluginIds = {
-        'com.grooveforge.vocoder',
-        'com.grooveforge.theremin',
-        'com.grooveforge.stylophone',
-        kRiffPluginId,
-      };
-      if (audioPluginIds.contains(plugin.pluginId)) return true;
-      // Any GFPA audio-effect descriptor (reverb, delay, EQ, …) also has
-      // stereo audio out. We can't easily tell from Dart-side whether a
-      // given pluginId is an effect vs MIDI FX without touching the
-      // registry, so we fall back to a conservative heuristic: anything
-      // that is NOT a known MIDI-FX plugin is assumed to pass audio.
-      const midiFxPluginIds = {
-        'com.grooveforge.jammode',
-        'com.grooveforge.arpeggiator',
-        'com.grooveforge.chord',
-        'com.grooveforge.transposer',
-        'com.grooveforge.velocity_curve',
-        'com.grooveforge.gate',
-        'com.grooveforge.harmonizer',
-      };
-      return !midiFxPluginIds.contains(plugin.pluginId);
-    }
-    return false;
-  }
+  /// Returns true if [plugin] has an AUDIO OUT jack on its back panel:
+  /// asks the panel itself, so the list never drifts from the jacks drawn.
+  bool _producesAudio(PluginInstance plugin) =>
+      SlotBackPanelWidget.portsFor(plugin).contains(AudioPortId.audioOut);
 
-  /// Lists every audio cable terminating at this looper's audioInL or
-  /// audioInR. Used both for the current-source label and for the
-  /// disconnect-everything pass during selection.
+  /// Lists every audio cable terminating at this looper's AUDIO IN. Used
+  /// both for the current-source label and for the disconnect-everything
+  /// pass during selection.
   List<AudioGraphConnection> _currentAudioInputCables(AudioGraph graph) {
     return graph.connections
         .where((c) =>
-            c.toSlotId == looperSlotId &&
-            (c.toPort == AudioPortId.audioInL ||
-                c.toPort == AudioPortId.audioInR))
+            c.toSlotId == looperSlotId && c.toPort == AudioPortId.audioIn)
         .toList();
   }
 
@@ -934,8 +897,6 @@ class _SourceSelector extends StatelessWidget {
   ///   - 0 audio cables → "None"
   ///   - ≥1 distinct source slots → the single source's display name, OR
   ///     "Multiple (N)" if there are two or more distinct upstream slots.
-  ///     Two cables from the same slot (L + R stereo pair) count as one
-  ///     source and show the slot's name.
   String _currentLabel(
     List<AudioGraphConnection> cables,
     List<PluginInstance> sources,
@@ -971,8 +932,7 @@ class _SourceSelector extends StatelessWidget {
 
   /// Applies a selection from the dropdown: disconnect every existing
   /// audio cable targeting this looper, then (for a non-null target)
-  /// connect the selected source's stereo outputs to the looper's stereo
-  /// inputs.  The routing sync is fired implicitly by `AudioGraph`'s
+  /// connect the selected source's AUDIO OUT to the looper's AUDIO IN.  The routing sync is fired implicitly by `AudioGraph`'s
   /// `notifyListeners` call, which `RackState._onAudioGraphChanged` hooks.
   void _applySelection(
     AudioGraph graph,
@@ -996,15 +956,9 @@ class _SourceSelector extends StatelessWidget {
     try {
       graph.connect(
         source.id,
-        AudioPortId.audioOutL,
+        AudioPortId.audioOut,
         looperSlotId,
-        AudioPortId.audioInL,
-      );
-      graph.connect(
-        source.id,
-        AudioPortId.audioOutR,
-        looperSlotId,
-        AudioPortId.audioInR,
+        AudioPortId.audioIn,
       );
     } on ArgumentError catch (e) {
       // Cycle rejection or duplicate edge — AudioGraph.connect throws. The

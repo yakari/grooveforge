@@ -1073,25 +1073,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get portMidiOut => 'MIDI OUT';
 
   @override
-  String get portAudioInL => 'AUDIO IN L';
+  String get portAudioIn => 'AUDIO IN';
 
   @override
-  String get portAudioInR => 'AUDIO IN R';
-
-  @override
-  String get portAudioOutL => 'AUDIO OUT L';
-
-  @override
-  String get portAudioOutR => 'AUDIO OUT R';
+  String get portAudioOut => 'AUDIO OUT';
 
   @override
   String get portShortMidi => 'MIDI';
 
   @override
-  String get portShortLeft => 'L';
-
-  @override
-  String get portShortRight => 'R';
+  String get portShortAudio => 'AUDIO';
 
   @override
   String get looperSlotName => 'Looper MIDI';
@@ -4721,11 +4712,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRuleColours =>
-      'Les câbles jaunes transportent les notes (MIDI), d\'un clavier vers un instrument. Les câbles rouges et blancs transportent le son, à gauche et à droite.';
+      'Les câbles jaunes transportent les notes (MIDI), d\'un clavier vers un instrument. Les câbles rouges transportent le son, ses deux canaux à la fois.';
 
   @override
   String get guideRuleEffect =>
-      'Pour placer un effet après un instrument, reliez les AUDIO OUT L et R de l\'instrument aux AUDIO IN L et R de l\'effet. Ce qui sort de l\'effet part dans les haut-parleurs.';
+      'Pour placer un effet après un instrument, reliez l\'AUDIO OUT de l\'instrument à l\'AUDIO IN de l\'effet. Ce qui sort de l\'effet part dans les haut-parleurs.';
 
   @override
   String get guideRuleDraw =>
@@ -4750,7 +4741,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeEffectSteps =>
-      'Touchez + et choisissez un effet, par exemple Reverb.\nTouchez l\'icône de câble en haut.\nAppuyez longuement sur la prise rouge AUDIO OUT L du clavier et glissez-la sur l\'AUDIO IN L de l\'effet. Puis la blanche, R sur R.\nTouchez la flèche de retour et jouez.';
+      'Touchez + et choisissez un effet, par exemple Reverb.\nTouchez l\'icône de câble en haut.\nAppuyez longuement sur la prise rouge AUDIO OUT du clavier et glissez-la sur l\'AUDIO IN de l\'effet.\nTouchez la flèche de retour et jouez.';
 
   @override
   String get guideRecipeEffectResult =>
@@ -4782,7 +4773,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeAmpSteps =>
-      'Touchez + et choisissez Ampli.\nDans la vue de câblage, glissez l\'AUDIO OUT L de Riff sur l\'AUDIO IN L de l\'Ampli, puis R sur R.\nJouez, et tournez le bouton Drive de l\'Ampli.';
+      'Touchez + et choisissez Ampli.\nDans la vue de câblage, glissez l\'AUDIO OUT de Riff sur l\'AUDIO IN de l\'Ampli.\nJouez, et tournez le bouton Drive de l\'Ampli.';
 
   @override
   String get guideRecipeAmpResult =>
@@ -4826,7 +4817,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeLoopSteps =>
-      'Touchez + et choisissez Looper Audio.\nDans la vue de câblage, reliez les AUDIO OUT L et R du clavier aux AUDIO IN L et R du looper.\nAppuyez sur le bouton d\'enregistrement du looper. L\'enregistrement commence au premier temps de la mesure suivante.\nJouez, puis appuyez de nouveau : l\'enregistrement s\'arrête à la fin de la mesure et la boucle démarre. Appuyez encore pour ajouter une couche.';
+      'Touchez + et choisissez Looper Audio.\nDans la vue de câblage, reliez l\'AUDIO OUT du clavier à l\'AUDIO IN du looper.\nAppuyez sur le bouton d\'enregistrement du looper. L\'enregistrement commence au premier temps de la mesure suivante.\nJouez, puis appuyez de nouveau : l\'enregistrement s\'arrête à la fin de la mesure et la boucle démarre. Appuyez encore pour ajouter une couche.';
 
   @override
   String get guideRecipeLoopResult =>

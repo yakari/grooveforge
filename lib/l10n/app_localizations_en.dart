@@ -1069,25 +1069,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portMidiOut => 'MIDI OUT';
 
   @override
-  String get portAudioInL => 'AUDIO IN L';
+  String get portAudioIn => 'AUDIO IN';
 
   @override
-  String get portAudioInR => 'AUDIO IN R';
-
-  @override
-  String get portAudioOutL => 'AUDIO OUT L';
-
-  @override
-  String get portAudioOutR => 'AUDIO OUT R';
+  String get portAudioOut => 'AUDIO OUT';
 
   @override
   String get portShortMidi => 'MIDI';
 
   @override
-  String get portShortLeft => 'L';
-
-  @override
-  String get portShortRight => 'R';
+  String get portShortAudio => 'AUDIO';
 
   @override
   String get looperSlotName => 'MIDI Looper';
@@ -4695,11 +4686,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRuleColours =>
-      'Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red and white cables carry sound, left and right.';
+      'Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red cables carry sound, both channels of it.';
 
   @override
   String get guideRuleEffect =>
-      'To put an effect after an instrument, cable the instrument\'s AUDIO OUT L and R into the effect\'s AUDIO IN L and R. What comes out of the effect goes to the speakers.';
+      'To put an effect after an instrument, cable the instrument\'s AUDIO OUT into the effect\'s AUDIO IN. What comes out of the effect goes to the speakers.';
 
   @override
   String get guideRuleDraw =>
@@ -4724,7 +4715,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeEffectSteps =>
-      'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT L and drag it to the effect\'s AUDIO IN L. Then the white R to R.\nTap the back arrow and play.';
+      'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.';
 
   @override
   String get guideRecipeEffectResult =>
@@ -4756,7 +4747,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeAmpSteps =>
-      'Tap + and pick Amp.\nIn the cable view, drag Riff\'s AUDIO OUT L to the Amp\'s AUDIO IN L, then R to R.\nPlay, and turn Drive on the Amp.';
+      'Tap + and pick Amp.\nIn the cable view, drag Riff\'s AUDIO OUT to the Amp\'s AUDIO IN.\nPlay, and turn Drive on the Amp.';
 
   @override
   String get guideRecipeAmpResult =>
@@ -4800,7 +4791,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeLoopSteps =>
-      'Tap + and pick Audio Looper.\nIn the cable view, cable the keyboard\'s AUDIO OUT L and R into the looper\'s AUDIO IN L and R.\nPress the looper\'s record button. Recording starts on the first beat of the next bar.\nPlay, then press it again: recording stops at the end of the bar and the loop plays. Press it once more to add a layer.';
+      'Tap + and pick Audio Looper.\nIn the cable view, cable the keyboard\'s AUDIO OUT into the looper\'s AUDIO IN.\nPress the looper\'s record button. Recording starts on the first beat of the next bar.\nPlay, then press it again: recording stops at the end of the bar and the loop plays. Press it once more to add a layer.';
 
   @override
   String get guideRecipeLoopResult =>

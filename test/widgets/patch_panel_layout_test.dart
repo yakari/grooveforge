@@ -1,7 +1,8 @@
 // Tests for the jack layout of the back panels on narrow screens.
 //
-// An audio effect has four audio jacks in one row. On a phone, once the
-// lanes' gutter took its share of the width, that row no longer fitted and
+// An audio effect used to have four audio jacks in one row (L and R in and
+// out; they are one stereo jack each way now). On a phone, once the lanes'
+// gutter took its share of the width, that row no longer fitted and
 // overflowed past the panel's edge. The jacks now wrap to a second line.
 
 import 'package:flutter/material.dart';
@@ -83,7 +84,7 @@ void main() {
     try {
       // An overflow is reported as an exception by the test framework.
       expect(tester.takeException(), isNull);
-      expect(find.text('AUDIO OUT R'), findsOneWidget);
+      expect(find.text('AUDIO OUT'), findsOneWidget);
     } finally {
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpWidget(const SizedBox.shrink());
@@ -155,8 +156,8 @@ void main() {
       // An overflow is reported as an exception by the test framework.
       expect(tester.takeException(), isNull);
       // Short labels, and every jack in a single row under the header.
-      expect(find.text('AUDIO OUT R'), findsNothing);
-      expect(find.text('R'), findsNWidgets(2));
+      expect(find.text('AUDIO OUT'), findsNothing);
+      expect(find.text('AUDIO'), findsNWidgets(2));
       final rows = tester
           .widgetList<SizedBox>(find.byWidgetPredicate(
               (w) => w is SizedBox && w.key is GlobalKey && w.width == 18))

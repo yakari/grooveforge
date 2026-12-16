@@ -1946,29 +1946,17 @@ abstract class AppLocalizations {
   /// **'MIDI OUT'**
   String get portMidiOut;
 
-  /// No description provided for @portAudioInL.
+  /// No description provided for @portAudioIn.
   ///
   /// In en, this message translates to:
-  /// **'AUDIO IN L'**
-  String get portAudioInL;
+  /// **'AUDIO IN'**
+  String get portAudioIn;
 
-  /// No description provided for @portAudioInR.
+  /// No description provided for @portAudioOut.
   ///
   /// In en, this message translates to:
-  /// **'AUDIO IN R'**
-  String get portAudioInR;
-
-  /// No description provided for @portAudioOutL.
-  ///
-  /// In en, this message translates to:
-  /// **'AUDIO OUT L'**
-  String get portAudioOutL;
-
-  /// No description provided for @portAudioOutR.
-  ///
-  /// In en, this message translates to:
-  /// **'AUDIO OUT R'**
-  String get portAudioOutR;
+  /// **'AUDIO OUT'**
+  String get portAudioOut;
 
   /// No description provided for @portShortMidi.
   ///
@@ -1976,17 +1964,11 @@ abstract class AppLocalizations {
   /// **'MIDI'**
   String get portShortMidi;
 
-  /// No description provided for @portShortLeft.
+  /// No description provided for @portShortAudio.
   ///
   /// In en, this message translates to:
-  /// **'L'**
-  String get portShortLeft;
-
-  /// No description provided for @portShortRight.
-  ///
-  /// In en, this message translates to:
-  /// **'R'**
-  String get portShortRight;
+  /// **'AUDIO'**
+  String get portShortAudio;
 
   /// No description provided for @looperSlotName.
   ///
@@ -8339,13 +8321,13 @@ abstract class AppLocalizations {
   /// No description provided for @guideRuleColours.
   ///
   /// In en, this message translates to:
-  /// **'Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red and white cables carry sound, left and right.'**
+  /// **'Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red cables carry sound, both channels of it.'**
   String get guideRuleColours;
 
   /// No description provided for @guideRuleEffect.
   ///
   /// In en, this message translates to:
-  /// **'To put an effect after an instrument, cable the instrument\'s AUDIO OUT L and R into the effect\'s AUDIO IN L and R. What comes out of the effect goes to the speakers.'**
+  /// **'To put an effect after an instrument, cable the instrument\'s AUDIO OUT into the effect\'s AUDIO IN. What comes out of the effect goes to the speakers.'**
   String get guideRuleEffect;
 
   /// No description provided for @guideRuleDraw.
@@ -8387,7 +8369,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeEffectSteps.
   ///
   /// In en, this message translates to:
-  /// **'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT L and drag it to the effect\'s AUDIO IN L. Then the white R to R.\nTap the back arrow and play.'**
+  /// **'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.'**
   String get guideRecipeEffectSteps;
 
   /// No description provided for @guideRecipeEffectResult.
@@ -8441,7 +8423,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeAmpSteps.
   ///
   /// In en, this message translates to:
-  /// **'Tap + and pick Amp.\nIn the cable view, drag Riff\'s AUDIO OUT L to the Amp\'s AUDIO IN L, then R to R.\nPlay, and turn Drive on the Amp.'**
+  /// **'Tap + and pick Amp.\nIn the cable view, drag Riff\'s AUDIO OUT to the Amp\'s AUDIO IN.\nPlay, and turn Drive on the Amp.'**
   String get guideRecipeAmpSteps;
 
   /// No description provided for @guideRecipeAmpResult.
@@ -8513,7 +8495,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeLoopSteps.
   ///
   /// In en, this message translates to:
-  /// **'Tap + and pick Audio Looper.\nIn the cable view, cable the keyboard\'s AUDIO OUT L and R into the looper\'s AUDIO IN L and R.\nPress the looper\'s record button. Recording starts on the first beat of the next bar.\nPlay, then press it again: recording stops at the end of the bar and the loop plays. Press it once more to add a layer.'**
+  /// **'Tap + and pick Audio Looper.\nIn the cable view, cable the keyboard\'s AUDIO OUT into the looper\'s AUDIO IN.\nPress the looper\'s record button. Recording starts on the first beat of the next bar.\nPlay, then press it again: recording stops at the end of the bar and the loop plays. Press it once more to add a layer.'**
   String get guideRecipeLoopSteps;
 
   /// No description provided for @guideRecipeLoopResult.

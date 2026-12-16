@@ -7,8 +7,13 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ## [X.x.x]
 
+### Modifié
+- Vue patch : un AUDIO IN et un AUDIO OUT stéréo par module au lieu des prises L et R. Le câble R ne transportait jamais de son ; les projets enregistrés sont convertis.
+
 ### Corrigé
-- Vue patch : avec les câbles en lanes, certains patchs (un clavier dans une Velocity Curve dont l'AUDIO OUT L va dans une reverb) faisaient clignoter tout l'écran (#32).
+- Vue patch : avec les câbles en lanes, certains patchs faisaient clignoter tout l'écran (#32).
+- Vue patch : le refus d'un câble audio vers un effet ne dépend plus de l'ordre de branchement (#32).
+- Les MIDI FX (Transposer, Velocity Curve, Arpeggiator…) n'affichent plus de sorties audio : ils ne produisent aucun son, et un câble qui en partait restait muet.
 
 ## [4.1.2] - 2026-12-15
 

@@ -12,8 +12,10 @@ import 'audio_port_id.dart';
 /// The [id] is a canonical composite key built from the endpoint identifiers,
 /// guaranteeing uniqueness without requiring a UUID library:
 /// ```
-/// "$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}"
+/// "$fromSlotId:${fromPort.wireName}>$toSlotId:${toPort.wireName}"
 /// ```
+/// It uses the ports' [AudioPortIdX.wireName], as the project file does,
+/// so a cable keeps the id it had before the audio jacks went stereo.
 class AudioGraphConnection {
   /// Unique identifier for this connection (canonical composite key).
   final String id;
@@ -69,7 +71,7 @@ class AudioGraphConnection {
       );
     }
     return AudioGraphConnection._(
-      id: '$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}',
+      id: _idFor(fromSlotId, fromPort, toSlotId, toPort),
       fromSlotId: fromSlotId,
       fromPort: fromPort,
       toSlotId: toSlotId,
@@ -83,16 +85,16 @@ class AudioGraphConnection {
   /// Deserialises a connection from its JSON representation in a .gf file.
   factory AudioGraphConnection.fromJson(Map<String, dynamic> json) {
     final fromSlotId = json['fromSlotId'] as String;
-    final fromPort = AudioPortId.values.byName(json['fromPort'] as String);
+    final fromPort = _portFromJson(json['fromPort'] as String);
     final toSlotId = json['toSlotId'] as String;
-    final toPort = AudioPortId.values.byName(json['toPort'] as String);
+    final toPort = _portFromJson(json['toPort'] as String);
 
     // Reconstruct the colour override if present.
     final colorValue = json['cableColor'] as int?;
     final color = colorValue != null ? Color(colorValue) : null;
 
     return AudioGraphConnection._(
-      id: '$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}',
+      id: _idFor(fromSlotId, fromPort, toSlotId, toPort),
       fromSlotId: fromSlotId,
       fromPort: fromPort,
       toSlotId: toSlotId,
@@ -105,15 +107,31 @@ class AudioGraphConnection {
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{
       'fromSlotId': fromSlotId,
-      'fromPort': fromPort.name,
+      'fromPort': fromPort.wireName,
       'toSlotId': toSlotId,
-      'toPort': toPort.name,
+      'toPort': toPort.wireName,
     };
     if (cableColorOverride != null) {
       map['cableColor'] = cableColorOverride!.toARGB32();
     }
     return map;
   }
+
+  /// The canonical id of the cable between these two jacks.
+  static String _idFor(
+    String fromSlotId,
+    AudioPortId fromPort,
+    String toSlotId,
+    AudioPortId toPort,
+  ) =>
+      '$fromSlotId:${fromPort.wireName}>$toSlotId:${toPort.wireName}';
+
+  /// Reads a port name from a project file. Throws [ArgumentError] for a
+  /// jack that no longer exists (a right-channel audio jack), so the graph
+  /// skips that cable as it does any malformed one.
+  static AudioPortId _portFromJson(String name) =>
+      AudioPortId.fromWireName(name) ??
+      (throw ArgumentError('Unknown port "$name"'));
 
   /// Returns a copy with an updated [cableColorOverride].
   AudioGraphConnection withColor(Color? color) => AudioGraphConnection._(

@@ -40,11 +40,11 @@ module, with sockets you connect with cables, like on real gear.
 
 1. An instrument plays through the speakers on its own. You do not need a
    cable to hear it.
-2. Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red and
-   white cables carry sound, left and right.
-3. To put an effect after an instrument, cable the instrument's **AUDIO OUT L**
-   and **AUDIO OUT R** into the effect's **AUDIO IN L** and **AUDIO IN R**.
-   What comes out of the effect goes to the speakers.
+2. Yellow cables carry notes (MIDI), from a keyboard to an instrument. Red
+   cables carry sound, both channels of it.
+3. To put an effect after an instrument, cable the instrument's **AUDIO OUT**
+   into the effect's **AUDIO IN**. What comes out of the effect goes to the
+   speakers.
 
 To draw a cable, long-press a socket and drag it to another one.
 

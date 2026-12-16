@@ -96,7 +96,7 @@ AudioGraph _graphFromCables(List<List<dynamic>> cables) {
 
 /// Short alias for an audio-only stereo cable.
 List<dynamic> _audioCable(String from, String to) =>
-    [from, AudioPortId.audioOutL, to, AudioPortId.audioInL];
+    [from, AudioPortId.audioOut, to, AudioPortId.audioIn];
 
 // Factories for each source type — keep the tests short.
 
@@ -783,9 +783,9 @@ void main() {
         graph: _graphFromCables(existing),
         caps: caps,
         fromSlotId: from,
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: to,
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
     }
 
@@ -850,9 +850,9 @@ void main() {
         ],
         graph: graph,
         fromSlotId: 'kb1',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'rv',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, 'rv');
     });
@@ -869,9 +869,9 @@ void main() {
         ],
         graph: graph,
         fromSlotId: 'kb2',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'rv',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, isNull);
     });
@@ -882,9 +882,9 @@ void main() {
         plugins: [_keyboard('kb'), _reverb('rv')],
         graph: AudioGraph(),
         fromSlotId: 'kb',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'rv',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, isNull);
     });
@@ -899,9 +899,9 @@ void main() {
         plugins: [_keyboard('kb'), _harmonizer('hm'), _reverb('rv')],
         graph: graph,
         fromSlotId: 'hm',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'rv',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, isNull);
     });
@@ -939,9 +939,9 @@ void main() {
         ],
         graph: graph,
         fromSlotId: 'slot-0',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'slot-6',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, isNull);
     });
@@ -972,9 +972,9 @@ void main() {
         ],
         graph: graph,
         fromSlotId: 'kb3',
-        fromPort: AudioPortId.audioOutL,
+        fromPort: AudioPortId.audioOut,
         toSlotId: 'wh',
-        toPort: AudioPortId.audioInL,
+        toPort: AudioPortId.audioIn,
       );
       expect(conflict, isNull);
     });

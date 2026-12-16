@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.5.0';
+  static const String currentVersion = '2.6.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -26,6 +26,7 @@ class ProjectMigrationService {
     }
     if (isOlderThan(version, '2.4.0')) _migrateVocoders(data);
     if (isOlderThan(version, '2.5.0')) _migrateMidiHarmonizerIntervals(data);
+    if (isOlderThan(version, '2.6.0')) _migrateStereoJacks(data);
 
     data['version'] = currentVersion;
     return true;
@@ -44,6 +45,91 @@ class ProjectMigrationService {
     }
     return false;
   }
+
+  // ── 2.5.0 → 2.6.0: one stereo audio jack instead of L and R ────────────
+
+  /// The MIDI FX descriptors as of 2.6.0: they make no sound, and lose the
+  /// audio outputs they used to show.
+  static const _midiFxPluginIds = {
+    'com.grooveforge.arpeggiator',
+    'com.grooveforge.chord',
+    'com.grooveforge.gate',
+    'com.grooveforge.harmonizer',
+    'com.grooveforge.microtone',
+    'com.grooveforge.transposer',
+    'com.grooveforge.velocity_curve',
+  };
+
+  /// Turns the left and right audio cables into the one stereo cable that
+  /// now does their job.
+  ///
+  /// Only the left cable ever carried sound, both channels of it; a right
+  /// cable did nothing. So:
+  /// - a left cable stays as it is: it is the stereo cable (it keeps its
+  ///   name on disk, see `AudioPortIdX.wireName`);
+  /// - a right cable beside a left one between the same two modules goes;
+  /// - a right cable on its own becomes a stereo cable, which is what it
+  ///   looked like it did, unless the module it goes into already takes
+  ///   audio from another one: an effect can take only one source (on
+  ///   Android, or when the other one is an effect), and the cable never
+  ///   made a sound, so it goes rather than risk a refused patch;
+  /// - an audio cable out of a MIDI FX goes: a MIDI FX makes no sound, its
+  ///   audio jacks were a mistake and are gone.
+  static void _migrateStereoJacks(Map<String, dynamic> data) {
+    final graph = data['audioGraph'] as Map<String, dynamic>?;
+    if (graph == null) return;
+    final midiFx = {
+      for (final p in (data['plugins'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>())
+        if (_midiFxPluginIds.contains(p['pluginId'])) p['id'],
+    };
+    final cables = [
+      for (final c in (graph['connections'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>())
+        if (!_isAudioOutOf(c, midiFx)) c,
+    ];
+    final kept = [
+      for (final c in cables)
+        if (c['fromPort'] != 'audioOutR') c,
+    ];
+    for (final right in cables.where((c) => c['fromPort'] == 'audioOutR')) {
+      if (_alreadyFedByAnother(right, kept)) continue;
+      if (_hasLeftTwin(right, kept)) continue;
+      kept.add(_cable(
+          right['fromSlotId'], 'audioOutL', right['toSlotId'], 'audioInL')
+        ..addAll({
+          if (right['cableColor'] != null) 'cableColor': right['cableColor'],
+        }));
+    }
+    graph['connections'] = kept;
+  }
+
+  /// Whether [cable] carries audio out of one of the [midiFx] slots.
+  static bool _isAudioOutOf(Map<String, dynamic> cable, Set<Object?> midiFx) =>
+      midiFx.contains(cable['fromSlotId']) &&
+      (cable['fromPort'] == 'audioOutL' || cable['fromPort'] == 'audioOutR');
+
+  /// Whether a left cable in [cables] already joins the two modules
+  /// [right] joins.
+  static bool _hasLeftTwin(
+    Map<String, dynamic> right,
+    List<Map<String, dynamic>> cables,
+  ) =>
+      cables.any((c) =>
+          c['fromPort'] == 'audioOutL' &&
+          c['fromSlotId'] == right['fromSlotId'] &&
+          c['toSlotId'] == right['toSlotId']);
+
+  /// Whether the module [right] goes into already takes audio, through a
+  /// left cable in [cables], from another module than [right]'s.
+  static bool _alreadyFedByAnother(
+    Map<String, dynamic> right,
+    List<Map<String, dynamic>> cables,
+  ) =>
+      cables.any((c) =>
+          c['toPort'] == 'audioInL' &&
+          c['toSlotId'] == right['toSlotId'] &&
+          c['fromSlotId'] != right['fromSlotId']);
 
   // ── 2.4.0 → 2.5.0: the MIDI Harmonizer goes below the note too ─────────
 

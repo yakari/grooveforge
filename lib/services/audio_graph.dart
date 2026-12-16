@@ -16,7 +16,7 @@ import '../models/audio_port_id.dart';
 /// Typical usage:
 /// ```dart
 /// final graph = context.read<AudioGraph>();
-/// graph.connect('slot-0', AudioPortId.audioOutL, 'slot-1', AudioPortId.audioInL);
+/// graph.connect('slot-0', AudioPortId.audioOut, 'slot-1', AudioPortId.audioIn);
 /// ```
 ///
 /// The graph fires [notifyListeners] on every mutation, allowing widgets to
@@ -114,9 +114,9 @@ class AudioGraph extends ChangeNotifier {
         // direction are already validated from the original connection.
         _connections[i] = AudioGraphConnection.fromJson({
           'fromSlotId': from,
-          'fromPort': c.fromPort.name,
+          'fromPort': c.fromPort.wireName,
           'toSlotId': to,
-          'toPort': c.toPort.name,
+          'toPort': c.toPort.wireName,
           if (c.cableColorOverride != null)
             'cableColor': c.cableColorOverride!.toARGB32(),
         });

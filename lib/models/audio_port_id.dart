@@ -9,7 +9,7 @@ import '../l10n/app_localizations.dart';
 ///     OUT into a keyboard locks it to their scale (and, for Xen, retunes
 ///     it). What a MIDI cable does depends on the modules at its two ends;
 ///     see `connectPatchCable`.
-///   - **Audio** (red/white) — PCM audio signals.
+///   - **Audio** (red) — stereo PCM audio, both channels on one cable.
 ///
 /// Chord, scale and tuning used to have jacks of their own. They were folded
 /// into MIDI so that a module has one pair of jacks for everything that is
@@ -23,22 +23,51 @@ enum AudioPortId {
   midiOut,
 
   // ── Audio family ─────────────────────────────────────────────────────────
-  /// Left-channel audio input (effects / VST3 only).
-  audioInL,
+  /// Stereo audio input (effects, loopers, VST3).
+  audioIn,
 
-  /// Right-channel audio input (effects / VST3 only).
-  audioInR,
+  /// Stereo audio output.
+  audioOut;
 
-  /// Left-channel audio output.
-  audioOutL,
-
-  /// Right-channel audio output.
-  audioOutR,
+  /// Reads a port back from its [wireName], as stored in a project file.
+  ///
+  /// Also takes the enum's own name, so a file written by hand with
+  /// "audioOut" opens too. Returns null for a name it does not know, such
+  /// as the retired right-channel jacks ("audioOutR"): the caller skips
+  /// that cable.
+  static AudioPortId? fromWireName(String name) {
+    for (final port in values) {
+      if (port.wireName == name || port.name == name) return port;
+    }
+    return null;
+  }
 }
 
 /// Extensions providing display, colour, and compatibility metadata for
 /// [AudioPortId] values.
 extension AudioPortIdX on AudioPortId {
+  // ── Persistence ────────────────────────────────────────────────────────
+
+  /// The port's name in a project file and in a cable's id.
+  ///
+  /// The audio jacks used to come in left and right pairs, but only the
+  /// left cable ever carried sound, both channels of it; the right one did
+  /// nothing. The pair became one stereo jack, which keeps the left jack's
+  /// old name on disk, so a project saved now still opens in a version
+  /// from before the change.
+  String get wireName {
+    switch (this) {
+      case AudioPortId.midiIn:
+        return 'midiIn';
+      case AudioPortId.midiOut:
+        return 'midiOut';
+      case AudioPortId.audioIn:
+        return 'audioInL';
+      case AudioPortId.audioOut:
+        return 'audioOutL';
+    }
+  }
+
   // ── Colour ─────────────────────────────────────────────────────────────
 
   /// Visual colour used for cable rendering and jack indicators.
@@ -47,28 +76,17 @@ extension AudioPortIdX on AudioPortId {
       case AudioPortId.midiIn:
       case AudioPortId.midiOut:
         return const Color(0xFFFFD700); // yellow
-      case AudioPortId.audioInL:
-      case AudioPortId.audioOutL:
-        return const Color(0xFFFF4444); // red  (left channel)
-      case AudioPortId.audioInR:
-      case AudioPortId.audioOutR:
-        return const Color(0xFFF0F0F0); // white (right channel)
+      case AudioPortId.audioIn:
+      case AudioPortId.audioOut:
+        return const Color(0xFFFF4444); // red
     }
   }
 
   // ── Direction ──────────────────────────────────────────────────────────
 
   /// True for output ports (the "cable source" side).
-  bool get isOutput {
-    switch (this) {
-      case AudioPortId.midiOut:
-      case AudioPortId.audioOutL:
-      case AudioPortId.audioOutR:
-        return true;
-      default:
-        return false;
-    }
-  }
+  bool get isOutput =>
+      this == AudioPortId.midiOut || this == AudioPortId.audioOut;
 
   /// True for input ports (the "cable destination" side).
   bool get isInput => !isOutput;
@@ -81,17 +99,14 @@ extension AudioPortIdX on AudioPortId {
   /// Returns true if this output port can connect to [other] input port.
   ///
   /// Connection rules:
-  ///   - midiOut    → midiIn
-  ///   - audioOutL  → audioInL
-  ///   - audioOutR  → audioInR
+  ///   - midiOut  → midiIn
+  ///   - audioOut → audioIn
   bool compatibleWith(AudioPortId other) {
     switch (this) {
       case AudioPortId.midiOut:
         return other == AudioPortId.midiIn;
-      case AudioPortId.audioOutL:
-        return other == AudioPortId.audioInL;
-      case AudioPortId.audioOutR:
-        return other == AudioPortId.audioInR;
+      case AudioPortId.audioOut:
+        return other == AudioPortId.audioIn;
       default:
         // Input ports cannot be a drag source — never compatible as "from".
         return false;
@@ -107,31 +122,16 @@ extension AudioPortIdX on AudioPortId {
         return l10n.portMidiIn;
       case AudioPortId.midiOut:
         return l10n.portMidiOut;
-      case AudioPortId.audioInL:
-        return l10n.portAudioInL;
-      case AudioPortId.audioInR:
-        return l10n.portAudioInR;
-      case AudioPortId.audioOutL:
-        return l10n.portAudioOutL;
-      case AudioPortId.audioOutR:
-        return l10n.portAudioOutR;
+      case AudioPortId.audioIn:
+        return l10n.portAudioIn;
+      case AudioPortId.audioOut:
+        return l10n.portAudioOut;
     }
   }
 
   /// A short label for a folded back panel, where the side of the panel
-  /// already says whether a jack is an input or an output: "L" rather than
-  /// "AUDIO OUT L".
-  String localizedShortLabel(AppLocalizations l10n) {
-    switch (this) {
-      case AudioPortId.midiIn:
-      case AudioPortId.midiOut:
-        return l10n.portShortMidi;
-      case AudioPortId.audioInL:
-      case AudioPortId.audioOutL:
-        return l10n.portShortLeft;
-      case AudioPortId.audioInR:
-      case AudioPortId.audioOutR:
-        return l10n.portShortRight;
-    }
-  }
+  /// already says whether a jack is an input or an output: "AUDIO" rather
+  /// than "AUDIO OUT".
+  String localizedShortLabel(AppLocalizations l10n) =>
+      isMidi ? l10n.portShortMidi : l10n.portShortAudio;
 }

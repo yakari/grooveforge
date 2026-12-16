@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [X.x.x]
 
+### Changed
+- Patch view: one stereo AUDIO IN and AUDIO OUT per module instead of L and R jacks. The right cable never carried sound; saved projects are converted.
+
 ### Fixed
-- Patch view: with the cables in lanes, some patches (a keyboard into a Velocity Curve whose AUDIO OUT L feeds a reverb) made the whole screen flicker (#32).
+- Patch view: with the cables in lanes, some patches made the whole screen flicker (#32).
+- Patch view: whether an audio cable into an effect was refused no longer depends on the order the cables were plugged in (#32).
+- MIDI FX (Transposer, Velocity Curve, Arpeggiator…) no longer show audio outputs: they make no sound, and a cable from them stayed silent.
 
 ## [4.1.2] - 2026-12-15
 

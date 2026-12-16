@@ -164,7 +164,7 @@ void main() {
         menu().onChanged(1);
         await tester.pump();
         final cables = graph.connections.where((c) => c.toSlotId == 'al');
-        expect(cables, hasLength(2), reason: 'left and right');
+        expect(cables, hasLength(1), reason: 'one stereo cable');
         expect(cables.every((c) => c.fromSlotId == 'kb1'), isTrue);
         expect(menu().selectedIndex, 1);
 

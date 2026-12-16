@@ -315,9 +315,9 @@ void main() {
           (w) => w is SlotBackPanelWidget && w.plugin.id == 'slot-1');
       Rect inPanel(IconData icon) => tester.getRect(
           find.descendant(of: panel, matching: find.byIcon(icon)));
-      // The keyboard's last jack, folded: its audio output R.
+      // The keyboard's last jack, folded: its audio output.
       final lastJack = tester.getRect(
-          find.descendant(of: panel, matching: find.text('R')));
+          find.descendant(of: panel, matching: find.text('AUDIO')).last);
       final flip = inPanel(Icons.view_agenda_outlined);
       final close = inPanel(Icons.close);
       expect(close.left, greaterThan(flip.left), reason: '× comes last');
@@ -428,7 +428,7 @@ void main() {
 
       // An input never takes an input, nor a MIDI cable an audio jack.
       expect(opacityOf('slot-1', AudioPortId.midiIn), lessThan(1));
-      expect(opacityOf('slot-1', AudioPortId.audioOutL), lessThan(1));
+      expect(opacityOf('slot-1', AudioPortId.audioOut), lessThan(1));
       // The outputs it can go to stay lit, and so does the jack holding it.
       expect(opacityOf('slot-1', AudioPortId.midiOut), 1);
       expect(opacityOf('slot-0', AudioPortId.midiIn), 1);

@@ -1,13 +1,15 @@
 // Regression test for issue #32: with the cables routed in lanes, a
-// keyboard into a Velocity Curve whose AUDIO OUT L feeds a reverb made the
+// keyboard into a Velocity Curve whose AUDIO OUT L fed a reverb made the
 // whole rack flicker.
 //
 // The lane count sizes the gutter, the gutter sizes the panels, and on a
-// narrow panel the Velocity Curve's AUDIO outputs wrap below its MIDI ones.
-// At the right width, two lanes narrowed the panel until one lane was
-// enough, and one lane widened it until two were needed again: the rack
-// was laid out anew on every frame. The test sweeps the widths around that
-// wrap and checks the lane count settles at every one of them.
+// narrow panel a module's AUDIO OUT wraps below its MIDI OUT. At the right
+// width, two lanes narrowed the panel until one lane was enough, and one
+// lane widened it until two were needed again: the rack was laid out anew
+// on every frame. The Velocity Curve has lost its audio jacks since (a MIDI
+// FX makes no sound), so a second keyboard, whose outputs wrap the same
+// way, stands in for it. The test sweeps the widths around that wrap and
+// checks the lane count settles at every one of them.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -31,13 +33,11 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
 void main() {
   setUpAll(() async {
-    for (final name in ['reverb', 'velocity_curve']) {
-      final yaml = await rootBundle.loadString('assets/plugins/$name.gfpd');
-      GFDescriptorLoader.loadAndRegister(yaml, replace: true);
-    }
+    final yaml = await rootBundle.loadString('assets/plugins/reverb.gfpd');
+    GFDescriptorLoader.loadAndRegister(yaml, replace: true);
   });
 
-  testWidgets('the lanes settle where a panel's jacks wrap (issue #32)',
+  testWidgets("the lanes settle where a panel's jacks wrap (issue #32)",
       (tester) async {
     final graph = AudioGraph();
     final rack = RackState(AudioEngine(), TransportEngine(), graph);
@@ -46,11 +46,10 @@ void main() {
       midiChannel: 1,
       soundfontPath: kMidiControllerOnlySoundfont,
     ));
-    rack.addPlugin(GFpaPluginInstance(
-      id: 'vel',
-      pluginId: 'com.grooveforge.velocity_curve',
-      midiChannel: 0,
-      state: {},
+    rack.addPlugin(GrooveForgeKeyboardPlugin(
+      id: 'kbd2',
+      midiChannel: 2,
+      soundfontPath: kMidiControllerOnlySoundfont,
     ));
     rack.addPlugin(GFpaPluginInstance(
       id: 'rev',
@@ -58,8 +57,8 @@ void main() {
       midiChannel: 0,
       state: {},
     ));
-    graph.connect('kbd', AudioPortId.midiOut, 'vel', AudioPortId.midiIn);
-    graph.connect('vel', AudioPortId.audioOutL, 'rev', AudioPortId.audioInL);
+    graph.connect('kbd', AudioPortId.midiOut, 'kbd2', AudioPortId.midiIn);
+    graph.connect('kbd2', AudioPortId.audioOut, 'rev', AudioPortId.audioIn);
 
     final scroll = ScrollController();
     final areaKey = GlobalKey();
@@ -120,12 +119,12 @@ void main() {
           ),
         );
 
-    // A pixel at a time across the width where the Velocity Curve's AUDIO
-    // outputs wrap below its MIDI ones: the flicker only shows at the few
+    // A pixel at a time across the width where the second keyboard's AUDIO
+    // OUT wraps below its MIDI OUT: the flicker only shows at the few
     // widths where that wrap sits inside the gutter's swing. With the
-    // test font (Ahem, every glyph a square) it lands near 540 px; on a
+    // test font (Ahem, every glyph a square) it lands near 495 px; on a
     // phone it is nearer 370 dp.
-    for (var width = 520.0; width <= 560; width += 1) {
+    for (var width = 480.0; width <= 520; width += 1) {
       await tester.binding.setSurfaceSize(Size(width, 1400));
       await tester.pumpWidget(app());
       for (var i = 0; i < 6; i++) {

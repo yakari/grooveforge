@@ -157,7 +157,7 @@ void main() {
         expect(find.textContaining('No keyboard plays it'), findsOneWidget);
         // Any audio cable will do (a Live Input cannot be added without the
         // audio library).
-        graph.connect('mic', AudioPortId.audioOutL, 'v', AudioPortId.audioInL);
+        graph.connect('mic', AudioPortId.audioOut, 'v', AudioPortId.audioIn);
         await tester.pump(const Duration(milliseconds: 60));
         expect(find.textContaining('Nothing feeds its input'), findsNothing);
         expect(find.textContaining('No keyboard plays it'), findsOneWidget);

@@ -77,12 +77,12 @@ class SlotBackPanelWidget extends StatelessWidget {
     if (plugin is AudioLooperPluginInstance) {
       // The audio looper accepts stereo audio IN (from cabled instruments).
       // No audio OUT — playback goes directly to the master mix in C++.
-      return [AudioPortId.audioInL, AudioPortId.audioInR];
+      return [AudioPortId.audioIn];
     }
 
     if (plugin is LiveInputSourcePluginInstance) {
       // Pure source node: stereo audio OUT only, cable into any effect.
-      return [AudioPortId.audioOutL, AudioPortId.audioOutR];
+      return [AudioPortId.audioOut];
     }
 
     if (plugin is BassGeneratorPluginInstance) {
@@ -103,8 +103,7 @@ class SlotBackPanelWidget extends StatelessWidget {
       return [
         AudioPortId.midiIn,
         AudioPortId.midiOut,
-        AudioPortId.audioOutL,
-        AudioPortId.audioOutR,
+        AudioPortId.audioOut,
       ];
     }
 
@@ -114,10 +113,8 @@ class SlotBackPanelWidget extends StatelessWidget {
         // keyboard on MIDI IN; the keyboard also brings its tuning.
         return [
           AudioPortId.midiIn,
-          AudioPortId.audioInL,
-          AudioPortId.audioInR,
-          AudioPortId.audioOutL,
-          AudioPortId.audioOutR,
+          AudioPortId.audioIn,
+          AudioPortId.audioOut,
         ];
       }
       // Jam Mode and Xen: a keyboard's chords come in on MIDI IN (Xen
@@ -134,8 +131,7 @@ class SlotBackPanelWidget extends StatelessWidget {
         return [
           AudioPortId.midiIn,
           AudioPortId.midiOut,
-          AudioPortId.audioOutL,
-          AudioPortId.audioOutR,
+          AudioPortId.audioOut,
         ];
       }
       // Riff is a descriptor-backed instrument: it plays MIDI into audio,
@@ -144,8 +140,7 @@ class SlotBackPanelWidget extends StatelessWidget {
       if (plugin.pluginId == kRiffPluginId) {
         return [
           AudioPortId.midiIn,
-          AudioPortId.audioOutL,
-          AudioPortId.audioOutR,
+          AudioPortId.audioOut,
         ];
       }
       // Look up the plugin type from the registry. Descriptor-based effect
@@ -155,10 +150,8 @@ class SlotBackPanelWidget extends StatelessWidget {
       final registered = GFPluginRegistry.instance.findById(plugin.pluginId);
       if (registered is GFEffectPlugin) {
         final ports = [
-          AudioPortId.audioInL,
-          AudioPortId.audioInR,
-          AudioPortId.audioOutL,
-          AudioPortId.audioOutR,
+          AudioPortId.audioIn,
+          AudioPortId.audioOut,
         ];
         // The Audio Harmonizer's Scale Lock and the Autotune need to be told
         // which scale to follow, and an audio effect has no MIDI channel to
@@ -172,20 +165,19 @@ class SlotBackPanelWidget extends StatelessWidget {
         return ports;
       }
 
-      // Everything else: MIDI FX and instruments.
-      final ports = [
-        AudioPortId.midiIn,
-        // A MIDI FX's output can go on down a cable: into the next FX of a
-        // chain, or onto another instrument. Left free, it goes back to the
-        // instrument that played the notes.
-        if (registered is GFMidiDescriptorPlugin) AudioPortId.midiOut,
-        AudioPortId.audioOutL,
-        AudioPortId.audioOutR,
-      ];
-      // The MIDI Harmonizer's MIDI IN takes the notes to harmonize. The
-      // keyboard whose chords set its voices, when another one, is picked
-      // in its panel: a second MIDI cable would read as more notes to play.
-      return ports;
+      // A MIDI FX makes no sound, so it has no audio jack: its output can
+      // go on down a cable, into the next FX of a chain or onto another
+      // instrument; left free, it goes back to the instrument that played
+      // the notes. The MIDI Harmonizer's MIDI IN takes the notes to
+      // harmonize; the keyboard whose chords set its voices, when another
+      // one, is picked in its panel: a second MIDI cable would read as
+      // more notes to play.
+      if (registered is GFMidiDescriptorPlugin) {
+        return [AudioPortId.midiIn, AudioPortId.midiOut];
+      }
+
+      // Anything else is taken for an instrument.
+      return [AudioPortId.midiIn, AudioPortId.audioOut];
     }
 
     if (plugin is Vst3PluginInstance) {
@@ -194,22 +186,18 @@ class SlotBackPanelWidget extends StatelessWidget {
       if (plugin.pluginType == Vst3PluginType.effect ||
           plugin.pluginType == Vst3PluginType.analyzer) {
         return [
-          AudioPortId.audioInL,
-          AudioPortId.audioInR,
-          AudioPortId.audioOutL,
-          AudioPortId.audioOutR,
+          AudioPortId.audioIn,
+          AudioPortId.audioOut,
         ];
       }
       return [
         AudioPortId.midiIn,
-        AudioPortId.audioInL,
-        AudioPortId.audioInR,
-        AudioPortId.audioOutL,
-        AudioPortId.audioOutR,
+        AudioPortId.audioIn,
+        AudioPortId.audioOut,
       ];
     }
 
-    return [AudioPortId.midiIn, AudioPortId.audioOutL, AudioPortId.audioOutR];
+    return [AudioPortId.midiIn, AudioPortId.audioOut];
   }
 
   /// Below this width a folded panel takes two lines (its header, then its

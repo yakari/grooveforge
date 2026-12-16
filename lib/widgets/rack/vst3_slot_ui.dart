@@ -199,10 +199,10 @@ class _Vst3PluginPanelState extends State<_Vst3PluginPanel> {
 /// Expandable "FX Inserts" section shown at the bottom of an instrument VST3 slot.
 ///
 /// Reads the [AudioGraph] to discover which VST3 effect slots are currently
-/// connected to this instrument's [AudioPortId.audioOutL] jack. The list is
+/// connected to this instrument's [AudioPortId.audioOut] jack. The list is
 /// syntactic sugar — cables still appear in the patch view and can be managed
 /// there. The + button browses for an effect, adds it as a top-level rack slot,
-/// and auto-wires [audioOutL/R] → [audioInL/R].
+/// and auto-wires its AUDIO OUT into the effect's AUDIO IN.
 class _FxInsertsSection extends StatefulWidget {
   final Vst3PluginInstance instrumentPlugin;
 
@@ -224,13 +224,13 @@ class _FxInsertsSectionState extends State<_FxInsertsSection> {
   /// Returns the effect slots wired to this instrument's audio outputs.
   ///
   /// Looks at all connections where [fromSlotId] == this instrument and
-  /// [fromPort] is [AudioPortId.audioOutL], then finds the rack slot for
+  /// [fromPort] is [AudioPortId.audioOut], then finds the rack slot for
   /// each target that is a VST3 effect.
   List<Vst3PluginInstance> _connectedEffects(
       AudioGraph graph, RackState rack) {
     final outCables = graph
         .connectionsFrom(widget.instrumentPlugin.id)
-        .where((c) => c.fromPort == AudioPortId.audioOutL);
+        .where((c) => c.fromPort == AudioPortId.audioOut);
 
     return outCables
         .map((c) => rack.plugins
@@ -260,8 +260,8 @@ class _FxInsertsSectionState extends State<_FxInsertsSection> {
   }
 
   /// Browses for a .vst3 effect, loads it, adds it to the rack, and
-  /// automatically wires audioOutL/R from this instrument to audioInL/R of
-  /// the new effect slot.
+  /// automatically cables this instrument's AUDIO OUT into the new effect
+  /// slot's AUDIO IN.
   Future<void> _addEffect(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final vstSvc = context.read<VstHostService>();
@@ -306,18 +306,12 @@ class _FxInsertsSectionState extends State<_FxInsertsSection> {
     rack.addPlugin(instance);
     vstSvc.startAudio();
 
-    // Auto-wire: instrument audioOutL/R → effect audioInL/R.
+    // Auto-wire: instrument AUDIO OUT → effect AUDIO IN (one stereo cable).
     graph.connect(
       widget.instrumentPlugin.id,
-      AudioPortId.audioOutL,
+      AudioPortId.audioOut,
       slotId,
-      AudioPortId.audioInL,
-    );
-    graph.connect(
-      widget.instrumentPlugin.id,
-      AudioPortId.audioOutR,
-      slotId,
-      AudioPortId.audioInR,
+      AudioPortId.audioIn,
     );
 
     // Sync native audio routing so the effect is active immediately.
@@ -430,7 +424,7 @@ class _FxInsertsSectionState extends State<_FxInsertsSection> {
 
 /// One row in the FX inserts list showing the effect name and a remove-cable button.
 ///
-/// Removing the cable disconnects the audioOutL/R → audioInL/R connections but
+/// Removing the cable disconnects the AUDIO OUT → AUDIO IN connection but
 /// keeps the effect slot in the rack (it can still be reached via patch view).
 class _InsertEffectRow extends StatelessWidget {
   final Vst3PluginInstance effect;
@@ -474,28 +468,22 @@ class _InsertEffectRow extends StatelessWidget {
     );
   }
 
-  /// Removes the audioOutL/R → audioInL/R cables between the parent instrument
-  /// and this effect slot. The effect slot itself stays in the rack.
+  /// Removes the audio cable between the parent instrument and this effect
+  /// slot. The effect slot itself stays in the rack.
   void _disconnect(BuildContext context) {
     final graph = context.read<AudioGraph>();
     final vstSvc = context.read<VstHostService>();
     final rack = context.read<RackState>();
 
-    // Find the parent instrument (the slot whose audioOutL connects here).
+    // Find the parent instrument (the slot whose AUDIO OUT connects here).
     final parentCable = graph.connections
         .where((c) =>
             c.toSlotId == effect.id &&
-            c.toPort == AudioPortId.audioInL)
+            c.toPort == AudioPortId.audioIn)
         .firstOrNull;
     if (parentCable == null) return;
 
-    // Disconnect both stereo cables by their connection IDs.
     graph.disconnect(parentCable.id);
-    final rightCable = graph.connections.where((c) =>
-        c.fromSlotId == parentCable.fromSlotId &&
-        c.toSlotId == effect.id &&
-        c.toPort == AudioPortId.audioInR).firstOrNull;
-    if (rightCable != null) graph.disconnect(rightCable.id);
     vstSvc.syncAudioRouting(
       graph,
       rack.plugins,
