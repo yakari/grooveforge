@@ -107,20 +107,29 @@
         voir <a href="../guide/#learn">Associer un bouton</a>.</li>
     </ul>
 
-    <h2 id="send-on">Envoyer le résultat vers un autre instrument</h2>
-    <p class="recipe-goal">Ici, le clavier passe par un Harmoniseur MIDI, et c'est Riff qui joue l'harmonie.</p>
-    <ol>
-      <li>Reliez le <code>MIDI OUT</code> du clavier au <code>MIDI IN</code> de l'Harmoniseur MIDI.</li>
-      <li>Reliez le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> de Riff. Les pointillés disparaissent : les notes partent maintenant vers Riff.</li>
-    </ol>
-    <p class="recipe-result">Riff joue l'harmonie, et le clavier joue vos notes telles quelles. Réglez le clavier sur
-      <span class="ui">Aucune (MIDI seulement)</span> pour n'entendre que Riff.</p>
-    <ul>
-      <li>Pour entendre aussi l'harmonie sur le clavier, reliez en plus le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> du clavier.
-        Ça dessine une boucle, mais aucune note n'en fait le tour : le clavier joue ce qui arrive et n'en renvoie rien.</li>
-      <li>Deux claviers reliés au même effet MIDI récupèrent chacun leurs propres notes. Reliez son <code>MIDI OUT</code> à l'un d'eux :
-        celui-là joue le résultat des deux, et l'autre joue ses notes telles quelles.</li>
-    </ul>
+    <section class="recipe" id="send-on">
+      <div class="recipe-clips">
+        <figure class="clip">
+          <video src="../../clips/midi-fx-send-on.mp4" poster="../../clips/midi-fx-send-on.jpg" width="540" height="1236" muted loop playsinline controls preload="none" aria-label="Relier le clavier à l'Harmoniseur MIDI, toucher les pointillés, puis relier vers Riff et en retour vers le clavier"></video>
+        </figure>
+      </div>
+      <div>
+        <h2>Envoyer le résultat vers un autre instrument</h2>
+        <p class="recipe-goal">Ici, le clavier passe par un Harmoniseur MIDI, et c'est Riff qui joue l'harmonie.</p>
+        <ol>
+          <li>Reliez le <code>MIDI OUT</code> du clavier au <code>MIDI IN</code> de l'Harmoniseur MIDI.</li>
+          <li>Reliez le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> de Riff. Les pointillés disparaissent : les notes partent maintenant vers Riff.</li>
+        </ol>
+        <p class="recipe-result">Riff joue l'harmonie, et le clavier joue vos notes telles quelles. Réglez le clavier sur
+          <span class="ui">Aucune (MIDI seulement)</span> pour n'entendre que Riff.</p>
+        <ul>
+          <li>Pour entendre aussi l'harmonie sur le clavier, reliez en plus le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> du clavier.
+            Ça dessine une boucle, mais aucune note n'en fait le tour : le clavier joue ce qui arrive et n'en renvoie rien.</li>
+          <li>Deux claviers reliés au même effet MIDI récupèrent chacun leurs propres notes. Reliez son <code>MIDI OUT</code> à l'un d'eux :
+            celui-là joue le résultat des deux, et l'autre joue ses notes telles quelles.</li>
+        </ul>
+      </div>
+    </section>
 
     <h2 id="chord-expand">Chord Expand</h2>
     <p>

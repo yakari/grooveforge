@@ -4810,7 +4810,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables. To fit more modules on screen, turn on Compact mode in Preferences: smaller controls, explanations behind the ? in each header, and MIDI controller settings behind its CC button.';
+      'Everything the + button at the bottom of the rack can add. Hold the handle on the left of a module to move it; tap the handle to fold the module down to its header (it keeps playing), and its name to rename it. Duplicate, in its header or its ⋮ menu, adds a copy with the same settings right under it, without cables. To fit more modules on screen, turn on Compact mode in Preferences (on by default on a phone): smaller controls, explanations behind the ? in each header, and MIDI controller settings behind its CC button.';
 
   @override
   String get guideVocoderNote =>
@@ -6302,7 +6302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compactModeSubtitle =>
-      'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded.';
+      'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded. On by default on a phone.';
 
   @override
   String get rackTopFold => 'Fold the top bars';

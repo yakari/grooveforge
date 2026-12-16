@@ -12,6 +12,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Vue patch : le MIDI OUT d'un MIDI FX peut être relié à son propre clavier. Avec un second câble vers un autre instrument, les deux jouent le résultat.
 
 ### Modifié
+- Le mode compact est désormais activé par défaut sur les téléphones, pliables compris même dépliés ; tablettes et ordinateurs gardent l'affichage standard. Un choix fait dans les Préférences est conservé.
 - Vue patch : un AUDIO IN et un AUDIO OUT stéréo par module au lieu des prises L et R. Le câble R ne transportait jamais de son ; les projets enregistrés sont convertis.
 
 ### Corrigé

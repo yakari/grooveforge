@@ -4836,7 +4836,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideModulesIntro =>
-      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer. Dupliquer, dans son en-tête ou son menu ⋮, ajoute juste en dessous une copie aux mêmes réglages, sans câbles. Pour voir plus de modules à l\'écran, activez le Mode compact dans les Préférences : contrôles plus petits, explications derrière le ? de chaque en-tête, et réglages du contrôleur MIDI derrière son bouton CC.';
+      'Tout ce que le bouton + en bas du rack peut ajouter. Maintenez la poignée à gauche d\'un module pour le déplacer ; touchez-la pour replier le module sur son en-tête (il continue de jouer), et touchez son nom pour le renommer. Dupliquer, dans son en-tête ou son menu ⋮, ajoute juste en dessous une copie aux mêmes réglages, sans câbles. Pour voir plus de modules à l\'écran, activez le Mode compact dans les Préférences (activé par défaut sur un téléphone) : contrôles plus petits, explications derrière le ? de chaque en-tête, et réglages du contrôleur MIDI derrière son bouton CC.';
 
   @override
   String get guideVocoderNote =>
@@ -6333,7 +6333,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get compactModeSubtitle =>
-      'Des contrôles plus petits et des modules plus serrés, pour en voir davantage à l\'écran. Les explications se replient dans un bouton ?, les réglages du contrôleur MIDI s\'ouvrent depuis l\'en-tête du module, et les barres du haut se replient.';
+      'Des contrôles plus petits et des modules plus serrés, pour en voir davantage à l\'écran. Les explications se replient dans un bouton ?, les réglages du contrôleur MIDI s\'ouvrent depuis l\'en-tête du module, et les barres du haut se replient. Activé par défaut sur un téléphone.';
 
   @override
   String get rackTopFold => 'Replier les barres du haut';

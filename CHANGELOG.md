@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patch view: a MIDI FX's MIDI OUT can be cabled back into its own keyboard. With a second cable into another instrument, both play the result.
 
 ### Changed
+- Compact mode is now the default on phones, foldables included even unfolded; tablets and computers keep the standard look. A choice made in Preferences is kept.
 - Patch view: one stereo AUDIO IN and AUDIO OUT per module instead of L and R jacks. The right cable never carried sound; saved projects are converted.
 
 ### Fixed

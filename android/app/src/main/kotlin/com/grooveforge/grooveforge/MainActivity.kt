@@ -358,6 +358,9 @@ class MainActivity : FlutterActivity() {
                 "getAndroidSdkVersion" -> {
                     result.success(android.os.Build.VERSION.SDK_INT)
                 }
+                "isHandset" -> {
+                    result.success(isHandset())
+                }
                 "startBluetoothSco" -> {
                     am.startBluetoothSco()
                     am.isBluetoothScoOn = true
@@ -427,5 +430,20 @@ class MainActivity : FlutterActivity() {
                 "isBluetooth" to (device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
             )
         }
+    }
+
+    /**
+     * Whether this device is held in the hand like a phone, for the display
+     * defaults: a phone, or a foldable even when unfolded (its inner screen
+     * is tablet-sized, but it is still a phone). A foldable is told by its
+     * hinge angle sensor (API 30+); anything else by its smallest screen
+     * width, under 600 dp for a phone, as Android's own layouts do.
+     */
+    private fun isHandset(): Boolean {
+        val foldable = android.os.Build.VERSION.SDK_INT >= 30 &&
+            packageManager.hasSystemFeature(
+                android.content.pm.PackageManager.FEATURE_SENSOR_HINGE_ANGLE
+            )
+        return foldable || resources.configuration.smallestScreenWidthDp < 600
     }
 }
