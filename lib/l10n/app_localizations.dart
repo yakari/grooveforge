@@ -1067,7 +1067,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideMidiFxBody.
   ///
   /// In en, this message translates to:
-  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Chord Expand turns one note into a chord. MIDI Harmonizer adds harmony notes above or below each note. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard. Cable it into another instrument instead, and that instrument plays the result while the keyboard plays your notes as they are. Two FX cabled to the same keyboard run side by side.'**
+  /// **'MIDI FX change the notes on their way from a keyboard to its sound. Chord Expand turns one note into a chord. MIDI Harmonizer adds harmony notes above or below each note. Arpeggiator plays held notes one after another, in time. Transposer shifts everything by up to two octaves. Velocity Curve changes how loud soft and hard notes come out. Gate lets through only notes within a velocity or pitch range. Microtone merges held notes into one microtonal pitch.\nCable a keyboard\'s MIDI OUT into an FX\'s MIDI IN. To chain FX, cable one\'s MIDI OUT into the next one\'s MIDI IN. Left free, the last FX\'s MIDI OUT sends the notes back to the keyboard: the cable view shows it as a dashed line. Cable it into another instrument instead, Riff for example, and that instrument plays the result while the keyboard plays your notes as they are. To hear the result on both, also cable it back into the keyboard\'s MIDI IN: no note goes round that loop. Two FX cabled to the same keyboard run side by side.'**
   String get guideMidiFxBody;
 
   /// No description provided for @guideMidiTitle.
@@ -10867,6 +10867,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{target} has no use for what {source} sends.'**
   String connectionHarmonyError(String source, String target);
+
+  /// Shown when the dashed return path of a MIDI FX chain is tapped in the patch view: the FX's output plays on the instrument that sent it notes, with no cable.
+  ///
+  /// In en, this message translates to:
+  /// **'What comes out of {fx} goes back to {instrument}, which plays it. Plug {fx}\'s MIDI OUT into a module to send it there instead, or back into {instrument} and another one to hear it on both.'**
+  String patchReturnPathExplained(String fx, String instrument);
 
   /// No description provided for @harmonizerChordSourceLabel.
   ///

@@ -28,6 +28,7 @@ class PatchCable {
     required this.toSlotId,
     required this.toPort,
     required this.color,
+    this.isReturnPath = false,
   });
 
   final String id;
@@ -37,16 +38,47 @@ class PatchCable {
   final AudioPortId toPort;
   final Color color;
 
+  /// A MIDI FX chain's return path ([RackState.midiReturnPaths]): no cable
+  /// is plugged, the notes come back to the instrument on their own. Drawn
+  /// dashed and without plugs; a tap explains it instead of selecting it.
+  final bool isReturnPath;
+
   /// Whether the cable plugs into the module [slotId], at either end.
   bool touches(String slotId) => fromSlotId == slotId || toSlotId == slotId;
 
   @override
   bool operator ==(Object other) =>
-      other is PatchCable && other.id == id && other.color == color;
+      other is PatchCable &&
+      other.id == id &&
+      other.color == color &&
+      other.isReturnPath == isReturnPath;
 
   @override
-  int get hashCode => Object.hash(id, color);
+  int get hashCode => Object.hash(id, color, isReturnPath);
 }
+
+/// Prefix of a return path's id, which no graph cable or harmony link has.
+const String _kReturnPathIdPrefix = 'return:';
+
+/// Whether [cableId] names a MIDI FX chain's return path.
+bool isReturnPathId(String cableId) =>
+    cableId.startsWith(_kReturnPathIdPrefix);
+
+/// The return paths of [rack]'s MIDI FX chains, as dashed cables from each
+/// last FX's MIDI OUT back into the MIDI IN of the instrument that plays
+/// what comes out ([RackState.midiReturnPaths]).
+List<PatchCable> midiReturnCables(RackState rack) => [
+      for (final (fxId, sourceId) in rack.midiReturnPaths())
+        PatchCable(
+          id: '$_kReturnPathIdPrefix$fxId>$sourceId',
+          fromSlotId: fxId,
+          fromPort: AudioPortId.midiOut,
+          toSlotId: sourceId,
+          toPort: AudioPortId.midiIn,
+          color: AudioPortId.midiOut.color,
+          isReturnPath: true,
+        ),
+    ];
 
 /// Every cable of the patch: the [AudioGraph]'s MIDI and audio connections
 /// and the harmony links derived from the modules ([deriveHarmonyCables]).
@@ -179,7 +211,10 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final cables = allPatchCables(widget.graph, widget.rack.plugins);
+    final cables = [
+      ...allPatchCables(widget.graph, widget.rack.plugins),
+      ...midiReturnCables(widget.rack),
+    ];
     final selected = _selected.value;
     final selectedCable = cables.where((c) => c.id == selected).firstOrNull;
     return Stack(
@@ -256,9 +291,12 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
     if (box == null) return;
     final local = box.globalToLocal(globalPosition);
     if (_nearJack(local)) return;
-    final hit = cableIdsAt(local);
+    final allHits = cableIdsAt(local);
+    final hit = allHits.where((id) => !isReturnPathId(id)).toList();
     if (hit.isEmpty) {
       _select(null, null);
+      // A return path is no cable to select: say what it is.
+      if (allHits.isNotEmpty) _explainReturnPath(allHits.first);
       return;
     }
     // Tapping the same spot again cycles through the cables under it.
@@ -266,6 +304,23 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
     final next = current == -1 ? hit.first : hit[(current + 1) % hit.length];
     HapticFeedback.selectionClick();
     _select(next, local);
+  }
+
+  /// Shows what the return path [id] is: the notes coming back to the
+  /// instrument that played them, and how to send them elsewhere.
+  void _explainReturnPath(String id) {
+    final ends = id.substring(_kReturnPathIdPrefix.length).split('>');
+    if (ends.length != 2) return;
+    final l10n = AppLocalizations.of(context)!;
+    HapticFeedback.selectionClick();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(
+      content: Text(l10n.patchReturnPathExplained(
+        patchModuleName(l10n, widget.rack, ends[0]),
+        patchModuleName(l10n, widget.rack, ends[1]),
+      )),
+    ));
   }
 
   /// Ids of the cables within [tapTolerance] of [local], nearest first.
@@ -426,7 +481,8 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
       );
       return;
     }
-    final id = '${from.slotId}:${from.port.name}>${to.slotId}:${to.port.name}';
+    final id = patchCableIdIn(
+        widget.rack, from.slotId, from.port, to.slotId, to.port);
     setState(() => _selected.value = id);
   }
 }
@@ -601,6 +657,11 @@ class _CablePainter extends CustomPainter {
               : _hangingCable(ends);
       samples[cable.id] = samplePath(path);
       final isSelected = cable.id == selectedId;
+      if (cable.isReturnPath) {
+        _drawReturnPath(canvas, path, cable.color,
+            alpha: _alphaFor(cable, selectedId, focus));
+        continue;
+      }
       _drawCable(
         canvas,
         path,
@@ -627,6 +688,24 @@ class _CablePainter extends CustomPainter {
     if (selectedId != null) return cable.id == selectedId ? 1 : 0.3;
     if (focus != null) return cable.touches(focus) ? 1 : 0.15;
     return 1;
+  }
+
+  /// Draws a MIDI FX chain's return path: dashed and thinner than a cable,
+  /// with no plugs, since nothing is plugged in.
+  void _drawReturnPath(
+    Canvas canvas,
+    Path path,
+    Color color, {
+    required double alpha,
+  }) {
+    canvas.drawPath(
+      dashPath(path),
+      Paint()
+        ..color = color.withValues(alpha: 0.7 * alpha)
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   void _drawCable(

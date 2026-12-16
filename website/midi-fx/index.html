@@ -91,14 +91,32 @@
       <li>Long-press the keyboard's yellow <code>MIDI OUT</code> and drag it to the Chord Expand's <code>MIDI IN</code>.</li>
       <li>Tap the back arrow and play.</li>
     </ol>
-    <p class="recipe-result">Each key now plays a chord. You do not cable anything out of the Chord Expand: the keyboard plays what it sends back.</p>
+    <p class="recipe-result">Each key now plays a chord. You do not cable anything out of the Chord Expand: the keyboard plays what comes back.
+      <span class="ui">Patch view</span> shows that return as a dashed yellow line from the Chord Expand's <code>MIDI OUT</code>
+      to the keyboard's <code>MIDI IN</code>. Tap it to see what it does.</p>
     <ul>
       <li>It works on instruments that make their own sound: the keyboard with a soundfont, the Vocoder, the Stiletto and the Theremin.
         A keyboard set to <span class="ui">None (MIDI only)</span> passes the result on to the instruments its <code>MIDI OUT</code> is cabled to.</li>
-      <li>To use two MIDI FX on one keyboard, cable the keyboard's <code>MIDI OUT</code> to each of them.
-        They apply from top to bottom, in the order they sit in the rack, whether you play on the screen or on a controller.</li>
+      <li>To chain MIDI FX, cable one's <code>MIDI OUT</code> into the next one's <code>MIDI IN</code>. The last one's free <code>MIDI OUT</code>
+        sends the notes back to the keyboard.</li>
+      <li>Two MIDI FX cabled straight from the same keyboard run side by side, each on the notes you play.</li>
       <li>The power button at the top of a MIDI FX switches it off (<span class="ui">Bypass</span>). To flip it from a pad on your controller,
         see <a href="../guide/#learn">Map a knob</a>.</li>
+    </ul>
+
+    <h2 id="send-on">Send the result to another instrument</h2>
+    <p class="recipe-goal">Here the keyboard goes through a MIDI Harmonizer, and Riff plays the harmony.</p>
+    <ol>
+      <li>Cable the keyboard's <code>MIDI OUT</code> into the MIDI Harmonizer's <code>MIDI IN</code>.</li>
+      <li>Cable the MIDI Harmonizer's <code>MIDI OUT</code> into Riff's <code>MIDI IN</code>. The dashed line goes away: the notes now go to Riff.</li>
+    </ol>
+    <p class="recipe-result">Riff plays the harmony, and the keyboard plays your notes as they are. Set the keyboard to
+      <span class="ui">None (MIDI only)</span> to hear only Riff.</p>
+    <ul>
+      <li>To hear the harmony on the keyboard too, also cable the MIDI Harmonizer's <code>MIDI OUT</code> back into the keyboard's <code>MIDI IN</code>.
+        This draws a loop, but no note goes round it: the keyboard plays what comes in and sends none of it on.</li>
+      <li>Two keyboards cabled into one MIDI FX each get their own notes back. Cable its <code>MIDI OUT</code> into one of them
+        and that one plays the result of both, while the other plays its notes as they are.</li>
     </ul>
 
     <h2 id="chord-expand">Chord Expand</h2>

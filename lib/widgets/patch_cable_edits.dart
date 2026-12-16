@@ -173,7 +173,7 @@ bool patchCableWouldLoop(
       midiCableKindIn(rack, fromSlotId, toSlotId) != MidiCableKind.notes) {
     return false;
   }
-  return graph.wouldCreateCycle(fromSlotId, toSlotId);
+  return graph.wouldCreateCycle(fromSlotId, toSlotId, fromPort: fromPort);
 }
 
 /// The message the patch view shows for [refusal].

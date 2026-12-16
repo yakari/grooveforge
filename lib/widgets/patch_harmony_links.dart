@@ -138,7 +138,8 @@ String patchCableIdIn(
   if (kind == MidiCableKind.chord || kind == MidiCableKind.scale) {
     return harmonyLinkId(fromSlotId, toSlotId);
   }
-  return '$fromSlotId:${fromPort.name}>$toSlotId:${toPort.name}';
+  // The graph's own id, which spells ports by their wire name.
+  return '$fromSlotId:${fromPort.wireName}>$toSlotId:${toPort.wireName}';
 }
 
 /// Whether [cableId] names a harmony link rather than a graph connection.

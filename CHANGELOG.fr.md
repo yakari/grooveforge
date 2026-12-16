@@ -7,6 +7,10 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ## [X.x.x]
 
+### Ajouté
+- Vue patch : le MIDI OUT libre d'un MIDI FX affiche des pointillés vers le clavier auquel il renvoie les notes ; touchez-les pour savoir ce qu'ils font.
+- Vue patch : le MIDI OUT d'un MIDI FX peut être relié à son propre clavier. Avec un second câble vers un autre instrument, les deux jouent le résultat.
+
 ### Modifié
 - Vue patch : un AUDIO IN et un AUDIO OUT stéréo par module au lieu des prises L et R. Le câble R ne transportait jamais de son ; les projets enregistrés sont convertis.
 

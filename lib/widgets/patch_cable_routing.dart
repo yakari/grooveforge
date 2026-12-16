@@ -157,6 +157,21 @@ Path roundedPolyline(List<Offset> points, {double radius = 6}) {
   return path;
 }
 
+/// [path] cut into dashes [dash] long with [gap] between them, for a line
+/// that is drawn but not there (a MIDI FX chain's return path).
+Path dashPath(Path path, {double dash = 7, double gap = 5}) {
+  final dashed = Path();
+  for (final metric in path.computeMetrics()) {
+    for (var d = 0.0; d < metric.length; d += dash + gap) {
+      dashed.addPath(
+        metric.extractPath(d, math.min(d + dash, metric.length)),
+        Offset.zero,
+      );
+    }
+  }
+  return dashed;
+}
+
 /// Points along [path] every [step] pixels, used to find which cable a tap
 /// landed on.
 List<Offset> samplePath(Path path, {double step = 6}) {

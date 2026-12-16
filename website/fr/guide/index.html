@@ -78,29 +78,27 @@
 
     <figure class="signal-flow">
       <svg class="flow-v" viewBox="0 0 300 420" role="img" aria-labelledby="flow-title-v">
-        <title id="flow-title-v">Un clavier envoie les notes par un câble MIDI jaune à la guitare Riff. Riff envoie le son par un câble audio rouge et un blanc à l'Ampli. L'Ampli joue dans les haut-parleurs sans câble.</title>
+        <title id="flow-title-v">Un clavier envoie les notes par un câble MIDI jaune à la guitare Riff. Riff envoie le son par un câble audio rouge à l'Ampli. L'Ampli joue dans les haut-parleurs sans câble.</title>
         <g class="node"><rect x="40" y="2" width="160" height="60" rx="10"/><text x="120" y="28">Clavier</text><text class="sub" x="120" y="47">ou votre contrôleur</text></g>
         <g class="node"><rect x="40" y="122" width="160" height="60" rx="10"/><text x="120" y="148">Riff</text><text class="sub" x="120" y="167">instrument</text></g>
         <g class="node"><rect x="40" y="242" width="160" height="60" rx="10"/><text x="120" y="268">Ampli</text><text class="sub" x="120" y="287">effet</text></g>
         <g class="node"><rect x="40" y="362" width="160" height="56" rx="10"/><text x="120" y="395">Haut-parleurs</text></g>
         <path class="wire-midi" d="M120 62 V122"/>
         <text class="wire-label" x="215" y="97" style="text-anchor:start">notes</text>
-        <path class="wire-l" d="M112 182 V242"/>
-        <path class="wire-r" d="M128 182 V242"/>
+        <path class="wire-l" d="M120 182 V242"/>
         <text class="wire-label" x="215" y="217" style="text-anchor:start">son</text>
         <path class="wire-out" d="M120 302 V362"/>
         <text class="wire-label" x="215" y="337" style="text-anchor:start">sans câble</text>
       </svg>
       <svg class="flow-h" viewBox="0 0 760 150" role="img" aria-labelledby="flow-title">
-        <title id="flow-title">Un clavier envoie les notes par un câble MIDI jaune à la guitare Riff. Riff envoie le son par un câble audio rouge et un blanc à l'Ampli. L'Ampli joue dans les haut-parleurs sans câble.</title>
+        <title id="flow-title">Un clavier envoie les notes par un câble MIDI jaune à la guitare Riff. Riff envoie le son par un câble audio rouge à l'Ampli. L'Ampli joue dans les haut-parleurs sans câble.</title>
         <g class="node"><rect x="2" y="44" width="150" height="64" rx="10"/><text x="77" y="72">Clavier</text><text class="sub" x="77" y="92">ou votre contrôleur</text></g>
         <g class="node"><rect x="206" y="44" width="150" height="64" rx="10"/><text x="281" y="72">Riff</text><text class="sub" x="281" y="92">instrument</text></g>
         <g class="node"><rect x="410" y="44" width="150" height="64" rx="10"/><text x="485" y="72">Ampli</text><text class="sub" x="485" y="92">effet</text></g>
         <g class="node"><rect x="614" y="44" width="144" height="64" rx="10"/><text x="686" y="82">Haut-parleurs</text></g>
         <path class="wire-midi" d="M152 76 H206"/>
         <text class="wire-label" x="179" y="34">notes</text>
-        <path class="wire-l" d="M356 68 H410"/>
-        <path class="wire-r" d="M356 84 H410"/>
+        <path class="wire-l" d="M356 76 H410"/>
         <text class="wire-label" x="383" y="34">son</text>
         <path class="wire-out" d="M560 76 H614"/>
         <text class="wire-label" x="587" y="34">sans câble</text>
@@ -111,9 +109,9 @@
     <ol>
       <li><strong>Un instrument joue tout seul dans les haut-parleurs.</strong> Pas besoin de câble pour l'entendre.</li>
       <li><strong><span class="jack jack-midi" aria-hidden="true"></span>Les câbles jaunes transportent les notes</strong> (MIDI), d'un clavier vers un instrument.
-        <strong>Les câbles <span class="jack jack-audio-l" aria-hidden="true"></span>rouges et <span class="jack jack-audio-r" aria-hidden="true"></span>blancs transportent le son</strong>, à gauche et à droite.</li>
-      <li><strong>Pour placer un effet après un instrument</strong>, reliez les sorties <code>AUDIO OUT L</code> et <code>R</code> de l'instrument
-        aux entrées <code>AUDIO IN L</code> et <code>R</code> de l'effet. Ce qui sort de l'effet part dans les haut-parleurs.</li>
+        <strong>Les câbles <span class="jack jack-audio-l" aria-hidden="true"></span>rouges transportent le son</strong>, ses deux canaux à la fois.</li>
+      <li><strong>Pour placer un effet après un instrument</strong>, reliez la sortie <code>AUDIO OUT</code> de l'instrument
+        à l'entrée <code>AUDIO IN</code> de l'effet. Ce qui sort de l'effet part dans les haut-parleurs.</li>
     </ol>
     <p>Pour tirer un câble, appuyez longuement sur une prise et glissez jusqu'à une autre. Les prises compatibles s'allument pendant que vous glissez.</p>
 
@@ -165,8 +163,7 @@
         <ol>
           <li>Touchez <span class="ui">+</span> et choisissez l'effet.</li>
           <li>Touchez l'icône de câble en haut pour ouvrir la <span class="ui">Vue de câblage</span>.</li>
-          <li>Appuyez longuement sur la prise rouge <code>AUDIO OUT L</code> du clavier et glissez jusqu'à l'<code>AUDIO IN L</code> de l'effet.</li>
-          <li>Faites de même avec la prise blanche : <code>AUDIO OUT R</code> vers <code>AUDIO IN R</code>.</li>
+          <li>Appuyez longuement sur la prise rouge <code>AUDIO OUT</code> du clavier et glissez jusqu'à l'<code>AUDIO IN</code> de l'effet.</li>
           <li>Touchez la flèche de retour et jouez.</li>
         </ol>
         <p class="recipe-result">Vous entendez le clavier à travers l'effet. Tournez les boutons de l'effet pour changer le son.</p>
@@ -272,7 +269,7 @@
         <p class="recipe-goal">Le module Ampli ajoute une pédale de saturation, un ampli et un baffle.</p>
         <ol>
           <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Ampli</span>.</li>
-          <li>Dans la <span class="ui">Vue de câblage</span>, reliez l'<code>AUDIO OUT L</code> de Riff à l'<code>AUDIO IN L</code> de l'Ampli, puis <code>R</code> à <code>R</code>.</li>
+          <li>Dans la <span class="ui">Vue de câblage</span>, reliez l'<code>AUDIO OUT</code> de Riff à l'<code>AUDIO IN</code> de l'Ampli.</li>
           <li>Revenez, jouez, et tournez le bouton <span class="ui">Drive</span> de l'Ampli.</li>
         </ol>
         <p class="recipe-result">La guitare claire devient crunch ou saturée, selon le Drive et l'ampli choisis.</p>
@@ -350,7 +347,7 @@
         <p class="recipe-goal">Enregistrez quelques mesures, laissez-les tourner, et jouez autre chose par-dessus.</p>
         <ol>
           <li>Touchez <span class="ui">+</span> et choisissez <span class="ui">Looper Audio</span>.</li>
-          <li>Dans la <span class="ui">Vue de câblage</span>, reliez les <code>AUDIO OUT L</code> et <code>R</code> du clavier aux <code>AUDIO IN L</code> et <code>R</code> du looper.</li>
+          <li>Dans la <span class="ui">Vue de câblage</span>, reliez l'<code>AUDIO OUT</code> du clavier à l'<code>AUDIO IN</code> du looper.</li>
           <li>Revenez et appuyez sur le bouton d'enregistrement du looper. L'enregistrement commence au premier temps de la mesure suivante.
             Si le tempo était arrêté, il démarre et vous laisse une mesure pour vous préparer.</li>
           <li>Jouez. Appuyez de nouveau : l'enregistrement se termine à la fin de la mesure et la boucle démarre.</li>
@@ -427,10 +424,10 @@
       </thead>
       <tbody>
         <tr><td><span class="jack jack-midi" aria-hidden="true"></span>Jaune</td><td>Notes et commandes (MIDI)</td><td><code>MIDI IN</code>, <code>MIDI OUT</code></td></tr>
-        <tr><td><span class="jack jack-audio-l" aria-hidden="true"></span>Rouge / <span class="jack jack-audio-r" aria-hidden="true"></span>blanc</td><td>Le son, à gauche et à droite</td><td><code>AUDIO IN L/R</code>, <code>AUDIO OUT L/R</code></td></tr>
-        <tr><td>Orange</td><td>Boucle d'effets</td><td><code>SEND</code>, <code>RETURN</code></td></tr>
-        <tr><td>Violet</td><td>La gamme et l'accord en cours</td><td><code>ACCORD OUT/IN</code>, <code>GAMME OUT/IN</code></td></tr>
-        <tr><td>Turquoise</td><td>L'accordage des gammes entre les touches du piano</td><td><code>TUNE OUT</code>, <code>TUNE IN</code></td></tr>
+        <tr><td>Jaune, en pointillés</td><td>Les notes qui reviennent d'un MIDI FX au clavier qui les a envoyées. Rien n'est branché : voir <a href="../midi-fx/">MIDI FX</a></td><td><code>MIDI OUT</code> vers <code>MIDI IN</code></td></tr>
+        <tr><td><span class="jack jack-audio-l" aria-hidden="true"></span>Rouge</td><td>Le son, ses deux canaux à la fois</td><td><code>AUDIO IN</code>, <code>AUDIO OUT</code></td></tr>
+        <tr><td>Violet</td><td>Les accords et la gamme, vers et depuis le Mode Jam</td><td><code>MIDI OUT</code> vers <code>MIDI IN</code></td></tr>
+        <tr><td>Turquoise</td><td>La gamme et l'accordage de Xen</td><td><code>MIDI OUT</code> vers <code>MIDI IN</code></td></tr>
       </tbody>
     </table>
     <p>Une sortie ne se branche que sur une entrée de la même couleur. Les câbles sont enregistrés avec le projet.</p>

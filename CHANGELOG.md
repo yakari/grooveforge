@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [X.x.x]
 
+### Added
+- Patch view: a MIDI FX's free MIDI OUT shows a dashed line back to the keyboard it returns the notes to; tap it to see what it does.
+- Patch view: a MIDI FX's MIDI OUT can be cabled back into its own keyboard. With a second cable into another instrument, both play the result.
+
 ### Changed
 - Patch view: one stereo AUDIO IN and AUDIO OUT per module instead of L and R jacks. The right cable never carried sound; saved projects are converted.
 

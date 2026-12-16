@@ -94,14 +94,32 @@
       <li>Appuyez longuement sur la prise jaune <code>MIDI OUT</code> du clavier et glissez jusqu'au <code>MIDI IN</code> du Chord Expand.</li>
       <li>Touchez la flèche retour et jouez.</li>
     </ol>
-    <p class="recipe-result">Chaque touche joue maintenant un accord. Rien à câbler en sortie du Chord Expand : c'est le clavier qui joue ce qu'il lui renvoie.</p>
+    <p class="recipe-result">Chaque touche joue maintenant un accord. Rien à câbler en sortie du Chord Expand : c'est le clavier qui joue ce qui revient.
+      La <span class="ui">Vue de câblage</span> montre ce retour en pointillés jaunes, du <code>MIDI OUT</code> du Chord Expand
+      au <code>MIDI IN</code> du clavier. Touchez-le pour savoir ce qu'il fait.</p>
     <ul>
       <li>Ça marche avec les instruments qui ont leur propre son : le clavier avec une soundfont, le Vocodeur, le Stiletto et la Thérémine.
         Un clavier réglé sur <span class="ui">Aucune (MIDI seulement)</span> transmet le résultat aux instruments reliés à son <code>MIDI OUT</code>.</li>
-      <li>Pour mettre deux effets MIDI sur un même clavier, reliez le <code>MIDI OUT</code> du clavier à chacun d'eux.
-        Ils s'appliquent de haut en bas, dans l'ordre du rack, que vous jouiez à l'écran ou sur un contrôleur.</li>
+      <li>Pour enchaîner des effets MIDI, reliez le <code>MIDI OUT</code> de l'un au <code>MIDI IN</code> du suivant. Le <code>MIDI OUT</code> libre
+        du dernier renvoie les notes au clavier.</li>
+      <li>Deux effets MIDI reliés directement au même clavier jouent en parallèle, chacun sur les notes que vous jouez.</li>
       <li>Le bouton marche/arrêt en haut d'un effet MIDI le contourne (<span class="ui">Bypass</span>). Pour l'actionner depuis un pad de votre contrôleur,
         voir <a href="../guide/#learn">Associer un bouton</a>.</li>
+    </ul>
+
+    <h2 id="send-on">Envoyer le résultat vers un autre instrument</h2>
+    <p class="recipe-goal">Ici, le clavier passe par un Harmoniseur MIDI, et c'est Riff qui joue l'harmonie.</p>
+    <ol>
+      <li>Reliez le <code>MIDI OUT</code> du clavier au <code>MIDI IN</code> de l'Harmoniseur MIDI.</li>
+      <li>Reliez le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> de Riff. Les pointillés disparaissent : les notes partent maintenant vers Riff.</li>
+    </ol>
+    <p class="recipe-result">Riff joue l'harmonie, et le clavier joue vos notes telles quelles. Réglez le clavier sur
+      <span class="ui">Aucune (MIDI seulement)</span> pour n'entendre que Riff.</p>
+    <ul>
+      <li>Pour entendre aussi l'harmonie sur le clavier, reliez en plus le <code>MIDI OUT</code> de l'Harmoniseur MIDI au <code>MIDI IN</code> du clavier.
+        Ça dessine une boucle, mais aucune note n'en fait le tour : le clavier joue ce qui arrive et n'en renvoie rien.</li>
+      <li>Deux claviers reliés au même effet MIDI récupèrent chacun leurs propres notes. Reliez son <code>MIDI OUT</code> à l'un d'eux :
+        celui-là joue le résultat des deux, et l'autre joue ses notes telles quelles.</li>
     </ul>
 
     <h2 id="chord-expand">Chord Expand</h2>

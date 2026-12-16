@@ -553,7 +553,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideMidiFxBody =>
-      'Les MIDI FX modifient les notes entre le clavier et son son. Chord Expand transforme une note en accord. Harmoniseur MIDI ajoute des notes d\'harmonie au-dessus ou en dessous de chaque note. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.\nCâblez le MIDI OUT d\'un clavier dans le MIDI IN d\'un FX. Pour enchaîner des FX, câblez le MIDI OUT de l\'un dans le MIDI IN du suivant. Laissé libre, le MIDI OUT du dernier FX renvoie les notes au clavier. Câblé vers un autre instrument, c\'est lui qui joue le résultat, et le clavier joue vos notes telles quelles. Deux FX câblés au même clavier jouent en parallèle.';
+      'Les MIDI FX modifient les notes entre le clavier et son son. Chord Expand transforme une note en accord. Harmoniseur MIDI ajoute des notes d\'harmonie au-dessus ou en dessous de chaque note. Arpégiateur joue les notes tenues l\'une après l\'autre, en rythme. Transposeur décale tout, jusqu\'à deux octaves. Courbe de vélocité change le volume des notes douces et fortes. Gate ne laisse passer que les notes dans une plage de vélocité ou de hauteur. Microtone fond les notes tenues en une seule hauteur microtonale.\nCâblez le MIDI OUT d\'un clavier dans le MIDI IN d\'un FX. Pour enchaîner des FX, câblez le MIDI OUT de l\'un dans le MIDI IN du suivant. Laissé libre, le MIDI OUT du dernier FX renvoie les notes au clavier : la vue de câblage le montre en pointillés. Câblé vers un autre instrument, Riff par exemple, c\'est lui qui joue le résultat, et le clavier joue vos notes telles quelles. Pour entendre le résultat sur les deux, câblez-le aussi vers le MIDI IN du clavier : aucune note ne fait le tour de cette boucle. Deux FX câblés au même clavier jouent en parallèle.';
 
   @override
   String get guideMidiTitle => 'Brancher un contrôleur';
@@ -6155,6 +6155,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String connectionHarmonyError(String source, String target) {
     return '$target ne sait rien faire de ce qu\'envoie $source.';
+  }
+
+  @override
+  String patchReturnPathExplained(String fx, String instrument) {
+    return 'Ce qui sort de $fx revient à $instrument, qui le joue. Branchez le MIDI OUT de $fx sur un module pour l\'y envoyer à la place, ou sur $instrument et un autre pour l\'entendre sur les deux.';
   }
 
   @override

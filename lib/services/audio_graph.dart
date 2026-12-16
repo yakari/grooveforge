@@ -28,6 +28,24 @@ class AudioGraph extends ChangeNotifier {
   List<AudioGraphConnection> get connections =>
       UnmodifiableListView(_connections);
 
+  /// Tells whether a cable from [fromSlotId]'s [fromPort] into [toSlotId]
+  /// ends its signal there: the module at its end plays what comes in and
+  /// passes none of it on.
+  ///
+  /// A MIDI FX's output cabled into an instrument is such a cable: the
+  /// instrument plays those notes and sends none of them down its own MIDI
+  /// OUT. So a cable from a MIDI FX back into the keyboard that feeds it
+  /// draws a loop, but no note goes round it, and [wouldCreateCycle] lets
+  /// it through. Set by [RackState], which knows which module is what;
+  /// null (a graph on its own, in a test) means every cable passes its
+  /// signal on.
+  bool Function(String fromSlotId, AudioPortId fromPort, String toSlotId)?
+      endsSignal;
+
+  /// Whether [c] ends its signal at its target ([endsSignal]).
+  bool _ends(AudioGraphConnection c) =>
+      endsSignal?.call(c.fromSlotId, c.fromPort, c.toSlotId) ?? false;
+
   // ── Mutation ─────────────────────────────────────────────────────────────
 
   /// Adds a directed connection from [fromPort] on [fromSlotId] to [toPort]
@@ -59,7 +77,7 @@ class AudioGraph extends ChangeNotifier {
     }
 
     // Guard: reject cycles in the directed graph.
-    if (wouldCreateCycle(fromSlotId, toSlotId)) {
+    if (wouldCreateCycle(fromSlotId, toSlotId, fromPort: fromPort)) {
       throw ArgumentError(
         'Cycle detected: connecting $fromSlotId → $toSlotId would '
         'create a feedback loop.',
@@ -174,11 +192,25 @@ class AudioGraph extends ChangeNotifier {
   ///
   /// Uses a depth-first search starting from [toSlotId]: if [fromSlotId]
   /// is reachable by following existing outgoing edges, a cycle would form.
-  bool wouldCreateCycle(String fromSlotId, String toSlotId) {
+  ///
+  /// Cables that end their signal at their target ([endsSignal]) carry
+  /// nothing further, so they are left out of the search; and when the new
+  /// cable is one of them (its [fromPort] given), it cannot close a loop.
+  bool wouldCreateCycle(
+    String fromSlotId,
+    String toSlotId, {
+    AudioPortId? fromPort,
+  }) {
+    if (fromSlotId == toSlotId) return true;
+    if (fromPort != null &&
+        (endsSignal?.call(fromSlotId, fromPort, toSlotId) ?? false)) {
+      return false;
+    }
     // Build an adjacency map from existing connections only.
     // Each slot maps to the set of slots it feeds into.
     final adjacency = <String, Set<String>>{};
     for (final c in _connections) {
+      if (_ends(c)) continue;
       adjacency.putIfAbsent(c.fromSlotId, () => {}).add(c.toSlotId);
     }
 
@@ -220,6 +252,9 @@ class AudioGraph extends ChangeNotifier {
           !inDegree.containsKey(c.toSlotId)) {
         continue; // skip stale connections referencing removed slots
       }
+      // A cable that ends its signal (a MIDI FX back into its keyboard)
+      // orders nothing, and may close a drawn loop.
+      if (_ends(c)) continue;
       adjacency[c.fromSlotId]!.add(c.toSlotId);
       inDegree[c.toSlotId] = (inDegree[c.toSlotId] ?? 0) + 1;
     }

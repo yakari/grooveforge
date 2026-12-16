@@ -1013,7 +1013,6 @@ main {
 :root {
   --jack-midi: #f2c94c;
   --jack-audio-l: #ff4d5e;
-  --jack-audio-r: #e8eaef;
   --clip-w: 220px;
 }
 
@@ -1083,12 +1082,6 @@ main {
   fill: none;
 }
 
-.signal-flow .wire-r {
-  stroke: var(--jack-audio-r);
-  stroke-width: 3;
-  fill: none;
-}
-
 .signal-flow .wire-out {
   stroke: var(--text-muted);
   stroke-width: 2;
@@ -1109,7 +1102,6 @@ main {
 
 .jack-midi { color: var(--jack-midi); }
 .jack-audio-l { color: var(--jack-audio-l); }
-.jack-audio-r { color: var(--jack-audio-r); }
 
 /* Table of contents: one chip per recipe. */
 .recipe-index {

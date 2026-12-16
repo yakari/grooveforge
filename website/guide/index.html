@@ -76,29 +76,27 @@
 
     <figure class="signal-flow">
       <svg class="flow-v" viewBox="0 0 300 420" role="img" aria-labelledby="flow-title-v">
-        <title id="flow-title-v">A keyboard sends notes over a yellow MIDI cable to the Riff guitar. Riff sends sound over a red and a white audio cable to the Amp. The Amp plays through the speakers without a cable.</title>
+        <title id="flow-title-v">A keyboard sends notes over a yellow MIDI cable to the Riff guitar. Riff sends sound over a red audio cable to the Amp. The Amp plays through the speakers without a cable.</title>
         <g class="node"><rect x="40" y="2" width="160" height="60" rx="10"/><text x="120" y="28">Keyboard</text><text class="sub" x="120" y="47">or your controller</text></g>
         <g class="node"><rect x="40" y="122" width="160" height="60" rx="10"/><text x="120" y="148">Riff</text><text class="sub" x="120" y="167">instrument</text></g>
         <g class="node"><rect x="40" y="242" width="160" height="60" rx="10"/><text x="120" y="268">Amp</text><text class="sub" x="120" y="287">effect</text></g>
         <g class="node"><rect x="40" y="362" width="160" height="56" rx="10"/><text x="120" y="395">Speakers</text></g>
         <path class="wire-midi" d="M120 62 V122"/>
         <text class="wire-label" x="215" y="97" style="text-anchor:start">notes</text>
-        <path class="wire-l" d="M112 182 V242"/>
-        <path class="wire-r" d="M128 182 V242"/>
+        <path class="wire-l" d="M120 182 V242"/>
         <text class="wire-label" x="215" y="217" style="text-anchor:start">sound</text>
         <path class="wire-out" d="M120 302 V362"/>
         <text class="wire-label" x="215" y="337" style="text-anchor:start">no cable</text>
       </svg>
       <svg class="flow-h" viewBox="0 0 760 150" role="img" aria-labelledby="flow-title">
-        <title id="flow-title">A keyboard sends notes over a yellow MIDI cable to the Riff guitar. Riff sends sound over a red and a white audio cable to the Amp. The Amp plays through the speakers without a cable.</title>
+        <title id="flow-title">A keyboard sends notes over a yellow MIDI cable to the Riff guitar. Riff sends sound over a red audio cable to the Amp. The Amp plays through the speakers without a cable.</title>
         <g class="node"><rect x="2" y="44" width="150" height="64" rx="10"/><text x="77" y="72">Keyboard</text><text class="sub" x="77" y="92">or your controller</text></g>
         <g class="node"><rect x="206" y="44" width="150" height="64" rx="10"/><text x="281" y="72">Riff</text><text class="sub" x="281" y="92">instrument</text></g>
         <g class="node"><rect x="410" y="44" width="150" height="64" rx="10"/><text x="485" y="72">Amp</text><text class="sub" x="485" y="92">effect</text></g>
         <g class="node"><rect x="614" y="44" width="144" height="64" rx="10"/><text x="686" y="82">Speakers</text></g>
         <path class="wire-midi" d="M152 76 H206"/>
         <text class="wire-label" x="179" y="34">notes</text>
-        <path class="wire-l" d="M356 68 H410"/>
-        <path class="wire-r" d="M356 84 H410"/>
+        <path class="wire-l" d="M356 76 H410"/>
         <text class="wire-label" x="383" y="34">sound</text>
         <path class="wire-out" d="M560 76 H614"/>
         <text class="wire-label" x="587" y="34">no cable</text>
@@ -109,9 +107,9 @@
     <ol>
       <li><strong>An instrument plays through the speakers on its own.</strong> You do not need a cable to hear it.</li>
       <li><strong><span class="jack jack-midi" aria-hidden="true"></span>Yellow cables carry notes</strong> (MIDI) from a keyboard to an instrument.
-        <strong><span class="jack jack-audio-l" aria-hidden="true"></span>Red and <span class="jack jack-audio-r" aria-hidden="true"></span>white cables carry sound</strong>, left and right.</li>
-      <li><strong>To put an effect after an instrument</strong>, cable the instrument's <code>AUDIO OUT L</code> and <code>R</code>
-        into the effect's <code>AUDIO IN L</code> and <code>R</code>. What comes out of the effect goes to the speakers.</li>
+        <strong><span class="jack jack-audio-l" aria-hidden="true"></span>Red cables carry sound</strong>, both channels of it.</li>
+      <li><strong>To put an effect after an instrument</strong>, cable the instrument's <code>AUDIO OUT</code>
+        into the effect's <code>AUDIO IN</code>. What comes out of the effect goes to the speakers.</li>
     </ol>
     <p>To draw a cable, long-press a socket and drag to another one. Sockets that would accept it light up while you drag.</p>
 
@@ -163,8 +161,7 @@
         <ol>
           <li>Tap <span class="ui">+</span> and pick the effect.</li>
           <li>Tap the cable icon at the top to open <span class="ui">Patch view</span>.</li>
-          <li>Long-press the keyboard's red <code>AUDIO OUT L</code> and drag it to the effect's <code>AUDIO IN L</code>.</li>
-          <li>Do the same with the white <code>AUDIO OUT R</code> and <code>AUDIO IN R</code>.</li>
+          <li>Long-press the keyboard's red <code>AUDIO OUT</code> and drag it to the effect's <code>AUDIO IN</code>.</li>
           <li>Tap the back arrow and play.</li>
         </ol>
         <p class="recipe-result">You hear the keyboard through the effect. Turn the effect's knobs to change the sound.</p>
@@ -270,7 +267,7 @@
         <p class="recipe-goal">The Amp module adds a drive pedal, an amp and a speaker cabinet.</p>
         <ol>
           <li>Tap <span class="ui">+</span> and pick <span class="ui">Amp</span>.</li>
-          <li>In <span class="ui">Patch view</span>, drag Riff's <code>AUDIO OUT L</code> to the Amp's <code>AUDIO IN L</code>, then <code>R</code> to <code>R</code>.</li>
+          <li>In <span class="ui">Patch view</span>, drag Riff's <code>AUDIO OUT</code> to the Amp's <code>AUDIO IN</code>.</li>
           <li>Go back, play, and turn <span class="ui">Drive</span> on the Amp.</li>
         </ol>
         <p class="recipe-result">The clean guitar becomes a crunchy or distorted one, depending on the Drive and the amp you pick.</p>
@@ -348,7 +345,7 @@
         <p class="recipe-goal">Record a few bars, let them repeat, and play something new on top.</p>
         <ol>
           <li>Tap <span class="ui">+</span> and pick <span class="ui">Audio Looper</span>.</li>
-          <li>In <span class="ui">Patch view</span>, cable the keyboard's <code>AUDIO OUT L</code> and <code>R</code> into the looper's <code>AUDIO IN L</code> and <code>R</code>.</li>
+          <li>In <span class="ui">Patch view</span>, cable the keyboard's <code>AUDIO OUT</code> into the looper's <code>AUDIO IN</code>.</li>
           <li>Go back and press the looper's record button. Recording begins on the first beat of the next bar.
             If the tempo was stopped, it starts and gives you one bar to get ready.</li>
           <li>Play. Press the button again: recording finishes at the end of the bar and the loop starts playing.</li>
@@ -425,10 +422,10 @@
       </thead>
       <tbody>
         <tr><td><span class="jack jack-midi" aria-hidden="true"></span>Yellow</td><td>Notes and controls (MIDI)</td><td><code>MIDI IN</code>, <code>MIDI OUT</code></td></tr>
-        <tr><td><span class="jack jack-audio-l" aria-hidden="true"></span>Red / <span class="jack jack-audio-r" aria-hidden="true"></span>white</td><td>Sound, left and right</td><td><code>AUDIO IN L/R</code>, <code>AUDIO OUT L/R</code></td></tr>
-        <tr><td>Orange</td><td>Effects loop</td><td><code>SEND</code>, <code>RETURN</code></td></tr>
-        <tr><td>Purple</td><td>The scale and the current chord</td><td><code>CHORD OUT/IN</code>, <code>SCALE OUT/IN</code></td></tr>
-        <tr><td>Teal</td><td>Tuning for scales between the piano keys</td><td><code>TUNE OUT</code>, <code>TUNE IN</code></td></tr>
+        <tr><td>Yellow, dashed</td><td>Notes coming back from a MIDI FX to the keyboard that sent them. Nothing is plugged: see <a href="../midi-fx/">MIDI FX</a></td><td><code>MIDI OUT</code> to <code>MIDI IN</code></td></tr>
+        <tr><td><span class="jack jack-audio-l" aria-hidden="true"></span>Red</td><td>Sound, both channels of it</td><td><code>AUDIO IN</code>, <code>AUDIO OUT</code></td></tr>
+        <tr><td>Purple</td><td>Chords and scale, to and from Jam Mode</td><td><code>MIDI OUT</code> to <code>MIDI IN</code></td></tr>
+        <tr><td>Teal</td><td>Scale and tuning from Xen</td><td><code>MIDI OUT</code> to <code>MIDI IN</code></td></tr>
       </tbody>
     </table>
     <p>An output only connects to an input of the same colour. Cables are saved with the project.</p>
