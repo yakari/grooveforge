@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Corrigé
+- Vue patch : avec les câbles en lanes, certains patchs (un clavier dans une Velocity Curve dont l'AUDIO OUT L va dans une reverb) faisaient clignoter tout l'écran (#32).
+
 ## [4.1.2] - 2026-12-15
 
 ### Ajouté

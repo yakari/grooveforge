@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -154,7 +156,11 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
   /// the painter; never triggers a rebuild.
   Map<String, List<Offset>> _samples = {};
 
+  /// Lanes the panels leave room for, as last reported to [onLaneCount].
   int _laneCount = 0;
+
+  /// The cables [_laneCount] was worked out for, as a sorted id list.
+  String _laneCables = '';
 
   /// How close to a cable a tap must land to select it.
   static const double tapTolerance = 18;
@@ -191,6 +197,7 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
               selected: _selected,
               focusSlot: widget.focusSlot,
               routeInLanes: widget.routeInLanes,
+              gutterLanes: () => _laneCount,
               onLaidOut: _onLaidOut,
               repaint: Listenable.merge([
                 widget.scrollController,
@@ -210,8 +217,24 @@ class PatchCableOverlayState extends State<PatchCableOverlay> {
   }
 
   /// Keeps the hit-test samples, and reports a change of lane count.
-  void _onLaidOut(Map<String, List<Offset>> samples, int laneCount) {
+  ///
+  /// The lane count changes the gutter, the gutter changes the panels'
+  /// width, and a narrower panel can wrap a jack family onto a new line,
+  /// which moves its jacks and so the lanes they need. Left free, that
+  /// loop can settle on nothing: two lanes narrow a panel until one is
+  /// enough, one lane widens it until two are needed again, and the whole
+  /// rack is laid out anew on every frame (issue #32). So while the same
+  /// cables are plugged in the count only grows; it may shrink again once
+  /// a cable is added or removed.
+  void _onLaidOut(
+    Map<String, List<Offset>> samples,
+    int needed,
+    String cableIds,
+  ) {
     _samples = samples;
+    final sameCables = cableIds == _laneCables;
+    _laneCables = cableIds;
+    final laneCount = sameCables ? math.max(needed, _laneCount) : needed;
     if (laneCount == _laneCount) return;
     _laneCount = laneCount;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -507,7 +530,18 @@ class _CablePainter extends CustomPainter {
   final ValueListenable<String?> selected;
   final ValueListenable<String?>? focusSlot;
   final bool routeInLanes;
-  final void Function(Map<String, List<Offset>> samples, int laneCount)
+
+  /// Lanes the gutter was last sized for: never fewer than the cables use,
+  /// so the lane spacing always matches the gutter the panels left free.
+  final int Function() gutterLanes;
+
+  /// Hands the overlay the tap samples, the lanes the cables need, and the
+  /// ids of the cables that were routed.
+  final void Function(
+    Map<String, List<Offset>> samples,
+    int laneCount,
+    String cableIds,
+  )
   onLaidOut;
 
   _CablePainter({
@@ -517,6 +551,7 @@ class _CablePainter extends CustomPainter {
     required this.selected,
     required this.focusSlot,
     required this.routeInLanes,
+    required this.gutterLanes,
     required this.onLaidOut,
     super.repaint,
   });
@@ -540,6 +575,11 @@ class _CablePainter extends CustomPainter {
         routeInLanes
             ? assignCableLanes([for (final p in placed) p.$2])
             : const CableLanes({}, 0);
+    final drawnLanes = math.max(lanes.count, gutterLanes());
+    // The routing mode is part of the key: hanging cables need no gutter,
+    // so switching lanes off must drop the count at once.
+    final ids = placed.map((p) => p.$1.id).toList()..sort();
+    final cableIds = '$routeInLanes|${ids.join(',')}';
     final selectedId = selected.value;
     final focus = focusSlot?.value;
     final samples = <String, List<Offset>>{};
@@ -555,7 +595,7 @@ class _CablePainter extends CustomPainter {
               ? routeCable(
                 ends,
                 lanes.laneOf[cable.id]!,
-                lanes.count,
+                drawnLanes,
                 size.width,
               )
               : _hangingCable(ends);
@@ -570,7 +610,7 @@ class _CablePainter extends CustomPainter {
         selected: isSelected,
       );
     }
-    onLaidOut(samples, lanes.count);
+    onLaidOut(samples, lanes.count, cableIds);
   }
 
   /// A cable hanging from jack to jack, sagging under its own weight.
