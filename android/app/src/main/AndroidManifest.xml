@@ -48,6 +48,10 @@
     
     <!-- Required for real-time audio input capture -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Google Play reads RECORD_AUDIO as "a microphone is required" unless
+         told otherwise, and hides the app from devices without one. Only the
+         vocoder, Live Input and rehearsal takes need it; the rest plays fine. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Rehearsal sync between band members on the local network.
 
@@ -70,6 +74,10 @@
          required; override it so camera-less devices can still install the app. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:replace="android:required" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <!-- Google Play reads CAMERA as "a rear camera is required" unless this
+         says otherwise: without it, Chromebooks and tablets with only a front
+         camera cannot install the app. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application

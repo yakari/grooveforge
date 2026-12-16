@@ -5,6 +5,11 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
+## [X.x.x]
+
+### Corrigé
+- Google Play : les appareils sans caméra arrière ou sans micro (Chromebooks, certaines tablettes) peuvent installer l'app. Seuls le Thérémine à la caméra et les fonctions au micro en ont besoin.
+
 ## [4.1.3] - 2026-12-16
 
 ### Ajouté
