@@ -1,0 +1,9 @@
+Ajouté
+- Vue patch : un MIDI FX peut renvoyer ses notes à son propre clavier et à un second instrument
+Modifié
+- Mode compact par défaut sur téléphone
+- Vue patch : une entrée et une sortie audio stéréo par module
+Corrigé
+- Vue patch : certains patchs faisaient clignoter l'écran
+- Les MIDI FX n'affichent plus de sorties audio muettes
+- Audio Looper : Annuler arrête un enregistrement qui attend la mesure

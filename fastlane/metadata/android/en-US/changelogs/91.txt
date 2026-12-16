@@ -1,0 +1,10 @@
+Added
+- Preferences: optional tips. They unlock nothing, everything stays free
+- Patch view: a MIDI FX can send its notes back into its own keyboard, and also to a second instrument
+Changed
+- Compact mode is now the default on phones
+- Patch view: one stereo audio in and out per module
+Fixed
+- Patch view: some patches made the screen flicker
+- MIDI FX no longer show audio outputs that stayed silent
+- Audio Looper: Cancel now stops a recording that is waiting for the bar
