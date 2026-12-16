@@ -210,19 +210,19 @@
       cannot hit a wrong note. One per project. To choose the scale yourself instead, use <a href="../midi-fx/#xen">Xen</a>.
     </p>
     <ol>
-      <li>Under <span class="ui">MASTER</span>, pick the keyboard you play chords on.</li>
-      <li>Under <span class="ui">TARGETS</span>, tap <span class="ui">Add</span> and pick the keyboards to lock.</li>
-      <li>Switch the module on with its round <span class="ui">ON</span> button and pick a <span class="ui">SCALE TYPE</span>, such as Blues or Dorian.</li>
+      <li>On the <span class="ui">Source</span> tab, under <span class="ui">Follow</span>, pick the keyboard you play chords on.</li>
+      <li>Under <span class="ui">Scale</span>, pick the kind of scale, such as Blues or Dorian.</li>
+      <li>On the <span class="ui">Modules</span> tab, tap <span class="ui">Add a module</span> and pick the keyboards to lock.</li>
     </ol>
     <p>
-      The same links show in <span class="ui">Patch view</span> as purple cables: the master's <code>CHORD OUT</code> into
-      Jam Mode's <code>CHORD IN</code>, and Jam Mode's <code>SCALE OUT</code> into each target's <code>SCALE IN</code>.
+      The same links show in <span class="ui">Patch view</span> as MIDI cables: the chord keyboard's <code>MIDI OUT</code> into
+      Jam Mode's <code>MIDI IN</code>, and Jam Mode's <code>MIDI OUT</code> into the <code>MIDI IN</code> of each locked keyboard.
       Drawing a cable or picking in the menu does the same thing.
-      <span class="ui">DETECT</span> reads the whole <span class="ui">Chord</span> or only the lowest note (<span class="ui">Bass</span>).
-      <span class="ui">SYNC</span> waits for the next beat, half bar or bar before changing scale.
+      On the <span class="ui">Listening</span> tab, <span class="ui">Read the scale from</span> takes the whole chord or only the bass note,
+      and <span class="ui">Change the scale</span> waits for the next beat, half bar or bar, or changes right away.
     </p>
     <p>
-      With a song form, pick <span class="ui">Song chord grid</span> as <span class="ui">MASTER</span>: the targets follow the chords
+      With a song form, pick <span class="ui">Song chord grid</span> under <span class="ui">Follow</span>: the locked keyboards follow the chords
       written in the song, and nobody has to play them. See <a href="../song/#jam">Make a song</a>.
     </p>
 

@@ -509,7 +509,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, MASTER is the keyboard whose chords set the scale, and TARGETS are the keyboards that follow. Every note a target plays moves into that scale. Pick Song chord grid as MASTER to follow the chords written in the song form instead, without anyone playing them. You can also draw the links in the cable view: the master\'s MIDI OUT into Jam Mode\'s MIDI IN, Jam Mode\'s MIDI OUT into each target\'s MIDI IN.';
+      'Jam Mode is for two keyboards: one plays chords, the other improvises. In its panel, Follow picks the keyboard whose chords set the scale, and the Modules tab lists the keyboards that follow it. Every note they play moves into that scale. Pick Song chord grid under Follow to follow the chords written in the song form instead, without anyone playing them. You can also draw the links in the cable view: the chord keyboard\'s MIDI OUT into Jam Mode\'s MIDI IN, Jam Mode\'s MIDI OUT into the MIDI IN of each keyboard that follows.';
 
   @override
   String get guideVocoderTitle => 'Vocoder';

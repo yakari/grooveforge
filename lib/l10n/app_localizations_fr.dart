@@ -511,7 +511,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideJamModeBody =>
-      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, MASTER est le clavier dont les accords fixent la gamme, et CIBLES les claviers qui suivent. Chaque note jouée sur un clavier cible est ramenée dans cette gamme. Choisissez Grille d\'accords du morceau comme MASTER pour suivre les accords écrits dans la grille du morceau, sans que personne ne les joue. Vous pouvez aussi tirer les liens dans la vue de câblage : le MIDI OUT du master vers le MIDI IN du Mode Jam, le MIDI OUT du Mode Jam vers le MIDI IN de chaque cible.';
+      'Le Mode Jam sert à deux claviers : l\'un joue les accords, l\'autre improvise. Dans son panneau, Suivre désigne le clavier dont les accords fixent la gamme, et l\'onglet Modules liste les claviers qui le suivent. Chaque note qu\'ils jouent est ramenée dans cette gamme. Choisissez Grille d\'accords du morceau sous Suivre pour suivre les accords écrits dans la grille du morceau, sans que personne ne les joue. Vous pouvez aussi tirer les liens dans la vue de câblage : le MIDI OUT du clavier d\'accords vers le MIDI IN du Mode Jam, le MIDI OUT du Mode Jam vers le MIDI IN de chaque clavier qui suit.';
 
   @override
   String get guideVocoderTitle => 'Vocodeur';

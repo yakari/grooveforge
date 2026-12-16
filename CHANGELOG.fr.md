@@ -19,6 +19,8 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Vue patch : avec les câbles en lanes, certains patchs faisaient clignoter tout l'écran (#32).
 - Vue patch : le refus d'un câble audio vers un effet ne dépend plus de l'ordre de branchement (#32).
 - Les MIDI FX (Transposer, Velocity Curve, Arpeggiator…) n'affichent plus de sorties audio : ils ne produisent aucun son, et un câble qui en partait restait muet.
+- Looper Audio : en attendant la mesure pour enregistrer, il affichait VIDE, et Annuler n'empêchait pas l'enregistrement de démarrer.
+- Aide : la section Mode Jam décrivait encore l'ancien panneau (MASTER, CIBLES).
 
 ## [4.1.2] - 2026-12-15
 

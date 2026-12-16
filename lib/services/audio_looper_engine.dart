@@ -143,6 +143,13 @@ class AudioLooperEngine extends ChangeNotifier {
   /// Slot ID waiting for the next bar downbeat to stop recording.
   String? _pendingStopSlotId;
 
+  /// True while [slotId] waits for a bar downbeat to start or stop
+  /// recording. Its armed / stopping state then lives only on the Dart side:
+  /// the native clip is still idle (or still recording), so the state poll
+  /// must not copy the native state over it.
+  bool _waitsForDownbeat(String slotId) =>
+      _pendingArmSlotId == slotId || _pendingStopSlotId == slotId;
+
   /// Maximum seconds per clip (pre-allocated buffer).
   static const double maxClipSeconds = 60.0;
 
@@ -403,6 +410,11 @@ class AudioLooperEngine extends ChangeNotifier {
   void stop(String slotId) {
     final clip = _clips[slotId];
     if (clip == null) return;
+
+    // Drop any start or stop still waiting for the bar: without this,
+    // cancelling an armed clip still started recording at the next downbeat.
+    if (_pendingArmSlotId == slotId) _pendingArmSlotId = null;
+    if (_pendingStopSlotId == slotId) _pendingStopSlotId = null;
 
     _nSetState(clip.nativeIdx, AudioLooperState.idle.index);
     clip.state = AudioLooperState.idle;
@@ -752,23 +764,21 @@ class AudioLooperEngine extends ChangeNotifier {
   /// Called ~30 times/second when clips are active.
   void _pollNativeState() {
     bool changed = false;
-    for (final clip in _clips.values) {
+    for (final entry in _clips.entries) {
+      final clip = entry.value;
       final nativeState = _nGetState(clip.nativeIdx);
       final newState = AudioLooperState.values[nativeState.clamp(0, 5)];
 
       // Detect state transitions made by the C++ callback
-      // (armed→recording, recording→playing).
-      if (newState != clip.state) {
+      // (armed→recording, recording→playing). A clip waiting for the bar
+      // keeps its Dart-side state until the downbeat hands over to C++.
+      if (newState != clip.state && !_waitsForDownbeat(entry.key)) {
         clip.state = newState;
         changed = true;
         // If transitioned to playing (from recording/stopping/overdub),
         // recompute waveform and trigger autosave.
         if (newState == AudioLooperState.playing) {
-          // Find the slotId for this clip.
-          final slotId = _clips.entries
-              .where((e) => e.value == clip)
-              .firstOrNull?.key;
-          if (slotId != null) updateWaveform(slotId);
+          updateWaveform(entry.key);
           onDataChanged?.call();
         }
       }

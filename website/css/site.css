@@ -781,12 +781,19 @@ main {
 }
 
 /**
- * One app preview on the homepage (not a gallery).
+ * Two phone screenshots side by side on the homepage: the rack and Patch
+ * view. Each stays phone-sized; they stack on narrow screens.
  */
 .home-app-preview {
-  max-width: 920px;
-  margin-left: auto;
-  margin-right: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+  margin: 1.5rem auto;
+}
+
+.home-app-preview .figure-card {
+  flex: 0 1 300px;
 }
 
 .figure-card {

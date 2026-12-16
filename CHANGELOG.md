@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patch view: with the cables in lanes, some patches made the whole screen flicker (#32).
 - Patch view: whether an audio cable into an effect was refused no longer depends on the order the cables were plugged in (#32).
 - MIDI FX (Transposer, Velocity Curve, Arpeggiator…) no longer show audio outputs: they make no sound, and a cable from them stayed silent.
+- Audio Looper: while waiting for the bar to start recording, it showed IDLE, and Cancel did not stop the recording from starting.
+- Help: the Jam Mode section still described the old panel (MASTER, TARGETS).
 
 ## [4.1.2] - 2026-12-15
 
