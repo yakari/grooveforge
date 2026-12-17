@@ -8,7 +8,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
-- Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910, et les puces FM YM2612 et YM3812) comme un instrument de tracker, avec des presets, une onde et une enveloppe à dessiner, les algorithmes et opérateurs FM, l'arpège rapide et une batterie.
+- Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910, et les puces FM YM2612 et YM3812) comme un instrument de tracker, avec des presets, une onde et une enveloppe à dessiner, les algorithmes et opérateurs FM, l'arpège rapide et une batterie avec toutes les percussions General MIDI, latines comprises.
 - Drum Generator : « Joue sur » envoie la batterie vers la batterie d'un Chip au lieu de la soundfont.
 
 ### Corrigé

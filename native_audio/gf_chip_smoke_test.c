@@ -520,15 +520,14 @@ static void test_ay(void) {
 
 // ─── 8. Kit ─────────────────────────────────────────────────────────────────
 
-/// RMS of [key] on [model]'s kit, with the machine's output filters, from
-/// 20 to 120 ms after the hit: the drum's body, past its attack.
-static double kit_body(int model, int key) {
+/// RMS of [key] on [model]'s kit over [n] samples, [from] samples after
+/// the hit, with the machine's output filters.
+static double kit_rms(int model, int key, int from, int n) {
     gf_chip_params p = plain(model, GF_CHIP_CH_KIT);
     p.output_filter = 1;
     gf_chip* c = make(SR, &p);
     gf_chip_note_on(c, key, 110);
-    skip(c, SR / 50);
-    const int n = SR / 10;
+    if (from > 0) skip(c, from);
     float* x = render(c, n);
     double s = 0;
     for (int i = 0; i < n; ++i) s += (double)x[i] * x[i];
@@ -536,6 +535,9 @@ static double kit_body(int model, int key) {
     gf_chip_destroy(c);
     return sqrt(s / n);
 }
+
+/// [key]'s body on [model]: 20 to 120 ms after the hit, past its attack.
+static double kit_body(int model, int key) { return kit_rms(model, key, SR / 50, SR / 10); }
 
 static void test_kit(void) {
     printf("\n8. Kit\n");
@@ -570,8 +572,29 @@ static void test_kit(void) {
     gf_chip_note_on(c, 38, 127);
     skip(c, SR / 100);
     snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
-    report("one voice: one drum at a time, as on the chip", gf_chip_debug_active_voices(c) == 1, d);
+    report("one voice: one tone drum at a time, as on the chip", gf_chip_debug_active_voices(c) == 1, d);
+
+    // A hat is noise only: it takes the chip's noise channel and leaves the
+    // kick ringing, as a tracker plays them.
+    gf_chip_note_on(c, 36, 127);
+    gf_chip_note_on(c, 42, 127);
+    skip(c, SR / 100);
+    snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
+    report("one voice: a hat over a kick does not cut it", gf_chip_debug_active_voices(c) == 2, d);
     gf_chip_destroy(c);
+
+    // Every General MIDI drum, 35 to 87, sounds on every square-wave chip.
+    int quiet = 0, worst_key = 0, worst_model = 0;
+    double worst = 1;
+    for (int m = GF_CHIP_2A03; m <= GF_CHIP_AY8910; ++m) {
+        for (int key = 35; key <= 87; ++key) {
+            const double r = kit_rms(m, key, 0, SR / 20);
+            if (r < 0.01) quiet++;
+            if (r < worst) { worst = r; worst_key = key; worst_model = m; }
+        }
+    }
+    snprintf(d, sizeof d, "quietest: key %d on chip %d at %.1f dB over its first 50 ms", worst_key, worst_model, 20 * log10(worst));
+    report("every drum, 35 to 87, sounds on every chip", quiet == 0, d);
 
     // Through the 2A03's own output filters (high-passes at 90 and 440 Hz),
     // the kick must keep a body, not shrink to a click: from 20 to 120 ms,
@@ -934,7 +957,7 @@ static void test_fm_kit(void) {
     double worst = 1;
     for (int m = 0; m < 2; ++m) {
         p.model = models[m];
-        for (int key = 35; key <= 59; ++key) {
+        for (int key = 35; key <= 87; ++key) {
             c = make(SR, &p);
             gf_chip_note_on(c, key, 127);
             x = render(c, SR / 20);

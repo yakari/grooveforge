@@ -345,6 +345,8 @@ void main() {
       expect(bass.values(ChipChannel.wave, ChipModel.lr35902)['wave_31'], 15);
       final drums = _presetsOf(ChipModel.nes2a03).firstWhere((p) => p.role == ChipRole.kit);
       expect(drums.channelFor(ChipModel.ay8910), ChipChannel.kit);
+      // A groove sounds several drums at once.
+      expect(drums.values(ChipChannel.kit, ChipModel.nes2a03), {'voices': 1});
     });
 
     test('every value a preset sets is a descriptor parameter', () {

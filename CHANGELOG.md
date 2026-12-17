@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
-- Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910, and the FM chips YM2612 and YM3812) like a tracker instrument, with presets, a drawn wave and envelope, FM algorithms and operators, the fast arpeggio and a drum kit.
+- Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910, and the FM chips YM2612 and YM3812) like a tracker instrument, with presets, a drawn wave and envelope, FM algorithms and operators, the fast arpeggio and a drum kit with every General MIDI drum and Latin percussion.
 - Drum Generator: "Plays on" sends the drums to a Chip's drum kit instead of the soundfont.
 
 ### Fixed

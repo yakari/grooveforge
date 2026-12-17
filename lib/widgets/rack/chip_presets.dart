@@ -136,10 +136,11 @@ class ChipPreset {
 
   /// The parameters this sound sets on [channel] of [model], by chip.gfpd
   /// id. A bass on the Wave channel gets a sawtooth, which growls where a
-  /// sine would only hum; the drums set nothing more than their channel;
-  /// an FM voice sets its patch and leaves the arpeggio and sweep off.
+  /// sine would only hum; the drums play several at once, since a groove
+  /// sounds its ride, hat and kick together; an FM voice sets its patch and
+  /// leaves the arpeggio and sweep off.
   Map<String, double> values(ChipChannel channel, ChipModel model) {
-    if (role == ChipRole.kit) return const {};
+    if (role == ChipRole.kit) return const {'voices': 1};
     if (fm case final patch?) {
       return {
         ...patch.values(model),
