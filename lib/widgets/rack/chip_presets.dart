@@ -332,16 +332,11 @@ const List<int> _kPluck = [15, 13, 11, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 3, 3, 3];
 /// A struck bar dying away: a chime, a toy piano.
 const List<int> _kRing = [15, 12, 10, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1];
 
-/// Up and down again, repeated while held: a tremolo pad, soft enough
-/// for a chord.
-const List<int> _kWobble = [11, 10, 9, 7, 6, 7, 9, 10, 11, 10, 9, 7, 6, 7, 9, 10];
+/// Up and down again, repeated while held: a tremolo.
+const List<int> _kWobble = [15, 13, 11, 9, 8, 9, 11, 13, 15, 13, 11, 9, 8, 9, 11, 13];
 
 /// A short blip that falls silent: a jump, a coin.
 const List<int> _kBlip = [15, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0];
-
-/// A slow swell to a soft level: several notes of a pad sum without
-/// clipping.
-const List<int> _kSwellSoft = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 11, 11, 11, 11, 11];
 
 /// A loud burst that fades to a low rumble: an explosion.
 const List<int> _kBlast = [15, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
@@ -497,7 +492,7 @@ List<ChipPreset> _psgPresets(AppLocalizations l10n) => [
         category: ChipPresetCategory.pad,
         role: ChipRole.tone,
         duty: 2,
-        steps: _kSwellSoft,
+        envelope: 3,
         vibrato: 15,
         poly: true,
       ),

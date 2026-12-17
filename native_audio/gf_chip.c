@@ -28,6 +28,13 @@
 /// channel count).
 #define PSG_VOICES 8
 
+/// Output level of a PSG chip with polyphony on: -6 dB of headroom. Four
+/// pulses held together would otherwise reach the soft ceiling and eight
+/// would be squashed by it. A fixed level rather than one following the
+/// notes held: no pumping when a chord comes and goes. The FM chips and the
+/// kit already stay under the ceiling and keep their level.
+#define POLY_HEADROOM 0.5f
+
 /// How many notes the one-voice mode remembers, to fall back on when the
 /// last one is released.
 #define HELD_MAX 16
@@ -221,6 +228,9 @@ struct gf_chip {
     float hp1_a, hp2_a, lp_b, dc_a;
     float hp1_x, hp1_y, hp2_x, hp2_y, lp_y, dc_x, dc_y;
     int use_hp1, use_hp2, use_lp;
+
+    // Polyphony headroom: the level and where it glides to.
+    float poly_gain, poly_target, poly_k;
 };
 
 /// Frequency of a MIDI pitch (fractional), Hz.
@@ -536,6 +546,13 @@ static voice_kind kind_of(const gf_chip_params* p) {
 static int one_voice(const gf_chip* c) {
     if (c->kind == KIND_KIT) return c->p.voices <= 1;
     return c->p.voices <= 1 || c->p.arp;
+}
+
+/// The output level for the polyphony in use: [POLY_HEADROOM] on a PSG
+/// tone channel playing several notes, full otherwise.
+static float poly_headroom(const gf_chip* c) {
+    if (c->kind == KIND_KIT || fm_backed(c) || one_voice(c)) return 1.0f;
+    return POLY_HEADROOM;
 }
 
 /// Voices in use: one, or as many as asked (at most PSG_VOICES), or every
@@ -1002,7 +1019,8 @@ static float output_stage(gf_chip* c, float x) {
         c->lp_y = settle(c->lp_y + c->lp_b * (y - c->lp_y));
         y = c->lp_y;
     }
-    y *= c->p.volume;
+    c->poly_gain += c->poly_k * (c->poly_target - c->poly_gain);
+    y *= c->p.volume * c->poly_gain;
     // Soft ceiling above 0.7: many voices together bend instead of clipping.
     const float a = fabsf(y);
     if (a > 0.7f) y = (y > 0 ? 1.0f : -1.0f) * (0.7f + 0.3f * tanhf((a - 0.7f) / 0.3f));
@@ -1031,6 +1049,9 @@ static void rate_changed(gf_chip* c) {
     // Gains glide over about half a millisecond: the chip's level steps stay
     // steps, without clicking.
     c->smooth_k = 1.0f - expf(-1.0f / (0.0005f * c->sr));
+    // The polyphony headroom glides over 30 ms, so switching polyphony
+    // while notes ring does not click.
+    c->poly_k = 1.0f - expf(-1.0f / (0.03f * c->sr));
     set_filters(c);
 }
 
@@ -1055,6 +1076,7 @@ gf_chip* gf_chip_create(float sample_rate) {
     build_vol_curves(c);
     build_tables(c);
     rate_changed(c);
+    c->poly_target = c->poly_gain = poly_headroom(c);
     // The frame clock starts a whole frame away, so a first note keeps its
     // first envelope step for a full frame.
     c->frame_left = c->frame_len;
@@ -1177,6 +1199,7 @@ void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     }
     build_tables(c);
     rate_changed(c);
+    c->poly_target = poly_headroom(c);
 }
 
 void gf_chip_set_sample_rate(gf_chip* c, float sample_rate) {

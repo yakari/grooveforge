@@ -393,6 +393,39 @@ static void test_frames(void) {
 
 // ─── 5. Voices, glide, sweep ────────────────────────────────────────────────
 
+/// Peak of [n] held notes from C4 up on [model]'s pulse with [voices].
+static double held_peak(int model, int voices, int n) {
+    static const int notes[] = {60, 64, 67, 71, 72, 76, 79, 83};
+    gf_chip_params p = plain(model, GF_CHIP_CH_PULSE);
+    p.duty = 2;
+    p.voices = voices;
+    gf_chip* c = make(SR, &p);
+    for (int i = 0; i < n; ++i) gf_chip_note_on(c, notes[i], 100);
+    skip(c, SR / 10);
+    float* x = render(c, SR);
+    double pk = 0;
+    for (int i = 0; i < SR; ++i) pk = fabs(x[i]) > pk ? fabs(x[i]) : pk;
+    free(x);
+    gf_chip_destroy(c);
+    return pk;
+}
+
+/// Polyphony on a PSG chip has 6 dB of headroom: a note plays 6 dB lower
+/// than with one voice, four held notes stay under the soft ceiling's knee
+/// (0.7), and eight barely reach into it.
+static void test_poly_headroom(void) {
+    char d[200];
+    const double mono = held_peak(GF_CHIP_2A03, 1, 1);
+    const double poly1 = held_peak(GF_CHIP_2A03, 8, 1);
+    snprintf(d, sizeof d, "one note: %.3f with one voice, %.3f with eight (%.1f dB)", mono, poly1, db(poly1 / mono));
+    report("polyphony: a note plays 6 dB lower than with one voice", fabs(db(poly1 / mono) + 6.0) < 0.5, d);
+    const double nes4 = held_peak(GF_CHIP_2A03, 8, 4), gb4 = held_peak(GF_CHIP_LR35902, 8, 4);
+    const double nes8 = held_peak(GF_CHIP_2A03, 8, 8), gb8 = held_peak(GF_CHIP_LR35902, 8, 8);
+    snprintf(d, sizeof d, "4 notes: 2A03 %.2f, LR35902 %.2f; 8 notes: %.2f, %.2f", nes4, gb4, nes8, gb8);
+    report("polyphony: 4 notes under the soft ceiling, 8 barely into it",
+           nes4 < 0.7 && gb4 < 0.7 && nes8 < 0.9 && gb8 < 0.9, d);
+}
+
 static void test_voices(void) {
     printf("\n5. Voices, glide, sweep\n");
     char d[200];
@@ -420,6 +453,8 @@ static void test_voices(void) {
     snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
     report("eight voices: a chord plays three voices", gf_chip_debug_active_voices(c) == 3, d);
     gf_chip_destroy(c);
+
+    test_poly_headroom();
 
     // Glide over 300 ms: halfway after a fraction, there after 400 ms.
     p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
