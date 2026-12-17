@@ -1,0 +1,632 @@
+// gf_chip_smoke_test.c — Offline checks for Chip, the sound chips.
+//
+// What it guards:
+//
+//   1. **Tuning.** Every tonal channel of every chip (2A03 pulses at each
+//      duty and its triangle, the LR35902 pulse and wave, the SN76489 and
+//      AY-3-8910 squares) plays in tune at 44.1, 48 and 96 kHz, measured
+//      from the audio, with authentic pitch off.
+//   2. **Authentic pitch.** With it on, a note lands where the chip's period
+//      register puts it, audibly flat or sharp up high; a tuning table turns
+//      it off; microtonal offsets are heard.
+//   3. **Aliasing.** A high, thin pulse keeps its aliases far below a naive
+//      stepped wave's.
+//   4. **Frames.** The envelope moves once per frame, holds or loops; the
+//      arpeggio steps through its chord one frame at a time; a released note
+//      fades in a few frames.
+//   5. **Voices.** One voice plays the newest key and falls back to the one
+//      still held; eight voices play a chord; the glide and the sweep move
+//      the pitch, a sweep out of range falls silent.
+//   6. **Noise.** The 2A03's short noise repeats, its long one does not; the
+//      SN76489's periodic noise plays in tune.
+//   7. **AY-3-8910.** Its envelope at the note's pitch plays in tune; its
+//      one-shot fall dies while the key is held.
+//   8. **Kit.** A kick falls in pitch and dies; hats choke each other; one
+//      voice keeps the kit to one drum at a time.
+//   9. **Robustness and cost**: random playing with every control at its
+//      extremes stays finite and bounded; eight voices are cheap.
+//
+// Build: see CMakeLists.txt — target "gf_chip_smoke_test".
+// Run  : ./scripts/run_smoke_tests.sh chip
+
+#include "gf_chip.h"
+#include "gf_fft.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+#define SR 48000
+
+static int g_failures = 0;
+
+static void report(const char* name, int ok, const char* detail) {
+    printf("   %-58s %s\n", name, ok ? "PASS" : "FAIL");
+    if (detail && detail[0]) printf("      %s\n", detail);
+    if (!ok) g_failures++;
+}
+
+static double note_hz(double n) { return 440.0 * pow(2.0, (n - 69.0) / 12.0); }
+
+static double rms(const float* x, int n) {
+    double s = 0;
+    for (int i = 0; i < n; ++i) s += (double)x[i] * x[i];
+    return sqrt(s / (n > 0 ? n : 1));
+}
+
+static double db(double x) { return 20.0 * log10(x + 1e-30); }
+
+/// Renders [n] samples in blocks of 256, as a host would.
+static float* render(gf_chip* c, int n) {
+    float* out = malloc(sizeof(float) * (size_t)n);
+    for (int done = 0; done < n; done += 256) {
+        const int len = n - done < 256 ? n - done : 256;
+        gf_chip_process(c, out + done, len);
+    }
+    return out;
+}
+
+/// Renders and throws away [n] samples.
+static void skip(gf_chip* c, int n) { free(render(c, n)); }
+
+/// Settings for measuring: flat envelope, exact pitch, no machine filters.
+static gf_chip_params plain(int model, int channel) {
+    gf_chip_params p;
+    gf_chip_default_params(&p);
+    p.model = model;
+    p.channel = channel;
+    memset(p.env, 15, sizeof(p.env));
+    p.authentic_pitch = 0;
+    p.output_filter = 0;
+    return p;
+}
+
+static gf_chip* make(double rate, const gf_chip_params* p) {
+    gf_chip* c = gf_chip_create((float)rate);
+    gf_chip_set_params(c, p);
+    return c;
+}
+
+/// Power of [x] at [hz], through [win].
+static double dft_power(const float* x, const double* win, int n, double hz, double rate) {
+    const double w = 2 * M_PI * hz / rate, cw = cos(w), sw = sin(w);
+    double re = 0, im = 0, pc = 1, ps = 0;
+    for (int i = 0; i < n; ++i) {
+        const double v = x[i] * win[i];
+        re += v * pc;
+        im += v * ps;
+        const double t = pc * cw - ps * sw;
+        ps = pc * sw + ps * cw;
+        pc = t;
+    }
+    return re * re + im * im;
+}
+
+/// Where, in cents from [hz], the fundamental of [x] sits: a Hann-windowed
+/// DFT scanned a cent at a time over ±40 cents, then a twentieth of a cent.
+static double fundamental_cents(const float* x, int n, double hz, double rate) {
+    double* win = malloc(sizeof(double) * (size_t)n);
+    for (int i = 0; i < n; ++i) win[i] = 0.5 - 0.5 * cos(2 * M_PI * i / n);
+    double best = -1, at = 0;
+    for (double c = -40.0; c <= 40.0; c += 1.0) {
+        const double pw = dft_power(x, win, n, hz * pow(2.0, c / 1200.0), rate);
+        if (pw > best) { best = pw; at = c; }
+    }
+    const double coarse = at;
+    for (double c = coarse - 1.0; c <= coarse + 1.0; c += 0.05) {
+        const double pw = dft_power(x, win, n, hz * pow(2.0, c / 1200.0), rate);
+        if (pw > best) { best = pw; at = c; }
+    }
+    free(win);
+    return at;
+}
+
+/// Cents between what [p] plays for [note] and [hz], after 0.1 s.
+static double pitch_error(double rate, const gf_chip_params* p, int note, double hz) {
+    gf_chip* c = make(rate, p);
+    gf_chip_note_on(c, note, 100);
+    skip(c, (int)(0.1 * rate));
+    const int n = (int)(0.4 * rate);
+    float* x = render(c, n);
+    const double e = fundamental_cents(x, n, hz, rate);
+    free(x);
+    gf_chip_destroy(c);
+    return e;
+}
+
+// ─── 1. Tuning ──────────────────────────────────────────────────────────────
+
+/// One tonal channel, named for the report.
+typedef struct { const char* name; int model, channel, duty; } tonal;
+
+static void test_tuning(void) {
+    printf("\n1. Tuning (authentic pitch off)\n");
+    const tonal chans[] = {
+        {"2A03 pulse 12.5 %", GF_CHIP_2A03, GF_CHIP_CH_PULSE, 0},
+        {"2A03 pulse 25 %", GF_CHIP_2A03, GF_CHIP_CH_PULSE, 1},
+        {"2A03 pulse 50 %", GF_CHIP_2A03, GF_CHIP_CH_PULSE, 2},
+        {"2A03 pulse 75 %", GF_CHIP_2A03, GF_CHIP_CH_PULSE, 3},
+        {"2A03 triangle", GF_CHIP_2A03, GF_CHIP_CH_TRIANGLE, 0},
+        {"LR35902 pulse 25 %", GF_CHIP_LR35902, GF_CHIP_CH_PULSE, 1},
+        {"LR35902 wave (sine)", GF_CHIP_LR35902, GF_CHIP_CH_WAVE, 0},
+        {"SN76489 square", GF_CHIP_SN76489, GF_CHIP_CH_SQUARE, 0},
+        {"AY-3-8910 square", GF_CHIP_AY8910, GF_CHIP_CH_SQUARE, 0},
+    };
+    const double rates[] = {44100, 48000, 96000};
+    for (size_t k = 0; k < sizeof(chans) / sizeof(chans[0]); ++k) {
+        gf_chip_params p = plain(chans[k].model, chans[k].channel);
+        p.duty = chans[k].duty;
+        double worst = 0;
+        int worst_note = 0;
+        for (int r = 0; r < 3; ++r) {
+            for (int note = 33; note <= 105; note += 8) {
+                const double e = fabs(pitch_error(rates[r], &p, note, note_hz(note)));
+                if (e > worst) { worst = e; worst_note = note; }
+            }
+        }
+        char d[128];
+        snprintf(d, sizeof d, "worst %.2f cents (note %d), A1 to A7 at 44.1/48/96 kHz", worst, worst_note);
+        report(chans[k].name, worst < 1.0, d);
+    }
+}
+
+// ─── 2. Authentic pitch and tuning ──────────────────────────────────────────
+
+static void test_authentic(void) {
+    printf("\n2. Authentic pitch, tuning tables\n");
+    char d[160];
+    // 2A03 pulse, A7: P = round(1789773 / (16 * 3520) - 1) = 31.
+    gf_chip_params p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.authentic_pitch = 1;
+    const double nes_a7 = 1789773.0 / (16.0 * 32.0);
+    const double e1 = pitch_error(SR, &p, 105, nes_a7);
+    const double off = 1200.0 * log2(nes_a7 / note_hz(105));
+    snprintf(d, sizeof d, "%.2f cents from the register's %.1f Hz, which is %.1f cents from A7", e1, nes_a7, off);
+    report("2A03 A7 lands on its period register", fabs(e1) < 1.0 && fabs(off) > 5.0, d);
+
+    // SN76489, A6: N = round(3579545 / (32 * 1760)) = 64.
+    p = plain(GF_CHIP_SN76489, GF_CHIP_CH_SQUARE);
+    p.authentic_pitch = 1;
+    const double sn = 3579545.0 / (32.0 * 64.0);
+    const double e2 = pitch_error(SR, &p, 93, sn);
+    snprintf(d, sizeof d, "%.2f cents from %.2f Hz", e2, sn);
+    report("SN76489 A6 lands on its period register", fabs(e2) < 1.0, d);
+
+    // A tuning table: +50 cents on A4 plays a quarter tone up, and authentic
+    // pitch steps aside.
+    p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.authentic_pitch = 1;
+    float cents[128] = {0};
+    cents[69] = 50.0f;
+    gf_chip* c = make(SR, &p);
+    gf_chip_set_tuning(c, cents);
+    gf_chip_note_on(c, 69, 100);
+    skip(c, SR / 10);
+    float* x = render(c, (int)(0.4 * SR));
+    const double e3 = fundamental_cents(x, (int)(0.4 * SR), note_hz(69.5), SR);
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "%.2f cents from A4 + 50 cents", e3);
+    report("tuning table: +50 cents heard, register bypassed", fabs(e3) < 1.0, d);
+}
+
+// ─── 3. Aliasing ────────────────────────────────────────────────────────────
+
+/// Share of [x]'s power, in dB, that lies away from the harmonics of [hz]
+/// below 20 kHz: the aliases, folded back from above half the sample rate.
+static double alias_db(const float* x, double hz) {
+    const int n = 16384;
+    gf_fft f;
+    gf_fft_init(&f, n);
+    float* buf = calloc((size_t)n * 2, sizeof(float));
+    for (int i = 0; i < n; ++i) {
+        // Blackman-Harris: side lobes below -92 dB, so leakage does not pass
+        // for aliasing.
+        const double a = 2 * M_PI * i / (n - 1);
+        const double w = 0.35875 - 0.48829 * cos(a) + 0.14128 * cos(2 * a) - 0.01168 * cos(3 * a);
+        buf[2 * i] = (float)(x[i] * w);
+    }
+    gf_fft_execute(&f, buf, 0);
+    const double bin = (double)SR / n;
+    double sig = 0, alias = 0;
+    for (int k = 1; k < n / 2; ++k) {
+        const double fk = k * bin;
+        if (fk < 20.0 || fk > 20000.0) continue;
+        const double pw = (double)buf[2 * k] * buf[2 * k] + (double)buf[2 * k + 1] * buf[2 * k + 1];
+        const double h = fk / hz;
+        const int near = fabs(h - floor(h + 0.5)) * hz < 6.0 * bin;
+        if (near) sig += pw; else alias += pw;
+    }
+    free(buf);
+    gf_fft_free(&f);
+    return 10.0 * log10(alias / sig + 1e-30);
+}
+
+static void test_aliasing(void) {
+    printf("\n3. Aliasing\n");
+    const int note = 96;  // C7, 2093 Hz
+    const double hz = note_hz(note);
+    gf_chip_params p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.duty = 0;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, note, 127);
+    skip(c, SR / 10);
+    float* x = render(c, 16384);
+    const double ours = alias_db(x, hz);
+    free(x);
+    gf_chip_destroy(c);
+
+    // The same wave stepped naively, for comparison.
+    static const int seq[8] = {0, 1, 0, 0, 0, 0, 0, 0};
+    float* naive = malloc(sizeof(float) * 16384);
+    for (int i = 0; i < 16384; ++i) {
+        const double ph = fmod(i * hz * 8.0 / SR, 8.0);
+        naive[i] = seq[(int)ph] ? 0.3f : -0.3f;
+    }
+    const double raw = alias_db(naive, hz);
+    free(naive);
+    char d[128];
+    snprintf(d, sizeof d, "aliases %.1f dB under the harmonics (naive steps: %.1f dB)", -ours, -raw);
+    report("2A03 pulse 12.5 % at C7, 48 kHz", ours < -30.0 && ours < raw - 10.0, d);
+}
+
+// ─── 4. Frames ──────────────────────────────────────────────────────────────
+
+/// Peak level of each of [frames] frames of a held note.
+static void frame_peaks(gf_chip* c, int frames, double* peaks) {
+    const int len = SR / 60;
+    for (int f = 0; f < frames; ++f) {
+        float* x = render(c, len);
+        double pk = 0;
+        // Skip the first millisecond: the gain glides there.
+        for (int i = 48; i < len; ++i) pk = fmax(pk, fabs(x[i]));
+        peaks[f] = pk;
+        free(x);
+    }
+}
+
+static void test_frames(void) {
+    printf("\n4. Frames: envelope, arpeggio, release\n");
+    char d[200];
+    static const unsigned char pluck[16] = {15, 13, 11, 9, 7, 5, 4, 3, 2, 2, 2, 2, 2, 2, 2, 2};
+    static const unsigned char echo[16] = {15, 10, 6, 3, 15, 10, 6, 3, 15, 10, 6, 3, 15, 10, 6, 3};
+
+    // Decaying envelope: each frame no louder than the one before, and the
+    // last step held.
+    gf_chip_params p = plain(GF_CHIP_LR35902, GF_CHIP_CH_PULSE);
+    p.duty = 2;
+    memcpy(p.env, pluck, 16);
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 69, 127);
+    double pk[24];
+    frame_peaks(c, 24, pk);
+    int falls = 1;
+    for (int f = 1; f < 24; ++f) falls &= pk[f] <= pk[f - 1] * 1.02 + 1e-6;
+    const double held = pk[23] / pk[0];
+    snprintf(d, sizeof d, "frame 0 %.3f, frame 8 %.3f, frame 23 %.3f (step 2 of 15: %.3f)", pk[0], pk[8], pk[23], held);
+    report("envelope falls frame by frame and holds its last step", falls && fabs(held - 2.0 / 15.0) < 0.03, d);
+    gf_chip_destroy(c);
+
+    // Looping envelope: comes back every 4 frames here.
+    memcpy(p.env, echo, 16);
+    p.env_loop = 1;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 69, 127);
+    frame_peaks(c, 24, pk);
+    snprintf(d, sizeof d, "frames 0/16/20: %.3f %.3f %.3f, frame 3: %.3f", pk[0], pk[16], pk[20], pk[3]);
+    report("looped envelope comes round again", fabs(pk[16] - pk[0]) < 0.02 && fabs(pk[20] - pk[0]) < 0.02 && pk[3] < 0.4 * pk[0], d);
+    gf_chip_destroy(c);
+
+    // Arpeggio: C major, one note per frame.
+    p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.arp = 1;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    int ok = 1;
+    char seen[96] = "";
+    for (int f = 0; f < 6; ++f) {
+        const double hz = gf_chip_debug_voice_hz(c, 0);
+        const int want = 60 + (int[]){0, 4, 7}[f % 3];
+        ok &= fabs(1200.0 * log2(hz / note_hz(want))) < 0.5;
+        char one[16];
+        snprintf(one, sizeof one, "%.0f ", hz);
+        strncat(seen, one, sizeof seen - strlen(seen) - 1);
+        skip(c, SR / 60);
+    }
+    snprintf(d, sizeof d, "Hz per frame: %s", seen);
+    report("arpeggio steps C E G, one per frame", ok, d);
+    gf_chip_destroy(c);
+
+    // Held-notes arpeggio: the keys held, lowest first.
+    p.arp_len = 0;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 67, 100);
+    gf_chip_note_on(c, 60, 100);
+    gf_chip_note_on(c, 64, 100);
+    seen[0] = 0;
+    double hzs[6];
+    for (int f = 0; f < 6; ++f) {
+        skip(c, SR / 60);
+        hzs[f] = gf_chip_debug_voice_hz(c, 0);
+    }
+    // Whatever step it starts on, it climbs C E G and wraps.
+    int climbs = 0;
+    for (int f = 0; f < 5; ++f) climbs += hzs[f + 1] > hzs[f];
+    snprintf(d, sizeof d, "%.0f %.0f %.0f %.0f %.0f %.0f Hz", hzs[0], hzs[1], hzs[2], hzs[3], hzs[4], hzs[5]);
+    report("held-notes arpeggio climbs through the held keys", climbs == 3 || climbs == 4, d);
+    gf_chip_destroy(c);
+
+    // Release: silent and free within a few frames.
+    p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    c = make(SR, &p);
+    gf_chip_note_on(c, 69, 127);
+    skip(c, SR / 5);
+    gf_chip_note_off(c, 69);
+    float* x = render(c, (int)(0.15 * SR));
+    // Only the DC blocker may still be settling, as an AC-coupled output
+    // does: a slow drift under 10 Hz. Measure what is audible, the change
+    // from one sample to the next.
+    double tail = 0;
+    const int t0 = (int)(0.12 * SR), tn = (int)(0.03 * SR);
+    for (int i = t0; i < t0 + tn; ++i) tail += (double)(x[i] - x[i - 1]) * (x[i] - x[i - 1]);
+    tail = sqrt(tail / tn);
+    free(x);
+    snprintf(d, sizeof d, "audible level 120 ms after release %.1f dB, voices %d", db(tail), gf_chip_debug_active_voices(c));
+    report("released note fades out within 120 ms", tail < 1e-5 && gf_chip_debug_active_voices(c) == 0, d);
+    gf_chip_destroy(c);
+}
+
+// ─── 5. Voices, glide, sweep ────────────────────────────────────────────────
+
+static void test_voices(void) {
+    printf("\n5. Voices, glide, sweep\n");
+    char d[200];
+    gf_chip_params p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    gf_chip_note_on(c, 64, 100);
+    skip(c, SR / 30);
+    const double hz2 = gf_chip_debug_voice_hz(c, 0);
+    const int one = gf_chip_debug_active_voices(c);
+    gf_chip_note_off(c, 64);
+    skip(c, SR / 30);
+    const double hz1 = gf_chip_debug_voice_hz(c, 0);
+    snprintf(d, sizeof d, "voices %d, %.1f Hz, after releasing E: %.1f Hz", one, hz2, hz1);
+    report("one voice: newest key plays, falls back to the held one",
+           one == 1 && fabs(hz2 - note_hz(64)) < 0.1 && fabs(hz1 - note_hz(60)) < 0.1, d);
+    gf_chip_destroy(c);
+
+    p.voices = 8;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    gf_chip_note_on(c, 64, 100);
+    gf_chip_note_on(c, 67, 100);
+    skip(c, SR / 30);
+    snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
+    report("eight voices: a chord plays three voices", gf_chip_debug_active_voices(c) == 3, d);
+    gf_chip_destroy(c);
+
+    // Glide over 300 ms: halfway after a fraction, there after 400 ms.
+    p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.glide = 1.0f;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    skip(c, SR / 10);
+    gf_chip_note_on(c, 72, 100);
+    skip(c, SR / 10);
+    const double mid = gf_chip_debug_voice_hz(c, 0);
+    skip(c, (int)(0.3 * SR));
+    const double end = gf_chip_debug_voice_hz(c, 0);
+    snprintf(d, sizeof d, "100 ms in: %.1f Hz, 400 ms in: %.1f Hz (C4 %.1f, C5 %.1f)", mid, end, note_hz(60), note_hz(72));
+    report("glide moves between the notes, then lands",
+           mid > note_hz(60) * 1.05 && mid < note_hz(72) * 0.95 && fabs(end - note_hz(72)) < 0.1, d);
+    gf_chip_destroy(c);
+
+    // Sweep up: climbs every frame, then falls silent out of range.
+    p = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    p.sweep = 1.0f;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    skip(c, SR / 20);
+    const double a = gf_chip_debug_voice_hz(c, 0);
+    skip(c, SR / 20);
+    const double b = gf_chip_debug_voice_hz(c, 0);
+    skip(c, SR);
+    float* x = render(c, SR / 10);
+    const double after = rms(x, SR / 10);
+    free(x);
+    snprintf(d, sizeof d, "%.0f Hz, then %.0f Hz, then %.1f dB once out of range", a, b, db(after));
+    report("sweep climbs, then mutes out of range", b > a * 1.2 && after < 1e-4, d);
+    gf_chip_destroy(c);
+}
+
+// ─── 6. Noise ───────────────────────────────────────────────────────────────
+
+/// Normalised autocorrelation of [x] at [lag].
+static double autocorr(const float* x, int n, int lag) {
+    double s = 0, e = 0;
+    for (int i = 0; i + lag < n; ++i) { s += (double)x[i] * x[i + lag]; e += (double)x[i] * x[i]; }
+    return s / (e + 1e-30);
+}
+
+static void test_noise(void) {
+    printf("\n6. Noise\n");
+    char d[200];
+    // 2A03 at its slowest rate (period 4068: 440 shifts a second). The short
+    // sequence is 93 shifts long; the long one, 32767.
+    const double shifts = 1789773.0 / 4068.0;
+    const int lag = (int)floor(93.0 * SR / shifts + 0.5);
+    double r[2];
+    for (int mode = 0; mode < 2; ++mode) {
+        gf_chip_params p = plain(GF_CHIP_2A03, GF_CHIP_CH_NOISE);
+        p.noise_mode = mode;
+        gf_chip* c = make(SR, &p);
+        gf_chip_note_on(c, 48, 127);
+        skip(c, SR / 10);
+        float* x = render(c, 3 * lag);
+        r[mode] = autocorr(x, 3 * lag, lag);
+        free(x);
+        gf_chip_destroy(c);
+    }
+    snprintf(d, sizeof d, "correlation one short period apart: short %.2f, long %.2f", r[1], r[0]);
+    report("2A03 short noise repeats, long noise does not", r[1] > 0.9 && fabs(r[0]) < 0.3, d);
+
+    gf_chip_params p = plain(GF_CHIP_SN76489, GF_CHIP_CH_NOISE);
+    p.noise_mode = 1;
+    const double e = pitch_error(SR, &p, 57, note_hz(57));
+    snprintf(d, sizeof d, "%.2f cents from A3", e);
+    report("SN76489 periodic noise plays in tune", fabs(e) < 2.0, d);
+}
+
+// ─── 7. AY-3-8910 ───────────────────────────────────────────────────────────
+
+static void test_ay(void) {
+    printf("\n7. AY-3-8910 hardware envelope\n");
+    char d[200];
+    gf_chip_params p = plain(GF_CHIP_AY8910, GF_CHIP_CH_SQUARE);
+    p.ay_env = 1;
+    p.ay_shape = GF_CHIP_AY_SAW;
+    p.ay_follow = 1;
+    const double e = pitch_error(SR, &p, 45, note_hz(45));
+    snprintf(d, sizeof d, "%.2f cents from A2", e);
+    report("envelope at the note's pitch: the buzzer plays in tune", fabs(e) < 1.0, d);
+
+    p.ay_shape = GF_CHIP_AY_FALL;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 57, 127);
+    float* x = render(c, SR / 2);
+    const double early = rms(x + SR / 50, SR / 20);
+    const double late = rms(x + (int)(0.43 * SR), SR / 20);
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "%.1f dB early, %.1f dB after 430 ms, key held", db(early), db(late));
+    report("one-shot fall dies while the key is held", early > 0.05 && late < 1e-3, d);
+}
+
+// ─── 8. Kit ─────────────────────────────────────────────────────────────────
+
+static void test_kit(void) {
+    printf("\n8. Kit\n");
+    char d[200];
+    gf_chip_params p = plain(GF_CHIP_2A03, GF_CHIP_CH_KIT);
+    p.voices = 8;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 36, 127);
+    const double h0 = gf_chip_debug_voice_hz(c, 0);
+    skip(c, SR / 20);
+    const double h1 = gf_chip_debug_voice_hz(c, 0);
+    gf_chip_note_off(c, 36);  // ignored: drums ring out
+    skip(c, SR);
+    snprintf(d, sizeof d, "%.0f Hz, then %.0f Hz after 50 ms; voices after 1 s: %d", h0, h1, gf_chip_debug_active_voices(c));
+    report("kick falls in pitch and dies by itself", h1 < h0 * 0.6 && gf_chip_debug_active_voices(c) == 0, d);
+
+    gf_chip_note_on(c, 46, 127);  // open hat
+    skip(c, SR / 50);
+    gf_chip_note_on(c, 42, 127);  // closed hat chokes it
+    skip(c, SR / 50);
+    const int hats = gf_chip_debug_active_voices(c);
+    gf_chip_note_on(c, 38, 127);  // a snare does not
+    skip(c, SR / 100);
+    const int with_snare = gf_chip_debug_active_voices(c);
+    snprintf(d, sizeof d, "voices: hats %d, with a snare %d", hats, with_snare);
+    report("closed hat chokes the open hat, not the snare", hats == 1 && with_snare == 2, d);
+    gf_chip_destroy(c);
+
+    p.voices = 1;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 36, 127);
+    gf_chip_note_on(c, 38, 127);
+    skip(c, SR / 100);
+    snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
+    report("one voice: one drum at a time, as on the chip", gf_chip_debug_active_voices(c) == 1, d);
+    gf_chip_destroy(c);
+}
+
+// ─── 9. Robustness and cost ─────────────────────────────────────────────────
+
+static void test_robustness(void) {
+    printf("\n9. Robustness and cost\n");
+    char d[200];
+    srand(7);
+    gf_chip* c = gf_chip_create(SR);
+    double peak = 0;
+    int finite = 1;
+    float buf[256];
+    for (int block = 0; block < 20 * SR / 256; ++block) {
+        if (block % 40 == 0) {
+            // Every control to a random value, extremes included.
+            gf_chip_params p;
+            gf_chip_default_params(&p);
+            p.model = rand() % GF_CHIP_MODEL_COUNT;
+            p.channel = rand() % GF_CHIP_CHANNEL_COUNT;
+            p.duty = rand() % 4;
+            p.noise_mode = rand() % 2;
+            for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i) p.wave[i] = (unsigned char)(rand() % 16);
+            for (int i = 0; i < GF_CHIP_ENV_LEN; ++i) p.env[i] = (unsigned char)(rand() % 16);
+            p.env_loop = rand() % 2;
+            p.volume = (rand() % 3) * 0.5f;
+            p.vibrato = (rand() % 3) * 0.5f;
+            p.glide = (rand() % 3) * 0.5f;
+            p.sweep = (rand() % 3 - 1) * 1.0f;
+            p.arp = rand() % 2;
+            p.arp_len = rand() % 4;
+            p.tick_hz = rand() % 2 ? 50 : 60;
+            p.ay_env = rand() % 2;
+            p.ay_shape = rand() % GF_CHIP_AY_SHAPE_COUNT;
+            p.ay_follow = rand() % 2;
+            p.voices = 1 + rand() % 8;
+            p.authentic_pitch = rand() % 2;
+            p.output_filter = rand() % 2;
+            p.kit_pitch = (float)(rand() % 25 - 12);
+            gf_chip_set_params(c, &p);
+        }
+        if (rand() % 4 == 0) gf_chip_note_on(c, rand() % 128, 1 + rand() % 127);
+        if (rand() % 5 == 0) gf_chip_note_off(c, rand() % 128);
+        if (rand() % 30 == 0) gf_chip_pitch_bend(c, (rand() % 3 - 1) * 1.0f);
+        if (rand() % 400 == 0) gf_chip_set_sample_rate(c, rand() % 2 ? 44100.0f : 48000.0f);
+        gf_chip_process(c, buf, 256);
+        for (int i = 0; i < 256; ++i) {
+            if (!isfinite(buf[i])) finite = 0;
+            peak = fmax(peak, fabs(buf[i]));
+        }
+    }
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "20 s of random playing, peak %.3f", peak);
+    report("random playing stays finite and under full scale", finite && peak <= 1.0, d);
+
+    // Cost: eight voices on the 32-step wave, high notes (the most steps to
+    // smooth per sample), plus a noise.
+    gf_chip_params p = plain(GF_CHIP_LR35902, GF_CHIP_CH_WAVE);
+    p.voices = 8;
+    p.vibrato = 1.0f;
+    c = make(SR, &p);
+    for (int k = 0; k < 8; ++k) gf_chip_note_on(c, 84 + k * 2, 100);
+    const int secs = 10;
+    const clock_t t0 = clock();
+    for (int block = 0; block < secs * SR / 256; ++block) gf_chip_process(c, buf, 256);
+    const double used = (double)(clock() - t0) / CLOCKS_PER_SEC;
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "%.1f ms of CPU for %d s of audio: %.0fx real time", used * 1000.0, secs, secs / used);
+    report("eight high voices cost under 1 % of a core", secs / used > 100.0, d);
+}
+
+int main(void) {
+    printf("Chip smoke test\n");
+    test_tuning();
+    test_authentic();
+    test_aliasing();
+    test_frames();
+    test_voices();
+    test_noise();
+    test_ay();
+    test_kit();
+    test_robustness();
+    printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED", g_failures, g_failures == 1 ? "" : "s");
+    return g_failures ? 1 : 0;
+}

@@ -148,6 +148,17 @@ if (NOT ANDROID AND NOT IOS)
     endif()
 endif()
 
+# Chip, the sound chips: tuning measured from the audio, the chips' period
+# registers, aliasing on exact FFT bins, frame stepping, voices, noise, the
+# drum kit, cost.
+if (NOT ANDROID AND NOT IOS)
+    add_executable(gf_chip_smoke_test EXCLUDE_FROM_ALL
+        gf_chip_smoke_test.c gf_chip.c gf_fft.c)
+    if (UNIX)
+        target_link_libraries(gf_chip_smoke_test PRIVATE m)
+    endif()
+endif()
+
 # Guitar amp simulator. Pure arithmetic like the FFT test: the tone stack is
 # checked against an independent solve of its circuit, and aliasing is
 # measured on exact spectral bins.

@@ -70,6 +70,12 @@
 #       bending, muting and re-picking never click, notes land on the strings
 #       a guitarist would use, and six ringing strings are cheap.
 #
+#   gf_chip_smoke_test — Chip, the sound chips: every tonal channel in tune
+#       at three rates, authentic pitch on the chips' period registers,
+#       aliasing far under a naive stepped wave's, envelope and arpeggio
+#       stepping once per frame, voices, glide, sweep, noise sequences, the
+#       AY envelope, the drum kit, and eight voices cheap.
+#
 #   gf_graph_smoke_test — user .gfpd effects: the native graph interpreter
 #       follows its parameters, sums wires, filters, runs a built-in delay as a
 #       node, splits large blocks and refuses broken graphs.
@@ -87,6 +93,7 @@
 #   ./scripts/run_smoke_tests.sh amp        # just the guitar amp test
 #   ./scripts/run_smoke_tests.sh convolver  # just the cabinet IR test
 #   ./scripts/run_smoke_tests.sh riff       # just the modelled guitar test
+#   ./scripts/run_smoke_tests.sh chip       # just the sound chips test
 #   ./scripts/run_smoke_tests.sh graph      # just the user .gfpd graph test
 #   ./scripts/run_smoke_tests.sh latency    # just the overdub alignment test
 #   ./scripts/run_smoke_tests.sh rehearsal  # just the rehearsal engine test
@@ -208,6 +215,16 @@ run_riff() {
     "$BUILD_DIR/gf_riff_pool_smoke_test"
 }
 
+# ── Chip, the sound chips ─────────────────────────────────────────────────────
+
+run_chip() {
+    echo
+    echo "── Building gf_chip_smoke_test"
+    cmake --build "$BUILD_DIR" --target gf_chip_smoke_test -j"$(nproc 2>/dev/null || echo 4)" > /dev/null
+    echo "── Running gf_chip_smoke_test"
+    "$BUILD_DIR/gf_chip_smoke_test"
+}
+
 # ── User .gfpd graphs ─────────────────────────────────────────────────────────
 
 run_graph() {
@@ -279,6 +296,7 @@ case "$WHICH" in
     amp)        run_amp        || FAILED=1 ;;
     convolver)  run_convolver  || FAILED=1 ;;
     riff)       run_riff       || FAILED=1 ;;
+    chip)       run_chip       || FAILED=1 ;;
     graph)      run_graph      || FAILED=1 ;;
     latency)    run_latency    || FAILED=1 ;;
     rehearsal)  run_rehearsal  || FAILED=1 ;;
@@ -294,6 +312,7 @@ case "$WHICH" in
         run_amp        || FAILED=1
         run_convolver  || FAILED=1
         run_riff       || FAILED=1
+        run_chip       || FAILED=1
         run_graph      || FAILED=1
         run_latency    || FAILED=1
         run_rehearsal  || FAILED=1
@@ -301,7 +320,7 @@ case "$WHICH" in
         run_uac        || FAILED=1
         ;;
     *)
-        echo "usage: $0 [all|tuning|vocoder|harmonizer|autotune|amp|convolver|riff|graph|latency|rehearsal|stretch|uac]" >&2
+        echo "usage: $0 [all|tuning|vocoder|harmonizer|autotune|amp|convolver|riff|chip|graph|latency|rehearsal|stretch|uac]" >&2
         exit 2
         ;;
 esac

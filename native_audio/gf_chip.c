@@ -1,0 +1,1049 @@
+// gf_chip.c — Chip: see gf_chip.h for what it plays and why.
+//
+// Layout of the code:
+//   1. Chip data: waveform tables, DAC curves, period registers, noise.
+//   2. The band-limited stepped oscillator and the box-filtered noise.
+//   3. Voices: note on/off, one-note-at-a-time and polyphony.
+//   4. The frame tick: envelope, arpeggio, vibrato, glide, sweep, kit.
+//   5. Rendering, output filters, the public API.
+
+#include "gf_chip.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+/// Peak level of one voice at full volume: eight voices at full level still
+/// stay near full scale before the soft ceiling.
+#define VOICE_GAIN 0.3f
+
+/// How many notes the one-voice mode remembers, to fall back on when the
+/// last one is released.
+#define HELD_MAX 16
+
+/// Envelope levels a released note loses per frame (16 levels in all), so a
+/// released note fades in about five frames instead of clicking off.
+#define RELEASE_PER_FRAME 3.0f
+
+/// Fastest pitch sweep, semitones a second, at sweep = ±1.
+#define SWEEP_MAX_ST 120.0
+
+/// Vibrato: full depth in semitones, and rate.
+#define VIB_DEPTH_ST 0.75
+#define VIB_HZ 6.0
+
+/// Longest glide, seconds, at glide = 1.
+#define GLIDE_MAX_S 0.3
+
+/// The AY-3-8910's one-shot envelope shapes last this long, and its repeated
+/// ones cycle at these rates, when they do not follow the note.
+#define AY_ONESHOT_S 0.4
+#define AY_SAW_HZ 8.0
+#define AY_TRI_HZ 4.0
+
+// ─── 1. Chip data ───────────────────────────────────────────────────────────
+
+/// The 2A03's four duty sequences, 8 steps each (1 = high).
+static const unsigned char k_nes_duty[4][8] = {
+    {0, 1, 0, 0, 0, 0, 0, 0},
+    {0, 1, 1, 0, 0, 0, 0, 0},
+    {0, 1, 1, 1, 1, 0, 0, 0},
+    {1, 0, 0, 1, 1, 1, 1, 1},
+};
+
+/// The LR35902's duty sequences.
+static const unsigned char k_gb_duty[4][8] = {
+    {0, 0, 0, 0, 0, 0, 0, 1},
+    {1, 0, 0, 0, 0, 0, 0, 1},
+    {1, 0, 0, 0, 0, 1, 1, 1},
+    {0, 1, 1, 1, 1, 1, 1, 0},
+};
+
+/// The 2A03's noise timer periods (NTSC), in CPU cycles: index 0 is the
+/// highest noise, 15 the lowest.
+static const int k_nes_noise_period[16] = {
+    4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068
+};
+
+/// The AY-3-8910's volume DAC: logarithmic, about 3 dB a level at the top
+/// (measured levels as published with the ayumi emulator, normalised).
+static const float k_ay_dac[16] = {
+    0.0f, 0.00999f, 0.01445f, 0.02105f, 0.03070f, 0.04555f, 0.06449f, 0.10736f,
+    0.12658f, 0.20498f, 0.29221f, 0.37284f, 0.49253f, 0.63532f, 0.80558f, 1.0f
+};
+
+/// Clocks of the chips, Hz.
+#define NES_CPU_HZ 1789773.0
+#define GB_CLOCK_HZ 4194304.0
+#define SN_CLOCK_HZ 3579545.0
+#define AY_CLOCK_HZ 1000000.0
+
+/// How a voice makes its sound, from the chip and the channel.
+typedef enum {
+    KIND_PULSE_NES,
+    KIND_PULSE_GB,
+    KIND_TRIANGLE,
+    KIND_WAVE,
+    KIND_SQUARE_SN,
+    KIND_SQUARE_AY,
+    KIND_NOISE,
+    KIND_TONE_NOISE,
+    KIND_KIT,
+} voice_kind;
+
+/// One General MIDI drum, built from a tone that falls in pitch and a noise.
+/// Times in milliseconds; levels 0-1.
+typedef struct {
+    float hz0, hz1;      ///< The tone starts at hz0 and falls towards hz1.
+    float sweep_ms;      ///< Time constant of that fall.
+    float tone_ms;       ///< Time constant of the tone's fade.
+    float tone_lvl;      ///< 0 = no tone.
+    int   noise_note;    ///< The key the noise plays as on the noise channel.
+    float noise_ms;      ///< Time constant of the noise's fade.
+    float noise_lvl;     ///< 0 = no noise.
+    int   choke;         ///< Drums with the same non-zero group cut each other
+                         ///< (an open hat closed by the closed hat).
+} drum;
+
+/// The mini band-limited oscillator: a phase counted in table steps, and the
+/// sample held back one step so a jump can be smoothed on both its sides.
+typedef struct {
+    double phase;
+    float pending;
+} osc;
+
+/// A noise shift register, clocked at its own rate, box-filtered.
+typedef struct {
+    uint32_t reg;
+    double pos;    ///< Fraction of the current shift period elapsed.
+    float out;     ///< Current output, ±1.
+} noise;
+
+/// One playing note.
+typedef struct {
+    int active;       ///< 1 while it makes sound, fade-out included.
+    int fading;       ///< 1 = finished, ramping its gain to zero.
+    int releasing;    ///< 1 = key released, envelope running down.
+    int note;         ///< The key that plays it (the base of an arpeggio).
+    float velf;       ///< Velocity, 0-1.
+    unsigned age;     ///< For stealing the oldest voice.
+
+    int env_pos;      ///< Next step of the volume envelope.
+    float level;      ///< Envelope level reached, 0-15.
+    int arp_pos;      ///< Next arpeggio step.
+    unsigned frames;  ///< Frames since the note started (vibrato's clock).
+    double glide_off; ///< Semitones still to glide, falling to 0.
+    double glide_step;///< Semitones the glide covers per frame.
+    double sweep_off; ///< Semitones swept so far.
+    int silenced;     ///< Swept out of the chip's range: silent until retriggered.
+    double ay_t;      ///< Seconds since the note started (AY envelope's clock).
+
+    const float* table; ///< The stepped wave it plays, bipolar.
+    int table_len;
+    double inc;       ///< Table steps per sample.
+    double hz;        ///< Frequency after the period register (tests).
+    double noise_sps; ///< Noise shifts per sample.
+    float g_tone, g_tone_target;   ///< Smoothed gains.
+    float g_noise, g_noise_target;
+
+    const drum* drum; ///< Kit only.
+    double kit_ms;    ///< Kit: milliseconds since the hit.
+
+    osc o;
+    noise n;
+} voice;
+
+struct gf_chip {
+    float sr;
+    gf_chip_params p;
+    voice_kind kind;
+
+    voice v[GF_CHIP_VOICES];
+    unsigned age;
+    int held[HELD_MAX];   ///< Keys held, oldest first (one-voice mode).
+    int held_n;
+    double last_pitch;    ///< Last note started, for the glide.
+    int has_last;
+
+    float bend;           ///< -1..1.
+    float tuning[128];    ///< Cents per key.
+    int tuned;            ///< 1 when any tuning offset is set.
+
+    double frame_left;    ///< Samples until the next frame.
+    double frame_len;     ///< Samples per frame.
+    float smooth_k;       ///< Gain smoothing coefficient.
+
+    // Tables, bipolar (-1..1), rebuilt by set_params.
+    float pulse_nes[4][8], pulse_gb[4][8], triangle[32], wave[32];
+    float square[2], ay_follow[32];
+    float vol_curve[GF_CHIP_MODEL_COUNT][16];
+
+    // Output filters: two high-passes, a low-pass, a DC blocker.
+    float hp1_a, hp2_a, lp_b, dc_a;
+    float hp1_x, hp1_y, hp2_x, hp2_y, lp_y, dc_x, dc_y;
+    int use_hp1, use_hp2, use_lp;
+};
+
+/// Frequency of a MIDI pitch (fractional), Hz.
+static double pitch_hz(double semis) { return 440.0 * pow(2.0, (semis - 69.0) / 12.0); }
+
+static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+/// Fills the volume curve of each chip: the level a 4-bit volume makes.
+static void build_vol_curves(gf_chip* c) {
+    for (int n = 0; n < 16; ++n) {
+        // 2A03: its pulse mixer is not linear; 95.88/(8128/n + 100), scaled
+        // so level 15 is 1 (nesdev wiki, "APU Mixer").
+        const double nes = n ? 95.88 / (8128.0 / n + 100.0) : 0.0;
+        const double nes15 = 95.88 / (8128.0 / 15.0 + 100.0);
+        c->vol_curve[GF_CHIP_2A03][n] = (float)(nes / nes15);
+        // LR35902: a linear 4-bit DAC.
+        c->vol_curve[GF_CHIP_LR35902][n] = n / 15.0f;
+        // SN76489: 2 dB of attenuation per step, the last step silent.
+        c->vol_curve[GF_CHIP_SN76489][n] = n ? (float)pow(10.0, -(15 - n) * 2.0 / 20.0) : 0.0f;
+        // AY-3-8910: its own logarithmic DAC.
+        c->vol_curve[GF_CHIP_AY8910][n] = k_ay_dac[n];
+    }
+}
+
+/// Rebuilds the stepped tables that depend on the parameters.
+static void build_tables(gf_chip* c) {
+    for (int d = 0; d < 4; ++d) {
+        for (int i = 0; i < 8; ++i) {
+            c->pulse_nes[d][i] = k_nes_duty[d][i] ? 1.0f : -1.0f;
+            c->pulse_gb[d][i] = k_gb_duty[d][i] ? 1.0f : -1.0f;
+        }
+    }
+    // The 2A03 triangle: 15 down to 0, then 0 up to 15, 32 steps.
+    for (int i = 0; i < 32; ++i) {
+        const int v = i < 16 ? 15 - i : i - 16;
+        c->triangle[i] = v / 7.5f - 1.0f;
+    }
+    for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i) c->wave[i] = clampi(c->p.wave[i], 0, 15) / 7.5f - 1.0f;
+    c->square[0] = 1.0f;
+    c->square[1] = -1.0f;
+
+    // The AY envelope at the note's pitch: one cycle of the shape per period
+    // of the note, through the AY's DAC. With the square tone on (the Square
+    // channel), the tone gates the second half, as the chip's mixer does.
+    const int gate = c->p.channel == GF_CHIP_CH_SQUARE;
+    for (int i = 0; i < 32; ++i) {
+        int v = c->p.ay_shape == GF_CHIP_AY_TRIANGLE ? (i < 16 ? 15 - i : i - 16) : 15 - (i >> 1);
+        if (gate && i >= 16) v = 0;
+        c->ay_follow[i] = 2.0f * k_ay_dac[v] - 1.0f;
+    }
+}
+
+/// Puts [hz] through the chip's period register when authentic pitch is on:
+/// the chip can only divide its clock by whole numbers, so most notes land a
+/// little off, more so up high. Outside the register's range the pitch is
+/// played as asked.
+static double quantize(const gf_chip* c, voice_kind kind, double hz) {
+    if (!c->p.authentic_pitch || c->tuned || hz <= 0) return hz;
+    double reg, out;
+    switch (kind) {
+    case KIND_PULSE_NES:   // f = cpu / (16 (P+1)), P 11 bits
+        reg = floor(NES_CPU_HZ / (16.0 * hz) - 0.5);
+        if (reg < 8 || reg > 2047) return hz;
+        return NES_CPU_HZ / (16.0 * (reg + 1));
+    case KIND_TRIANGLE:    // f = cpu / (32 (P+1))
+        reg = floor(NES_CPU_HZ / (32.0 * hz) - 0.5);
+        if (reg < 2 || reg > 2047) return hz;
+        return NES_CPU_HZ / (32.0 * (reg + 1));
+    case KIND_PULSE_GB:    // f = 131072 / (2048 - x)
+        reg = floor(2048.0 - 131072.0 / hz + 0.5);
+        if (reg < 0 || reg > 2047) return hz;
+        return 131072.0 / (2048.0 - reg);
+    case KIND_WAVE:        // f = 65536 / (2048 - x)
+        reg = floor(2048.0 - 65536.0 / hz + 0.5);
+        if (reg < 0 || reg > 2047) return hz;
+        return 65536.0 / (2048.0 - reg);
+    case KIND_SQUARE_SN:   // f = clock / (32 N), N 10 bits
+        reg = floor(SN_CLOCK_HZ / (32.0 * hz) + 0.5);
+        if (reg < 1 || reg > 1023) return hz;
+        return SN_CLOCK_HZ / (32.0 * reg);
+    case KIND_SQUARE_AY:
+    case KIND_TONE_NOISE:  // f = clock / (16 TP), TP 12 bits
+        reg = floor(AY_CLOCK_HZ / (16.0 * hz) + 0.5);
+        if (reg < 1 || reg > 4095) return hz;
+        out = AY_CLOCK_HZ / (16.0 * reg);
+        return out;
+    default:
+        return hz;
+    }
+}
+
+/// Noise shifts per second for [key] on [model], before bends: the key picks
+/// one of the chip's noise rates (C3 and up on table chips), and the
+/// SN76489's noise follows the key's own pitch.
+static double noise_rate(int model, double key) {
+    const int k = (int)floor(key + 0.5);
+    switch (model) {
+    case GF_CHIP_2A03:
+        return NES_CPU_HZ / k_nes_noise_period[15 - clampi(k - 48, 0, 15)];
+    case GF_CHIP_LR35902: {
+        // 524288 / r / 2^(s+1): divisor r and shift s, spaced about half an
+        // octave apart (j = 0 is the highest).
+        const int j = 15 - clampi(k - 48, 0, 15);
+        const int r = 2 + (j & 1), s = j >> 1;
+        return GB_CLOCK_HZ / 8.0 / r / (double)(1 << (s + 1));
+    }
+    case GF_CHIP_SN76489:
+        // Clocked from tone 3: 16 shifts per period of the note, so the
+        // periodic noise (one bit circling 16 cells) sounds at the note.
+        return 16.0 * pitch_hz(key);
+    default:
+        // AY: clock / (16 NP), NP 1-31.
+        return AY_CLOCK_HZ / (16.0 * (31 - clampi(k - 48, 0, 30)));
+    }
+}
+
+/// Shifts the noise register once and returns its output bit, each chip
+/// with its own taps and length.
+static int lfsr_step(uint32_t* r, int model, int mode) {
+    uint32_t fb;
+    switch (model) {
+    case GF_CHIP_2A03:  // 15 bits; taps 0 and 1, or 0 and 6 (93-step "short")
+        fb = (*r ^ (*r >> (mode ? 6 : 1))) & 1u;
+        *r = (*r >> 1) | (fb << 14);
+        return !(*r & 1u);
+    case GF_CHIP_LR35902:  // 15 bits, taps 0 and 1; 7-bit mode copies into bit 6
+        fb = (*r ^ (*r >> 1)) & 1u;
+        *r = (*r >> 1) | (fb << 14);
+        if (mode) *r = (*r & ~(1u << 6)) | (fb << 6);
+        return !(*r & 1u);
+    case GF_CHIP_SN76489:  // 16 bits; white: taps 0 and 3; periodic: bit 0 alone
+        fb = mode ? (*r & 1u) : ((*r ^ (*r >> 3)) & 1u);
+        *r = (*r >> 1) | (fb << 15);
+        return (int)(*r & 1u);
+    default:  // AY: 17 bits, taps 0 and 3
+        fb = (*r ^ (*r >> 3)) & 1u;
+        *r = (*r >> 1) | (fb << 16);
+        return (int)(*r & 1u);
+    }
+}
+
+/// The value a register starts from: never zero, which would stick.
+static uint32_t lfsr_seed(int model) { return model == GF_CHIP_SN76489 ? 0x8000u : 1u; }
+
+/// The drum a General MIDI key plays. Unlisted keys play a tom tuned by key.
+static const drum* drum_for(int key) {
+    static const drum kick  = {150, 45, 25, 120, 1.0f, 50, 8, 0.35f, 0};
+    static const drum stick = {420, 380, 10, 12, 0.5f, 74, 10, 0.8f, 0};
+    static const drum snare = {200, 150, 30, 50, 0.6f, 62, 110, 1.0f, 0};
+    static const drum clap  = {0, 0, 1, 1, 0.0f, 60, 70, 1.0f, 0};
+    static const drum chat  = {0, 0, 1, 1, 0.0f, 76, 28, 0.7f, 1};
+    static const drum phat  = {0, 0, 1, 1, 0.0f, 76, 18, 0.5f, 1};
+    static const drum ohat  = {0, 0, 1, 1, 0.0f, 76, 240, 0.7f, 1};
+    static const drum crash = {0, 0, 1, 1, 0.0f, 68, 700, 0.8f, 0};
+    static const drum ride  = {0, 0, 1, 1, 0.0f, 80, 320, 0.45f, 0};
+    static const drum tamb  = {0, 0, 1, 1, 0.0f, 78, 50, 0.6f, 0};
+    static const drum bell  = {560, 560, 1, 110, 0.8f, 0, 1, 0.0f, 0};
+    // Toms, low to high (keys 41, 43, 45, 47, 48, 50).
+    static const drum toms[6] = {
+        {110, 66, 90, 200, 1.0f, 55, 12, 0.25f, 0},
+        {130, 78, 90, 190, 1.0f, 55, 12, 0.25f, 0},
+        {150, 90, 90, 180, 1.0f, 55, 12, 0.25f, 0},
+        {175, 105, 90, 170, 1.0f, 55, 12, 0.25f, 0},
+        {200, 120, 90, 160, 1.0f, 55, 12, 0.25f, 0},
+        {230, 138, 90, 150, 1.0f, 55, 12, 0.25f, 0},
+    };
+    switch (key) {
+    case 35: case 36: return &kick;
+    case 37: return &stick;
+    case 38: case 40: return &snare;
+    case 39: return &clap;
+    case 42: return &chat;
+    case 44: return &phat;
+    case 46: return &ohat;
+    case 49: case 52: case 55: case 57: return &crash;
+    case 51: case 53: case 59: return &ride;
+    case 54: return &tamb;
+    case 56: return &bell;
+    case 41: return &toms[0];
+    case 43: return &toms[1];
+    case 45: return &toms[2];
+    case 47: return &toms[3];
+    case 48: return &toms[4];
+    case 50: return &toms[5];
+    default: return &toms[clampi((key - 36) / 4, 0, 5)];
+    }
+}
+
+// ─── 2. Oscillator and noise ────────────────────────────────────────────────
+
+/// Two-sample polynomial BLEP: the correction that turns an instant jump of
+/// height [d] into a band-limited one. [x] is how far, in samples, the jump
+/// lies before the current sample (0-1). The sample before the jump gets
+/// +d/2·x², the one after −d/2·(1−x)²: both meet halfway at the jump.
+static inline void blep(osc* o, float* now, float d, double x) {
+    o->pending += 0.5f * d * (float)(x * x);
+    *now -= 0.5f * d * (float)((1.0 - x) * (1.0 - x));
+}
+
+/// Next sample of a stepped table [t] of [len] steps, advanced [inc] steps
+/// per sample, band-limited at every step it crosses. One sample late.
+static inline float osc_next(osc* o, const float* t, int len, double inc) {
+    float out = o->pending;
+    if (inc <= 0.0 || inc >= len * 0.5) {
+        // At or above half the sample rate the note cannot be played.
+        o->pending = 0.0f;
+        return out;
+    }
+    double p = o->phase + inc;
+    float corr = 0.0f;
+    // Each step boundary crossed during this sample is a jump to smooth.
+    for (int b = (int)o->phase + 1; b <= p; ++b) {
+        const float d = t[b % len] - t[(b - 1) % len];
+        if (d != 0.0f) blep(o, &corr, d, (p - b) / inc);
+    }
+    while (p >= len) p -= len;
+    o->phase = p;
+    out = o->pending;
+    o->pending = t[(int)p] + corr;
+    return out;
+}
+
+/// Next sample of a noise register shifting [sps] times per sample: the
+/// average of its output over the sample, which filters out the shifts the
+/// sample rate cannot carry.
+static inline float noise_next(noise* s, double sps, int model, int mode) {
+    if (sps <= 0.0) return 0.0f;
+    double remain = 1.0, acc = 0.0;
+    double t = (1.0 - s->pos) / sps;  // samples until the next shift
+    for (int guard = 0; t < remain && guard < 1024; ++guard) {
+        acc += s->out * t;
+        remain -= t;
+        s->out = lfsr_step(&s->reg, model, mode) ? 1.0f : -1.0f;
+        s->pos = 0.0;
+        t = 1.0 / sps;
+    }
+    acc += s->out * remain;
+    s->pos += remain * sps;
+    return (float)acc;
+}
+
+// ─── 3. Voices ──────────────────────────────────────────────────────────────
+
+/// How the chosen chip and channel make sound.
+static voice_kind kind_of(const gf_chip_params* p) {
+    switch (p->channel) {
+    case GF_CHIP_CH_PULSE: return p->model == GF_CHIP_LR35902 ? KIND_PULSE_GB : KIND_PULSE_NES;
+    case GF_CHIP_CH_SQUARE: return p->model == GF_CHIP_AY8910 ? KIND_SQUARE_AY : KIND_SQUARE_SN;
+    case GF_CHIP_CH_TRIANGLE: return KIND_TRIANGLE;
+    case GF_CHIP_CH_WAVE: return KIND_WAVE;
+    case GF_CHIP_CH_NOISE: return KIND_NOISE;
+    case GF_CHIP_CH_TONE_NOISE: return KIND_TONE_NOISE;
+    default: return KIND_KIT;
+    }
+}
+
+/// 1 when notes play one at a time: one voice asked for, or the arpeggio on
+/// (it is one voice running through the chord).
+static int one_voice(const gf_chip* c) {
+    if (c->kind == KIND_KIT) return c->p.voices <= 1;
+    return c->p.voices <= 1 || c->p.arp;
+}
+
+/// Voices in use: one, or as many as asked (at most GF_CHIP_VOICES).
+static int voice_count(const gf_chip* c) {
+    return one_voice(c) ? 1 : clampi(c->p.voices, 1, GF_CHIP_VOICES);
+}
+
+/// The voice a new note takes: a free one, else a released one, else the
+/// oldest.
+static voice* pick_voice(gf_chip* c) {
+    const int n = voice_count(c);
+    voice* best = &c->v[0];
+    for (int i = 0; i < n; ++i) if (!c->v[i].active) return &c->v[i];
+    for (int i = 0; i < n; ++i) if (c->v[i].releasing || c->v[i].fading) return &c->v[i];
+    for (int i = 1; i < n; ++i) if (c->v[i].age < best->age) best = &c->v[i];
+    return best;
+}
+
+/// Starts the fade to silence of [v]; it frees itself once silent.
+static void fade_out(voice* v) {
+    v->fading = 1;
+    v->g_tone_target = 0.0f;
+    v->g_noise_target = 0.0f;
+}
+
+static void voice_frame(gf_chip* c, voice* v);
+static int ay_env_on(const gf_chip* c);
+
+/// Pitch, in semitones, a voice playing [key] sounds at (before effects).
+static double key_pitch(const gf_chip* c, int key) {
+    return key + c->tuning[clampi(key, 0, 127)] / 100.0;
+}
+
+/// Sets up [v] to play [note]. [legato] keeps its phase and envelope going
+/// (a note slurred from the one before in one-voice mode).
+static void start_voice(gf_chip* c, voice* v, int note, float velf, int legato) {
+    const double target = key_pitch(c, note);
+    const double from = legato ? key_pitch(c, v->note) + v->glide_off : c->last_pitch;
+    const double frames = c->p.glide * GLIDE_MAX_S * c->p.tick_hz;
+    const int was_active = v->active && !v->fading;
+
+    if (c->kind != KIND_KIT) v->drum = NULL;
+    v->note = note;
+    v->velf = velf;
+    v->age = ++c->age;
+    v->active = 1;
+    v->fading = 0;
+    v->releasing = 0;
+    v->silenced = 0;
+    v->glide_off = (c->has_last && frames >= 1.0) ? from - target : 0.0;
+    v->glide_step = frames >= 1.0 ? v->glide_off / frames : 0.0;
+    if (!legato) {
+        v->env_pos = 0;
+        v->arp_pos = 0;
+        v->frames = 0;
+        v->sweep_off = 0.0;
+        v->ay_t = 0.0;
+        v->kit_ms = 0.0;
+        // A note on an idle channel starts its wave from the top, as writing
+        // the chip's period register does; a busy one keeps its phase.
+        if (!was_active) v->o.phase = 0.0;
+    }
+    c->last_pitch = target;
+    c->has_last = 1;
+    voice_frame(c, v);
+}
+
+/// Removes [note] from the held keys.
+static void held_remove(gf_chip* c, int note) {
+    int w = 0;
+    for (int i = 0; i < c->held_n; ++i) if (c->held[i] != note) c->held[w++] = c->held[i];
+    c->held_n = w;
+}
+
+/// Adds [note] to the held keys, newest last.
+static void held_push(gf_chip* c, int note) {
+    held_remove(c, note);
+    if (c->held_n == HELD_MAX) {
+        memmove(c->held, c->held + 1, sizeof(int) * (HELD_MAX - 1));
+        c->held_n--;
+    }
+    c->held[c->held_n++] = note;
+}
+
+/// Starts a kit drum. Hats choke each other.
+static void hit_drum(gf_chip* c, int note, float velf) {
+    const drum* d = drum_for(note);
+    if (d->choke) {
+        for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+            voice* o = &c->v[i];
+            if (o->active && !o->fading && o->drum && o->drum->choke == d->choke) fade_out(o);
+        }
+    }
+    voice* v = pick_voice(c);
+    v->drum = d;
+    start_voice(c, v, note, velf, 0);
+}
+
+/// Begins the release of [v]: the envelope runs down from where it is.
+static void release_voice(voice* v) {
+    if (v->drum) return;  // drums ring out on their own
+    v->releasing = 1;
+}
+
+// ─── 4. The frame ───────────────────────────────────────────────────────────
+
+/// The key a voice plays this frame: its own, or the next arpeggio step.
+static int frame_key(gf_chip* c, voice* v) {
+    if (!c->p.arp || c->kind == KIND_KIT) return v->note;
+    if (c->p.arp_len <= 0) {
+        // Held-notes arpeggio: the keys held, lowest first.
+        if (c->held_n == 0) return v->note;
+        int sorted[HELD_MAX];
+        memcpy(sorted, c->held, sizeof(int) * (size_t)c->held_n);
+        for (int i = 1; i < c->held_n; ++i)
+            for (int j = i; j > 0 && sorted[j - 1] > sorted[j]; --j) {
+                const int t = sorted[j]; sorted[j] = sorted[j - 1]; sorted[j - 1] = t;
+            }
+        return sorted[v->arp_pos++ % c->held_n];
+    }
+    const int len = clampi(c->p.arp_len, 1, GF_CHIP_ARP_MAX);
+    return v->note + c->p.arp_steps[v->arp_pos++ % len];
+}
+
+/// Envelope level for this frame, 0-15, and the envelope moved on a step.
+static float frame_level(gf_chip* c, voice* v) {
+    if (v->releasing) {
+        v->level -= RELEASE_PER_FRAME;
+        return v->level > 0.0f ? v->level : 0.0f;
+    }
+    const float e = c->p.env[clampi(v->env_pos, 0, GF_CHIP_ENV_LEN - 1)];
+    if (++v->env_pos >= GF_CHIP_ENV_LEN) v->env_pos = c->p.env_loop ? 0 : GF_CHIP_ENV_LEN - 1;
+    // The triangle has no volume on the 2A03, so velocity cannot touch it.
+    const float vel = c->kind == KIND_TRIANGLE ? 1.0f : v->velf;
+    v->level = floorf(e * vel + 0.5f);
+    // With the AY's own envelope, env[] is not used: a release then runs
+    // down from full.
+    if (ay_env_on(c)) v->level = 15.0f;
+    return v->level;
+}
+
+/// Semitones the effects add this frame: bend, vibrato, glide, sweep.
+static double frame_effects(gf_chip* c, voice* v) {
+    const double t = v->frames / (double)c->p.tick_hz;
+    const double vib = c->p.vibrato * VIB_DEPTH_ST * sin(2.0 * M_PI * VIB_HZ * t);
+    const double s = c->p.sweep;
+    const double fx = c->bend * c->p.bend_range + vib + v->glide_off + v->sweep_off;
+    // The glide closes in, the sweep runs on.
+    if (fabs(v->glide_off) <= fabs(v->glide_step)) v->glide_off = 0.0;
+    else v->glide_off -= v->glide_step;
+    v->sweep_off += (s < 0 ? -1.0 : 1.0) * SWEEP_MAX_ST * s * s / c->p.tick_hz;
+    v->frames++;
+    return fx;
+}
+
+/// The wave table a tonal voice plays.
+static void pick_table(gf_chip* c, voice* v) {
+    const int d = clampi(c->p.duty, 0, 3);
+    switch (c->kind) {
+    case KIND_PULSE_NES: v->table = c->pulse_nes[d]; v->table_len = 8; break;
+    case KIND_PULSE_GB: v->table = c->pulse_gb[d]; v->table_len = 8; break;
+    case KIND_TRIANGLE: v->table = c->triangle; v->table_len = 32; break;
+    case KIND_WAVE: v->table = c->wave; v->table_len = 32; break;
+    default: v->table = c->square; v->table_len = 2; break;
+    }
+    if (c->p.model == GF_CHIP_AY8910 && c->p.ay_env && c->p.ay_follow &&
+        c->p.ay_shape >= GF_CHIP_AY_SAW) {
+        v->table = c->ay_follow;
+        v->table_len = 32;
+    }
+}
+
+/// 1 when the AY hardware envelope, not env[], sets this voice's volume.
+static int ay_env_on(const gf_chip* c) {
+    return c->p.model == GF_CHIP_AY8910 && c->p.ay_env &&
+           (c->kind == KIND_SQUARE_AY || c->kind == KIND_TONE_NOISE);
+}
+
+/// 1 when the AY envelope is the waveform itself, at the note's pitch.
+static int ay_follows(const gf_chip* c) {
+    return ay_env_on(c) && c->p.ay_follow && c->p.ay_shape >= GF_CHIP_AY_SAW;
+}
+
+/// A kit drum's frame: its tone falls in pitch, both parts fade by steps.
+static void kit_frame(gf_chip* c, voice* v) {
+    const drum* d = v->drum;
+    const double t = v->kit_ms;
+    const double ratio = pow(2.0, c->p.kit_pitch / 12.0);
+    const float* curve = c->vol_curve[c->p.model];
+    const float tl = d->tone_lvl > 0 ? floorf(15.0f * d->tone_lvl * v->velf * (float)exp(-t / d->tone_ms) + 0.5f) : 0.0f;
+    const float nl = d->noise_lvl > 0 ? floorf(15.0f * d->noise_lvl * v->velf * (float)exp(-t / d->noise_ms) + 0.5f) : 0.0f;
+
+    v->kit_ms += 1000.0 / c->p.tick_hz;
+    if (tl <= 0 && nl <= 0 && t > 0) {
+        fade_out(v);
+        return;
+    }
+    // The tone: the chip's own bass wave (triangle on the 2A03, a square
+    // elsewhere; a half pulse on the LR35902).
+    if (c->p.model == GF_CHIP_2A03) { v->table = c->triangle; v->table_len = 32; }
+    else if (c->p.model == GF_CHIP_LR35902) { v->table = c->pulse_gb[2]; v->table_len = 8; }
+    else { v->table = c->square; v->table_len = 2; }
+    const double hz = (d->hz1 + (d->hz0 - d->hz1) * exp(-t / d->sweep_ms)) * ratio;
+    v->hz = hz;
+    v->inc = hz * v->table_len / c->sr;
+    v->noise_sps = d->noise_lvl > 0 ? noise_rate(c->p.model, d->noise_note) * ratio / c->sr : 0.0;
+    v->g_tone_target = curve[(int)tl] * VOICE_GAIN;
+    v->g_noise_target = curve[(int)nl] * VOICE_GAIN;
+}
+
+/// Everything a voice does once per frame.
+static void voice_frame(gf_chip* c, voice* v) {
+    if (!v->active || v->fading) return;
+    if (c->kind == KIND_KIT) {
+        kit_frame(c, v);
+        return;
+    }
+    const float lvl = frame_level(c, v);
+    if (v->releasing && lvl <= 0.0f) {
+        fade_out(v);
+        return;
+    }
+    const int key = frame_key(c, v);
+    const double semis = key_pitch(c, key) + frame_effects(c, v);
+    const float* curve = c->vol_curve[c->p.model];
+
+    // The noise: the key picks the rate, the effects bend it.
+    if (c->kind == KIND_NOISE || c->kind == KIND_TONE_NOISE) {
+        const double extra = semis - key_pitch(c, key);
+        const double base = c->kind == KIND_TONE_NOISE ? noise_rate(GF_CHIP_AY8910, key) : noise_rate(c->p.model, key);
+        v->noise_sps = base * pow(2.0, extra / 12.0) / c->sr;
+    } else {
+        v->noise_sps = 0.0;
+    }
+
+    // The tone, through the chip's period register.
+    if (c->kind != KIND_NOISE) {
+        pick_table(c, v);
+        const double hz = quantize(c, c->kind, pitch_hz(semis));
+        // A sweep that runs the note out of the chip's range mutes it.
+        if (c->p.sweep != 0.0f && (hz < 16.0 || hz > 12000.0)) v->silenced = 1;
+        v->hz = v->silenced ? 0.0 : hz;
+        v->inc = v->hz * v->table_len / c->sr;
+    } else {
+        v->hz = 0.0;
+        v->inc = 0.0;
+    }
+
+    // Volume. With the AY envelope the render loop sets it per sample.
+    if (ay_follows(c)) {
+        v->g_tone_target = VOICE_GAIN * v->velf * (v->releasing ? lvl / 15.0f : 1.0f);
+    } else if (!ay_env_on(c)) {
+        v->g_tone_target = curve[(int)lvl] * VOICE_GAIN;
+    }
+    v->g_noise_target = c->kind == KIND_NOISE ? curve[(int)lvl] * VOICE_GAIN : 0.0f;
+    if (c->kind == KIND_NOISE) v->g_tone_target = 0.0f;
+}
+
+/// One frame for every voice.
+static void frame(gf_chip* c) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) voice_frame(c, &c->v[i]);
+}
+
+// ─── 5. Rendering ───────────────────────────────────────────────────────────
+
+/// The AY hardware envelope's level at [t] seconds, when it does not follow
+/// the note: one-shot fall or rise, or a slow repeated saw or triangle.
+static int ay_level_at(int shape, double t) {
+    double ph;
+    switch (shape) {
+    case GF_CHIP_AY_FALL:
+        return clampi(15 - (int)(t / AY_ONESHOT_S * 16.0), 0, 15);
+    case GF_CHIP_AY_RISE:
+        return clampi((int)(t / AY_ONESHOT_S * 16.0), 0, 15);
+    case GF_CHIP_AY_SAW:
+        ph = t * AY_SAW_HZ - floor(t * AY_SAW_HZ);
+        return 15 - (int)(ph * 16.0);
+    default:
+        ph = t * AY_TRI_HZ - floor(t * AY_TRI_HZ);
+        return ph < 0.5 ? 15 - (int)(ph * 32.0) : clampi((int)((ph - 0.5) * 32.0), 0, 15);
+    }
+}
+
+/// Adds [n] samples of voice [v] to [out].
+static void render_voice(gf_chip* c, voice* v, float* out, int n) {
+    const int model = c->p.model;
+    const int mode = c->p.noise_mode;
+    const int ay_slow = ay_env_on(c) && !ay_follows(c);
+    const double dt = 1.0 / c->sr;
+    const int has_tone = c->kind != KIND_NOISE;
+    const int has_noise = c->kind == KIND_NOISE || c->kind == KIND_TONE_NOISE || c->kind == KIND_KIT;
+    const int nmodel = c->kind == KIND_TONE_NOISE ? GF_CHIP_AY8910 : model;
+
+    for (int i = 0; i < n; ++i) {
+        if (ay_slow) {
+            // The AY's own envelope moves at audio rate, through its DAC.
+            const float rel = v->releasing ? v->level / 15.0f : 1.0f;
+            v->g_tone_target = k_ay_dac[ay_level_at(c->p.ay_shape, v->ay_t)] * v->velf * rel * VOICE_GAIN;
+            v->ay_t += dt;
+        }
+        v->g_tone += (v->g_tone_target - v->g_tone) * c->smooth_k;
+        v->g_noise += (v->g_noise_target - v->g_noise) * c->smooth_k;
+        const float tone = has_tone ? osc_next(&v->o, v->table, v->table_len, v->inc) : 0.0f;
+        const float nz = has_noise ? noise_next(&v->n, v->noise_sps, nmodel, mode) : 0.0f;
+        float s;
+        if (c->kind == KIND_TONE_NOISE) {
+            // The AY's mixer: the channel is high only when tone and noise
+            // both are.
+            s = ((tone + 1.0f) * (nz + 1.0f) * 0.5f - 1.0f) * v->g_tone;
+        } else {
+            s = tone * v->g_tone + nz * v->g_noise;
+        }
+        out[i] += s;
+    }
+    if (v->fading && v->g_tone < 1e-5f && v->g_noise < 1e-5f) {
+        v->active = 0;
+        v->fading = 0;
+        v->drum = NULL;
+    }
+}
+
+/// One-pole high-pass coefficient for [hz].
+static float hp_coef(float sr, float hz) {
+    const float rc = 1.0f / (2.0f * (float)M_PI * hz);
+    return rc / (rc + 1.0f / sr);
+}
+
+/// One-pole low-pass coefficient for [hz].
+static float lp_coef(float sr, float hz) {
+    const float rc = 1.0f / (2.0f * (float)M_PI * hz);
+    const float dt = 1.0f / sr;
+    return dt / (rc + dt);
+}
+
+/// Sets the machine's output filters. The 2A03's are documented (nesdev
+/// wiki, "APU Mixer": high-passes at 90 and 440 Hz, a low-pass at 14 kHz);
+/// the others are approximations of their machines' output stages.
+static void set_filters(gf_chip* c) {
+    const float nyq = c->sr * 0.45f;
+    float hp1 = 0, hp2 = 0, lp = 0;
+    switch (c->p.model) {
+    case GF_CHIP_2A03: hp1 = 90; hp2 = 440; lp = 14000; break;
+    case GF_CHIP_LR35902: hp1 = 30; lp = 0; break;
+    case GF_CHIP_SN76489: hp1 = 30; lp = 15000; break;
+    default: hp1 = 30; lp = 10000; break;
+    }
+    c->use_hp1 = c->p.output_filter && hp1 > 0;
+    c->use_hp2 = c->p.output_filter && hp2 > 0;
+    c->use_lp = c->p.output_filter && lp > 0 && lp < nyq;
+    if (c->use_hp1) c->hp1_a = hp_coef(c->sr, hp1);
+    if (c->use_hp2) c->hp2_a = hp_coef(c->sr, hp2);
+    if (c->use_lp) c->lp_b = lp_coef(c->sr, lp);
+    // Always: a 10 Hz DC blocker, since pulses at 12.5 % sit off centre.
+    c->dc_a = hp_coef(c->sr, 10.0f);
+}
+
+/// The output stage on one sample: filters, volume, a soft ceiling.
+static float output_stage(gf_chip* c, float x) {
+    float y = c->dc_a * (c->dc_y + x - c->dc_x);
+    c->dc_x = x;
+    c->dc_y = y;
+    if (c->use_hp1) {
+        const float h = c->hp1_a * (c->hp1_y + y - c->hp1_x);
+        c->hp1_x = y; c->hp1_y = h; y = h;
+    }
+    if (c->use_hp2) {
+        const float h = c->hp2_a * (c->hp2_y + y - c->hp2_x);
+        c->hp2_x = y; c->hp2_y = h; y = h;
+    }
+    if (c->use_lp) {
+        c->lp_y += c->lp_b * (y - c->lp_y);
+        y = c->lp_y;
+    }
+    y *= c->p.volume;
+    // Soft ceiling above 0.7: many voices together bend instead of clipping.
+    const float a = fabsf(y);
+    if (a > 0.7f) y = (y > 0 ? 1.0f : -1.0f) * (0.7f + 0.3f * tanhf((a - 0.7f) / 0.3f));
+    return y;
+}
+
+/// Renders up to the next frame boundary.
+static void render_span(gf_chip* c, float* out, int n) {
+    memset(out, 0, sizeof(float) * (size_t)n);
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        if (c->v[i].active) render_voice(c, &c->v[i], out, n);
+    }
+    for (int i = 0; i < n; ++i) out[i] = output_stage(c, out[i]);
+}
+
+// ─── Public API ─────────────────────────────────────────────────────────────
+
+/// Recomputes what depends on the sample rate.
+static void rate_changed(gf_chip* c) {
+    c->frame_len = c->sr / (double)clampi(c->p.tick_hz, 50, 60);
+    if (c->frame_left > c->frame_len) c->frame_left = c->frame_len;
+    // Gains glide over about half a millisecond: the chip's level steps stay
+    // steps, without clicking.
+    c->smooth_k = 1.0f - expf(-1.0f / (0.0005f * c->sr));
+    set_filters(c);
+}
+
+gf_chip* gf_chip_create(float sample_rate) {
+    if (!(sample_rate >= 8000.0f && sample_rate <= 192000.0f)) return NULL;
+    gf_chip* c = calloc(1, sizeof(gf_chip));
+    if (!c) return NULL;
+    c->sr = sample_rate;
+    gf_chip_default_params(&c->p);
+    c->kind = kind_of(&c->p);
+    for (int m = 0; m < GF_CHIP_VOICES; ++m) {
+        c->v[m].n.reg = lfsr_seed(c->p.model);
+        c->v[m].n.out = 1.0f;
+        c->v[m].table = c->square;
+        c->v[m].table_len = 2;
+    }
+    build_vol_curves(c);
+    build_tables(c);
+    rate_changed(c);
+    // The frame clock starts a whole frame away, so a first note keeps its
+    // first envelope step for a full frame.
+    c->frame_left = c->frame_len;
+    return c;
+}
+
+void gf_chip_destroy(gf_chip* c) { free(c); }
+
+void gf_chip_default_params(gf_chip_params* p) {
+    static const unsigned char pluck[GF_CHIP_ENV_LEN] = {15, 14, 12, 11, 10, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 6};
+    memset(p, 0, sizeof(*p));
+    p->model = GF_CHIP_2A03;
+    p->channel = GF_CHIP_CH_PULSE;
+    p->duty = 1;
+    for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i)
+        p->wave[i] = (unsigned char)clampi((int)floor(7.5 + 7.5 * sin(2 * M_PI * i / GF_CHIP_WAVE_LEN) + 0.5), 0, 15);
+    memcpy(p->env, pluck, sizeof(pluck));
+    p->volume = 0.8f;
+    p->arp_steps[0] = 0;
+    p->arp_steps[1] = 4;
+    p->arp_steps[2] = 7;
+    p->arp_len = 3;
+    p->tick_hz = 60;
+    p->ay_shape = GF_CHIP_AY_SAW;
+    p->ay_follow = 1;
+    p->voices = 1;
+    p->authentic_pitch = 1;
+    p->output_filter = 1;
+    p->bend_range = 2.0f;
+}
+
+int gf_chip_has_channel(int model, int channel) {
+    switch (channel) {
+    case GF_CHIP_CH_PULSE: return model == GF_CHIP_2A03 || model == GF_CHIP_LR35902;
+    case GF_CHIP_CH_SQUARE: return model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910;
+    case GF_CHIP_CH_TRIANGLE: return model == GF_CHIP_2A03;
+    case GF_CHIP_CH_WAVE: return model == GF_CHIP_LR35902;
+    case GF_CHIP_CH_TONE_NOISE: return model == GF_CHIP_AY8910;
+    case GF_CHIP_CH_NOISE:
+    case GF_CHIP_CH_KIT: return model >= 0 && model < GF_CHIP_MODEL_COUNT;
+    default: return 0;
+    }
+}
+
+/// The first channel of [model]: what a channel it lacks falls back to.
+static int first_channel(int model) {
+    return (model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910) ? GF_CHIP_CH_SQUARE : GF_CHIP_CH_PULSE;
+}
+
+void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
+    const int old_model = c->p.model, old_kind = c->kind;
+    c->p = *p;
+    c->p.model = clampi(c->p.model, 0, GF_CHIP_MODEL_COUNT - 1);
+    if (!gf_chip_has_channel(c->p.model, c->p.channel)) c->p.channel = first_channel(c->p.model);
+    c->p.tick_hz = c->p.tick_hz == 50 ? 50 : 60;
+    c->p.voices = clampi(c->p.voices, 1, GF_CHIP_VOICES);
+    c->p.ay_shape = clampi(c->p.ay_shape, 0, GF_CHIP_AY_SHAPE_COUNT - 1);
+    c->kind = kind_of(&c->p);
+    // Another chip or channel is another instrument: stop what plays.
+    if (c->p.model != old_model || (int)c->kind != old_kind) {
+        for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+            if (c->v[i].active) fade_out(&c->v[i]);
+            c->v[i].n.reg = lfsr_seed(c->p.model);
+        }
+        c->held_n = 0;
+    }
+    build_tables(c);
+    rate_changed(c);
+}
+
+void gf_chip_set_sample_rate(gf_chip* c, float sample_rate) {
+    if (!(sample_rate >= 8000.0f && sample_rate <= 192000.0f)) return;
+    // Voices keep their pitch: only their steps per sample change.
+    const double ratio = c->sr / sample_rate;
+    c->sr = sample_rate;
+    rate_changed(c);
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        c->v[i].inc *= ratio;
+        c->v[i].noise_sps *= ratio;
+    }
+}
+
+void gf_chip_reset(gf_chip* c) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        voice* v = &c->v[i];
+        v->active = v->fading = v->releasing = 0;
+        v->g_tone = v->g_noise = v->g_tone_target = v->g_noise_target = 0.0f;
+        v->o.pending = 0.0f;
+        v->drum = NULL;
+    }
+    c->held_n = 0;
+    c->hp1_x = c->hp1_y = c->hp2_x = c->hp2_y = c->lp_y = c->dc_x = c->dc_y = 0.0f;
+}
+
+void gf_chip_note_on(gf_chip* c, int note, int velocity) {
+    if (note < 0 || note > 127) return;
+    if (velocity <= 0) {
+        gf_chip_note_off(c, note);
+        return;
+    }
+    const float velf = clampi(velocity, 1, 127) / 127.0f;
+    if (c->kind == KIND_KIT) {
+        hit_drum(c, note, velf);
+        return;
+    }
+    if (!one_voice(c)) {
+        start_voice(c, pick_voice(c), note, velf, 0);
+        return;
+    }
+    // One voice: the newest key plays; the envelope restarts, as a tracker
+    // retriggers its instrument.
+    held_push(c, note);
+    start_voice(c, &c->v[0], note, velf, 0);
+}
+
+void gf_chip_note_off(gf_chip* c, int note) {
+    if (c->kind == KIND_KIT) return;
+    if (!one_voice(c)) {
+        for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+            voice* v = &c->v[i];
+            if (v->active && !v->releasing && !v->fading && v->note == note) release_voice(v);
+        }
+        return;
+    }
+    held_remove(c, note);
+    voice* v = &c->v[0];
+    if (!v->active || v->releasing || v->note != note) return;
+    // Back to the key still held, slurred, or let the note go.
+    if (c->held_n > 0) start_voice(c, v, c->held[c->held_n - 1], v->velf, 1);
+    else release_voice(v);
+}
+
+void gf_chip_all_notes_off(gf_chip* c) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        voice* v = &c->v[i];
+        if (!v->active) continue;
+        if (v->drum) fade_out(v);
+        else release_voice(v);
+    }
+    c->held_n = 0;
+}
+
+void gf_chip_pitch_bend(gf_chip* c, float bend) {
+    c->bend = bend < -1.0f ? -1.0f : (bend > 1.0f ? 1.0f : bend);
+}
+
+void gf_chip_set_tuning(gf_chip* c, const float* cents) {
+    c->tuned = 0;
+    for (int i = 0; i < 128; ++i) {
+        c->tuning[i] = cents ? cents[i] : 0.0f;
+        if (c->tuning[i] != 0.0f) c->tuned = 1;
+    }
+}
+
+void gf_chip_process(gf_chip* c, float* out, int n) {
+    int done = 0;
+    while (done < n) {
+        // Render up to the next frame, then run the frame on the exact
+        // sample it falls on.
+        int run = (int)ceil(c->frame_left);
+        if (run > n - done) run = n - done;
+        if (run < 1) run = 1;
+        render_span(c, out + done, run);
+        c->frame_left -= run;
+        done += run;
+        if (c->frame_left <= 0.0) {
+            frame(c);
+            c->frame_left += c->frame_len;
+        }
+    }
+}
+
+int gf_chip_debug_active_voices(const gf_chip* c) {
+    int n = 0;
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) n += c->v[i].active;
+    return n;
+}
+
+double gf_chip_debug_voice_hz(const gf_chip* c, int i) {
+    if (i < 0 || i >= GF_CHIP_VOICES || !c->v[i].active) return 0.0;
+    return c->v[i].hz;
+}

@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Google Play: devices without a rear camera or a microphone (Chromebooks, some tablets) can install the app. Only the camera Theremin and the microphone features need them.
 
+### Architecture
+- `gf_chip.c`/`.h`: the engine of the coming Chip module, the 2A03, LR35902, SN76489 and AY-3-8910 sound chips played channel by channel (band-limited stepped waves, noise registers, period registers, frame envelopes and arpeggios, General MIDI drum kit). `gf_chip_smoke_test`.
+
 ## [4.1.3] - 2026-12-16
 
 ### Added
