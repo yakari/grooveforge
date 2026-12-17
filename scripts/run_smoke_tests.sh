@@ -222,7 +222,12 @@ run_chip() {
     echo "── Building gf_chip_smoke_test"
     cmake --build "$BUILD_DIR" --target gf_chip_smoke_test -j"$(nproc 2>/dev/null || echo 4)" > /dev/null
     echo "── Running gf_chip_smoke_test"
-    "$BUILD_DIR/gf_chip_smoke_test"
+    "$BUILD_DIR/gf_chip_smoke_test" || return 1
+    echo
+    echo "── Building gf_chip_pool_smoke_test"
+    cmake --build "$BUILD_DIR" --target gf_chip_pool_smoke_test -j"$(nproc 2>/dev/null || echo 4)" > /dev/null
+    echo "── Running gf_chip_pool_smoke_test"
+    "$BUILD_DIR/gf_chip_pool_smoke_test"
 }
 
 # ── User .gfpd graphs ─────────────────────────────────────────────────────────

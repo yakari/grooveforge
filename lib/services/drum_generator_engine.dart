@@ -208,6 +208,13 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// stays in sync without requiring the user to manually save.
   VoidCallback? onChanged;
 
+  /// Plays one hit on another rack slot, for a session with a "Plays on"
+  /// target ([DrumGeneratorPluginInstance.targetSlotId]): the slot id, a
+  /// MIDI status (0x90 note on, 0x80 note off), the note and the velocity.
+  /// Wired by drum_rack_bridge.dart to [RackState.replayLoopNote], which
+  /// neither snaps the hit nor reports it to the MIDI Looper.
+  void Function(String slotId, int status, int note, int velocity)? onNote;
+
   /// The project's song form, shared with the other modules. Every drum
   /// generator plays along it.
   final SongStructure song;
@@ -326,6 +333,20 @@ class DrumGeneratorEngine extends ChangeNotifier {
       // No notifyListeners — this is a silent MIDI-channel housekeeping call.
       _initDrumChannel(existing);
     }
+  }
+
+  /// Moves slot [slotId]'s hits to the instrument in [targetSlotId] (a Chip
+  /// on its drum kit), or back to the slot's own soundfont when null. The
+  /// previous target's notes are ended first, so nothing hangs there.
+  void setTarget(String slotId, String? targetSlotId) {
+    final session = _sessions[slotId];
+    if (session == null || session.instance.targetSlotId == targetSlotId) {
+      return;
+    }
+    _sendAllNotesOff(session);
+    session.instance.targetSlotId = targetSlotId;
+    notifyListeners();
+    _notifyChanged();
   }
 
   /// Assigns a soundfont to the session's MIDI channel and re-applies the
@@ -1085,27 +1106,50 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   /// Fires note-ons from the queue whose timestamp has arrived.
   void _drainNoteOns(DrumGeneratorSession session, double currentBeat) {
-    final channel = session.instance.midiChannel - 1; // 0-indexed
     while (session._noteOns.isNotEmpty &&
         session._noteOns.first.beatTimestamp <= currentBeat) {
       final hit = session._noteOns.removeAt(0);
-      _engine.playNote(
-        channel: channel,
-        key: hit.note,
-        velocity: hit.velocity,
-        // The drums keep their own pattern; the MIDI Looper does not take them.
-        recordable: false,
-      );
+      _hitOn(session, hit.note, hit.velocity);
     }
+  }
+
+  /// Plays [note] for [session]: on its "Plays on" target when it has one,
+  /// else on its own channel.
+  void _hitOn(DrumGeneratorSession session, int note, int velocity) {
+    final target = session.instance.targetSlotId;
+    if (target != null && onNote != null) {
+      onNote!(target, 0x90, note, velocity);
+      return;
+    }
+    _engine.playNote(
+      channel: session.instance.midiChannel - 1, // 0-indexed
+      key: note,
+      velocity: velocity,
+      // The drums keep their own pattern; the MIDI Looper does not take them.
+      recordable: false,
+    );
+  }
+
+  /// Ends [note] for [session], where [_hitOn] played it.
+  void _hitOff(DrumGeneratorSession session, int note) {
+    final target = session.instance.targetSlotId;
+    if (target != null && onNote != null) {
+      onNote!(target, 0x80, note, 0);
+      return;
+    }
+    _engine.stopNote(
+      channel: session.instance.midiChannel - 1,
+      key: note,
+      recordable: false,
+    );
   }
 
   /// Fires note-offs from the queue whose timestamp has arrived.
   void _drainNoteOffs(DrumGeneratorSession session, double currentBeat) {
-    final channel = session.instance.midiChannel - 1; // 0-indexed
     while (session._noteOffs.isNotEmpty &&
         session._noteOffs.first.noteOffBeat <= currentBeat) {
       final hit = session._noteOffs.removeAt(0);
-      _engine.stopNote(channel: channel, key: hit.note, recordable: false);
+      _hitOff(session, hit.note);
     }
   }
 
@@ -1220,14 +1264,13 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   // ── MIDI helpers ──────────────────────────────────────────────────────────
 
-  /// Sends all-notes-off (CC 123) on the session's MIDI channel.
+  /// Ends every drum note of [session], on its channel or its target.
   ///
   /// Called when transport stops or a slot is removed, to prevent stuck notes.
   void _sendAllNotesOff(DrumGeneratorSession session) {
-    final channel = session.instance.midiChannel - 1; // 0-indexed
     // GM drum notes range 35–81; send individual note-offs for robustness.
     for (var note = 35; note <= 81; note++) {
-      _engine.stopNote(channel: channel, key: note, recordable: false);
+      _hitOff(session, note);
     }
   }
 

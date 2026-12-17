@@ -250,8 +250,10 @@ if (NOT ANDROID AND NOT IOS)
             gf_harmonizer_smoke_test.c
             ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_chip.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -274,8 +276,10 @@ if (NOT ANDROID AND NOT IOS)
             gf_vocoder_smoke_test.c
             ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_chip.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -299,8 +303,10 @@ if (NOT ANDROID AND NOT IOS)
             gf_autotune_smoke_test.c
             ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_chip.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -324,8 +330,10 @@ if (NOT ANDROID AND NOT IOS)
             gf_riff_pool_smoke_test.c
             ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_chip.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -343,6 +351,33 @@ if (NOT ANDROID AND NOT IOS)
             target_link_libraries(gf_riff_pool_smoke_test PRIVATE m)
         endif()
 
+        # Chip through the GFPA C API: its pool beside Riff's, settings by
+        # id, slot reuse and rate following.
+        add_executable(gf_chip_pool_smoke_test EXCLUDE_FROM_ALL
+            gf_chip_pool_smoke_test.c
+            ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
+            ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
+            ${GF_GFPA_DIR}/src/gfpa_graph.cpp
+            gf_riff.c
+            gf_chip.c
+            gf_riff_samples.c
+            gf_phase_vocoder.c
+            gf_fft.c
+            gf_harmony.c
+            gf_vocoder.c
+            gf_pitch.c
+            gf_autotune.c
+            gf_amp.c
+            gf_convolver.c)
+        set_target_properties(gf_chip_pool_smoke_test PROPERTIES LINKER_LANGUAGE CXX)
+        target_include_directories(gf_chip_pool_smoke_test PRIVATE
+            ${GF_GFPA_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR})
+        if (UNIX)
+            target_link_libraries(gf_chip_pool_smoke_test PRIVATE m)
+        endif()
+
         # User `.gfpd` graphs: the native interpreter builds them node by
         # node, sums wires, filters, runs built-in effects as nodes, and
         # refuses broken graphs.
@@ -350,8 +385,10 @@ if (NOT ANDROID AND NOT IOS)
             gf_graph_smoke_test.c
             ${GF_GFPA_DIR}/src/gfpa_dsp.cpp
             ${GF_GFPA_DIR}/src/gfpa_riff.cpp
+            ${GF_GFPA_DIR}/src/gfpa_chip.cpp
             ${GF_GFPA_DIR}/src/gfpa_graph.cpp
             gf_riff.c
+            gf_chip.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c

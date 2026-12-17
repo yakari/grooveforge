@@ -12,11 +12,14 @@ import 'package:provider/provider.dart';
 import 'package:grooveforge/l10n/app_localizations.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
+import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/drum_generator_engine.dart';
 import 'package:grooveforge/services/drum_pattern_parser.dart';
 import 'package:grooveforge/services/drum_pattern_registry.dart';
+import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/drum_generator_slot_ui.dart';
@@ -40,6 +43,7 @@ void main() {
   late TransportEngine transport;
   late DrumGeneratorEngine drums;
   late DrumGeneratorPluginInstance plugin;
+  late RackState rack;
 
   /// The panel at [width], with the engine, transport and song the rack
   /// provides.
@@ -48,6 +52,12 @@ void main() {
     final audio = AudioEngine();
     drums = DrumGeneratorEngine(transport, audio);
     addTearDown(drums.dispose);
+    // The rack, for "Plays on": the Chips it can play on.
+    // Built outside the fake clock: its own timers are not this test's.
+    await tester.runAsync(() async {
+      rack = RackState(audio, transport, AudioGraph());
+    });
+    addTearDown(rack.dispose);
     plugin = DrumGeneratorPluginInstance(
       id: 'drums',
       builtinPatternId: 'country',
@@ -59,6 +69,7 @@ void main() {
       MultiProvider(
         providers: [
           Provider<CcMappingService>.value(value: CcMappingService()),
+          ChangeNotifierProvider<RackState>.value(value: rack),
           ChangeNotifierProvider<TransportEngine>.value(value: transport),
           ChangeNotifierProvider<SongStructure>.value(value: drums.song),
           ChangeNotifierProvider<DrumGeneratorEngine>.value(value: drums),
@@ -210,6 +221,36 @@ void main() {
     final menu = tester.widget<GFDropdownSelector>(style);
     expect(menu.options, contains('Country — Country'));
     expect(menu.options[menu.selectedIndex], 'Country — Country');
+    await settle(tester);
+  });
+
+  testWidgets('"Plays on" lists the Chips and warns when one cannot drum',
+      (tester) async {
+    await pump(tester, 1280);
+    final chip = GFpaPluginInstance(
+        id: 'chip-1', pluginId: kChipPluginId, midiChannel: 4);
+    await tester.runAsync(() async => rack.addPlugin(chip));
+    await tester.pump();
+    final playsOn = find.ancestor(
+      of: find.text('Joue sur'),
+      matching: find.byType(GFDropdownSelector),
+    );
+    final menu = tester.widget<GFDropdownSelector>(playsOn);
+    expect(menu.options.first, 'Sa soundfont');
+    expect(menu.options, hasLength(2));
+    expect(menu.selectedIndex, 0);
+
+    // On a Chip that is not on its drum kit (a new one plays a pulse).
+    drums.ensureSession('drums', plugin);
+    drums.setTarget('drums', 'chip-1');
+    await tester.pump();
+    expect(find.textContaining("n'est pas réglé sur Batterie"), findsOneWidget);
+
+    // On its kit: no warning. The channel parameter is saved normalised.
+    chip.state['channel'] = 1.0; // Drums, the last channel
+    rack.markDirty();
+    await tester.pump();
+    expect(find.textContaining("n'est pas réglé"), findsNothing);
     await settle(tester);
   });
 }

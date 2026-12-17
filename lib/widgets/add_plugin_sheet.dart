@@ -397,6 +397,32 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               },
             ),
 
+            // ── Chip (one channel of a vintage sound chip) — native only.
+            _PluginTile(
+              nativeOnly: true,
+              icon: Icons.videogame_asset,
+              iconColor: const Color(0xFFFF6B5B),
+              title: l10n.rackAddChip,
+              subtitle: l10n.rackAddChipSubtitle,
+              onTap: () {
+                Navigator.pop(context);
+                final ch = rack.nextAvailableMidiChannel();
+                if (ch == -1) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.rackAddNoFreeMidiChannel)),
+                  );
+                  return;
+                }
+                rack.addPlugin(
+                  GFpaPluginInstance(
+                    id: rack.generateSlotId(),
+                    pluginId: kChipPluginId,
+                    midiChannel: ch,
+                  ),
+                );
+              },
+            ),
+
             // ── Jam Mode (GFPA MIDI FX)
             _PluginTile(
               icon: Icons.link,

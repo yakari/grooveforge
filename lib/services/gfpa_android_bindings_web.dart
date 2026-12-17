@@ -32,6 +32,13 @@ const int kBusSlotRiffFirst = 104;
 /// How many Riff guitars can play at once (mirrors native).
 const int kMaxRiffGuitars = 4;
 
+/// First of the eight AAudio bus slots for Chip instruments (108–115).
+/// Matches OBOE_BUS_SLOT_CHIP_FIRST; one per chip in the native pool.
+const int kBusSlotChipFirst = 108;
+
+/// How many Chips can play at once (kChipSlots in gfpa_chip_pool.h).
+const int kMaxChips = 8;
+
 /// Mirrors the native constant; never returned on web.
 const int kRoutedDeviceUsbDirect = -2;
 

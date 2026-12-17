@@ -353,6 +353,7 @@ class _ModulesTab extends StatelessWidget {
         // on screen while reading this.
         ..._detail(l10n.guideXenTitle, l10n.guideXenBody),
         ..._detail(l10n.guideRiffTitle, l10n.guideRiffBody),
+        ..._detail(l10n.guideChipTitle, l10n.guideChipBody),
         ..._detail(l10n.guideAmpTitle, l10n.guideAmpBody),
         _buildSubTitle(l10n.guideAmpIrSourcesTitle),
         _buildLink(l10n.guideIrSourceTone3000, _kIrSourceTone3000),
@@ -396,6 +397,7 @@ class _ModulesTab extends StatelessWidget {
       _buildFeatureItem(Icons.piano, l10n.guidePatchSlotKeyboard, l10n.guidePatchSlotKeyboardDesc),
       _buildFeatureItem(Icons.mic, l10n.guidePatchSlotVocoder, l10n.guidePatchSlotVocoderDesc),
       _buildFeatureItem(Icons.electric_bolt, l10n.rackAddRiff, l10n.rackAddRiffSubtitle),
+      _buildFeatureItem(Icons.videogame_asset, l10n.rackAddChip, l10n.rackAddChipSubtitle),
       _buildFeatureItem(Icons.auto_awesome, l10n.guidePatchSlotJam, l10n.guidePatchSlotJamDesc),
       _buildFeatureItem(Icons.linear_scale, l10n.rackAddStylophone, l10n.rackAddStyloPhoneSubtitle),
       _buildFeatureItem(Icons.sensors, l10n.rackAddTheremin, l10n.rackAddThereminSubtitle),

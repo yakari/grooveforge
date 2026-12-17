@@ -134,10 +134,10 @@ class SlotBackPanelWidget extends StatelessWidget {
           AudioPortId.audioOut,
         ];
       }
-      // Riff is a descriptor-backed instrument: it plays MIDI into audio,
-      // so it gets an instrument's jacks despite its effect-style descriptor.
-      // Its MIDI IN also takes Xen's tuning.
-      if (plugin.pluginId == kRiffPluginId) {
+      // Riff and Chip are descriptor-backed instruments: they play MIDI
+      // into audio, so they get an instrument's jacks despite their
+      // effect-style descriptors. Their MIDI IN also takes Xen's tuning.
+      if (isPoolInstrumentId(plugin.pluginId)) {
         return [
           AudioPortId.midiIn,
           AudioPortId.audioOut,

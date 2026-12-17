@@ -79,6 +79,7 @@ set(VstSources
   src/dart_vst_host.cpp
   src/gfpa_dsp.cpp
   src/gfpa_riff.cpp
+  src/gfpa_chip.cpp
   src/gfpa_graph.cpp
   src/audio_looper.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_phase_vocoder.c
@@ -90,6 +91,7 @@ set(VstSources
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_amp.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_convolver.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_riff.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_chip.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_riff_samples.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_limiter.c
 )

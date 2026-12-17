@@ -96,6 +96,7 @@ add_library(${PROJECT_NAME} SHARED
   ${NATIVE_DIR}/src/dart_vst_host_editor_linux.cpp
   ${NATIVE_DIR}/src/gfpa_dsp.cpp
   ${NATIVE_DIR}/src/gfpa_riff.cpp
+  ${NATIVE_DIR}/src/gfpa_chip.cpp
   ${NATIVE_DIR}/src/gfpa_graph.cpp
   ${NATIVE_DIR}/src/audio_looper.cpp
   ${GF_NATIVE_AUDIO_DIR}/gf_phase_vocoder.c
@@ -107,6 +108,7 @@ add_library(${PROJECT_NAME} SHARED
   ${GF_NATIVE_AUDIO_DIR}/gf_amp.c
   ${GF_NATIVE_AUDIO_DIR}/gf_convolver.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff.c
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff_samples.c
   ${GF_NATIVE_AUDIO_DIR}/gf_limiter.c
   ${VST3_BASE_SOURCES}

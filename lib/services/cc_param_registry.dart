@@ -78,6 +78,73 @@ class CcParamEntry {
 class CcParamRegistry {
   CcParamRegistry._();
 
+  // ── Chip ───────────────────────────────────────────────────────────────
+
+  /// Chip (`com.grooveforge.chip`): what a player changes during a song.
+  /// The chip, its channel, the duty cycle and the arpeggio's chord step on
+  /// each press, as a tracker's instrument column would; the sweep and the
+  /// vibrato are worth a continuous control. "Mute" is the slot's bypass.
+  static const List<CcParamEntry> chip = [
+    CcParamEntry(
+      paramKey: 'bypass',
+      displayName: 'Mute',
+      defaultMode: CcParamMode.toggle,
+    ),
+    CcParamEntry(
+      paramKey: 'chip',
+      displayName: 'Chip (next)',
+      gfpaParamId: 0,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 4,
+    ),
+    // Steps through the channels the current chip has only (RackState).
+    CcParamEntry(
+      paramKey: 'channel',
+      displayName: 'Channel (next)',
+      gfpaParamId: 1,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 7,
+    ),
+    CcParamEntry(
+      paramKey: 'duty',
+      displayName: 'Duty cycle (next)',
+      gfpaParamId: 2,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 4,
+    ),
+    CcParamEntry(
+      paramKey: 'arp',
+      displayName: 'Arpeggio on/off',
+      gfpaParamId: 8,
+      defaultMode: CcParamMode.toggle,
+    ),
+    CcParamEntry(
+      paramKey: 'arp_chord',
+      displayName: 'Arpeggio chord (next)',
+      gfpaParamId: 9,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 9,
+    ),
+    CcParamEntry(
+      paramKey: 'sweep',
+      displayName: 'Sweep',
+      gfpaParamId: 7,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'vibrato',
+      displayName: 'Vibrato',
+      gfpaParamId: 5,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'volume',
+      displayName: 'Volume',
+      gfpaParamId: 4,
+      defaultMode: CcParamMode.absolute,
+    ),
+  ];
+
   // ── Riff guitar ────────────────────────────────────────────────────────
 
   /// Riff (`com.grooveforge.riff`). Everything a guitarist's hands do while
@@ -926,6 +993,7 @@ class CcParamRegistry {
     'com.grooveforge.theremin': theremin,
     'com.grooveforge.stylophone': stylophone,
     'com.grooveforge.riff': riff,
+    'com.grooveforge.chip': chip,
     // GF Keyboard, Drum Generator, Looper use special keys (not pluginIds)
     '_gf_keyboard': gfKeyboard,
     '_drum_generator': drumGenerator,

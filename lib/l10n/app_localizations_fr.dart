@@ -6482,4 +6482,357 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get historyOther => 'Autre modification';
+
+  @override
+  String get rackAddChip => 'Chip';
+
+  @override
+  String get rackAddChipSubtitle =>
+      'Un canal d\'une puce sonore d\'époque, comme un instrument de tracker';
+
+  @override
+  String get chipChipCard => 'Puce';
+
+  @override
+  String get chipChannel => 'Canal';
+
+  @override
+  String get chipSoundCard => 'Son';
+
+  @override
+  String get chipPlayCard => 'Jeu';
+
+  @override
+  String get chipEnvelopeCard => 'Enveloppe';
+
+  @override
+  String get chipFidelityCard => 'Fidélité';
+
+  @override
+  String get chipSub2a03 => '4 canaux · console de salon 8 bits';
+
+  @override
+  String get chipSubLr35902 => '4 canaux · console portable';
+
+  @override
+  String get chipSubSn76489 => '4 canaux · consoles et micros';
+
+  @override
+  String get chipSubAy8910 => '3 canaux · micro-ordinateurs';
+
+  @override
+  String get chipCaption2a03 =>
+      'Deux pulses, un triangle en marches et un bruit : le son des consoles de salon 8 bits.';
+
+  @override
+  String get chipCaptionLr35902 =>
+      'Comme le 2A03, avec une onde que l\'on dessine soi-même : le son des consoles portables.';
+
+  @override
+  String get chipCaptionSn76489 =>
+      'Trois carrées pures et un bruit, au volume en 16 crans.';
+
+  @override
+  String get chipCaptionAy8910 =>
+      'Trois carrées, un bruit, et une enveloppe matérielle qui fait vrombir les basses : le son des micro-ordinateurs européens.';
+
+  @override
+  String get chipChPulse => 'Pulse';
+
+  @override
+  String get chipChSquare => 'Carrée';
+
+  @override
+  String get chipChTriangle => 'Triangle';
+
+  @override
+  String get chipChWave => 'Onde';
+
+  @override
+  String get chipChNoise => 'Bruit';
+
+  @override
+  String get chipChToneNoise => 'Carrée + bruit';
+
+  @override
+  String get chipChKit => 'Batterie';
+
+  @override
+  String get chipChPulseCaption =>
+      'La mélodie des musiques 8 bits : fine et nasillarde à 12,5 %, ronde à 50 %.';
+
+  @override
+  String get chipChSquareCaption =>
+      'Une carrée pure : creuse et stable, faite pour les mélodies et les accords.';
+
+  @override
+  String get chipChTriangleCaption =>
+      'La basse des consoles : douce, en 32 marches, et toujours à plein volume.';
+
+  @override
+  String get chipChWaveCaption =>
+      '32 points de 16 niveaux : dessine n\'importe quel timbre, de la flûte à la basse qui gronde.';
+
+  @override
+  String get chipChNoiseCaption =>
+      'Souffle pour les cymbales et les explosions, métallique pour les charleys et les moteurs.';
+
+  @override
+  String get chipChToneNoiseCaption =>
+      'Une carrée recouverte du bruit : des mélodies granuleuses et des bruitages.';
+
+  @override
+  String get chipChKitCaption =>
+      'Les notes de batterie General MIDI jouent des sons faits avec les canaux de la puce.';
+
+  @override
+  String get chipDuty => 'Rapport cyclique';
+
+  @override
+  String get chipNoiseMode => 'Bruit';
+
+  @override
+  String get chipNoiseLong => 'Souffle';
+
+  @override
+  String get chipNoiseShort => 'Métallique';
+
+  @override
+  String get chipNoiseWhite => 'Blanc';
+
+  @override
+  String get chipNoisePeriodic => 'Périodique';
+
+  @override
+  String get chipNoiseKeyCaption =>
+      'La touche jouée choisit la hauteur du bruit.';
+
+  @override
+  String get chipWaveDraw => 'Onde : dessine-la';
+
+  @override
+  String get chipStartFrom => 'Partir de';
+
+  @override
+  String get chipWaveSine => 'Sinus';
+
+  @override
+  String get chipWaveSaw => 'Dent de scie';
+
+  @override
+  String get chipWaveSquare => 'Carrée';
+
+  @override
+  String get chipWaveOrgan => 'Orgue';
+
+  @override
+  String get chipAyEnv => 'Enveloppe matérielle';
+
+  @override
+  String get chipAyEnvCaption =>
+      'L\'enveloppe de l\'AY règle le volume à la place de celle dessinée.';
+
+  @override
+  String get chipAyShape => 'Forme';
+
+  @override
+  String get chipAyFall => 'Descente';
+
+  @override
+  String get chipAyRise => 'Montée';
+
+  @override
+  String get chipAySaw => 'Dents';
+
+  @override
+  String get chipAyTriangle => 'Triangle';
+
+  @override
+  String get chipAyFollow => 'Suivre la note';
+
+  @override
+  String get chipAyFollowCaption =>
+      'La forme se répète à la hauteur de la note : la basse qui vrombit des micro-ordinateurs.';
+
+  @override
+  String get chipKitKick => 'Grosse caisse';
+
+  @override
+  String get chipKitSnare => 'Caisse claire';
+
+  @override
+  String get chipKitClosedHat => 'Charley fermé';
+
+  @override
+  String get chipKitOpenHat => 'Charley ouvert';
+
+  @override
+  String get chipKitTom => 'Tom';
+
+  @override
+  String get chipKitCrash => 'Crash';
+
+  @override
+  String get chipKitPitch => 'Hauteur';
+
+  @override
+  String get chipVolume => 'Volume';
+
+  @override
+  String get chipVibrato => 'Vibrato';
+
+  @override
+  String get chipGlide => 'Glissé';
+
+  @override
+  String get chipSweep => 'Balayage';
+
+  @override
+  String chipSweepDown(String pct) {
+    return 'Descend $pct';
+  }
+
+  @override
+  String chipSweepUp(String pct) {
+    return 'Monte $pct';
+  }
+
+  @override
+  String chipMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String chipSemitones(String value) {
+    return '$value dt';
+  }
+
+  @override
+  String get chipArp => 'Arpège';
+
+  @override
+  String get chipArpCaption => 'Joue l\'accord note à note, très vite.';
+
+  @override
+  String get chipArpChord => 'Accord de l\'arpège';
+
+  @override
+  String get chipArpHeldCaption =>
+      'L\'accord vient des notes tenues sur le clavier branché au MIDI IN.';
+
+  @override
+  String get chipEnvDraw => 'Volume, image par image';
+
+  @override
+  String get chipEnvHeld => 'Tenu';
+
+  @override
+  String get chipEnvPluck => 'Pincé';
+
+  @override
+  String get chipEnvEcho => 'Écho';
+
+  @override
+  String get chipEnvSwell => 'Montée';
+
+  @override
+  String get chipEnvLoop => 'Boucler';
+
+  @override
+  String get chipEnvLoopCaption =>
+      'Répète l\'enveloppe tant que la touche est tenue.';
+
+  @override
+  String get chipEnvAyCaption =>
+      'L\'enveloppe matérielle règle le volume : coupe-la dans Son pour utiliser celle-ci.';
+
+  @override
+  String get chipPolyphony => 'Polyphonie';
+
+  @override
+  String get chipOneVoice => '1 voix, comme la puce';
+
+  @override
+  String get chipEightVoices => '8 voix';
+
+  @override
+  String get chipAuthentic => 'Fausses notes d\'origine';
+
+  @override
+  String get chipAuthenticCaption =>
+      'Les notes aiguës sortent un peu fausses, comme sur la vraie puce.';
+
+  @override
+  String get chipOutFilter => 'Filtre de sortie d\'origine';
+
+  @override
+  String get chipOutFilterCaption =>
+      'Les filtres de la machine : des aigus plus doux et des graves plus légers.';
+
+  @override
+  String get chipXenCaption =>
+      'Branché à Xen, Chip prend son accord microtonal ; les fausses notes d\'origine s\'effacent alors.';
+
+  @override
+  String get chipBendRange => 'Amplitude du bend';
+
+  @override
+  String get chipStartingSound => 'Son de départ';
+
+  @override
+  String get chipPresetLead => 'Lead';
+
+  @override
+  String get chipPresetBass => 'Basse';
+
+  @override
+  String get chipPresetChord => 'Accord rapide';
+
+  @override
+  String get chipPresetEcho => 'Écho';
+
+  @override
+  String get chipPresetLaser => 'Laser';
+
+  @override
+  String get chipPresetDrums => 'Batterie';
+
+  @override
+  String get chipTry => 'Essayer';
+
+  @override
+  String get chipCcChip => 'Puce (suivante)';
+
+  @override
+  String get chipCcChannel => 'Canal (suivant)';
+
+  @override
+  String get chipCcDuty => 'Rapport cyclique (suivant)';
+
+  @override
+  String get chipCcArp => 'Arpège (marche / arrêt)';
+
+  @override
+  String get chipCcChord => 'Accord de l\'arpège (suivant)';
+
+  @override
+  String get guideChipTitle => 'Chip';
+
+  @override
+  String get guideChipBody =>
+      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les sons de départ règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins.';
+
+  @override
+  String get drumPlaysOnLabel => 'Joue sur';
+
+  @override
+  String get drumPlaysOnOwnSound => 'Sa soundfont';
+
+  @override
+  String get drumPlaysOnRemoved =>
+      'Ce Chip n\'est plus dans le rack : la batterie est muette.';
+
+  @override
+  String get drumPlaysOnNotKit =>
+      'Ce Chip n\'est pas réglé sur Batterie : choisis son canal Batterie pour entendre une batterie.';
 }

@@ -7,6 +7,19 @@ import 'plugin_instance.dart';
 /// Plugin id of Riff, the modelled electric guitar.
 const String kRiffPluginId = 'com.grooveforge.riff';
 
+/// Plugin id of Chip, one channel of a vintage sound chip (2A03, LR35902,
+/// SN76489, AY-3-8910), the way one tracker instrument is.
+const String kChipPluginId = 'com.grooveforge.chip';
+
+/// Whether [pluginId] is one of the native pool instruments, Riff or Chip.
+///
+/// Both are descriptor plugins that make sound from MIDI through a native
+/// pool slot (gfpa_riff.cpp, gfpa_chip.cpp): their channels are in
+/// `riffMode`, the rack routes their notes through the same sink, and the
+/// host drives them through the same calls.
+bool isPoolInstrumentId(String pluginId) =>
+    pluginId == kRiffPluginId || pluginId == kChipPluginId;
+
 /// The Jam Mode master that is not a slot but the project's chord grid:
 /// stored in [GFpaPluginInstance.masterSlotId], the scale then follows the
 /// chords written in the song form as the transport plays them.
@@ -22,7 +35,7 @@ const String kJamSongMaster = 'song';
 /// Serialised as `"type": "gfpa"` in `.gf` project files.
 class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
   /// Returns a descriptor for the GFPA instruments that produce audio
-  /// (theremin, stylophone, Riff). The vocoder is an
+  /// (theremin, stylophone, Riff, Chip). The vocoder is an
   /// effect: it processes the audio cabled into it, or `null` for any other
   /// `pluginId` (effects, MIDI FX, and unrecognised slots). The plan
   /// builder uses `null` as the "skip — this is not a source" signal.
@@ -34,6 +47,8 @@ class GFpaPluginInstance with AudioSourcePlugin implements PluginInstance {
           const AudioSourceDescriptor(kind: AudioSourceKind.stylophone),
         kRiffPluginId =>
           const AudioSourceDescriptor(kind: AudioSourceKind.riff),
+        kChipPluginId =>
+          const AudioSourceDescriptor(kind: AudioSourceKind.chip),
         _ => null,
       };
 

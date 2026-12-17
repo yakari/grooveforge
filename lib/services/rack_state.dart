@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/engine_toast.dart';
 import '../models/cabinet_ir.dart';
+import '../models/chip_model.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/harmonizer_voicing.dart';
@@ -900,7 +901,7 @@ class RackState extends ChangeNotifier {
                 oldPath == stylophoneMode) ||
             (plugin.pluginId == 'com.grooveforge.theremin' &&
                 oldPath == thereminMode) ||
-            (plugin.pluginId == kRiffPluginId && oldPath == riffMode);
+            (isPoolInstrumentId(plugin.pluginId) && oldPath == riffMode);
         if (shouldClear) {
           _engine.channels[oldIdx].soundfontPath = null;
         }
@@ -1541,7 +1542,7 @@ class RackState extends ChangeNotifier {
 
   void _applyGfpaPluginToEngine(GFpaPluginInstance plugin) {
     switch (plugin.pluginId) {
-      case kRiffPluginId:
+      case kRiffPluginId || kChipPluginId:
         if (plugin.midiChannel > 0) {
           _engine.assignSoundfontToChannel(plugin.midiChannel - 1, riffMode);
         }
@@ -2415,7 +2416,11 @@ class RackState extends ChangeNotifier {
       0,
       count - 1,
     );
-    final nextIndex = (currentIndex + 1) % count;
+    var nextIndex = (currentIndex + 1) % count;
+    // A Chip's channel steps through the channels its chip has only.
+    if (plugin.pluginId == kChipPluginId && descParam.id == 'channel') {
+      nextIndex = _nextChipChannel(plugin, currentIndex);
+    }
     final maxIdx = (count - 1).clamp(1, count);
     final nextNorm = nextIndex / maxIdx;
     _applyGfpaParamFromCc(slotId, plugin, descParam, nextNorm);
@@ -2556,16 +2561,16 @@ class RackState extends ChangeNotifier {
         VstHostService.instance.setGfpaDspBypass(instance.id, true);
       }
       _pushCabinetIrToNative(instance);
-      // A Riff guitar is a source, and its render function only exists from
-      // now on: the routing sync that ran when the slot was added could not
-      // resolve it, so this one puts it in the mix.
-      if (instance.pluginId == kRiffPluginId) {
+      // A Riff guitar or a Chip is a source, and its render function only
+      // exists from now on: the routing sync that ran when the slot was
+      // added could not resolve it, so this one puts it in the mix.
+      if (isPoolInstrumentId(instance.pluginId)) {
         VstHostService.instance.syncAudioRouting(
           _audioGraph,
           _plugins,
           keyboardSfIds: _buildKeyboardSfIds(),
         );
-        _loadRiffNoiseBank();
+        if (instance.pluginId == kRiffPluginId) _loadRiffNoiseBank();
         // The guitar starts in equal temperament: a Xen scale applied to its
         // channel before it existed (project load) must be sent again.
         if (instance.midiChannel > 0) {
@@ -2598,6 +2603,7 @@ class RackState extends ChangeNotifier {
     if (plugin == null) return;
     final instance = _findById(slotId);
     if (instance is! GFpaPluginInstance) return;
+    if (instance.pluginId == kChipPluginId) _keepChipChannelValid(plugin);
 
     // Snapshot meta-keys that live outside the declared parameter space
     // (`__bypass`, the Amp's `__cabIr`…): the double underscore marks slot
@@ -2616,6 +2622,39 @@ class RackState extends ChangeNotifier {
     // nothing would bring them back until the next chord.
     if (!_wantsSingleNoteMute(plugin)) _setVoicesMuted(slotId, false);
     markDirty();
+  }
+
+  // ─── Chip ───────────────────────────────────────────────────────────────
+
+  /// The `channel` index after [current] among the channels the Chip in
+  /// [plugin]'s chip has, wrapping round.
+  int _nextChipChannel(GFpaPluginInstance plugin, int current) {
+    final chipNorm = (plugin.state['chip'] as num?)?.toDouble() ?? 0.0;
+    final model = ChipModel.at((chipNorm * (ChipModel.values.length - 1)).round());
+    final list = model.channels;
+    final at = list.indexOf(ChipChannel.at(current));
+    return list[(at + 1) % list.length].index;
+  }
+
+  /// Moves the Chip in [plugin] to a channel its chip has, when a change of
+  /// chip (from the panel or a CC) left it on one the chip lacks: the
+  /// closest one, so a bass stays a bass. The native chip would fall back
+  /// to its first channel on its own; doing it here keeps the saved state
+  /// and the panel truthful.
+  void _keepChipChannelValid(GFAbstractDescriptorPlugin plugin) {
+    final model = ChipModel.at(_chipParamIndex(plugin, 'chip'));
+    final channel = ChipChannel.at(_chipParamIndex(plugin, 'channel'));
+    final valid = model.closest(channel);
+    if (valid != channel) {
+      _setGfpaParamById(plugin, 'channel', valid.index.toDouble());
+    }
+  }
+
+  /// The integer value of the selector [id] of a Chip.
+  int _chipParamIndex(GFAbstractDescriptorPlugin plugin, String id) {
+    final param = plugin.descriptor.parameters.firstWhere((p) => p.id == id);
+    final norm = plugin.getParameter(param.paramId);
+    return (param.min + norm * (param.max - param.min)).round();
   }
 
   // ─── Amp cabinet impulse response ───────────────────────────────────────
@@ -4071,10 +4110,10 @@ class RackState extends ChangeNotifier {
   }
 }
 
-/// Delivers the MIDI the engine routes to [riffMode] channels to the Riff
-/// guitar(s) on that channel.
+/// Delivers the MIDI the engine routes to [riffMode] channels to the pool
+/// instruments (Riff guitars and Chips) on that channel.
 ///
-/// Riff is per slot — two guitars on two channels are two native engines —
+/// Both are per slot — two guitars on two channels are two native engines —
 /// so each event is matched to its slot by MIDI channel. The rack holds a
 /// handful of slots, so a scan per event costs nothing next to the FFI call.
 class _RiffRouter implements RiffMidiSink {
@@ -4082,11 +4121,12 @@ class _RiffRouter implements RiffMidiSink {
 
   final RackState _rack;
 
-  /// Calls [send] with the slot id of every Riff on 0-based [channel].
+  /// Calls [send] with the slot id of every Riff or Chip on 0-based
+  /// [channel].
   void _forEachOn(int channel, void Function(String slotId) send) {
     for (final p in _rack._plugins) {
       if (p is GFpaPluginInstance &&
-          p.pluginId == kRiffPluginId &&
+          isPoolInstrumentId(p.pluginId) &&
           p.midiChannel == channel + 1) {
         send(p.id);
       }

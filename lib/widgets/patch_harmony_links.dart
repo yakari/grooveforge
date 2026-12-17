@@ -51,21 +51,22 @@ bool isScaleSource(PluginInstance? p) =>
     p is GFpaPluginInstance &&
     (p.pluginId == kJamModePluginId || p.pluginId == kXenPluginId);
 
-/// Whether [p] can follow a scale from Jam Mode or Xen: a keyboard, Riff, or
+/// Whether [p] can follow a scale from Jam Mode or Xen: a keyboard, Riff,
+/// Chip, or
 /// an audio effect that tunes to a scale. The Vocoder is not one: it plays
 /// the notes of the keyboard cabled into it, already in the scale.
 bool takesScale(PluginInstance? p) {
   if (p is GrooveForgeKeyboardPlugin) return true;
   if (p is! GFpaPluginInstance) return false;
-  return p.pluginId == kRiffPluginId ||
+  return isPoolInstrumentId(p.pluginId) ||
       kScaleFollowingAudioEffects.contains(p.pluginId);
 }
 
-/// Whether [p] can be retuned by Xen: a keyboard or Riff. The Vocoder takes
+/// Whether [p] can be retuned by Xen: a keyboard, Riff or Chip. The Vocoder takes
 /// the tuning of the keyboard cabled into it instead.
 bool takesTuning(PluginInstance? p) =>
     p is GrooveForgeKeyboardPlugin ||
-    (p is GFpaPluginInstance && p.pluginId == kRiffPluginId);
+    (p is GFpaPluginInstance && isPoolInstrumentId(p.pluginId));
 
 /// Whether [p] follows the chords of a keyboard patched into its MIDI IN.
 bool takesChordsByCable(PluginInstance? p) =>

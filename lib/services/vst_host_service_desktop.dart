@@ -7,7 +7,8 @@ import 'package:dart_vst_host/dart_vst_host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
-import '../models/gfpa_plugin_instance.dart' show kRiffPluginId;
+import '../models/gfpa_plugin_instance.dart'
+    show kChipPluginId, isPoolInstrumentId;
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/plugin_instance.dart';
 import 'audio_looper_engine.dart';
@@ -68,7 +69,8 @@ class VstHostService {
   // Populated by registerGfpaDsp() when a descriptor effect slot becomes active.
   final Map<String, Pointer<Void>> _gfpaHandles = {};
 
-  /// Android: the AAudio bus slot each Riff guitar's slot plays through.
+  /// Android: the AAudio bus slot each pool instrument's slot (a Riff
+  /// guitar or a Chip) plays through.
   final Map<String, int> _riffBusSlots = {};
 
   // ─── Lifecycle ─────────────────────────────────────────────────────────────
@@ -756,6 +758,7 @@ class VstHostService {
           handle: ffi.liveInputRenderBlockPtr.address,
         );
       case AudioSourceKind.riff:
+      case AudioSourceKind.chip:
         // Heard even when not cabled, like a keyboard: the guitar has no
         // playback device of its own. Not resolvable until its DSP exists;
         // the sync that follows registration picks it up.
@@ -1048,8 +1051,8 @@ class VstHostService {
       return false;
     }
     _gfpaHandles[slotId] = handle;
-    if (Platform.isAndroid && pluginId == kRiffPluginId) {
-      _addRiffToBus(slotId, handle);
+    if (Platform.isAndroid && isPoolInstrumentId(pluginId)) {
+      _addRiffToBus(slotId, pluginId, handle);
     }
     debugPrint('VstHostService: GFPA DSP created for $slotId ($pluginId)');
     return true;
@@ -1143,14 +1146,19 @@ class VstHostService {
 
   // ─── Riff guitar ──────────────────────────────────────────────────────────
 
-  /// Android: puts the Riff guitar of [slotId] on the AAudio bus, on the
-  /// first free Riff bus slot, so it is heard and GFPA effects can be cabled
-  /// after it. The native pool holds at most [kMaxRiffGuitars], so a free
-  /// bus slot always exists for a guitar that was created.
-  void _addRiffToBus(String slotId, Pointer<Void> handle) {
+  /// Android: puts the pool instrument of [slotId] (a Riff guitar or a
+  /// Chip, per [pluginId]) on the AAudio bus, on the first free bus slot of
+  /// its range, so it is heard and GFPA effects can be cabled after it. Each
+  /// native pool holds at most as many instruments as its range has slots
+  /// ([kMaxRiffGuitars], [kMaxChips]), so a free one always exists for an
+  /// instrument that was created.
+  void _addRiffToBus(String slotId, String pluginId, Pointer<Void> handle) {
+    final isChip = pluginId == kChipPluginId;
+    final first = isChip ? kBusSlotChipFirst : kBusSlotRiffFirst;
+    final count = isChip ? kMaxChips : kMaxRiffGuitars;
     final used = _riffBusSlots.values.toSet();
-    for (var i = 0; i < kMaxRiffGuitars; i++) {
-      final bus = kBusSlotRiffFirst + i;
+    for (var i = 0; i < count; i++) {
+      final bus = first + i;
       if (used.contains(bus)) continue;
       final fn = GfpaAndroidBindings.instance.gfpaRiffBusRenderFn(handle);
       if (fn == 0) return;
@@ -1508,6 +1516,7 @@ class VstHostService {
           busSlotId: kBusSlotLiveInput,
         );
       case AudioSourceKind.riff:
+      case AudioSourceKind.chip:
         final bus = _riffBusSlots[plugin.id];
         if (bus == null) return null;
         return ResolvedSource(

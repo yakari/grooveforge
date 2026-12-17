@@ -125,6 +125,7 @@ add_library(${PROJECT_NAME} SHARED
   # Native DSP implementations for GFPA descriptor effects
   ${NATIVE_DIR}/src/gfpa_dsp.cpp
   ${NATIVE_DIR}/src/gfpa_riff.cpp
+  ${NATIVE_DIR}/src/gfpa_chip.cpp
   ${NATIVE_DIR}/src/gfpa_graph.cpp
   # Audio looper (record / overdub / playback with phase vocoder)
   ${NATIVE_DIR}/src/audio_looper.cpp
@@ -138,6 +139,7 @@ add_library(${PROJECT_NAME} SHARED
   ${GF_NATIVE_AUDIO_DIR}/gf_amp.c
   ${GF_NATIVE_AUDIO_DIR}/gf_convolver.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff.c
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff_samples.c
   ${GF_NATIVE_AUDIO_DIR}/gf_limiter.c
   # miniaudio-based audio backend (WASAPI on Windows, CoreAudio on macOS)

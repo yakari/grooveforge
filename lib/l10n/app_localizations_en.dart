@@ -6451,4 +6451,356 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyOther => 'Other change';
+
+  @override
+  String get rackAddChip => 'Chip';
+
+  @override
+  String get rackAddChipSubtitle =>
+      'One channel of a vintage sound chip, like a tracker instrument';
+
+  @override
+  String get chipChipCard => 'Chip';
+
+  @override
+  String get chipChannel => 'Channel';
+
+  @override
+  String get chipSoundCard => 'Sound';
+
+  @override
+  String get chipPlayCard => 'Play';
+
+  @override
+  String get chipEnvelopeCard => 'Envelope';
+
+  @override
+  String get chipFidelityCard => 'Fidelity';
+
+  @override
+  String get chipSub2a03 => '4 channels · 8-bit home console';
+
+  @override
+  String get chipSubLr35902 => '4 channels · handheld console';
+
+  @override
+  String get chipSubSn76489 => '4 channels · consoles and computers';
+
+  @override
+  String get chipSubAy8910 => '3 channels · home computers';
+
+  @override
+  String get chipCaption2a03 =>
+      'Two pulses, a stepped triangle and a noise: the sound of 8-bit home consoles.';
+
+  @override
+  String get chipCaptionLr35902 =>
+      'Like the 2A03, with a wave you draw yourself: the sound of handheld consoles.';
+
+  @override
+  String get chipCaptionSn76489 =>
+      'Three pure squares and a noise, with the volume in 16 steps.';
+
+  @override
+  String get chipCaptionAy8910 =>
+      'Three squares, a noise, and a hardware envelope that makes basses buzz: the sound of European home computers.';
+
+  @override
+  String get chipChPulse => 'Pulse';
+
+  @override
+  String get chipChSquare => 'Square';
+
+  @override
+  String get chipChTriangle => 'Triangle';
+
+  @override
+  String get chipChWave => 'Wave';
+
+  @override
+  String get chipChNoise => 'Noise';
+
+  @override
+  String get chipChToneNoise => 'Square + noise';
+
+  @override
+  String get chipChKit => 'Drums';
+
+  @override
+  String get chipChPulseCaption =>
+      'The lead of 8-bit tunes: thin and nasal at 12.5 %, round at 50 %.';
+
+  @override
+  String get chipChSquareCaption =>
+      'A pure square: hollow, steady, made for melodies and chords.';
+
+  @override
+  String get chipChTriangleCaption =>
+      'The consoles\' bass: soft, in 32 steps, and always at full volume.';
+
+  @override
+  String get chipChWaveCaption =>
+      '32 points of 16 levels: draw any tone, from a flute to a growling bass.';
+
+  @override
+  String get chipChNoiseCaption =>
+      'Hiss for cymbals and explosions, metallic for hats and engines.';
+
+  @override
+  String get chipChToneNoiseCaption =>
+      'A square with the noise over it: gritty leads and sound effects.';
+
+  @override
+  String get chipChKitCaption =>
+      'General MIDI drum notes play sounds made of the chip\'s own channels.';
+
+  @override
+  String get chipDuty => 'Duty cycle';
+
+  @override
+  String get chipNoiseMode => 'Noise';
+
+  @override
+  String get chipNoiseLong => 'Hiss';
+
+  @override
+  String get chipNoiseShort => 'Metallic';
+
+  @override
+  String get chipNoiseWhite => 'White';
+
+  @override
+  String get chipNoisePeriodic => 'Periodic';
+
+  @override
+  String get chipNoiseKeyCaption => 'The key you play sets the noise\'s pitch.';
+
+  @override
+  String get chipWaveDraw => 'Wave: draw it';
+
+  @override
+  String get chipStartFrom => 'Start from';
+
+  @override
+  String get chipWaveSine => 'Sine';
+
+  @override
+  String get chipWaveSaw => 'Sawtooth';
+
+  @override
+  String get chipWaveSquare => 'Square';
+
+  @override
+  String get chipWaveOrgan => 'Organ';
+
+  @override
+  String get chipAyEnv => 'Hardware envelope';
+
+  @override
+  String get chipAyEnvCaption =>
+      'The AY\'s own envelope sets the volume instead of the drawn one.';
+
+  @override
+  String get chipAyShape => 'Shape';
+
+  @override
+  String get chipAyFall => 'Fall';
+
+  @override
+  String get chipAyRise => 'Rise';
+
+  @override
+  String get chipAySaw => 'Saw';
+
+  @override
+  String get chipAyTriangle => 'Triangle';
+
+  @override
+  String get chipAyFollow => 'Follow the note';
+
+  @override
+  String get chipAyFollowCaption =>
+      'The shape repeats at the note\'s pitch: the buzzing bass of home computers.';
+
+  @override
+  String get chipKitKick => 'Kick';
+
+  @override
+  String get chipKitSnare => 'Snare';
+
+  @override
+  String get chipKitClosedHat => 'Closed hat';
+
+  @override
+  String get chipKitOpenHat => 'Open hat';
+
+  @override
+  String get chipKitTom => 'Tom';
+
+  @override
+  String get chipKitCrash => 'Crash';
+
+  @override
+  String get chipKitPitch => 'Pitch';
+
+  @override
+  String get chipVolume => 'Volume';
+
+  @override
+  String get chipVibrato => 'Vibrato';
+
+  @override
+  String get chipGlide => 'Glide';
+
+  @override
+  String get chipSweep => 'Sweep';
+
+  @override
+  String chipSweepDown(String pct) {
+    return 'Down $pct';
+  }
+
+  @override
+  String chipSweepUp(String pct) {
+    return 'Up $pct';
+  }
+
+  @override
+  String chipMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String chipSemitones(String value) {
+    return '$value st';
+  }
+
+  @override
+  String get chipArp => 'Arpeggio';
+
+  @override
+  String get chipArpCaption => 'Plays the chord note by note, very fast.';
+
+  @override
+  String get chipArpChord => 'Arpeggio chord';
+
+  @override
+  String get chipArpHeldCaption =>
+      'The chord comes from the notes held on the keyboard cabled into MIDI IN.';
+
+  @override
+  String get chipEnvDraw => 'Volume, frame by frame';
+
+  @override
+  String get chipEnvHeld => 'Held';
+
+  @override
+  String get chipEnvPluck => 'Plucked';
+
+  @override
+  String get chipEnvEcho => 'Echo';
+
+  @override
+  String get chipEnvSwell => 'Swell';
+
+  @override
+  String get chipEnvLoop => 'Loop';
+
+  @override
+  String get chipEnvLoopCaption =>
+      'Repeats the envelope while the key is held.';
+
+  @override
+  String get chipEnvAyCaption =>
+      'The hardware envelope sets the volume: switch it off in Sound to use this one.';
+
+  @override
+  String get chipPolyphony => 'Polyphony';
+
+  @override
+  String get chipOneVoice => '1 voice, like the chip';
+
+  @override
+  String get chipEightVoices => '8 voices';
+
+  @override
+  String get chipAuthentic => 'Original detuning';
+
+  @override
+  String get chipAuthenticCaption =>
+      'High notes come out slightly off, as on the real chip.';
+
+  @override
+  String get chipOutFilter => 'Original output filter';
+
+  @override
+  String get chipOutFilterCaption =>
+      'The machine\'s own filters: a softer top and a lighter bottom.';
+
+  @override
+  String get chipXenCaption =>
+      'Cabled to Xen, Chip takes its microtonal tuning; the original detuning then goes away.';
+
+  @override
+  String get chipBendRange => 'Bend range';
+
+  @override
+  String get chipStartingSound => 'Starting sound';
+
+  @override
+  String get chipPresetLead => 'Lead';
+
+  @override
+  String get chipPresetBass => 'Bass';
+
+  @override
+  String get chipPresetChord => 'Fast chord';
+
+  @override
+  String get chipPresetEcho => 'Echo';
+
+  @override
+  String get chipPresetLaser => 'Laser';
+
+  @override
+  String get chipPresetDrums => 'Drums';
+
+  @override
+  String get chipTry => 'Try';
+
+  @override
+  String get chipCcChip => 'Chip (next)';
+
+  @override
+  String get chipCcChannel => 'Channel (next)';
+
+  @override
+  String get chipCcDuty => 'Duty cycle (next)';
+
+  @override
+  String get chipCcArp => 'Arpeggio (on/off)';
+
+  @override
+  String get chipCcChord => 'Arpeggio chord (next)';
+
+  @override
+  String get guideChipTitle => 'Chip';
+
+  @override
+  String get guideChipBody =>
+      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The starting sounds set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning.';
+
+  @override
+  String get drumPlaysOnLabel => 'Plays on';
+
+  @override
+  String get drumPlaysOnOwnSound => 'Its soundfont';
+
+  @override
+  String get drumPlaysOnRemoved =>
+      'That Chip is no longer in the rack: the drums are silent.';
+
+  @override
+  String get drumPlaysOnNotKit =>
+      'That Chip is not set to Drums: pick its Drums channel to hear a kit.';
 }

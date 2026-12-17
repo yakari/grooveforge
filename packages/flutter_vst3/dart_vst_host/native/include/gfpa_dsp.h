@@ -134,6 +134,11 @@ DVH_API float gfpa_vocoder_take_output_peak(GfpaDspHandle handle);
 // returns NULL. The MIDI calls queue the event for the audio thread's next
 // block and return at once; call them from the Dart isolate, never the
 // audio thread. All are no-ops on a handle that is not a Riff.
+//
+// The same calls drive a Chip: gfpa_dsp_create("com.grooveforge.chip")
+// returns a handle to one channel of a sound chip (native_audio/gf_chip.h),
+// and the note, bend, controller, tuning and render calls below dispatch on
+// the handle's type. At most eight Chips exist at once.
 
 /// Pick [note] (MIDI 0-127) at [velocity] (1-127; 0 is a note-off).
 DVH_API void gfpa_riff_note_on(GfpaDspHandle handle, int32_t note, int32_t velocity);
@@ -154,11 +159,11 @@ DVH_API void gfpa_riff_set_tuning(GfpaDspHandle handle, const double* cents);
 
 /// The guitar's render function for the desktop hosts, as a DvhRenderFn
 /// address (dvh_add_master_render / dvh_set_master_insert_chain); 0 when
-/// [handle] is not a Riff. Stays valid for the life of the process.
+/// [handle] is neither a Riff nor a Chip. Stays valid for the life of the process.
 DVH_API intptr_t gfpa_riff_render_fn(GfpaDspHandle handle);
 
 /// The same for the Android AAudio bus, as an AudioSourceRenderFn address
-/// (oboe_stream_add_source); 0 when [handle] is not a Riff.
+/// (oboe_stream_add_source); 0 when [handle] is neither a Riff nor a Chip.
 DVH_API intptr_t gfpa_riff_bus_render_fn(GfpaDspHandle handle);
 
 /// Loads the recorded guitar noises (chord slides, finger noises, pick

@@ -30,6 +30,7 @@ import 'services/rehearsal_library.dart';
 import 'services/rehearsal_discovery.dart';
 import 'services/rehearsal_sync_service.dart';
 import 'services/bass_generator_engine.dart';
+import 'services/drum_rack_bridge.dart';
 import 'services/bass_rack_bridge.dart';
 import 'services/song_chord_follower.dart';
 import 'services/song_structure.dart';
@@ -104,6 +105,7 @@ const _kBundledGfpdAssets = [
   'assets/plugins/amp.gfpd',
   // Instruments behind a native engine.
   'assets/plugins/riff.gfpd',
+  'assets/plugins/chip.gfpd',
   // MIDI FX plugins.
   'assets/plugins/harmonizer.gfpd',
   'assets/plugins/chord_expand.gfpd',
@@ -236,6 +238,8 @@ void main() async {
             );
             // The MIDI Looper hears every instrument and replays on it.
             connectLooperToRack(rack, ctx.read<LooperEngine>());
+            // A drum slot can play on a Chip's drum kit.
+            connectDrumsToRack(rack, ctx.read<DrumGeneratorEngine>());
             return rack;
           },
           update: (ctx, engine, transport, graph, previous) =>

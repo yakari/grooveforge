@@ -1,0 +1,177 @@
+// Chip's real panel, in French, from a desktop's width to a phone's,
+// through every chip and channel: it must lay out without overflowing, show
+// only what the channel offers, and write what it is told into the slot.
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
+import 'package:provider/provider.dart';
+
+import 'package:grooveforge/l10n/app_localizations.dart';
+import 'package:grooveforge/models/chip_model.dart';
+import 'package:grooveforge/models/gfpa_plugin_instance.dart';
+import 'package:grooveforge/services/audio_engine.dart';
+import 'package:grooveforge/services/audio_graph.dart';
+import 'package:grooveforge/services/cc_mapping_service.dart';
+import 'package:grooveforge/services/rack_state.dart';
+import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge/widgets/rack/chip_slot_ui.dart';
+import 'package:grooveforge/widgets/rack/chip_widgets.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Loaded once: rootBundle reads hang the second test in a file.
+  late GFPluginDescriptor descriptor;
+  setUpAll(() async {
+    descriptor = GFDescriptorLoader.parse(
+      await rootBundle.loadString('assets/plugins/chip.gfpd'),
+    )!;
+    GFPluginRegistry.instance.register(GFDescriptorPlugin(descriptor));
+  });
+
+  late RackState rack;
+  late GFpaPluginInstance slot;
+
+  /// A rack holding one Chip, and its panel at [width], in French.
+  Future<void> pump(WidgetTester tester, double width) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(width, 2400);
+    addTearDown(tester.view.reset);
+    rack = RackState(AudioEngine(), TransportEngine(), AudioGraph());
+    slot = GFpaPluginInstance(id: 'chip', pluginId: kChipPluginId, midiChannel: 3);
+    rack.addPlugin(slot);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<RackState>.value(value: rack),
+          Provider<CcMappingService>.value(value: CcMappingService()),
+        ],
+        child: MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ChipSlotUI(instance: slot),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  /// Ends a test: the rack goes, and its pending save timers run out.
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    rack.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  }
+
+  /// Sets [id] to the physical [value] as the rack would.
+  Future<void> set(WidgetTester tester, String id, num value) async {
+    final p = descriptor.paramById(id)!;
+    rack.audioEffectInstanceForSlot('chip')!
+        .setParameter(p.paramId, (value - p.min) / (p.max - p.min));
+    rack.audioEffectParamNotifierForSlot('chip')!.value++;
+    await tester.pump();
+  }
+
+  /// The physical value of [id] saved in the slot.
+  int saved(String id) {
+    final p = descriptor.paramById(id)!;
+    final norm = (slot.state[id] as num).toDouble();
+    return (p.min + norm * (p.max - p.min)).round();
+  }
+
+  /// Opens every phone tab in turn.
+  Future<void> visitTabs(WidgetTester tester) async {
+    for (final tab in ['Puce', 'Son', 'Jeu', 'Enveloppe', 'Fidélité']) {
+      final found = find.text(tab);
+      if (found.evaluate().isEmpty) continue; // the kit has no Jeu, Enveloppe
+      await tester.tap(found.first);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  }
+
+  for (final width in [1280.0, 900.0, 600.0, 390.0, 360.0]) {
+    testWidgets('lays out at $width px on every chip and channel',
+        (tester) async {
+      await pump(tester, width);
+      for (final model in ChipModel.values) {
+        for (final channel in model.channels) {
+          await set(tester, 'chip', model.index);
+          await set(tester, 'channel', channel.index);
+          await set(tester, 'arp', 1);
+          await set(tester, 'ay_env', 1);
+          expect(tester.takeException(), isNull,
+              reason: '${model.label} ${channel.name}');
+          if (width < 600) await visitTabs(tester);
+        }
+      }
+      await finish(tester);
+    });
+  }
+
+  testWidgets('a cartridge picks the chip, and the channel follows',
+      (tester) async {
+    await pump(tester, 1280);
+    expect(find.text('2A03 · PULSE'), findsOneWidget);
+    await set(tester, 'channel', ChipChannel.triangle.index);
+    await tester.tap(find.text('LR35902'));
+    await tester.pump();
+    expect(saved('chip'), ChipModel.lr35902.index);
+    // The LR35902 has no triangle: its bass is the drawn wave.
+    expect(saved('channel'), ChipChannel.wave.index);
+    expect(find.text('Onde : dessine-la'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('the starting sound sets the channel for its part',
+      (tester) async {
+    await pump(tester, 1280);
+    // Lead, then Basse: on the 2A03, the bass is the triangle.
+    await tester.tap(find.text('Lead'));
+    await tester.pump();
+    expect(find.text('Basse'), findsOneWidget);
+    expect(saved('channel'), ChipChannel.triangle.index);
+    expect(saved('glide'), 20);
+    await finish(tester);
+  });
+
+  testWidgets('the kit shows its pads and hides Play and Envelope',
+      (tester) async {
+    await pump(tester, 1280);
+    await set(tester, 'channel', ChipChannel.kit.index);
+    expect(find.text('Grosse caisse'), findsOneWidget);
+    expect(find.text('JEU'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('dragging across the envelope draws it', (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('Réglages fins'));
+    await tester.pump();
+    // Pick "Tenu", all 15, then paint the left half down to the bottom.
+    await tester.tap(find.text('Tenu'));
+    await tester.pump();
+    expect(saved('env_0'), 15);
+    final editor = find.byType(ChipStepEditor);
+    final box = tester.getRect(editor);
+    await tester.dragFrom(
+      Offset(box.left + 2, box.bottom - 1),
+      Offset(box.width / 2 - 4, 0),
+    );
+    await tester.pump();
+    expect(saved('env_0'), 0);
+    expect(saved('env_15'), 15);
+    await finish(tester);
+  });
+}

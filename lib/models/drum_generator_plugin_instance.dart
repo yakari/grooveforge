@@ -201,6 +201,11 @@ class DrumGeneratorPluginInstance
   /// Null = use the app-wide default soundfont.
   String? soundfontPath;
 
+  /// "Plays on": the rack slot whose instrument plays the hits (a Chip set
+  /// to its drum kit), on that slot's channel. Null = the slot's own
+  /// soundfont, on [midiChannel], as before the option existed.
+  String? targetSlotId;
+
   /// ID of the currently active bundled pattern (e.g. `'rock_basic'`).
   /// Null when a custom `.gfdrum` file is loaded instead.
   String? builtinPatternId;
@@ -244,6 +249,7 @@ class DrumGeneratorPluginInstance
     required this.id,
     this.midiChannel = 10,
     this.soundfontPath,
+    this.targetSlotId,
     this.builtinPatternId,
     this.customPatternPath,
     this.customPatternYaml,
@@ -264,6 +270,7 @@ class DrumGeneratorPluginInstance
         'id': id,
         'midiChannel': midiChannel,
         if (soundfontPath != null) 'soundfontPath': soundfontPath,
+        if (targetSlotId != null) 'targetSlotId': targetSlotId,
         if (builtinPatternId != null) 'builtinPatternId': builtinPatternId,
         if (customPatternPath != null) 'customPatternPath': customPatternPath,
         if (customPatternYaml != null) 'customPatternYaml': customPatternYaml,
@@ -280,6 +287,7 @@ class DrumGeneratorPluginInstance
       id: json['id'] as String,
       midiChannel: (json['midiChannel'] as num?)?.toInt() ?? 10,
       soundfontPath: json['soundfontPath'] as String?,
+      targetSlotId: json['targetSlotId'] as String?,
       builtinPatternId: json['builtinPatternId'] as String?,
       customPatternPath: json['customPatternPath'] as String?,
       customPatternYaml: json['customPatternYaml'] as String?,
