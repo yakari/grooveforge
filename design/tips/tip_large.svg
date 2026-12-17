@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="ground" cx="0.5" cy="0.34" r="0.86">
+      <stop offset="0" stop-color="#26323e" />
+      <stop offset="0.34" stop-color="#172836" />
+      <stop offset="0.66" stop-color="#0a1828" />
+      <stop offset="1" stop-color="#040c1a" />
+    </radialGradient>
+    <radialGradient id="forge" cx="0.5" cy="0.58" r="0.52">
+      <stop offset="0" stop-color="#c2581f" stop-opacity="0.42" />
+      <stop offset="0.5" stop-color="#8e3b16" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#8e3b16" stop-opacity="0" />
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#ground)" />
+  <rect width="512" height="512" fill="url(#forge)" />
+<g filter="url(#glow)"><path d="M212,330 C172,386 92,376 102,312 C112,252 198,272 174,346 C154,410 112,436 106,476" fill="none" stroke="#9fd8e6" stroke-width="12" stroke-linecap="round" />
+    <g transform="translate(292 214) rotate(35)">
+      <path d="M0,-150 L10,-136 L10,-112 L-10,-112 L-10,-136 Z"
+            fill="#ffc072" stroke="#ffc072" stroke-width="4"
+            stroke-linejoin="round" />
+      <rect x="-14" y="-108" width="28" height="12" rx="3"
+            fill="#0a1828" stroke="#9fd8e6" stroke-width="5" />
+      <rect x="-14" y="-92" width="28" height="70" rx="4"
+            fill="#ffc072" fill-opacity="0.25" stroke="#ffc072"
+            stroke-width="7" />
+      <rect x="-34" y="-20" width="68" height="128" rx="16"
+            fill="#3a1c0c" stroke="#e2701c" stroke-width="9" />
+      <line x1="-34" y1="18" x2="34" y2="18" stroke="#e2701c"
+            stroke-width="5" />
+      <line x1="-34" y1="34" x2="34" y2="34" stroke="#e2701c"
+            stroke-width="5" />
+      <path d="M-18,108 L-12,140 L12,140 L18,108" fill="#10283a"
+            stroke="#9fd8e6" stroke-width="7" stroke-linejoin="round" />
+    </g></g></svg>

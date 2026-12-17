@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="ground" cx="0.5" cy="0.34" r="0.86">
+      <stop offset="0" stop-color="#26323e" />
+      <stop offset="0.34" stop-color="#172836" />
+      <stop offset="0.66" stop-color="#0a1828" />
+      <stop offset="1" stop-color="#040c1a" />
+    </radialGradient>
+    <radialGradient id="forge" cx="0.5" cy="0.58" r="0.52">
+      <stop offset="0" stop-color="#c2581f" stop-opacity="0.42" />
+      <stop offset="0.5" stop-color="#8e3b16" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#8e3b16" stop-opacity="0" />
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#ground)" />
+  <rect width="512" height="512" fill="url(#forge)" />
+<g filter="url(#glow)"><path d="M0,-100 C62,-100 92,-74 84,-26 C74,30 24,80 0,100 C-24,80 -74,30 -84,-26 C-92,-74 -62,-100 0,-100 Z" transform="translate(352 168) rotate(32) scale(0.62)" fill="#10283a" stroke="#9fd8e6" stroke-width="16.1" stroke-linejoin="round" /><path d="M0,-100 C62,-100 92,-74 84,-26 C74,30 24,80 0,100 C-24,80 -74,30 -84,-26 C-92,-74 -62,-100 0,-100 Z" transform="translate(366 352) rotate(168) scale(0.56)" fill="#2a1a10" stroke="#ffc072" stroke-width="17.9" stroke-linejoin="round" /><path d="M0,-100 C62,-100 92,-74 84,-26 C74,30 24,80 0,100 C-24,80 -74,30 -84,-26 C-92,-74 -62,-100 0,-100 Z" transform="translate(212 270) rotate(-14) scale(1.05)" fill="#3a1c0c" stroke="#e2701c" stroke-width="9.5" stroke-linejoin="round" /></g></svg>

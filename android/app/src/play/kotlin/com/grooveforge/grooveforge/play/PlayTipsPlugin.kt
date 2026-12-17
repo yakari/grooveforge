@@ -162,7 +162,15 @@ class PlayTipsPlugin private constructor(
                     result.success(emptyList<Any>())
                     return@post
                 }
-                result.success(queryResult.productDetailsList.mapNotNull(::describe))
+                // Products Play left out, with the reason: NO_ELIGIBLE_OFFER
+                // when no purchase option is active in the user's country,
+                // PRODUCT_NOT_FOUND when the id does not exist (yet).
+                for (missing in queryResult.unfetchedProductList) {
+                    Log.w(TAG, "not fetched: ${missing.productId} (status ${missing.statusCode})")
+                }
+                val tips = queryResult.productDetailsList.mapNotNull(::describe)
+                Log.i(TAG, "products: ${tips.size} of ${ids.size} available")
+                result.success(tips)
             }
         }
     }
@@ -170,7 +178,7 @@ class PlayTipsPlugin private constructor(
     /** Remembers [product] and turns it into the map Dart reads, or null if
      *  Play gave it no price (a product with no active purchase option). */
     private fun describe(product: ProductDetails): Map<String, Any>? {
-        val offer = product.oneTimePurchaseOfferDetails ?: return null
+        val offer = offerOf(product) ?: return null
         details[product.productId] = product
         return mapOf(
             "id" to product.productId,
@@ -179,13 +187,23 @@ class PlayTipsPlugin private constructor(
         )
     }
 
+    /**
+     * The purchase option a tip is sold through. Play marks the first buy
+     * option of a product as "backwards compatible" and returns it here; if
+     * that flag was turned off in Play Console, fall back to the first
+     * eligible option rather than hiding the tip.
+     */
+    private fun offerOf(product: ProductDetails): ProductDetails.OneTimePurchaseOfferDetails? =
+        product.oneTimePurchaseOfferDetails
+            ?: product.oneTimePurchaseOfferDetailsList?.firstOrNull()
+
     // ── Purchase ──────────────────────────────────────────────────────────
 
     /** Opens Play's payment sheet for tip [id]; [result] is answered when the
      *  sheet closes, in [onPurchasesUpdated]. */
     private fun launchPurchase(id: String, result: MethodChannel.Result) {
         val product = details[id]
-        val offer = product?.oneTimePurchaseOfferDetails
+        val offer = product?.let(::offerOf)
         if (product == null || offer == null || pendingPurchase != null) {
             result.success("failed")
             return

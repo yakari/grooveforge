@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="ground" cx="0.5" cy="0.34" r="0.86">
+      <stop offset="0" stop-color="#26323e" />
+      <stop offset="0.34" stop-color="#172836" />
+      <stop offset="0.66" stop-color="#0a1828" />
+      <stop offset="1" stop-color="#040c1a" />
+    </radialGradient>
+    <radialGradient id="forge" cx="0.5" cy="0.58" r="0.52">
+      <stop offset="0" stop-color="#c2581f" stop-opacity="0.42" />
+      <stop offset="0.5" stop-color="#8e3b16" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#8e3b16" stop-opacity="0" />
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#ground)" />
+  <rect width="512" height="512" fill="url(#forge)" />
+<g filter="url(#glow)"><ellipse cx="232" cy="236" rx="118" ry="104" fill="none" stroke="#9fd8e6" stroke-width="9" /><ellipse cx="244" cy="242" rx="118" ry="104" fill="none" stroke="#d8eef5" stroke-width="7" /><ellipse cx="256" cy="248" rx="118" ry="104" fill="none" stroke="#9fd8e6" stroke-width="9" /><path d="M372,246 C404,292 410,350 394,400" fill="none" stroke="#9fd8e6" stroke-width="9" stroke-linecap="round" /><circle cx="390" cy="414" r="17" fill="#e2701c" stroke="#ffc072" stroke-width="6" /></g></svg>
