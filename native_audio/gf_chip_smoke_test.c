@@ -1132,6 +1132,31 @@ static float* fm_hold(const gf_chip_params* p, int note, double secs) {
     return x;
 }
 
+/// Milliseconds a held sine on [model] takes, once released, to fall 24 dB
+/// with Release at [knob]; the YM2612 without its DAC's grain, whose
+/// ladder would hold the tail up. -1 when it does not within 4 s.
+static double fm_release_ms(int model, float knob) {
+    gf_chip_params p = fm_sine(model, 1);
+    p.fm_grain = 0;
+    p.fm.op[0].release = knob;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 60, 127);
+    skip(c, SR / 2);
+    float* held = render(c, SR / 50);
+    const double ref = rms(held, SR / 50);
+    free(held);
+    gf_chip_note_off(c, 60);
+    double ms = -1;
+    for (int b = 0; b < 800; ++b) {
+        float* x = render(c, SR / 200);  // 5 ms
+        const double v = rms(x, SR / 200);
+        free(x);
+        if (v < ref * 0.063) { ms = (b + 1) * 5.0; break; }
+    }
+    gf_chip_destroy(c);
+    return ms;
+}
+
 static void test_fm_shaping(void) {
     printf("\n11. FM shaping\n");
     char d[200];
@@ -1222,6 +1247,16 @@ static void test_fm_shaping(void) {
         const double spread = 1200 * log2(hi / lo);
         snprintf(d, sizeof d, "pitch swings over %.0f cents", spread);
         report("FM vibrato runs on the chip's LFO", spread > 20.0, d);
+    }
+
+    // Release: the same knob lasts as long on both chips (the YM2612's
+    // release field runs one step faster to match the YM3812's).
+    for (int k = 0; k < 2; ++k) {
+        const float knob = k ? 0.5f : 0.3f;
+        const double y2612 = fm_release_ms(GF_CHIP_YM2612, knob);
+        const double y3812 = fm_release_ms(GF_CHIP_YM3812, knob);
+        snprintf(d, sizeof d, "release %.1f: YM2612 %.0f ms, YM3812 %.0f ms to -24 dB", knob, y2612, y3812);
+        report("FM release lasts as long on both chips", y2612 > 0 && fabs(y2612 / y3812 - 1.0) < 0.2, d);
     }
 }
 

@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Architecture
 - `gf_chip.c`/`.h`: the Chip engine, the 2A03, LR35902, SN76489 and AY-3-8910 sound chips played channel by channel (band-limited stepped waves, noise registers, period registers, frame envelopes and arpeggios, General MIDI drum kit). `gf_chip_smoke_test`.
 - `gfpa_chip.cpp`: a pool of eight Chips behind the GFPA handle, driven through the same note, tuning and render calls as Riff; Android bus slots 108-115. `gf_chip_pool_smoke_test`.
-- `gf_chip_fm.cpp`/`.h`: the YM2612 and YM3812 through the vendored ymfm cores (BSD-3, `native_audio/third_party/ymfm`, notice on the licence page), resampled to the stream rate with a windowed-sinc filter and not clocked while silent.
+- `gf_chip_fm.cpp`/`.h`: the YM2612 and YM3812 through the vendored ymfm cores (BSD-3, `native_audio/third_party/ymfm`, notice on the licence page), resampled to the stream rate with a windowed-sinc filter and not clocked while silent; the YM2612's release field runs one step faster so a Release setting lasts as long on both chips.
 - `gf_chip_sid.c`/`.h`: an in-house 6581 voice (reSID is GPL): band-limited combinable waves with sync and ring modulation, 23-bit noise register, the chip's ADSR rate table, and a per-note state-variable filter with the 6581's saturation or the cleaner 8580.
 
 ## [4.1.3] - 2026-12-16

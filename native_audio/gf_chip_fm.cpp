@@ -156,6 +156,15 @@ int rate(float t, int top, int slowest) {
     return clampi(top - (int)lroundf(s * (top - slowest)), slowest, top);
 }
 
+/// The YM2612's release field for a Release knob: one step faster than the
+/// YM3812's for the same knob. At equal fields the YM2612's release lasts
+/// twice as long (measured through ymfm: field 10 is 880 ms on the YM2612,
+/// 440 ms on the YM3812), and each step halves it, so this gives both chips
+/// the same time for the same knob.
+int opnRelease(float t) {
+    return clampi(rate(t, 15, 1) + 1, 1, 15);
+}
+
 /// The YM2612's detune field for [dt] (-3..3): 1-3 sharpen, 5-7 flatten.
 int opnDetune(int dt) {
     dt = clampi(dt, -3, 3);
@@ -190,7 +199,7 @@ void opnOperator(gf_chip_fm* f, int ch, int i, const gf_chip_fm_patch* p, float 
     opnChannelWrite(f, ch, 0x50 + off, ks | rate(o.attack, 31, 4));       // key scale, attack
     opnChannelWrite(f, ch, 0x60 + off, am | rate(o.decay, 31, 3));        // tremolo, decay to sustain
     opnChannelWrite(f, ch, 0x70 + off, extinctionRate(o.extinction));     // fade while held
-    opnChannelWrite(f, ch, 0x80 + off, (sl << 4) | rate(o.release, 15, 1));
+    opnChannelWrite(f, ch, 0x80 + off, (sl << 4) | opnRelease(o.release));
     opnChannelWrite(f, ch, 0x90 + off, 0);                                // no SSG envelope
 }
 
