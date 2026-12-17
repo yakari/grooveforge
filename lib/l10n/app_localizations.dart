@@ -11954,6 +11954,12 @@ abstract class AppLocalizations {
   /// **'Preset'**
   String get chipPresetLabel;
 
+  /// No description provided for @chipPresetNone.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get chipPresetNone;
+
   /// No description provided for @chipPresetLead.
   ///
   /// In en, this message translates to:
@@ -12266,6 +12272,234 @@ abstract class AppLocalizations {
   /// **'Bell'**
   String get chipPresetBell;
 
+  /// No description provided for @chipCatLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Leads'**
+  String get chipCatLead;
+
+  /// No description provided for @chipCatBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Basses'**
+  String get chipCatBass;
+
+  /// No description provided for @chipCatKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get chipCatKeys;
+
+  /// No description provided for @chipCatBrass.
+  ///
+  /// In en, this message translates to:
+  /// **'Brass'**
+  String get chipCatBrass;
+
+  /// No description provided for @chipCatPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Pads'**
+  String get chipCatPad;
+
+  /// No description provided for @chipCatFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get chipCatFx;
+
+  /// No description provided for @chipCatDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get chipCatDrums;
+
+  /// No description provided for @chipPresetThinLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin lead'**
+  String get chipPresetThinLead;
+
+  /// No description provided for @chipPresetSoftLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft lead'**
+  String get chipPresetSoftLead;
+
+  /// No description provided for @chipPresetGlideLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide lead'**
+  String get chipPresetGlideLead;
+
+  /// No description provided for @chipPresetFlute.
+  ///
+  /// In en, this message translates to:
+  /// **'Flute'**
+  String get chipPresetFlute;
+
+  /// No description provided for @chipPresetPulseBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse bass'**
+  String get chipPresetPulseBass;
+
+  /// No description provided for @chipPresetPluckBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Plucked bass'**
+  String get chipPresetPluckBass;
+
+  /// No description provided for @chipPresetBuzzBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzz bass'**
+  String get chipPresetBuzzBass;
+
+  /// No description provided for @chipPresetMinorChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Minor chord'**
+  String get chipPresetMinorChord;
+
+  /// No description provided for @chipPresetHeldChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord from your keys'**
+  String get chipPresetHeldChord;
+
+  /// No description provided for @chipPresetChime.
+  ///
+  /// In en, this message translates to:
+  /// **'Chime'**
+  String get chipPresetChime;
+
+  /// No description provided for @chipPresetToyPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Toy piano'**
+  String get chipPresetToyPiano;
+
+  /// No description provided for @chipPresetPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Pad'**
+  String get chipPresetPad;
+
+  /// No description provided for @chipPresetTremoloPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo pad'**
+  String get chipPresetTremoloPad;
+
+  /// No description provided for @chipPresetJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump'**
+  String get chipPresetJump;
+
+  /// No description provided for @chipPresetCoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin'**
+  String get chipPresetCoin;
+
+  /// No description provided for @chipPresetSiren.
+  ///
+  /// In en, this message translates to:
+  /// **'Siren'**
+  String get chipPresetSiren;
+
+  /// No description provided for @chipPresetBlast.
+  ///
+  /// In en, this message translates to:
+  /// **'Explosion'**
+  String get chipPresetBlast;
+
+  /// No description provided for @chipPresetSquareLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Square lead'**
+  String get chipPresetSquareLead;
+
+  /// No description provided for @chipPresetBrightLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright lead'**
+  String get chipPresetBrightLead;
+
+  /// No description provided for @chipPresetGuitar.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdriven guitar'**
+  String get chipPresetGuitar;
+
+  /// No description provided for @chipPresetSlapBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Slap bass'**
+  String get chipPresetSlapBass;
+
+  /// No description provided for @chipPresetSynthBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Synth bass'**
+  String get chipPresetSynthBass;
+
+  /// No description provided for @chipPresetDeepBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Round bass'**
+  String get chipPresetDeepBass;
+
+  /// No description provided for @chipPresetPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano'**
+  String get chipPresetPiano;
+
+  /// No description provided for @chipPresetMarimba.
+  ///
+  /// In en, this message translates to:
+  /// **'Marimba'**
+  String get chipPresetMarimba;
+
+  /// No description provided for @chipPresetVibraphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibraphone'**
+  String get chipPresetVibraphone;
+
+  /// No description provided for @chipPresetHarpsichord.
+  ///
+  /// In en, this message translates to:
+  /// **'Harpsichord'**
+  String get chipPresetHarpsichord;
+
+  /// No description provided for @chipPresetSynthBrass.
+  ///
+  /// In en, this message translates to:
+  /// **'Synth brass'**
+  String get chipPresetSynthBrass;
+
+  /// No description provided for @chipPresetOrchHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestra hit'**
+  String get chipPresetOrchHit;
+
+  /// No description provided for @chipPresetStrings.
+  ///
+  /// In en, this message translates to:
+  /// **'Strings'**
+  String get chipPresetStrings;
+
+  /// No description provided for @chipPresetMetal.
+  ///
+  /// In en, this message translates to:
+  /// **'Metal hit'**
+  String get chipPresetMetal;
+
   /// No description provided for @chipCcAlgorithm.
   ///
   /// In en, this message translates to:
@@ -12281,7 +12515,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideChipBody.
   ///
   /// In en, this message translates to:
-  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.'**
+  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.'**
   String get guideChipBody;
 
   /// No description provided for @drumPlaysOnLabel.

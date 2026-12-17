@@ -207,7 +207,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   /// The chip's screen: names, preset, scope and Try.
   Widget _screen(AppLocalizations l10n, {required bool compact}) {
     final presets = chipPresets(l10n, _model);
-    final current = (widget.instance.state[kChipPresetKey] as num?)?.toInt() ?? 0;
+    final current = _currentPreset(l10n, presets);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -233,7 +233,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
             ),
           ),
           const SizedBox(height: 8),
-          _screenControls(l10n, presets, current.clamp(0, presets.length - 1)),
+          _screenControls(l10n, presets, current),
         ],
       ),
     );
@@ -255,11 +255,21 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     );
   }
 
+  /// The preset last applied, if this chip lists it. A new slot plays
+  /// the first preset's sound, so it shows that one; after a change of
+  /// chip to one that does not list it, none is shown.
+  ChipPreset? _currentPreset(AppLocalizations l10n, List<ChipPreset> presets) {
+    final saved = widget.instance.state[kChipPresetKey];
+    if (saved == null) return presets.first;
+    if (saved is! String) return null; // an older project's list index
+    return chipPresetById(l10n, _model, saved);
+  }
+
   /// The preset menu and Try.
   Widget _screenControls(
     AppLocalizations l10n,
     List<ChipPreset> presets,
-    int current,
+    ChipPreset? current,
   ) {
     return Row(
       children: [
@@ -270,42 +280,23 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     );
   }
 
-  /// "Preset   Lead ▾": opens the whole list, so a preset is one pick away.
+  /// "Preset   Lead ▾": opens the whole list under its headings, so a
+  /// preset is one pick away.
   Widget _presetMenu(
     AppLocalizations l10n,
     List<ChipPreset> presets,
-    int current,
+    ChipPreset? current,
   ) {
-    return PopupMenuButton<int>(
+    return PopupMenuButton<String>(
       tooltip: l10n.chipPresetLabel,
-      initialValue: current,
+      initialValue: current?.id,
       color: const Color(0xFF1B1B24),
       position: PopupMenuPosition.under,
+      // Wide enough for the longest names; a phone still gets its menu
+      // inside the screen.
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 300),
       onSelected: _applyPreset,
-      itemBuilder: (context) => [
-        for (var i = 0; i < presets.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 44,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 24,
-                  child: i == current
-                      ? Icon(Icons.check, size: 18, color: _accent)
-                      : null,
-                ),
-                Text(
-                  presets[i].name,
-                  style: TextStyle(
-                    color: const Color(0xFFECECF3),
-                    fontWeight: i == current ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+      itemBuilder: (context) => _presetEntries(l10n, presets, current),
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -326,7 +317,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
             Expanded(
               flex: 2,
               child: Text(
-                presets[current].name,
+                current?.name ?? l10n.chipPresetNone,
                 maxLines: 1,
                 textAlign: TextAlign.end,
                 overflow: TextOverflow.ellipsis,
@@ -370,14 +361,76 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     );
   }
 
-  /// Applies preset [index]: its channel (the closest the chip
-  /// has to the part it plays) and its playing settings.
-  void _applyPreset(int index) => _applyPresetOn(_model, index);
+  /// The menu's lines: each heading, then its presets, the current one
+  /// ticked.
+  List<PopupMenuEntry<String>> _presetEntries(
+    AppLocalizations l10n,
+    List<ChipPreset> presets,
+    ChipPreset? current,
+  ) {
+    final entries = <PopupMenuEntry<String>>[];
+    ChipPresetCategory? heading;
+    for (final preset in presets) {
+      if (preset.category != heading) {
+        heading = preset.category;
+        entries.add(_presetHeading(chipCategoryName(l10n, heading)));
+      }
+      entries.add(_presetItem(preset, preset.id == current?.id));
+    }
+    return entries;
+  }
 
-  /// Applies preset [index] of [model]'s list and selects [model].
-  void _applyPresetOn(ChipModel model, int index) {
-    final preset = chipPresets(AppLocalizations.of(context)!, model)[index];
-    widget.instance.state[kChipPresetKey] = index;
+  /// A heading of the menu: small, muted, not pickable.
+  PopupMenuEntry<String> _presetHeading(String text) => PopupMenuItem<String>(
+        enabled: false,
+        height: 30,
+        child: Text(
+          text.toUpperCase(),
+          style: TextStyle(
+            color: _accent.withValues(alpha: 0.8),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.2,
+          ),
+        ),
+      );
+
+  /// One preset of the menu, ticked when [ticked].
+  PopupMenuEntry<String> _presetItem(ChipPreset preset, bool ticked) =>
+      PopupMenuItem<String>(
+        value: preset.id,
+        height: 40,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: ticked ? Icon(Icons.check, size: 18, color: _accent) : null,
+            ),
+            Flexible(
+              child: Text(
+                preset.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: const Color(0xFFECECF3),
+                  fontWeight: ticked ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// Applies preset [id]: its channel (the closest the chip has to the
+  /// part it plays) and its playing settings.
+  void _applyPreset(String id) {
+    final preset = chipPresetById(AppLocalizations.of(context)!, _model, id);
+    if (preset != null) _applyPresetOn(_model, preset);
+  }
+
+  /// Applies [preset] and selects [model].
+  void _applyPresetOn(ChipModel model, ChipPreset preset) {
+    widget.instance.state[kChipPresetKey] = preset.id;
     final channel = preset.channelFor(model);
     _write({
       'chip': model.index.toDouble(),
@@ -394,7 +447,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
       _set('chip', model.index);
       return;
     }
-    _applyPresetOn(model, 0);
+    _applyPresetOn(model, chipPresets(AppLocalizations.of(context)!, model).first);
   }
 
   // ── Chip ──────────────────────────────────────────────────────────────────

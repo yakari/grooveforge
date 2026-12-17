@@ -6780,6 +6780,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chipPresetLabel => 'Preset';
 
   @override
+  String get chipPresetNone => '—';
+
+  @override
   String get chipPresetLead => 'Lead';
 
   @override
@@ -6954,6 +6957,120 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chipPresetBell => 'Cloche';
 
   @override
+  String get chipCatLead => 'Leads';
+
+  @override
+  String get chipCatBass => 'Basses';
+
+  @override
+  String get chipCatKeys => 'Claviers';
+
+  @override
+  String get chipCatBrass => 'Cuivres';
+
+  @override
+  String get chipCatPad => 'Nappes';
+
+  @override
+  String get chipCatFx => 'Effets';
+
+  @override
+  String get chipCatDrums => 'Batterie';
+
+  @override
+  String get chipPresetThinLead => 'Lead nasillard';
+
+  @override
+  String get chipPresetSoftLead => 'Lead doux';
+
+  @override
+  String get chipPresetGlideLead => 'Lead glissé';
+
+  @override
+  String get chipPresetFlute => 'Flûte';
+
+  @override
+  String get chipPresetPulseBass => 'Basse pulse';
+
+  @override
+  String get chipPresetPluckBass => 'Basse pincée';
+
+  @override
+  String get chipPresetBuzzBass => 'Basse qui vrombit';
+
+  @override
+  String get chipPresetMinorChord => 'Accord mineur';
+
+  @override
+  String get chipPresetHeldChord => 'Accord des touches tenues';
+
+  @override
+  String get chipPresetChime => 'Carillon';
+
+  @override
+  String get chipPresetToyPiano => 'Piano jouet';
+
+  @override
+  String get chipPresetPad => 'Nappe';
+
+  @override
+  String get chipPresetTremoloPad => 'Nappe trémolo';
+
+  @override
+  String get chipPresetJump => 'Saut';
+
+  @override
+  String get chipPresetCoin => 'Pièce';
+
+  @override
+  String get chipPresetSiren => 'Sirène';
+
+  @override
+  String get chipPresetBlast => 'Explosion';
+
+  @override
+  String get chipPresetSquareLead => 'Lead carré';
+
+  @override
+  String get chipPresetBrightLead => 'Lead brillant';
+
+  @override
+  String get chipPresetGuitar => 'Guitare saturée';
+
+  @override
+  String get chipPresetSlapBass => 'Basse slap';
+
+  @override
+  String get chipPresetSynthBass => 'Basse synthé';
+
+  @override
+  String get chipPresetDeepBass => 'Basse ronde';
+
+  @override
+  String get chipPresetPiano => 'Piano';
+
+  @override
+  String get chipPresetMarimba => 'Marimba';
+
+  @override
+  String get chipPresetVibraphone => 'Vibraphone';
+
+  @override
+  String get chipPresetHarpsichord => 'Clavecin';
+
+  @override
+  String get chipPresetSynthBrass => 'Cuivres synthé';
+
+  @override
+  String get chipPresetOrchHit => 'Coup d\'orchestre';
+
+  @override
+  String get chipPresetStrings => 'Cordes';
+
+  @override
+  String get chipPresetMetal => 'Choc métallique';
+
+  @override
   String get chipCcAlgorithm => 'Algorithme (suivant)';
 
   @override
@@ -6961,7 +7078,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, ou les puces FM YM2612 et YM3812), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins.';
+      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, ou les puces FM YM2612 et YM3812), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets, rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins.';
 
   @override
   String get drumPlaysOnLabel => 'Joue sur';

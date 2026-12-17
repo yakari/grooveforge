@@ -16,6 +16,7 @@ import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge/widgets/rack/chip_presets.dart';
 import 'package:grooveforge/widgets/rack/chip_slot_ui.dart';
 import 'package:grooveforge/widgets/rack/chip_widgets.dart';
 
@@ -142,11 +143,38 @@ void main() {
     // triangle.
     await tester.tap(find.text('Lead'));
     await tester.pumpAndSettle();
+    // The menu lists its presets under headings.
+    for (final heading in ['LEADS', 'BASSES', 'CLAVIERS', 'NAPPES', 'EFFETS']) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    // Only the FM chips have brass; only the AY-3-8910 its buzz bass.
+    expect(find.text('CUIVRES'), findsNothing);
+    expect(find.text('Basse qui vrombit'), findsNothing);
     await tester.tap(find.text('Basse').last);
     await tester.pumpAndSettle();
     expect(find.text('Basse'), findsOneWidget);
     expect(saved('channel'), ChipChannel.triangle.index);
     expect(saved('glide'), 20);
+    expect(slot.state[kChipPresetKey], 'bass');
+    await finish(tester);
+  });
+
+  testWidgets('a preset of one chip only is unticked on another',
+      (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('AY-3-8910'));
+    await tester.pump();
+    await tester.tap(find.text('Lead'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basse qui vrombit'));
+    await tester.pumpAndSettle();
+    expect(saved('ay_env'), 1);
+    expect(slot.state[kChipPresetKey], 'bass_buzz');
+    // The 2A03 has no hardware envelope: no preset is shown as current.
+    await tester.tap(find.text('2A03'));
+    await tester.pump();
+    expect(find.text('Basse qui vrombit'), findsNothing);
+    expect(find.text('—'), findsOneWidget);
     await finish(tester);
   });
 
@@ -166,9 +194,9 @@ void main() {
     expect(saved('chip'), ChipModel.ym2612.index);
     expect(saved('channel'), ChipChannel.fm.index);
     expect(saved('fm_alg'), 4);
-    expect(saved('op1_ratio'), 14);
+    expect(saved('fm_bite'), 70);
     expect(find.text('YM2612 · FM · ALGO 5'), findsOneWidget);
-    expect(find.text('Piano électrique'), findsOneWidget);
+    expect(find.text('Lead carré'), findsOneWidget);
     // Back to a square-wave chip: its own first preset.
     await tester.tap(find.text('SN76489'));
     await tester.pump();
@@ -259,11 +287,11 @@ void main() {
       for (final label in ['Op 4', 'Désaccord', 'Extinction', 'Vitesse']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      // The electric piano preset fades operator 2 and detunes it up.
+      // The square lead detunes operator 2 up and holds it.
       await tester.tap(find.text('Op 2'));
       await tester.pump();
       expect(find.text('+1'), findsOneWidget);
-      expect(find.text('35 %'), findsWidgets);
+      expect(find.text('Tenue'), findsOneWidget);
       expect(find.text('5,56 Hz'), findsNothing);
       expect(find.text('6,37 Hz'), findsOneWidget);
       expect(tester.takeException(), isNull);

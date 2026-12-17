@@ -6748,6 +6748,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipPresetLabel => 'Preset';
 
   @override
+  String get chipPresetNone => '—';
+
+  @override
   String get chipPresetLead => 'Lead';
 
   @override
@@ -6922,6 +6925,120 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipPresetBell => 'Bell';
 
   @override
+  String get chipCatLead => 'Leads';
+
+  @override
+  String get chipCatBass => 'Basses';
+
+  @override
+  String get chipCatKeys => 'Keys';
+
+  @override
+  String get chipCatBrass => 'Brass';
+
+  @override
+  String get chipCatPad => 'Pads';
+
+  @override
+  String get chipCatFx => 'Effects';
+
+  @override
+  String get chipCatDrums => 'Drums';
+
+  @override
+  String get chipPresetThinLead => 'Thin lead';
+
+  @override
+  String get chipPresetSoftLead => 'Soft lead';
+
+  @override
+  String get chipPresetGlideLead => 'Glide lead';
+
+  @override
+  String get chipPresetFlute => 'Flute';
+
+  @override
+  String get chipPresetPulseBass => 'Pulse bass';
+
+  @override
+  String get chipPresetPluckBass => 'Plucked bass';
+
+  @override
+  String get chipPresetBuzzBass => 'Buzz bass';
+
+  @override
+  String get chipPresetMinorChord => 'Minor chord';
+
+  @override
+  String get chipPresetHeldChord => 'Chord from your keys';
+
+  @override
+  String get chipPresetChime => 'Chime';
+
+  @override
+  String get chipPresetToyPiano => 'Toy piano';
+
+  @override
+  String get chipPresetPad => 'Pad';
+
+  @override
+  String get chipPresetTremoloPad => 'Tremolo pad';
+
+  @override
+  String get chipPresetJump => 'Jump';
+
+  @override
+  String get chipPresetCoin => 'Coin';
+
+  @override
+  String get chipPresetSiren => 'Siren';
+
+  @override
+  String get chipPresetBlast => 'Explosion';
+
+  @override
+  String get chipPresetSquareLead => 'Square lead';
+
+  @override
+  String get chipPresetBrightLead => 'Bright lead';
+
+  @override
+  String get chipPresetGuitar => 'Overdriven guitar';
+
+  @override
+  String get chipPresetSlapBass => 'Slap bass';
+
+  @override
+  String get chipPresetSynthBass => 'Synth bass';
+
+  @override
+  String get chipPresetDeepBass => 'Round bass';
+
+  @override
+  String get chipPresetPiano => 'Piano';
+
+  @override
+  String get chipPresetMarimba => 'Marimba';
+
+  @override
+  String get chipPresetVibraphone => 'Vibraphone';
+
+  @override
+  String get chipPresetHarpsichord => 'Harpsichord';
+
+  @override
+  String get chipPresetSynthBrass => 'Synth brass';
+
+  @override
+  String get chipPresetOrchHit => 'Orchestra hit';
+
+  @override
+  String get chipPresetStrings => 'Strings';
+
+  @override
+  String get chipPresetMetal => 'Metal hit';
+
+  @override
   String get chipCcAlgorithm => 'Algorithm (next)';
 
   @override
@@ -6929,7 +7046,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.';
+      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.';
 
   @override
   String get drumPlaysOnLabel => 'Plays on';

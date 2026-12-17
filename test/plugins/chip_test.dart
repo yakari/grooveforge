@@ -379,14 +379,57 @@ void main() {
       final two = organ.values(ChipChannel.fm, ChipModel.ym3812);
       expect(four['fm_alg'], 7);
       expect(four.containsKey('op4_ratio'), isTrue);
-      // The YM3812 takes the first modulator and the last carrier, and its
-      // additive link.
+      // The YM3812 takes the first and last operators, and its additive
+      // link: the note and its octave.
       expect(two['fm_alg'], 1);
-      expect(two['op1_ratio'], 0);
-      expect(two['op2_ratio'], 4);
+      expect(two['op1_ratio'], 1);
+      expect(two['op2_ratio'], 2);
       expect(two.containsKey('op3_ratio'), isFalse);
+      expect(two['op1_wave'], 0);
+      // A sound with a YM3812 version of its own plays that instead.
+      final bell = fm.firstWhere((p) => p.id == 'fm_bell');
+      final oplBell = bell.values(ChipChannel.fm, ChipModel.ym3812);
+      expect(oplBell['op2_ratio'], 2);
+      expect(oplBell['op2_level'], 100);
       // The square-wave chips keep theirs.
       expect(_presetsOf(ChipModel.ay8910).first.role, ChipRole.tone);
+    });
+
+    test('each chip lists its presets heading by heading, ids unique', () {
+      for (final model in ChipModel.values) {
+        final presets = _presetsOf(model);
+        final ids = {for (final p in presets) p.id};
+        expect(ids.length, presets.length, reason: model.label);
+        expect(presets.length, inInclusiveRange(15, 24), reason: model.label);
+        final order = [for (final p in presets) p.category.index];
+        expect(order, [...order]..sort(), reason: model.label);
+        expect(presets.last.role, ChipRole.kit);
+      }
+    });
+
+    test('a preset kept for one chip is listed on that chip only', () {
+      bool lists(ChipModel m, String id) => _presetsOf(m).any((p) => p.id == id);
+      expect(lists(ChipModel.ay8910, 'bass_buzz'), isTrue);
+      expect(lists(ChipModel.nes2a03, 'bass_buzz'), isFalse);
+      expect(lists(ChipModel.lr35902, 'flute'), isTrue);
+      expect(lists(ChipModel.sn76489, 'flute'), isFalse);
+      // The flute and organ play the drawn wave.
+      final flute = _presetsOf(ChipModel.lr35902).firstWhere((p) => p.id == 'flute');
+      expect(flute.channelFor(ChipModel.lr35902), ChipChannel.wave);
+    });
+
+    test('every preset of a family sets the same settings', () {
+      // So picking one clears whatever the last one left behind.
+      for (final model in ChipModel.values) {
+        Set<String>? keys;
+        for (final p in _presetsOf(model)) {
+          if (p.role == ChipRole.kit) continue;
+          final ch = p.channelFor(model);
+          final set = p.values(ch, model).keys.where((k) => !k.startsWith('wave_')).toSet();
+          keys ??= set;
+          expect(set, keys, reason: '${p.id} on ${model.label}');
+        }
+      }
     });
   });
 }

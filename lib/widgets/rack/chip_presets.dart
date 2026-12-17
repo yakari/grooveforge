@@ -7,14 +7,30 @@ import '../../models/chip_model.dart';
 /// and envelope start from, the kit's pads, and the translated names of
 /// chips, channels and chords.
 
-/// Slot-state key of the last preset applied (an index into
-/// [chipPresets]). Double underscore: slot data outside the descriptor's
-/// parameters, kept by RackState when the parameters are saved.
+/// Slot-state key of the last preset applied (its [ChipPreset.id]). Double
+/// underscore: slot data outside the descriptor's parameters, kept by
+/// RackState when the parameters are saved. An id rather than a place in
+/// the list, since each chip lists its own presets.
 const String kChipPresetKey = '__chipPreset';
 
-/// What a preset plays: a melody, a bass, the drums, or an FM voice.
-/// Picks the channel it goes on.
-enum ChipRole { tone, bass, kit, fm }
+/// What a preset plays: a melody, a bass, a sound on the drawn wave, the
+/// noise, the drums, or an FM voice. Picks the channel it goes on.
+enum ChipRole { tone, bass, wave, noise, kit, fm }
+
+/// The headings of the preset menu, in the order it lists them.
+enum ChipPresetCategory { lead, bass, keys, brass, pad, fx, drums }
+
+/// The translated heading of [category].
+String chipCategoryName(AppLocalizations l10n, ChipPresetCategory category) =>
+    switch (category) {
+      ChipPresetCategory.lead => l10n.chipCatLead,
+      ChipPresetCategory.bass => l10n.chipCatBass,
+      ChipPresetCategory.keys => l10n.chipCatKeys,
+      ChipPresetCategory.brass => l10n.chipCatBrass,
+      ChipPresetCategory.pad => l10n.chipCatPad,
+      ChipPresetCategory.fx => l10n.chipCatFx,
+      ChipPresetCategory.drums => l10n.chipCatDrums,
+    };
 
 /// One FM operator of a preset, in the units of the panel: [ratio] is the
 /// multiple of the note's pitch (0 = half), the others run from 0 to 1;
@@ -70,7 +86,8 @@ class ChipFmOp {
 
 /// The FM half of a preset: the YM2612's algorithm, the YM3812's link
 /// (0 = FM, 1 = additive), the two macros and four operators. A
-/// two-operator chip takes the first modulator and the last carrier.
+/// two-operator chip takes the first operator as its modulator and the
+/// last as its carrier, so every patch keeps its main pair there.
 class ChipFmPatch {
   const ChipFmPatch({
     required this.alg,
@@ -80,6 +97,8 @@ class ChipFmPatch {
     required this.ops,
     this.lfo = 3,
     this.trem = 0.4,
+    this.waves = (0, 0),
+    this.opl,
   });
 
   final int alg;
@@ -94,10 +113,22 @@ class ChipFmPatch {
   /// The tremolo's depth, 0-1, on the operators that take it.
   final double trem;
 
+  /// The YM3812's waves for its modulator and its carrier, 0-3: sine,
+  /// half, humps, quarters. The YM2612 only has sines.
+  final (int, int) waves;
+
+  /// The YM3812's own version, two operators long, for a sound the
+  /// first and last operators alone do not carry: one carrier where the
+  /// YM2612 sums two, or a fade the YM3812 can only run at its release
+  /// speed. Its carrier takes no key tracking: on the YM3812 that lowers
+  /// the level up high, some 6 dB by the fifth octave.
+  final ChipFmPatch? opl;
+
   /// The parameters this patch sets on [model].
   Map<String, double> values(ChipModel model) {
     final two = model.operators == 2;
-    final used = two ? [ops[0], ops[3]] : ops;
+    if (two && opl != null) return opl!.values(model);
+    final used = !two || ops.length == 2 ? ops : [ops[0], ops[3]];
     return {
       'fm_alg': (two ? link : alg).toDouble(),
       'fm_bright': bright * 100,
@@ -105,44 +136,91 @@ class ChipFmPatch {
       'fm_lfo': lfo.toDouble(),
       'fm_trem': trem * 100,
       for (final (i, op) in used.indexed) ...op.values(i + 1),
+      if (two) 'op1_wave': waves.$1.toDouble(),
+      if (two) 'op2_wave': waves.$2.toDouble(),
     };
   }
 }
 
 /// A preset: a channel for its role and the playing settings that
-/// go with it, applied in one go from the screen.
+/// go with it, applied in one go from the screen. Every preset sets every
+/// setting of its family, so picking one clears what the last one left.
 class ChipPreset {
   const ChipPreset({
+    required this.id,
     required this.name,
+    required this.category,
     required this.role,
+    this.only,
     this.duty = 1,
     this.envelope = 1,
+    this.steps,
+    this.loop = false,
     this.vibrato = 0,
     this.glide = 0,
     this.sweep = 0,
     this.arp = false,
+    this.chord = 0,
+    this.noise = 0,
+    this.wave,
+    this.ayShape,
+    this.poly = false,
     this.fm,
   });
+
+  /// What the slot saves to remember the preset: never shown, never
+  /// translated.
+  final String id;
 
   /// Shown on the screen.
   final String name;
 
+  /// The menu heading it is listed under.
+  final ChipPresetCategory category;
+
   /// The part it plays.
   final ChipRole role;
+
+  /// The only chip that lists it, for a sound that needs that chip's own
+  /// channel or envelope; null lists it on every chip of its family.
+  final ChipModel? only;
 
   /// Duty step, 0-3, for a pulse.
   final int duty;
 
-  /// Index of its envelope in [chipEnvShape].
+  /// Index of its envelope in [chipEnvShape], unless [steps] draws one.
   final int envelope;
+
+  /// Its own envelope, 16 steps of 0-15, or null for [envelope].
+  final List<int>? steps;
+
+  /// Whether the envelope repeats while the key is held.
+  final bool loop;
 
   /// Vibrato, glide and sweep in the parameters' units (percent).
   final double vibrato;
   final double glide;
   final double sweep;
 
-  /// Whether the fast arpeggio is on.
+  /// Whether the fast arpeggio is on, and its chord (an index into the
+  /// arp_chord options; 8 plays the held notes).
   final bool arp;
+  final int chord;
+
+  /// The noise mode: 0 hiss, 1 metallic.
+  final int noise;
+
+  /// Index of the drawn wave in [chipWaveShape], or null for the default:
+  /// a sawtooth for a bass, a sine otherwise.
+  final int? wave;
+
+  /// The AY-3-8910's hardware envelope shape at the note's pitch, or null
+  /// to leave it off.
+  final int? ayShape;
+
+  /// Whether it plays several notes at once (a chord, a pad) rather than
+  /// one, as the real chip does.
+  final bool poly;
 
   /// The FM voice, for an FM preset.
   final ChipFmPatch? fm;
@@ -158,6 +236,8 @@ class ChipPreset {
           ChipChannel.square,
         ],
       ChipRole.tone => const [ChipChannel.pulse, ChipChannel.square],
+      ChipRole.wave => const [ChipChannel.wave, ChipChannel.pulse],
+      ChipRole.noise => const [ChipChannel.noise],
       ChipRole.fm => const [ChipChannel.fm],
     };
     for (final c in wanted) {
@@ -167,12 +247,12 @@ class ChipPreset {
   }
 
   /// The parameters this sound sets on [channel] of [model], by chip.gfpd
-  /// id. A bass on the Wave channel gets a sawtooth, which growls where a
-  /// sine would only hum; the drums play several at once, since a groove
-  /// sounds its ride, hat and kick together; an FM voice sets its patch and
-  /// leaves the arpeggio and sweep off.
+  /// id. The drums play several at once, since a groove sounds its ride,
+  /// hat and kick together; an FM voice sets its patch and leaves the
+  /// arpeggio and sweep off.
   Map<String, double> values(ChipChannel channel, ChipModel model) {
     if (role == ChipRole.kit) return const {'voices': 1};
+    final voices = poly ? 1.0 : 0.0;
     if (fm case final patch?) {
       return {
         ...patch.values(model),
@@ -180,73 +260,381 @@ class ChipPreset {
         'glide': glide,
         'sweep': 0,
         'arp': 0,
+        'voices': voices,
       };
     }
     return {
       'duty': duty.toDouble(),
+      'noise_mode': noise.toDouble(),
       'vibrato': vibrato,
       'glide': glide,
       'sweep': sweep,
       'arp': arp ? 1 : 0,
-      for (final (i, v) in chipEnvShape(envelope).indexed) 'env_$i': v.toDouble(),
-      if (role == ChipRole.bass && channel == ChipChannel.wave)
-        for (final (i, v) in chipWaveShape(1).indexed) 'wave_$i': v.toDouble(),
+      'arp_chord': chord.toDouble(),
+      'env_loop': loop ? 1 : 0,
+      'voices': voices,
+      for (final (i, v) in (steps ?? chipEnvShape(envelope)).indexed)
+        'env_$i': v.toDouble(),
+      if (model == ChipModel.ay8910) ..._ayValues(),
+      if (channel == ChipChannel.wave) ..._waveValues(),
+    };
+  }
+
+  /// The AY-3-8910's hardware envelope: on at the note's pitch for a
+  /// buzzing sound, off otherwise.
+  Map<String, double> _ayValues() => {
+        'ay_env': ayShape == null ? 0 : 1,
+        'ay_shape': (ayShape ?? 2).toDouble(),
+        'ay_follow': 1,
+      };
+
+  /// The drawn wave: a sawtooth for a bass, which growls where a sine
+  /// would only hum.
+  Map<String, double> _waveValues() {
+    final shape = wave ?? (role == ChipRole.bass ? 1 : 0);
+    return {
+      for (final (i, v) in chipWaveShape(shape).indexed) 'wave_$i': v.toDouble(),
     };
   }
 }
 
-/// The presets of [model], in the order the screen menu lists them: the
-/// FM chips have their own, the square-wave chips share theirs.
-List<ChipPreset> chipPresets(AppLocalizations l10n, ChipModel model) =>
-    model.isFm ? _fmPresets(l10n) : _psgPresets(l10n);
+/// The presets of [model], in the order the screen menu lists them: by
+/// heading, the FM chips with their own, the square-wave chips sharing
+/// theirs, and a few kept for the one chip that can play them.
+List<ChipPreset> chipPresets(AppLocalizations l10n, ChipModel model) {
+  final all = model.isFm ? _fmPresets(l10n) : _psgPresets(l10n);
+  // Heading by heading; within one, the order written below.
+  return [
+    for (final category in ChipPresetCategory.values)
+      for (final p in all)
+        if (p.category == category && (p.only == null || p.only == model)) p,
+  ];
+}
+
+/// The preset [id] among [model]'s, or null when the chip does not list
+/// it (a preset of another chip, or of the other family).
+ChipPreset? chipPresetById(AppLocalizations l10n, ChipModel model, String? id) {
+  for (final p in chipPresets(l10n, model)) {
+    if (p.id == id) return p;
+  }
+  return null;
+}
+
+// Envelopes, 16 frames of 0-15 (a frame is a 60th of a second): the last
+// step holds while the key stays down.
+
+/// Struck, then a held body: a lead that speaks at once.
+const List<int> _kStruck = [15, 15, 14, 14, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12];
+
+/// A fast fall to a quiet body: a plucked bass.
+const List<int> _kPluck = [15, 13, 11, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 3, 3, 3];
+
+/// A struck bar dying away: a chime, a toy piano.
+const List<int> _kRing = [15, 12, 10, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1];
+
+/// Up and down again, repeated while held: a tremolo pad, soft enough
+/// for a chord.
+const List<int> _kWobble = [11, 10, 9, 7, 6, 7, 9, 10, 11, 10, 9, 7, 6, 7, 9, 10];
+
+/// A short blip that falls silent: a jump, a coin.
+const List<int> _kBlip = [15, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0];
+
+/// A slow swell to a soft level: several notes of a pad sum without
+/// clipping.
+const List<int> _kSwellSoft = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 11, 11, 11, 11, 11];
+
+/// A loud burst that fades to a low rumble: an explosion.
+const List<int> _kBlast = [15, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 /// The square-wave chips' presets.
 List<ChipPreset> _psgPresets(AppLocalizations l10n) => [
-      ChipPreset(name: l10n.chipPresetLead, role: ChipRole.tone, vibrato: 30),
+      // ── Leads ──
       ChipPreset(
-        name: l10n.chipPresetBass,
-        role: ChipRole.bass,
-        duty: 2,
-        envelope: 0,
-        glide: 20,
+        id: 'lead',
+        name: l10n.chipPresetLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.tone,
+        vibrato: 30,
       ),
       ChipPreset(
-        name: l10n.chipPresetChord,
+        id: 'lead_thin',
+        name: l10n.chipPresetThinLead,
+        category: ChipPresetCategory.lead,
         role: ChipRole.tone,
         duty: 0,
-        arp: true,
+        steps: _kStruck,
+        vibrato: 25,
       ),
       ChipPreset(
+        id: 'lead_soft',
+        name: l10n.chipPresetSoftLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.tone,
+        duty: 2,
+        envelope: 3,
+        vibrato: 35,
+      ),
+      ChipPreset(
+        id: 'lead_glide',
+        name: l10n.chipPresetGlideLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.tone,
+        steps: _kStruck,
+        glide: 45,
+        vibrato: 20,
+      ),
+      ChipPreset(
+        id: 'echo',
         name: l10n.chipPresetEcho,
+        category: ChipPresetCategory.lead,
         role: ChipRole.tone,
         duty: 2,
         envelope: 2,
         vibrato: 15,
       ),
       ChipPreset(
+        id: 'flute',
+        name: l10n.chipPresetFlute,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.wave,
+        only: ChipModel.lr35902,
+        envelope: 3,
+        wave: 0,
+        vibrato: 30,
+      ),
+      // ── Basses ──
+      ChipPreset(
+        id: 'bass',
+        name: l10n.chipPresetBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.bass,
+        duty: 2,
+        envelope: 0,
+        glide: 20,
+      ),
+      ChipPreset(
+        id: 'bass_pulse',
+        name: l10n.chipPresetPulseBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.tone,
+        duty: 2,
+        steps: _kStruck,
+      ),
+      ChipPreset(
+        id: 'bass_pluck',
+        name: l10n.chipPresetPluckBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.tone,
+        duty: 0,
+        steps: _kPluck,
+      ),
+      ChipPreset(
+        id: 'bass_buzz',
+        name: l10n.chipPresetBuzzBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.tone,
+        only: ChipModel.ay8910,
+        envelope: 0,
+        ayShape: 2,
+      ),
+      // ── Keys ──
+      ChipPreset(
+        id: 'chord',
+        name: l10n.chipPresetChord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.tone,
+        duty: 0,
+        arp: true,
+      ),
+      ChipPreset(
+        id: 'chord_minor',
+        name: l10n.chipPresetMinorChord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.tone,
+        duty: 0,
+        arp: true,
+        chord: 1,
+      ),
+      ChipPreset(
+        id: 'chord_held',
+        name: l10n.chipPresetHeldChord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.tone,
+        arp: true,
+        chord: 8,
+      ),
+      ChipPreset(
+        id: 'chime',
+        name: l10n.chipPresetChime,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.tone,
+        duty: 0,
+        steps: _kRing,
+        poly: true,
+      ),
+      ChipPreset(
+        id: 'toy_piano',
+        name: l10n.chipPresetToyPiano,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.tone,
+        steps: _kRing,
+        poly: true,
+      ),
+      ChipPreset(
+        id: 'organ',
+        name: l10n.chipPresetOrgan,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.wave,
+        only: ChipModel.lr35902,
+        envelope: 0,
+        wave: 3,
+        poly: true,
+      ),
+      // ── Pads ──
+      ChipPreset(
+        id: 'pad',
+        name: l10n.chipPresetPad,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.tone,
+        duty: 2,
+        steps: _kSwellSoft,
+        vibrato: 15,
+        poly: true,
+      ),
+      ChipPreset(
+        id: 'pad_tremolo',
+        name: l10n.chipPresetTremoloPad,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.tone,
+        steps: _kWobble,
+        loop: true,
+        poly: true,
+      ),
+      // ── Effects ──
+      ChipPreset(
+        id: 'laser',
         name: l10n.chipPresetLaser,
+        category: ChipPresetCategory.fx,
         role: ChipRole.tone,
         duty: 0,
         sweep: -80,
       ),
-      ChipPreset(name: l10n.chipPresetDrums, role: ChipRole.kit),
+      ChipPreset(
+        id: 'jump',
+        name: l10n.chipPresetJump,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.tone,
+        duty: 2,
+        steps: _kBlip,
+        sweep: 55,
+      ),
+      ChipPreset(
+        id: 'coin',
+        name: l10n.chipPresetCoin,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.tone,
+        steps: _kBlip,
+        arp: true,
+        chord: 7,
+      ),
+      ChipPreset(
+        id: 'siren',
+        name: l10n.chipPresetSiren,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.tone,
+        duty: 2,
+        envelope: 0,
+        vibrato: 100,
+      ),
+      ChipPreset(
+        id: 'blast',
+        name: l10n.chipPresetBlast,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.noise,
+        steps: _kBlast,
+        sweep: -30,
+      ),
+      // ── Drums ──
+      ChipPreset(
+        id: 'drums',
+        name: l10n.chipPresetDrums,
+        category: ChipPresetCategory.drums,
+        role: ChipRole.kit,
+      ),
     ];
 
-/// The FM chips' presets. Operators: ratio, level, attack, decay, sustain,
-/// release.
+/// The FM chips' presets. Operators: ratio (0 = half), level, attack,
+/// decay, sustain, release. The first operator is the main modulator and
+/// the fourth the main carrier, the pair the YM3812 keeps.
 List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
+      // ── Leads ──
       ChipPreset(
-        name: l10n.chipPresetEPiano,
+        id: 'fm_lead_square',
+        name: l10n.chipPresetSquareLead,
+        category: ChipPresetCategory.lead,
         role: ChipRole.fm,
-        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.45, bite: 0.1, ops: [
-          ChipFmOp(14, 0.35, 0, 0.35, 0, 0.4),
-          ChipFmOp(1, 1, 0, 0.55, 0.35, 0.45, detune: 1, fade: 0.35, keys: 1),
-          ChipFmOp(1, 0.55, 0, 0.3, 0.2, 0.4, detune: -1),
-          ChipFmOp(1, 0.9, 0, 0.55, 0.35, 0.45, detune: -1, fade: 0.35, keys: 1),
+        vibrato: 25,
+        // Operator 1 feeds back on itself into a buzzy, square-ish wave;
+        // the second stack adds a detuned octave for width.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.5, bite: 0.7, waves: (2, 0), ops: [
+          ChipFmOp(1, 0.6, 0, 0.5, 0.85, 0.25),
+          ChipFmOp(1, 0.85, 0, 0.5, 0.85, 0.25, detune: 1),
+          ChipFmOp(2, 0.4, 0, 0.5, 0.8, 0.25),
+          ChipFmOp(1, 1, 0, 0.5, 0.85, 0.25, detune: -1),
         ]),
       ),
       ChipPreset(
+        id: 'fm_lead_bright',
+        name: l10n.chipPresetBrightLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.fm,
+        vibrato: 20,
+        // The modulators start loud and settle: each note opens bright,
+        // then mellows.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.6, bite: 0.35, waves: (0, 1), ops: [
+          ChipFmOp(1, 0.75, 0, 0.35, 0.45, 0.25, keys: 1),
+          ChipFmOp(1, 0.8, 0, 0.5, 0.85, 0.25, detune: 2),
+          ChipFmOp(3, 0.55, 0, 0.4, 0.5, 0.25, keys: 1),
+          ChipFmOp(1, 1, 0, 0.5, 0.85, 0.25, detune: -2),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_guitar',
+        name: l10n.chipPresetGuitar,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.fm,
+        vibrato: 10,
+        // A chain of three modulators with strong feedback drives the
+        // carrier into a grinding, overdriven tone that fades like a string.
+        fm: const ChipFmPatch(alg: 0, link: 0, bright: 0.6, bite: 0.85, waves: (1, 1), ops: [
+          ChipFmOp(1, 0.65, 0, 0.6, 0.8, 0.3),
+          ChipFmOp(1, 0.6, 0, 0.6, 0.8, 0.3),
+          ChipFmOp(2, 0.5, 0, 0.6, 0.75, 0.3),
+          ChipFmOp(1, 1, 0, 0.7, 0.7, 0.3, fade: 0.25, keys: 1),
+        ], opl: ChipFmPatch(alg: 0, link: 0, bright: 0.6, bite: 0.8, waves: (1, 0), ops: [
+          ChipFmOp(1, 0.7, 0, 0.6, 0.8, 0.3),
+          ChipFmOp(1, 1, 0, 0.7, 0.7, 0.3),
+        ])),
+      ),
+      ChipPreset(
+        id: 'fm_flute',
+        name: l10n.chipPresetFlute,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.fm,
+        vibrato: 35,
+        // Almost pure sines, a soft attack and a breath of brightness.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.3, bite: 0.15, ops: [
+          ChipFmOp(1, 0.3, 0.35, 0.5, 0.8, 0.3),
+          ChipFmOp(2, 0.35, 0.35, 0.5, 0.9, 0.3),
+          ChipFmOp(2, 0.2, 0.35, 0.5, 0.8, 0.3),
+          ChipFmOp(1, 1, 0.35, 0.5, 0.9, 0.3),
+        ]),
+      ),
+      // ── Basses ──
+      ChipPreset(
+        id: 'fm_bass',
         name: l10n.chipPresetBass,
+        category: ChipPresetCategory.bass,
         role: ChipRole.fm,
         fm: const ChipFmPatch(alg: 3, link: 0, bright: 0.6, bite: 0.45, ops: [
           ChipFmOp(1, 0.7, 0, 0.45, 0.3, 0.25, fade: 0.3),
@@ -256,10 +644,167 @@ List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
         ]),
       ),
       ChipPreset(
+        id: 'fm_slap',
+        name: l10n.chipPresetSlapBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.fm,
+        // Modulators that die at once give the pop of the thumb; the
+        // carriers fade like a string.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.6, bite: 0.4, ops: [
+          ChipFmOp(1, 0.8, 0, 0.3, 0, 0.2, keys: 1),
+          ChipFmOp(1, 0.8, 0, 0.55, 0.4, 0.2, fade: 0.4),
+          ChipFmOp(3, 0.7, 0, 0.2, 0, 0.2),
+          ChipFmOp(1, 1, 0, 0.5, 0.3, 0.2, fade: 0.45, keys: 1),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_synth_bass',
+        name: l10n.chipPresetSynthBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.fm,
+        glide: 15,
+        // Feedback for a sawtooth bite, and a sub-octave underneath.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.55, bite: 0.75, waves: (0, 1), ops: [
+          ChipFmOp(1, 0.7, 0, 0.5, 0.6, 0.2),
+          ChipFmOp(0, 0.7, 0, 0.5, 0.9, 0.2),
+          ChipFmOp(1, 0.25, 0, 0.5, 0.6, 0.2),
+          ChipFmOp(1, 1, 0, 0.5, 0.9, 0.2),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_deep_bass',
+        name: l10n.chipPresetDeepBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.fm,
+        // Round and low: barely any modulation.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.35, bite: 0.1, ops: [
+          ChipFmOp(1, 0.35, 0, 0.4, 0.4, 0.2),
+          ChipFmOp(0, 0.6, 0, 0.5, 0.9, 0.2),
+          ChipFmOp(1, 0.2, 0, 0.5, 0.6, 0.2),
+          ChipFmOp(1, 1, 0, 0.5, 0.9, 0.2),
+        ]),
+      ),
+      // ── Keys ──
+      ChipPreset(
+        id: 'fm_epiano',
+        name: l10n.chipPresetEPiano,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.45, bite: 0.1, ops: [
+          ChipFmOp(14, 0.35, 0, 0.35, 0, 0.4),
+          ChipFmOp(1, 1, 0, 0.55, 0.35, 0.45, detune: 1, fade: 0.35, keys: 1),
+          ChipFmOp(1, 0.55, 0, 0.3, 0.2, 0.4, detune: -1),
+          ChipFmOp(1, 0.9, 0, 0.55, 0.35, 0.45, detune: -1, fade: 0.35, keys: 1),
+        ], opl: ChipFmPatch(alg: 0, link: 0, bright: 0.45, bite: 0.1, ops: [
+          ChipFmOp(1, 0.55, 0, 0.4, 0.2, 0.4, keys: 1),
+          ChipFmOp(1, 1, 0, 0.6, 0.4, 0.45),
+        ])),
+      ),
+      ChipPreset(
+        id: 'fm_piano',
+        name: l10n.chipPresetPiano,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        // A hammer of bright modulation that fades fast, over two
+        // detuned strings.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.55, bite: 0.2, ops: [
+          ChipFmOp(1, 0.65, 0, 0.45, 0.1, 0.35, keys: 2),
+          ChipFmOp(2, 0.6, 0, 0.5, 0.2, 0.4, detune: 1, fade: 0.45),
+          ChipFmOp(3, 0.45, 0, 0.4, 0, 0.35, keys: 2),
+          ChipFmOp(1, 1, 0, 0.6, 0.3, 0.4, detune: -1, fade: 0.4, keys: 1),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_marimba',
+        name: l10n.chipPresetMarimba,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        // A wooden knock: a high modulator gone in a flash, over a short
+        // ring.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.5, bite: 0, ops: [
+          ChipFmOp(4, 0.55, 0, 0.25, 0, 0.3),
+          ChipFmOp(4, 0.35, 0, 0.3, 0, 0.3),
+          ChipFmOp(10, 0.35, 0, 0.15, 0, 0.3),
+          ChipFmOp(1, 1, 0, 0.45, 0, 0.4, keys: 2),
+        ], opl: ChipFmPatch(alg: 0, link: 0, bright: 0.5, bite: 0, ops: [
+          ChipFmOp(4, 0.6, 0, 0.25, 0, 0.3),
+          ChipFmOp(1, 1, 0, 0.5, 0, 0.4),
+        ])),
+      ),
+      ChipPreset(
+        id: 'fm_vibes',
+        name: l10n.chipPresetVibraphone,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        // Long-ringing bars, their volume rocked by the chip's LFO.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.4, bite: 0, lfo: 1, trem: 0.6, ops: [
+          ChipFmOp(4, 0.4, 0, 0.35, 0, 0.5),
+          ChipFmOp(1, 0.6, 0, 0.75, 0, 0.6, trem: true),
+          ChipFmOp(1, 0.3, 0, 0.5, 0, 0.5),
+          ChipFmOp(1, 1, 0, 0.8, 0, 0.6, trem: true),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_harpsichord',
+        name: l10n.chipPresetHarpsichord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        // A bright, nasal pluck that fades while held.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.65, bite: 0.3, waves: (0, 1), ops: [
+          ChipFmOp(3, 0.75, 0, 0.35, 0.2, 0.25),
+          ChipFmOp(1, 0.6, 0, 0.5, 0.2, 0.25, fade: 0.5),
+          ChipFmOp(5, 0.45, 0, 0.3, 0, 0.25),
+          ChipFmOp(1, 1, 0, 0.5, 0.25, 0.25, fade: 0.5, keys: 1),
+        ], opl: ChipFmPatch(alg: 0, link: 0, bright: 0.65, bite: 0.3, waves: (0, 1), ops: [
+          ChipFmOp(3, 0.75, 0, 0.35, 0.2, 0.25),
+          ChipFmOp(1, 1, 0, 0.55, 0.25, 0.25),
+        ])),
+      ),
+      ChipPreset(
+        id: 'fm_organ',
+        name: l10n.chipPresetOrgan,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        // Four drawbars: the note, its octave below and above, two octaves
+        // up.
+        fm: const ChipFmPatch(alg: 7, link: 1, bright: 0.2, bite: 0, waves: (0, 0), ops: [
+          ChipFmOp(1, 0.9, 0, 0.5, 1, 0.15),
+          ChipFmOp(0, 0.8, 0, 0.5, 1, 0.15),
+          ChipFmOp(4, 0.4, 0, 0.5, 1, 0.15),
+          ChipFmOp(2, 0.6, 0, 0.5, 1, 0.15),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_bell',
+        name: l10n.chipPresetBell,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.fm,
+        poly: true,
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.7, bite: 0, ops: [
+          ChipFmOp(7, 0.6, 0, 0.45, 0, 0.8),
+          ChipFmOp(1, 1, 0, 0.7, 0, 0.8),
+          ChipFmOp(5, 0.5, 0, 0.4, 0, 0.8),
+          ChipFmOp(2, 0.6, 0, 0.6, 0, 0.8),
+        ], opl: ChipFmPatch(alg: 0, link: 0, bright: 0.7, bite: 0, ops: [
+          ChipFmOp(7, 0.6, 0, 0.5, 0, 0.8),
+          ChipFmOp(2, 1, 0, 0.7, 0, 0.8),
+        ])),
+      ),
+      // ── Brass ──
+      ChipPreset(
+        id: 'fm_brass',
         name: l10n.chipPresetBrass,
+        category: ChipPresetCategory.brass,
         role: ChipRole.fm,
         vibrato: 20,
-        fm: const ChipFmPatch(alg: 2, link: 0, bright: 0.55, bite: 0.55, ops: [
+        poly: true,
+        fm: const ChipFmPatch(alg: 2, link: 0, bright: 0.55, bite: 0.55, waves: (0, 1), ops: [
           ChipFmOp(1, 0.6, 0.35, 0.6, 0.8, 0.3, detune: 2),
           ChipFmOp(1, 0.5, 0.3, 0.6, 0.8, 0.3, detune: -2),
           ChipFmOp(1, 0.6, 0.3, 0.6, 0.8, 0.3, detune: 1),
@@ -267,26 +812,88 @@ List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
         ]),
       ),
       ChipPreset(
-        name: l10n.chipPresetOrgan,
+        id: 'fm_synth_brass',
+        name: l10n.chipPresetSynthBrass,
+        category: ChipPresetCategory.brass,
         role: ChipRole.fm,
-        fm: const ChipFmPatch(alg: 7, link: 1, bright: 0.2, bite: 0, ops: [
-          ChipFmOp(0, 0.8, 0, 0.5, 1, 0.15),
-          ChipFmOp(1, 0.9, 0, 0.5, 1, 0.15),
-          ChipFmOp(2, 0.6, 0, 0.5, 1, 0.15),
-          ChipFmOp(4, 0.4, 0, 0.5, 1, 0.15),
+        poly: true,
+        // Two detuned stacks whose brightness swells in after the note.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.55, bite: 0.4, ops: [
+          ChipFmOp(1, 0.7, 0.3, 0.5, 0.7, 0.3),
+          ChipFmOp(1, 0.9, 0.1, 0.5, 0.9, 0.35, detune: 3),
+          ChipFmOp(1, 0.7, 0.3, 0.5, 0.7, 0.3),
+          ChipFmOp(1, 1, 0.1, 0.5, 0.9, 0.35, detune: -3),
         ]),
       ),
       ChipPreset(
-        name: l10n.chipPresetBell,
+        id: 'fm_orch_hit',
+        name: l10n.chipPresetOrchHit,
+        category: ChipPresetCategory.brass,
         role: ChipRole.fm,
-        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.7, bite: 0, ops: [
-          ChipFmOp(7, 0.6, 0, 0.45, 0, 0.8),
-          ChipFmOp(1, 1, 0, 0.7, 0, 0.8),
-          ChipFmOp(5, 0.5, 0, 0.4, 0, 0.8),
-          ChipFmOp(2, 0.6, 0, 0.6, 0, 0.8),
+        poly: true,
+        // One modulator drives three carriers on the note, its octave and
+        // its fifth above: a whole orchestra stabbing one chord, then gone.
+        fm: const ChipFmPatch(alg: 5, link: 0, bright: 0.6, bite: 0.5, ops: [
+          ChipFmOp(1, 0.7, 0, 0.4, 0.3, 0.3),
+          ChipFmOp(2, 0.8, 0, 0.45, 0, 0.3, detune: 2),
+          ChipFmOp(3, 0.6, 0, 0.4, 0, 0.3, detune: -2),
+          ChipFmOp(1, 1, 0, 0.5, 0, 0.35),
         ]),
       ),
-      ChipPreset(name: l10n.chipPresetDrums, role: ChipRole.kit),
+      // ── Pads ──
+      ChipPreset(
+        id: 'fm_pad',
+        name: l10n.chipPresetPad,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.fm,
+        vibrato: 15,
+        poly: true,
+        // Slow swells on widely detuned carriers.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.35, bite: 0.15, ops: [
+          ChipFmOp(1, 0.45, 0.5, 0.5, 0.8, 0.5),
+          ChipFmOp(1, 0.8, 0.55, 0.5, 0.9, 0.55, detune: 3),
+          ChipFmOp(2, 0.3, 0.5, 0.5, 0.8, 0.5),
+          ChipFmOp(1, 1, 0.55, 0.5, 0.9, 0.55, detune: -3),
+        ]),
+      ),
+      ChipPreset(
+        id: 'fm_strings',
+        name: l10n.chipPresetStrings,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.fm,
+        vibrato: 25,
+        poly: true,
+        // A bowed attack and a sawtooth-ish body from mild feedback.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.45, bite: 0.45, ops: [
+          ChipFmOp(1, 0.55, 0.45, 0.5, 0.8, 0.45),
+          ChipFmOp(1, 0.85, 0.45, 0.5, 0.9, 0.45, detune: 1),
+          ChipFmOp(1, 0.5, 0.45, 0.5, 0.8, 0.45),
+          ChipFmOp(1, 1, 0.5, 0.5, 0.9, 0.45, detune: -1),
+        ]),
+      ),
+      // ── Effects ──
+      ChipPreset(
+        id: 'fm_metal',
+        name: l10n.chipPresetMetal,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.fm,
+        poly: true,
+        // Out-of-tune ratios ring like struck metal, and the LFO at its
+        // top speed makes them buzz.
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.75, bite: 0.3, lfo: 7, trem: 0.8, ops: [
+          ChipFmOp(7, 0.7, 0, 0.5, 0, 0.5),
+          ChipFmOp(1, 0.8, 0, 0.6, 0, 0.5, trem: true),
+          ChipFmOp(11, 0.6, 0, 0.45, 0, 0.5),
+          ChipFmOp(3, 1, 0, 0.6, 0, 0.5, trem: true),
+        ]),
+      ),
+      // ── Drums ──
+      ChipPreset(
+        id: 'drums',
+        name: l10n.chipPresetDrums,
+        category: ChipPresetCategory.drums,
+        role: ChipRole.kit,
+      ),
     ];
 
 /// The drawn wave's starting shapes, 32 points of 0-15: sine, sawtooth,
