@@ -177,8 +177,9 @@ class RackState extends ChangeNotifier {
     // nothing heard them, so the chord jack did nothing on any real project
     // while working perfectly on a fresh rack.
     _engine.activeNotesRevision.addListener(_onChordChanged);
-    // A Vocoder plays in the tuning of the keyboard cabled into it.
-    _engine.channelTuningRevision.addListener(_refreshVocoderTunings);
+    // A Vocoder, a Riff or a Chip plays in the tuning of the keyboard cabled
+    // into it.
+    _engine.channelTuningRevision.addListener(_refreshCabledTunings);
 
     // Drive arpeggiators with an independent 10 ms tick so they advance even
     // when the user is holding notes and no fresh MIDI events are arriving.
@@ -322,7 +323,7 @@ class RackState extends ChangeNotifier {
     _syncBypassStatesToNative();
     // A cable into a Vocoder decides where its voice and its tuning come from.
     _syncVocoderInputs();
-    _refreshVocoderTunings();
+    _refreshCabledTunings();
   }
 
   void _onTransportChanged() {
@@ -427,7 +428,7 @@ class RackState extends ChangeNotifier {
     }
     _engine.channelSynthsRevision.removeListener(_onChannelSynthsChanged);
     _engine.activeNotesRevision.removeListener(_onChordChanged);
-    _engine.channelTuningRevision.removeListener(_refreshVocoderTunings);
+    _engine.channelTuningRevision.removeListener(_refreshCabledTunings);
     for (final channel in _engine.channels) {
       channel.validPitchClasses.removeListener(_onScaleChanged);
     }
@@ -910,6 +911,9 @@ class RackState extends ChangeNotifier {
     }
     _syncJamFollowerMapToEngine();
     _syncXenInstances();
+    // On its new channel, a Riff or Chip may now differ from the keyboard
+    // cabled into it, or no longer.
+    _refreshPoolInstrumentTunings();
     notifyListeners();
     _notifyChanged();
   }
@@ -2580,6 +2584,8 @@ class RackState extends ChangeNotifier {
         if (instance.midiChannel > 0) {
           _engine.reapplyChannelTuning(instance.midiChannel - 1);
         }
+        // Or the one of the keyboard that plays it by cable.
+        _refreshPoolInstrumentTunings();
       }
     } catch (e) {
       _markSilentEffect(instance, silent: true);
@@ -3839,7 +3845,10 @@ class RackState extends ChangeNotifier {
 
   /// The keyboard whose notes the Vocoder [slotId] plays: the first one
   /// cabled into its MIDI IN, or null.
-  PluginInstance? vocoderKeyboard(String slotId) {
+  PluginInstance? vocoderKeyboard(String slotId) => _keyboardCabledInto(slotId);
+
+  /// The first keyboard cabled into [slotId]'s MIDI IN, or null.
+  PluginInstance? _keyboardCabledInto(String slotId) {
     for (final c in _audioGraph.connections) {
       if (c.toSlotId != slotId || c.toPort != AudioPortId.midiIn) continue;
       final from = _findById(c.fromSlotId);
@@ -3858,6 +3867,41 @@ class RackState extends ChangeNotifier {
       final table = (ch >= 0 && ch < 16) ? _engine.channelTuning(ch) : null;
       VstHostService.instance.vocoderSetTuning(v.id, table);
     }
+  }
+
+  /// Gives every instrument played by cable the tuning of the keyboard that
+  /// plays it: the Vocoders, and the Riffs and Chips on another channel.
+  void _refreshCabledTunings() {
+    _refreshVocoderTunings();
+    _refreshPoolInstrumentTunings();
+  }
+
+  /// Retunes each Riff and Chip with [poolInstrumentTuning].
+  void _refreshPoolInstrumentTunings() {
+    for (final p in _plugins) {
+      if (p is! GFpaPluginInstance || !isPoolInstrumentId(p.pluginId)) continue;
+      VstHostService.instance.riffSetTuning(p.id, poolInstrumentTuning(p.id));
+    }
+  }
+
+  /// The tuning table the Riff or Chip [slotId] plays in: its own channel's,
+  /// or else the one of the keyboard cabled into it; null for equal
+  /// temperament.
+  ///
+  /// A controller such as the Vortex sends on one channel only, so a Chip is
+  /// usually played through a cable from the keyboard on that channel, and
+  /// Xen retunes the keyboard. The engine only retunes the instrument on the
+  /// retuned channel itself; without the keyboard's table, the notes Xen
+  /// snaps would reach the Chip in equal temperament.
+  Float64List? poolInstrumentTuning(String slotId) {
+    final slot = _findById(slotId);
+    if (slot == null) return null;
+    final own = slot.midiChannel - 1;
+    final ownTable = (own >= 0 && own < 16) ? _engine.channelTuning(own) : null;
+    if (ownTable != null) return ownTable;
+    final keyboard = _keyboardCabledInto(slotId);
+    final ch = keyboard == null ? -1 : keyboard.midiChannel - 1;
+    return (ch >= 0 && ch < 16) ? _engine.channelTuning(ch) : null;
   }
 
   /// Whether [p] takes its notes by slot rather than through an engine

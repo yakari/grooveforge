@@ -373,9 +373,15 @@ static int lfsr_step(uint32_t* r, int model, int mode) {
 /// The value a register starts from: never zero, which would stick.
 static uint32_t lfsr_seed(int model) { return model == GF_CHIP_SN76489 ? 0x8000u : 1u; }
 
-/// The drum a General MIDI key plays. Unlisted keys play a tom tuned by key.
-static const drum* drum_for(int key) {
+/// The drum a General MIDI key plays on [model]. Unlisted keys play a tom
+/// tuned by key.
+static const drum* drum_for(int key, int model) {
     static const drum kick  = {150, 45, 25, 120, 1.0f, 50, 8, 0.35f, 0};
+    // The 2A03's output filters (high-passes at 90 and 440 Hz) take 18 dB
+    // off a 45-150 Hz kick and leave a click. Its kick starts higher and
+    // falls further, the way NES music does it: the fall itself is the
+    // thump, with a longer, lower burst of noise on top.
+    static const drum kick_nes = {450, 80, 30, 90, 1.0f, 48, 14, 0.55f, 0};
     static const drum stick = {420, 380, 10, 12, 0.5f, 74, 10, 0.8f, 0};
     static const drum snare = {200, 150, 30, 50, 0.6f, 62, 110, 1.0f, 0};
     static const drum clap  = {0, 0, 1, 1, 0.0f, 60, 70, 1.0f, 0};
@@ -396,7 +402,7 @@ static const drum* drum_for(int key) {
         {230, 138, 90, 150, 1.0f, 55, 12, 0.25f, 0},
     };
     switch (key) {
-    case 35: case 36: return &kick;
+    case 35: case 36: return model == GF_CHIP_2A03 ? &kick_nes : &kick;
     case 37: return &stick;
     case 38: case 40: return &snare;
     case 39: return &clap;
@@ -604,7 +610,7 @@ static void held_push(gf_chip* c, int note) {
 
 /// Starts a kit drum. Hats choke each other.
 static void hit_drum(gf_chip* c, int note, float velf) {
-    const drum* d = drum_for(note);
+    const drum* d = drum_for(note, c->p.model);
     if (d->choke) {
         for (int i = 0; i < GF_CHIP_VOICES; ++i) {
             voice* o = &c->v[i];

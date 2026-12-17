@@ -12,6 +12,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Drum Generator : « Joue sur » envoie la batterie vers la batterie d'un Chip au lieu de la soundfont.
 
 ### Corrigé
+- Xen : Riff joué par câble depuis un clavier sur un autre canal suit maintenant la gamme de ce clavier, au lieu de rester en tempérament égal.
 - Google Play : les appareils sans caméra arrière ou sans micro (Chromebooks, certaines tablettes) peuvent installer l'app. Seuls le Thérémine à la caméra et les fonctions au micro en ont besoin.
 - Android : les launchers qui trient les applis par catégorie rangent GrooveForge dans la musique au lieu des médias.
 

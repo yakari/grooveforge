@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drum Generator: "Plays on" sends the drums to a Chip's drum kit instead of the soundfont.
 
 ### Fixed
+- Xen: Riff played by cable from a keyboard on another channel now plays in that keyboard's scale, not in equal temperament.
 - Google Play: devices without a rear camera or a microphone (Chromebooks, some tablets) can install the app. Only the camera Theremin and the microphone features need them.
 - Android: launchers that sort apps by category file GrooveForge under music instead of media.
 

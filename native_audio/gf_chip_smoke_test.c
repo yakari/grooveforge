@@ -22,7 +22,8 @@
 //   7. **AY-3-8910.** Its envelope at the note's pitch plays in tune; its
 //      one-shot fall dies while the key is held.
 //   8. **Kit.** A kick falls in pitch and dies; hats choke each other; one
-//      voice keeps the kit to one drum at a time.
+//      voice keeps the kit to one drum at a time; the 2A03 kick keeps a body
+//      through that chip's output filters.
 //   9. **Robustness and cost**: random playing with every control at its
 //      extremes stays finite and bounded; eight voices are cheap.
 //  10. **FM chips.** The YM2612 and YM3812 play in tune through their
@@ -519,6 +520,23 @@ static void test_ay(void) {
 
 // ─── 8. Kit ─────────────────────────────────────────────────────────────────
 
+/// RMS of [key] on [model]'s kit, with the machine's output filters, from
+/// 20 to 120 ms after the hit: the drum's body, past its attack.
+static double kit_body(int model, int key) {
+    gf_chip_params p = plain(model, GF_CHIP_CH_KIT);
+    p.output_filter = 1;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, key, 110);
+    skip(c, SR / 50);
+    const int n = SR / 10;
+    float* x = render(c, n);
+    double s = 0;
+    for (int i = 0; i < n; ++i) s += (double)x[i] * x[i];
+    free(x);
+    gf_chip_destroy(c);
+    return sqrt(s / n);
+}
+
 static void test_kit(void) {
     printf("\n8. Kit\n");
     char d[200];
@@ -554,6 +572,14 @@ static void test_kit(void) {
     snprintf(d, sizeof d, "voices %d", gf_chip_debug_active_voices(c));
     report("one voice: one drum at a time, as on the chip", gf_chip_debug_active_voices(c) == 1, d);
     gf_chip_destroy(c);
+
+    // Through the 2A03's own output filters (high-passes at 90 and 440 Hz),
+    // the kick must keep a body, not shrink to a click: from 20 to 120 ms,
+    // within 6 dB of the snare's.
+    const double kick = kit_body(GF_CHIP_2A03, 36);
+    const double snare = kit_body(GF_CHIP_2A03, 38);
+    snprintf(d, sizeof d, "kick %.1f dB against the snare, 20 to 120 ms after the hit", 20 * log10(kick / snare));
+    report("2A03 kick keeps its body through the machine filters", kick > snare * 0.5, d);
 }
 
 // ─── 9. Robustness and cost ─────────────────────────────────────────────────

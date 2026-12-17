@@ -11,14 +11,18 @@
 // by native_audio/gf_chip_pool_smoke_test.c.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/audio/audio_source_descriptor.dart';
+import 'package:grooveforge/constants/soundfont_sentinels.dart';
 import 'package:grooveforge/l10n/app_localizations.dart';
 import 'package:grooveforge/models/chip_model.dart';
+import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
+import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/cc_mapping_service.dart';
@@ -211,6 +215,37 @@ void main() {
       rack.setPluginMidiChannel('chip-1', 6);
       expect(engine.channels[3].soundfontPath, isNot(riffMode));
       expect(engine.channels[5].soundfontPath, riffMode);
+      rack.dispose();
+    });
+
+    // The Vortex sends on one channel: a Chip is played by cable from the
+    // keyboard there, and Xen retunes that keyboard.
+    test('a Chip played by cable takes the tuning of its keyboard', () async {
+      final engine = AudioEngine();
+      final graph = AudioGraph();
+      final rack = RackState(engine, TransportEngine(), graph);
+      // Controller only: the engine keeps its table without a native synth.
+      rack.addPlugin(GrooveForgeKeyboardPlugin(
+          id: 'kb',
+          midiChannel: 1,
+          soundfontPath: kMidiControllerOnlySoundfont));
+      rack.addPlugin(GFpaPluginInstance(
+          id: 'chip', pluginId: kChipPluginId, midiChannel: 2));
+      await Future<void>.delayed(Duration.zero);
+      final keyTable = Float64List(128)..[64] = -50.0;
+      engine.applyChannelTuning(0, keyTable);
+      expect(rack.poolInstrumentTuning('chip'), isNull,
+          reason: 'no cable yet: equal temperament');
+
+      graph.connect('kb', AudioPortId.midiOut, 'chip', AudioPortId.midiIn);
+      expect(rack.poolInstrumentTuning('chip')?[64], -50.0);
+
+      // A scale on the Chip's own channel wins over the keyboard's.
+      final ownTable = Float64List(128)..[64] = 14.0;
+      engine.applyChannelTuning(1, ownTable);
+      expect(rack.poolInstrumentTuning('chip')?[64], 14.0);
+      engine.applyChannelTuning(1, null);
+      expect(rack.poolInstrumentTuning('chip')?[64], -50.0);
       rack.dispose();
     });
 
