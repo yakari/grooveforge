@@ -235,13 +235,13 @@ The chiptune console presets once planned for the Stylophone became a module of 
 Done:
 - [x] Engine `native_audio/gf_chip.c` — 2A03, LR35902, SN76489, AY-3-8910: pulse/square/triangle/wave/noise/tone+noise channels, period-register detuning, 16-step frame envelope, tracker arpeggio, glide, sweep, AY hardware envelope, General MIDI drum kit, original output filters. `gf_chip_smoke_test`.
 - [x] Native pool `gfpa_chip.cpp` (8 Chips) behind the GFPA handle, driven through the `gfpa_riff_*` note/tuning/render calls; Android bus slots 108–115. `gf_chip_pool_smoke_test`.
-- [x] `assets/plugins/chip.gfpd` (68 parameters, wave and envelope points included), hand-written panel `chip_slot_ui.dart` following the validated mockup (screen, cartridges, channel-specific Sound card, Play, Envelope, Fidelity, CC card).
+- [x] `assets/plugins/chip.gfpd` (100 parameters, wave and envelope points included), hand-written panel `chip_slot_ui.dart` following the validated mockup (screen, cartridges, channel-specific Sound card, Play, Envelope, Fidelity, CC card).
 - [x] Xen tuning and scale lock, CC entries, Bass Generator target list (Riff, then Chips), Drum Generator "Plays on" a Chip's drum kit.
 
 Next:
-- [ ] Listen on desktop and on the phone; tune levels against Riff and the keyboards.
+- [x] Listened on desktop and on the phone (Yann, 2026-12-17).
 - [ ] Aliasing of the thinnest pulse up high: −34 dB today; switch to a longer BLEP if it is heard.
-- [ ] FM chips through ymfm (BSD-3): YM2612, OPL.
+- [x] FM chips through ymfm (BSD-3, vendored in `native_audio/third_party/ymfm`): YM2612 and YM3812, `gf_chip_fm.cpp` (windowed-sinc resampler, idle skip), FM presets, algorithm diagrams, Operators card, licence page notice. Listen on desktop and phone.
 - [ ] An in-house SID-like core (reSID is GPL).
 - [ ] Amiga Paula and SNES S-DSP colour (sample-based channels).
 - [ ] Per-slot Stiletto engines.

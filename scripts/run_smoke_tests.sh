@@ -74,7 +74,10 @@
 #       at three rates, authentic pitch on the chips' period registers,
 #       aliasing far under a naive stepped wave's, envelope and arpeggio
 #       stepping once per frame, voices, glide, sweep, noise sequences, the
-#       AY envelope, the drum kit, and eight voices cheap.
+#       AY envelope, the drum kit, and eight voices cheap; the FM chips
+#       (YM2612, YM3812, through ymfm) in tune, at the other chips' level,
+#       resampled without images, with their own polyphony, an FM kit, and
+#       an idle chip that stops costing.
 #
 #   gf_graph_smoke_test — user .gfpd effects: the native graph interpreter
 #       follows its parameters, sums wires, filters, runs a built-in delay as a

@@ -76,6 +76,13 @@ struct ChipSlot {
     std::atomic<float> kitPitch{0.0f}, bendRange{2.0f};
     std::atomic<int>   wave[GF_CHIP_WAVE_LEN] = {};
     std::atomic<int>   env[GF_CHIP_ENV_LEN] = {};
+    // FM chips: the patch, operator by operator (gf_chip_fm_patch).
+    std::atomic<int>   fmAlg{4}, fmGrain{1};
+    std::atomic<float> fmBright{0.5f}, fmBite{0.0f};
+    std::atomic<int>   opRatio[GF_CHIP_FM_OPS] = {}, opWave[GF_CHIP_FM_OPS] = {};
+    std::atomic<float> opLevel[GF_CHIP_FM_OPS] = {}, opAttack[GF_CHIP_FM_OPS] = {};
+    std::atomic<float> opDecay[GF_CHIP_FM_OPS] = {}, opSustain[GF_CHIP_FM_OPS] = {};
+    std::atomic<float> opRelease[GF_CHIP_FM_OPS] = {};
     std::atomic<bool>  muted{false};
 
     /// Bumped after every knob write; the audio thread rebuilds the chip's
@@ -151,6 +158,24 @@ void readScalars(const ChipSlot& s, gf_chip_params& p) {
     p.bend_range = s.bendRange.load(std::memory_order_relaxed);
 }
 
+/// Copies the FM patch of [s] into [p].
+void readFm(const ChipSlot& s, gf_chip_params& p) {
+    p.fm.alg = s.fmAlg.load(std::memory_order_relaxed);
+    p.fm.bright = s.fmBright.load(std::memory_order_relaxed);
+    p.fm.bite = s.fmBite.load(std::memory_order_relaxed);
+    p.fm_grain = s.fmGrain.load(std::memory_order_relaxed);
+    for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
+        gf_chip_fm_op& o = p.fm.op[k];
+        o.ratio = s.opRatio[k].load(std::memory_order_relaxed);
+        o.level = s.opLevel[k].load(std::memory_order_relaxed);
+        o.attack = s.opAttack[k].load(std::memory_order_relaxed);
+        o.decay = s.opDecay[k].load(std::memory_order_relaxed);
+        o.sustain = s.opSustain[k].load(std::memory_order_relaxed);
+        o.release = s.opRelease[k].load(std::memory_order_relaxed);
+        o.wave = s.opWave[k].load(std::memory_order_relaxed);
+    }
+}
+
 /// Copies the drawn wave, the drawn envelope and the arpeggio chord into [p].
 void readTables(const ChipSlot& s, gf_chip_params& p) {
     for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i)
@@ -172,6 +197,7 @@ void pushParams(ChipSlot& s) {
     gf_chip_default_params(&p);
     readScalars(s, p);
     readTables(s, p);
+    readFm(s, p);
     gf_chip_set_params(s.chip, &p);
 }
 
@@ -276,6 +302,20 @@ void resetKnobs(ChipSlot& s) {
     s.bendRange.store(p.bend_range);
     for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i) s.wave[i].store(p.wave[i]);
     for (int i = 0; i < GF_CHIP_ENV_LEN; ++i) s.env[i].store(p.env[i]);
+    s.fmAlg.store(p.fm.alg);
+    s.fmBright.store(p.fm.bright);
+    s.fmBite.store(p.fm.bite);
+    s.fmGrain.store(p.fm_grain);
+    for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
+        const gf_chip_fm_op& o = p.fm.op[k];
+        s.opRatio[k].store(o.ratio);
+        s.opLevel[k].store(o.level);
+        s.opAttack[k].store(o.attack);
+        s.opDecay[k].store(o.decay);
+        s.opSustain[k].store(o.sustain);
+        s.opRelease[k].store(o.release);
+        s.opWave[k].store(o.wave);
+    }
     s.muted.store(false);
     s.paramSeq.fetch_add(1, std::memory_order_release);
     // A new owner starts in equal temperament until its Xen says otherwise.
@@ -302,6 +342,22 @@ bool setTablePoint(ChipSlot& s, const char* id, float v) {
     return true;
 }
 
+/// Sets `opN_field`, one setting of FM operator N (1-4). Returns false when
+/// [id] is not one. Percent settings arrive as 0-100; the chip takes 0-1.
+bool setOperator(ChipSlot& s, const char* id, float v) {
+    if (std::strncmp(id, "op", 2) != 0 || id[2] < '1' || id[2] > '4' || id[3] != '_') return false;
+    const int k = id[2] - '1';
+    const char* f = id + 4;
+    if      (std::strcmp(f, "ratio") == 0)   s.opRatio[k].store(toInt(v, 0, 15));
+    else if (std::strcmp(f, "wave") == 0)    s.opWave[k].store(toInt(v, 0, 3));
+    else if (std::strcmp(f, "level") == 0)   s.opLevel[k].store(v / 100.0f);
+    else if (std::strcmp(f, "attack") == 0)  s.opAttack[k].store(v / 100.0f);
+    else if (std::strcmp(f, "decay") == 0)   s.opDecay[k].store(v / 100.0f);
+    else if (std::strcmp(f, "sustain") == 0) s.opSustain[k].store(v / 100.0f);
+    else if (std::strcmp(f, "release") == 0) s.opRelease[k].store(v / 100.0f);
+    return true;
+}
+
 /// Sets a selector or switch knob. Returns false when [id] is not one.
 bool setChoice(ChipSlot& s, const char* id, float v) {
     if      (std::strcmp(id, "chip") == 0)       s.model.store(toInt(v, 0, GF_CHIP_MODEL_COUNT - 1));
@@ -318,6 +374,8 @@ bool setChoice(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(id, "voices") == 0)     s.voices.store(toInt(v, 0, 1) ? GF_CHIP_VOICES : 1);
     else if (std::strcmp(id, "authentic") == 0)  s.authentic.store(toInt(v, 0, 1));
     else if (std::strcmp(id, "out_filter") == 0) s.outFilter.store(toInt(v, 0, 1));
+    else if (std::strcmp(id, "fm_alg") == 0)     s.fmAlg.store(toInt(v, 0, 7));
+    else if (std::strcmp(id, "fm_grain") == 0)   s.fmGrain.store(toInt(v, 0, 1));
     else return false;
     return true;
 }
@@ -330,6 +388,8 @@ void setLevel(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(id, "sweep") == 0)      s.sweep.store(v / 100.0f);
     else if (std::strcmp(id, "kit_pitch") == 0)  s.kitPitch.store(v);
     else if (std::strcmp(id, "bend_range") == 0) s.bendRange.store(v);
+    else if (std::strcmp(id, "fm_bright") == 0)  s.fmBright.store(v / 100.0f);
+    else if (std::strcmp(id, "fm_bite") == 0)    s.fmBite.store(v / 100.0f);
 }
 
 } // namespace
@@ -367,7 +427,7 @@ void gfpa_chip_release(int slot) {
 void gfpa_chip_slot_set_param(int slot, const char* id, float v) {
     if (!validSlot(slot) || !id) return;
     ChipSlot& s = g_slots[slot];
-    if (!setTablePoint(s, id, v) && !setChoice(s, id, v)) setLevel(s, id, v);
+    if (!setTablePoint(s, id, v) && !setOperator(s, id, v) && !setChoice(s, id, v)) setLevel(s, id, v);
     s.paramSeq.fetch_add(1, std::memory_order_release);
 }
 

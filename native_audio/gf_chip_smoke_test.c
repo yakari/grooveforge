@@ -25,6 +25,14 @@
 //      voice keeps the kit to one drum at a time.
 //   9. **Robustness and cost**: random playing with every control at its
 //      extremes stays finite and bounded; eight voices are cheap.
+//  10. **FM chips.** The YM2612 and YM3812 play in tune through their
+//      F-numbers and follow a tuning table; one voice is as loud as one of
+//      the other chips'; velocity and Brillance do what they say; the
+//      resampler keeps the chip's images out; polyphony is the chip's own
+//      channel count; released notes free their channel and a quiet chip
+//      stops costing; a repeated key restarts the envelopes; the arpeggio
+//      steps a frame at a time; the FM kit falls, chokes and sounds on both
+//      chips; every channel at once stays cheap.
 //
 // Build: see CMakeLists.txt — target "gf_chip_smoke_test".
 // Run  : ./scripts/run_smoke_tests.sh chip
@@ -584,6 +592,20 @@ static void test_robustness(void) {
             p.authentic_pitch = rand() % 2;
             p.output_filter = rand() % 2;
             p.kit_pitch = (float)(rand() % 25 - 12);
+            p.fm.alg = rand() % 8;
+            p.fm.bright = (rand() % 3) * 0.5f;
+            p.fm.bite = (rand() % 3) * 0.5f;
+            for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
+                p.fm.op[k].ratio = rand() % 16;
+                p.fm.op[k].level = (rand() % 3) * 0.5f;
+                p.fm.op[k].attack = (rand() % 3) * 0.5f;
+                p.fm.op[k].decay = (rand() % 3) * 0.5f;
+                p.fm.op[k].sustain = (rand() % 3) * 0.5f;
+                p.fm.op[k].release = (rand() % 3) * 0.5f;
+                p.fm.op[k].wave = rand() % 4;
+            }
+            p.fm_grain = rand() % 2;
+            p.voices = rand() % 2 ? 1 : GF_CHIP_VOICES;
             gf_chip_set_params(c, &p);
         }
         if (rand() % 4 == 0) gf_chip_note_on(c, rand() % 128, 1 + rand() % 127);
@@ -616,6 +638,317 @@ static void test_robustness(void) {
     report("eight high voices cost under 1 % of a core", secs / used > 100.0, d);
 }
 
+// ─── 10. FM chips ───────────────────────────────────────────────────────────
+
+/// An FM patch that plays one pure sine: operator 1 alone, every operator a
+/// carrier (algorithm 7 on the YM2612, additive on the YM3812), no feedback,
+/// a full sustain. [ratio] is operator 1's multiple.
+static gf_chip_params fm_sine(int model, int ratio) {
+    gf_chip_params p = plain(model, GF_CHIP_CH_FM);
+    memset(p.fm.op, 0, sizeof(p.fm.op));
+    p.fm.alg = model == GF_CHIP_YM3812 ? 1 : 7;
+    p.fm.bright = 0.5f;
+    p.fm.bite = 0.0f;
+    p.fm.op[0].ratio = ratio;
+    p.fm.op[0].level = 1.0f;
+    p.fm.op[0].sustain = 1.0f;
+    p.fm.op[0].decay = 0.5f;
+    p.fm.op[0].release = 0.3f;
+    return p;
+}
+
+/// Peak of [n] samples.
+static double peak_of(const float* x, int n) {
+    double pk = 0;
+    for (int i = 0; i < n; ++i) pk = fmax(pk, fabs(x[i]));
+    return pk;
+}
+
+/// Spectral centroid of [x] (16384 samples), Hz: where its energy sits.
+static double centroid(const float* x) {
+    const int n = 16384;
+    gf_fft f;
+    gf_fft_init(&f, n);
+    float* buf = calloc((size_t)n * 2, sizeof(float));
+    for (int i = 0; i < n; ++i) buf[2 * i] = (float)(x[i] * (0.5 - 0.5 * cos(2 * M_PI * i / n)));
+    gf_fft_execute(&f, buf, 0);
+    double num = 0, den = 0;
+    for (int k = 1; k < n / 2; ++k) {
+        const double pw = (double)buf[2 * k] * buf[2 * k] + (double)buf[2 * k + 1] * buf[2 * k + 1];
+        num += pw * k * (double)SR / n;
+        den += pw;
+    }
+    free(buf);
+    gf_fft_free(&f);
+    return num / (den + 1e-30);
+}
+
+static void test_fm_tuning(void) {
+    printf("\n10. FM chips\n");
+    char d[200];
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    const char* names[2] = {"YM2612 sine in tune, A1 to A7", "YM3812 sine in tune, A1 to A7"};
+    const double rates[] = {44100, 48000, 96000};
+    for (int m = 0; m < 2; ++m) {
+        gf_chip_params p = fm_sine(models[m], 1);
+        double worst = 0;
+        int worst_note = 0;
+        for (int r = 0; r < 3; ++r) {
+            for (int note = 33; note <= 105; note += 8) {
+                const double e = fabs(pitch_error(rates[r], &p, note, note_hz(note)));
+                if (e > worst) { worst = e; worst_note = note; }
+            }
+        }
+        snprintf(d, sizeof d, "worst %.2f cents (note %d) at 44.1/48/96 kHz, F-number included", worst, worst_note);
+        report(names[m], worst < 2.0, d);
+    }
+
+    // Microtonal offsets reach the pitch register.
+    gf_chip_params p = fm_sine(GF_CHIP_YM2612, 1);
+    float cents[128] = {0};
+    cents[69] = 50.0f;
+    gf_chip* c = make(SR, &p);
+    gf_chip_set_tuning(c, cents);
+    gf_chip_note_on(c, 69, 100);
+    skip(c, SR / 10);
+    float* x = render(c, (int)(0.4 * SR));
+    const double e = fundamental_cents(x, (int)(0.4 * SR), 440.0 * pow(2.0, 50.0 / 1200.0), SR);
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "A4 + 50 cents plays %.2f cents from A4 + 50", e);
+    report("YM2612 follows a tuning table", fabs(e) < 2.0, d);
+}
+
+static void test_fm_level(void) {
+    char d[200];
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    for (int m = 0; m < 2; ++m) {
+        gf_chip_params p = fm_sine(models[m], 1);
+        p.volume = 1.0f;
+        gf_chip* c = make(SR, &p);
+        gf_chip_note_on(c, 69, 127);
+        skip(c, SR / 10);
+        float* x = render(c, SR / 5);
+        const double one = peak_of(x, SR / 5);
+        free(x);
+        gf_chip_destroy(c);
+        snprintf(d, sizeof d, "one full carrier peaks at %.3f (a PSG voice: 0.30)", one);
+        report(m ? "YM3812 voice level matches the other chips" : "YM2612 voice level matches the other chips",
+               one > 0.24 && one < 0.36, d);
+    }
+
+    // Velocity turns the carriers down, not the modulators.
+    gf_chip_params p = fm_sine(GF_CHIP_YM2612, 1);
+    double lv[2];
+    for (int k = 0; k < 2; ++k) {
+        gf_chip* c = make(SR, &p);
+        gf_chip_note_on(c, 69, k ? 40 : 127);
+        skip(c, SR / 10);
+        float* x = render(c, SR / 5);
+        lv[k] = rms(x, SR / 5);
+        free(x);
+        gf_chip_destroy(c);
+    }
+    snprintf(d, sizeof d, "velocity 40 is %.1f dB under 127", db(lv[1] / lv[0]));
+    report("velocity sets an FM note's level", lv[1] < lv[0] * 0.6, d);
+
+    // Brillance: the same patch, brighter with the modulators up.
+    gf_chip_params ep;
+    gf_chip_default_params(&ep);
+    ep.model = GF_CHIP_YM2612;
+    ep.channel = GF_CHIP_CH_FM;
+    ep.output_filter = 0;
+    double cent[2];
+    for (int k = 0; k < 2; ++k) {
+        ep.fm.bright = k ? 0.9f : 0.1f;
+        gf_chip* c = make(SR, &ep);
+        gf_chip_note_on(c, 57, 127);
+        skip(c, SR / 50);
+        float* x = render(c, 16384);
+        cent[k] = centroid(x);
+        free(x);
+        gf_chip_destroy(c);
+    }
+    snprintf(d, sizeof d, "spectral centroid %.0f Hz dull, %.0f Hz bright", cent[0], cent[1]);
+    report("Brillance moves the energy up", cent[1] > cent[0] * 1.3, d);
+}
+
+static void test_fm_resampler(void) {
+    char d[200];
+    // Operator 1 at fifteen times C6 (1047 Hz): 15.7 kHz. Its image off the
+    // chip's own rate (53 267 Hz) sits at 37.6 kHz and would fold to 10.4
+    // kHz at 48 kHz; the resampler must keep it down. The clean YM3438, so
+    // the YM2612's DAC distortion (its own, wanted) does not blur the reading.
+    gf_chip_params p = fm_sine(GF_CHIP_YM2612, 15);
+    p.fm_grain = 0;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 84, 127);
+    skip(c, SR / 10);
+    const double hz = gf_chip_debug_voice_hz(c, 0) * 15.0;
+    const int n = 16384;
+    float* x = render(c, n);
+    gf_chip_destroy(c);
+    double* win = malloc(sizeof(double) * (size_t)n);
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * M_PI * i / (n - 1);
+        win[i] = 0.35875 - 0.48829 * cos(a) + 0.14128 * cos(2 * a) - 0.01168 * cos(3 * a);
+    }
+    const double image = SR - (7670453.0 / 144.0 - hz);
+    const double rel = 10.0 * log10(dft_power(x, win, n, image, SR) / dft_power(x, win, n, hz, SR));
+    free(win);
+    free(x);
+    snprintf(d, sizeof d, "a %.0f Hz sine: its image at %.0f Hz is %.1f dB under it", hz, image, rel);
+    report("resampler keeps the chip's images out", rel < -70.0, d);
+}
+
+static void test_fm_voices(void) {
+    char d[200];
+    // Polyphony is the chip's own: six channels, or nine.
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    const int want[2] = {6, 9};
+    for (int m = 0; m < 2; ++m) {
+        gf_chip_params p = fm_sine(models[m], 1);
+        p.voices = GF_CHIP_VOICES;
+        gf_chip* c = make(SR, &p);
+        for (int k = 0; k < 9; ++k) gf_chip_note_on(c, 48 + k * 3, 100);
+        skip(c, SR / 50);
+        const int n = gf_chip_debug_active_voices(c);
+        gf_chip_destroy(c);
+        snprintf(d, sizeof d, "nine keys down: %d voices", n);
+        report(m ? "YM3812 plays nine notes, one per channel" : "YM2612 plays six notes, one per channel", n == want[m], d);
+    }
+
+    // A released note frees its channel once the chip's release ends, and
+    // a silent chip stops costing.
+    gf_chip_params p = fm_sine(GF_CHIP_YM2612, 1);
+    p.fm.op[0].release = 0.2f;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    skip(c, SR / 10);
+    gf_chip_note_off(c, 60);
+    const int during = gf_chip_debug_active_voices(c);
+    skip(c, SR);
+    const int after = gf_chip_debug_active_voices(c);
+    float* x = render(c, SR / 10);
+    const double tail = peak_of(x, SR / 10);
+    free(x);
+    const int secs = 10;
+    float buf[256];
+    clock_t t0 = clock();
+    for (int b = 0; b < secs * SR / 256; ++b) gf_chip_process(c, buf, 256);
+    const double idle = (double)(clock() - t0) / CLOCKS_PER_SEC;
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "voices %d at the key off, %d one second later; then silent (peak %.1e), %.0fx real time",
+             during, after, tail, secs / idle);
+    report("released FM notes free their channel; a quiet chip idles", during == 1 && after == 0 && tail < 1e-6 && secs / idle > 1000.0, d);
+
+    // Mono: the same key again restarts the envelopes, even on a sounding
+    // channel (the chip needs to see the key go off).
+    p = fm_sine(GF_CHIP_YM2612, 1);
+    p.fm.op[0].decay = 0.3f;
+    p.fm.op[0].sustain = 0.1f;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 127);
+    x = render(c, SR / 2);
+    const double settled = rms(x + SR / 2 - SR / 20, SR / 20);
+    free(x);
+    gf_chip_note_on(c, 60, 127);
+    x = render(c, SR / 20);
+    const double again = rms(x, SR / 50);
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "settled at %.1f dB, %.1f dB right after the same key again", db(settled), db(again));
+    report("a repeated key restarts the FM envelopes", again > settled * 2.0, d);
+
+    // The arpeggio moves the pitch register once a frame.
+    p = fm_sine(GF_CHIP_YM3812, 1);
+    p.arp = 1;
+    c = make(SR, &p);
+    gf_chip_note_on(c, 60, 100);
+    double seen[3];
+    for (int k = 0; k < 3; ++k) {
+        seen[k] = gf_chip_debug_voice_hz(c, 0);
+        skip(c, SR / 60);
+    }
+    gf_chip_destroy(c);
+    const double up1 = 1200.0 * log2(seen[1] / seen[0]), up2 = 1200.0 * log2(seen[2] / seen[0]);
+    snprintf(d, sizeof d, "frames at +0, +%.0f, +%.0f cents", up1, up2);
+    report("FM arpeggio steps through its chord a frame at a time", fabs(up1 - 400) < 5 && fabs(up2 - 700) < 5, d);
+}
+
+static void test_fm_kit(void) {
+    char d[200];
+    gf_chip_params p = plain(GF_CHIP_YM2612, GF_CHIP_CH_KIT);
+    p.voices = GF_CHIP_VOICES;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 36, 127);
+    const double h0 = gf_chip_debug_voice_hz(c, 0);
+    skip(c, SR / 20);
+    const double h1 = gf_chip_debug_voice_hz(c, 0);
+    float* x = render(c, SR / 10);
+    const double body = rms(x, SR / 10);
+    free(x);
+    skip(c, SR);
+    snprintf(d, sizeof d, "%.0f Hz, then %.0f Hz after 50 ms, %.1f dB; voices after 1 s: %d",
+             h0, h1, db(body), gf_chip_debug_active_voices(c));
+    report("FM kick falls in pitch and dies by itself", h1 < h0 * 0.6 && body > 0.01 && gf_chip_debug_active_voices(c) == 0, d);
+
+    gf_chip_note_on(c, 46, 127);
+    skip(c, SR / 50);
+    gf_chip_note_on(c, 42, 127);
+    skip(c, SR / 5);
+    const int hats = gf_chip_debug_active_voices(c);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "voices 200 ms after the closed hat: %d", hats);
+    report("FM closed hat chokes the open hat", hats == 0, d);
+
+    // Every drum of the kit sounds, on both chips.
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    int quiet = 0, worst_key = 0;
+    double worst = 1;
+    for (int m = 0; m < 2; ++m) {
+        p.model = models[m];
+        for (int key = 35; key <= 59; ++key) {
+            c = make(SR, &p);
+            gf_chip_note_on(c, key, 127);
+            x = render(c, SR / 20);
+            const double r = rms(x, SR / 20);
+            free(x);
+            gf_chip_destroy(c);
+            if (r < 0.01) quiet++;
+            if (r < worst) { worst = r; worst_key = key; }
+        }
+    }
+    snprintf(d, sizeof d, "quietest: key %d at %.1f dB over its first 50 ms", worst_key, db(worst));
+    report("every FM drum sounds on both chips", quiet == 0, d);
+}
+
+static void test_fm_cost(void) {
+    char d[200];
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    for (int m = 0; m < 2; ++m) {
+        gf_chip_params p;
+        gf_chip_default_params(&p);
+        p.model = models[m];
+        p.channel = GF_CHIP_CH_FM;
+        p.voices = GF_CHIP_VOICES;
+        p.vibrato = 1.0f;
+        p.fm.op[1].sustain = p.fm.op[3].sustain = 1.0f;
+        gf_chip* c = make(SR, &p);
+        const int n = gf_chip_fm_channels(m ? GF_CHIP_FM_YM3812 : GF_CHIP_FM_YM2612);
+        for (int k = 0; k < n; ++k) gf_chip_note_on(c, 60 + k * 2, 100);
+        const int secs = 10;
+        float buf[256];
+        const clock_t t0 = clock();
+        for (int b = 0; b < secs * SR / 256; ++b) gf_chip_process(c, buf, 256);
+        const double used = (double)(clock() - t0) / CLOCKS_PER_SEC;
+        gf_chip_destroy(c);
+        snprintf(d, sizeof d, "%d voices: %.0fx real time", n, secs / used);
+        report(m ? "YM3812, every channel, costs under 2 % of a core" : "YM2612, every channel, costs under 2 % of a core",
+               secs / used > 50.0, d);
+    }
+}
+
 int main(void) {
     printf("Chip smoke test\n");
     test_tuning();
@@ -627,6 +960,12 @@ int main(void) {
     test_ay();
     test_kit();
     test_robustness();
+    test_fm_tuning();
+    test_fm_level();
+    test_fm_resampler();
+    test_fm_voices();
+    test_fm_kit();
+    test_fm_cost();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED", g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;
 }

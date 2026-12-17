@@ -10,6 +10,7 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
+import 'package:grooveforge/models/chip_model.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
@@ -247,7 +248,8 @@ void main() {
     expect(find.textContaining("n'est pas réglé sur Batterie"), findsOneWidget);
 
     // On its kit: no warning. The channel parameter is saved normalised.
-    chip.state['channel'] = 1.0; // Drums, the last channel
+    chip.state['channel'] =
+        ChipChannel.kit.index / (ChipChannel.values.length - 1);
     rack.markDirty();
     await tester.pump();
     expect(find.textContaining("n'est pas réglé"), findsNothing);

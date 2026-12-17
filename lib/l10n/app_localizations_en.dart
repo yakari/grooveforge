@@ -6745,7 +6745,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipBendRange => 'Bend range';
 
   @override
-  String get chipStartingSound => 'Starting sound';
+  String get chipPresetLabel => 'Preset';
 
   @override
   String get chipPresetLead => 'Lead';
@@ -6784,11 +6784,156 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipCcChord => 'Arpeggio chord (next)';
 
   @override
+  String get chipSubYm2612 => '6 channels · 4-operator FM · 16-bit console';
+
+  @override
+  String get chipSubYm3812 => '9 channels · 2-operator FM · PC sound card';
+
+  @override
+  String get chipCaptionYm2612 =>
+      'Four operators per voice: the brass, slap basses and electric pianos of 16-bit consoles.';
+
+  @override
+  String get chipCaptionYm3812 =>
+      'Two operators per voice: the organs, bells and soft leads of early PC sound cards.';
+
+  @override
+  String get chipChFm => 'FM';
+
+  @override
+  String get chipChFmCaption =>
+      'Operators are sines that bend each other\'s pitch: the deeper they modulate, the brighter and richer the sound.';
+
+  @override
+  String get chipFmAlgorithm => 'Algorithm: who modulates whom';
+
+  @override
+  String get chipFmLink => 'Operator link';
+
+  @override
+  String chipFmAlgo(int n) {
+    return 'Algorithm $n';
+  }
+
+  @override
+  String chipFmAlgoShort(int n) {
+    return 'ALGO $n';
+  }
+
+  @override
+  String get chipFmModulates => 'FM';
+
+  @override
+  String get chipFmAdditive => 'Additive';
+
+  @override
+  String get chipFmBright => 'Brightness';
+
+  @override
+  String get chipFmBite => 'Bite';
+
+  @override
+  String get chipFmSoundCaption =>
+      'Filled boxes are carriers: you hear them. The others, the modulators, give them their colour.\nBrightness: how hard the modulators push. Bite: operator 1 modulates itself and the sound turns raspy.';
+
+  @override
+  String get chipOperatorsCard => 'Operators';
+
+  @override
+  String chipOperatorCarrier(int n) {
+    return 'Operator $n · carrier, you hear it';
+  }
+
+  @override
+  String chipOperatorModulator(int n) {
+    return 'Operator $n · modulator, it colours the sound';
+  }
+
+  @override
+  String get chipOpRatio => 'Ratio';
+
+  @override
+  String get chipOpRatioHalf => '× 0.5';
+
+  @override
+  String get chipOpLevel => 'Level';
+
+  @override
+  String get chipOpAttack => 'Attack';
+
+  @override
+  String get chipOpDecay => 'Decay';
+
+  @override
+  String get chipOpSustain => 'Sustain';
+
+  @override
+  String get chipOpRelease => 'Release';
+
+  @override
+  String get chipOpInstant => 'Instant';
+
+  @override
+  String get chipOpWave => 'Wave';
+
+  @override
+  String get chipOpWaveHalf => 'Half';
+
+  @override
+  String get chipOpWaveAbs => 'Humps';
+
+  @override
+  String get chipOpWaveQuarter => 'Quarters';
+
+  @override
+  String get chipOperatorsCaption =>
+      'Ratio: the operator\'s pitch against the note\'s. × 1 is the note, × 2 its octave; high ratios ring like bells.\nEach operator has its own envelope: a modulator that fades fast gives a bright attack that softens.';
+
+  @override
+  String get chipOneChannel => '1 voice, one channel';
+
+  @override
+  String chipWholeChip(int n) {
+    return '$n voices, the whole chip';
+  }
+
+  @override
+  String chipFmVoicesCaption(int n) {
+    return 'With $n voices, each note takes a free channel of the chip, with the same sound.';
+  }
+
+  @override
+  String get chipFmXenCaption =>
+      'Cabled to Xen, Chip takes its microtonal tuning.';
+
+  @override
+  String get chipFmGrain => 'DAC grain';
+
+  @override
+  String get chipFmGrainCaption =>
+      'The faint grit of the chip\'s 9-bit converter, heard on soft notes.';
+
+  @override
+  String get chipPresetEPiano => 'Electric piano';
+
+  @override
+  String get chipPresetBrass => 'Brass';
+
+  @override
+  String get chipPresetOrgan => 'Organ';
+
+  @override
+  String get chipPresetBell => 'Bell';
+
+  @override
+  String get chipCcAlgorithm => 'Algorithm (next)';
+
+  @override
   String get guideChipTitle => 'Chip';
 
   @override
   String get guideChipBody =>
-      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The starting sounds set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning.';
+      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.';
 
   @override
   String get drumPlaysOnLabel => 'Plays on';

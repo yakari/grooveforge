@@ -81,9 +81,10 @@ class CcParamRegistry {
   // ── Chip ───────────────────────────────────────────────────────────────
 
   /// Chip (`com.grooveforge.chip`): what a player changes during a song.
-  /// The chip, its channel, the duty cycle and the arpeggio's chord step on
-  /// each press, as a tracker's instrument column would; the sweep and the
-  /// vibrato are worth a continuous control. "Mute" is the slot's bypass.
+  /// The chip, its channel, the duty cycle, the FM algorithm and the
+  /// arpeggio's chord step on each press, as a tracker's instrument column
+  /// would; the sweep, the vibrato and the FM macros are worth a
+  /// continuous control. "Mute" is the slot's bypass.
   static const List<CcParamEntry> chip = [
     CcParamEntry(
       paramKey: 'bypass',
@@ -95,7 +96,7 @@ class CcParamRegistry {
       displayName: 'Chip (next)',
       gfpaParamId: 0,
       defaultMode: CcParamMode.cycle,
-      cycleCount: 4,
+      cycleCount: 6,
     ),
     // Steps through the channels the current chip has only (RackState).
     CcParamEntry(
@@ -103,7 +104,7 @@ class CcParamRegistry {
       displayName: 'Channel (next)',
       gfpaParamId: 1,
       defaultMode: CcParamMode.cycle,
-      cycleCount: 7,
+      cycleCount: 8,
     ),
     CcParamEntry(
       paramKey: 'duty',
@@ -141,6 +142,28 @@ class CcParamRegistry {
       paramKey: 'volume',
       displayName: 'Volume',
       gfpaParamId: 4,
+      defaultMode: CcParamMode.absolute,
+    ),
+    // FM chips: the algorithm steps on each press (the YM3812 has two
+    // links only, RackState wraps it there); the two macros are
+    // continuous.
+    CcParamEntry(
+      paramKey: 'fm_alg',
+      displayName: 'Algorithm (next)',
+      gfpaParamId: 68,
+      defaultMode: CcParamMode.cycle,
+      cycleCount: 8,
+    ),
+    CcParamEntry(
+      paramKey: 'fm_bright',
+      displayName: 'Brightness',
+      gfpaParamId: 69,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'fm_bite',
+      displayName: 'Bite',
+      gfpaParamId: 70,
       defaultMode: CcParamMode.absolute,
     ),
   ];

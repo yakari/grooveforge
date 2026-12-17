@@ -19,15 +19,18 @@ import 'slot_cc_bindings.dart';
 /// vintage sound chip, the way one instrument of a tracker is.
 ///
 /// A screen sits on top (above the tabs on a phone): the chip and channel
-/// in blocky letters, the starting sound, a scope of the wave, and a Try
+/// in blocky letters, the preset menu, a scope of the wave, and a Try
 /// button that holds a note. Below it, the cards every module shares:
 ///
-/// * **Chip**: four cartridges named by part number, then the channel.
+/// * **Chip**: six cartridges named by part number, then the channel.
 /// * **Sound**: only what the channel offers (duty cycle, noise mode, the
-///   drawn wave, the AY's hardware envelope, the drum kit).
+///   drawn wave, the AY's hardware envelope, the drum kit, or an FM
+///   chip's algorithm with its Brightness and Bite).
 /// * **Play**: volume, vibrato, glide, sweep, and the tracker arpeggio.
-/// * **Envelope** (fine): the 16 drawn steps of the volume.
-/// * **Fidelity** (fine): polyphony, the original detuning and filter.
+/// * **Envelope** (fine): the 16 drawn steps of the volume; on an FM chip
+///   the **Operators** card instead, each with its own envelope.
+/// * **Fidelity** (fine): polyphony, the original detuning or DAC grain,
+///   and the output filter.
 /// * **MIDI controller** (fine).
 ///
 /// Every setting is a parameter of assets/plugins/chip.gfpd, held by the
@@ -77,7 +80,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   bool _on(String id) => _value(id) >= 0.5;
 
   /// Writes every physical value of [values] then tells the rack once, so
-  /// a starting sound that sets twenty parameters sends them in one go.
+  /// a preset that sets twenty parameters sends them in one go.
   void _write(Map<String, double> values) {
     final plugin = _plugin;
     if (plugin == null) return;
@@ -101,6 +104,28 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   List<int> get _env => [for (var i = 0; i < 16; i++) _int('env_$i')];
   bool get _isKit => _channel == ChipChannel.kit;
   bool get _ayEnvOn => _model == ChipModel.ay8910 && _on('ay_env');
+  bool get _isFm => _channel == ChipChannel.fm;
+
+  /// The FM algorithm in use: the YM2612's 0-7, or the YM3812's link,
+  /// read as the native chip reads it (1 is additive, anything else FM).
+  int get _alg {
+    final raw = _int('fm_alg');
+    if (_model.operators == 2) return raw == 1 ? 1 : 0;
+    return raw.clamp(0, 7);
+  }
+
+  /// The FM voice as the screen draws it.
+  ChipFmShape get _fmShape {
+    final ops = _model.operators;
+    return ChipFmShape(
+      algorithm: chipFmAlgorithms(_model)[_alg],
+      ratios: [for (var k = 1; k <= ops; k++) _int('op${k}_ratio')],
+      levels: [for (var k = 1; k <= ops; k++) _value('op${k}_level') / 100],
+      waves: ops == 2 ? [_int('op1_wave'), _int('op2_wave')] : const [],
+      bright: _value('fm_bright') / 100,
+      bite: _value('fm_bite') / 100,
+    );
+  }
 
   // ── Try ───────────────────────────────────────────────────────────────────
 
@@ -151,7 +176,8 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
             _chipCard(l10n),
             _soundCard(l10n),
             if (!_isKit) _playCard(l10n),
-            if (!_isKit) _envelopeCard(l10n),
+            if (_isFm) _operatorsCard(l10n),
+            if (!_isKit && !_isFm) _envelopeCard(l10n),
             _fidelityCard(l10n),
             if (_ccCard(l10n) case final cc?) cc,
           ],
@@ -175,9 +201,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
         ],
       );
 
-  /// The chip's screen: names, starting sound, scope and Try.
+  /// The chip's screen: names, preset, scope and Try.
   Widget _screen(AppLocalizations l10n, {required bool compact}) {
-    final presets = chipPresets(l10n);
+    final presets = chipPresets(l10n, _model);
     final current = (widget.instance.state[kChipPresetKey] as num?)?.toInt() ?? 0;
     return Container(
       padding: const EdgeInsets.all(10),
@@ -200,6 +226,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
               wave: _wave,
               accent: _accent,
               lit: _tryNote != null,
+              fm: _isFm ? _fmShape : null,
             ),
           ),
           const SizedBox(height: 8),
@@ -209,17 +236,23 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     );
   }
 
-  /// "2A03 · PULSE" in blocky letters.
+  /// "2A03 · PULSE" in blocky letters; an FM chip adds its algorithm
+  /// ("YM2612 · FM · ALGO 5", "YM3812 · FM · ADDITIVE").
   Widget _screenTitle(AppLocalizations l10n) {
+    final channel = chipChannelName(l10n, _channel).toUpperCase();
+    final algo = !_isFm
+        ? ''
+        : ' · ${_model.operators == 2 ? _linkName(l10n, _alg) : l10n.chipFmAlgoShort(_alg + 1)}'
+            .toUpperCase();
     return Text(
-      '${_model.label} · ${chipChannelName(l10n, _channel).toUpperCase()}',
+      '${_model.label} · $channel$algo',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: chipPixelStyle(_accent, 14),
     );
   }
 
-  /// The starting-sound button and Try.
+  /// The preset menu and Try.
   Widget _screenControls(
     AppLocalizations l10n,
     List<ChipPreset> presets,
@@ -227,43 +260,83 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   ) {
     return Row(
       children: [
-        Expanded(
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFECECF3),
-              side: const BorderSide(color: kChipBorder),
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            onPressed: () => _applyPreset((current + 1) % presets.length),
-            // Both texts give way on a narrow phone: the sound's name last.
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(l10n.chipStartingSound,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kChipMuted, fontSize: 12)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    presets[current].name,
-                    maxLines: 1,
-                    textAlign: TextAlign.end,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const Icon(Icons.chevron_right, size: 18),
-              ],
-            ),
-          ),
-        ),
+        Expanded(child: _presetMenu(l10n, presets, current)),
         const SizedBox(width: 8),
         _tryButton(l10n),
       ],
+    );
+  }
+
+  /// "Preset   Lead ▾": opens the whole list, so a preset is one pick away.
+  Widget _presetMenu(
+    AppLocalizations l10n,
+    List<ChipPreset> presets,
+    int current,
+  ) {
+    return PopupMenuButton<int>(
+      tooltip: l10n.chipPresetLabel,
+      initialValue: current,
+      color: const Color(0xFF1B1B24),
+      position: PopupMenuPosition.under,
+      onSelected: _applyPreset,
+      itemBuilder: (context) => [
+        for (var i = 0; i < presets.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: 44,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: i == current
+                      ? Icon(Icons.check, size: 18, color: _accent)
+                      : null,
+                ),
+                Text(
+                  presets[i].name,
+                  style: TextStyle(
+                    color: const Color(0xFFECECF3),
+                    fontWeight: i == current ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: kChipBorder),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        // Both texts give way on a narrow phone: the preset's name last.
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(l10n.chipPresetLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kChipMuted, fontSize: 12)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: Text(
+                presets[current].name,
+                maxLines: 1,
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFFECECF3),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 20, color: kChipMuted),
+          ],
+        ),
+      ),
     );
   }
 
@@ -294,16 +367,31 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     );
   }
 
-  /// Applies starting sound [index]: its channel (the closest the chip
+  /// Applies preset [index]: its channel (the closest the chip
   /// has to the part it plays) and its playing settings.
-  void _applyPreset(int index) {
-    final preset = chipPresets(AppLocalizations.of(context)!)[index];
+  void _applyPreset(int index) => _applyPresetOn(_model, index);
+
+  /// Applies preset [index] of [model]'s list and selects [model].
+  void _applyPresetOn(ChipModel model, int index) {
+    final preset = chipPresets(AppLocalizations.of(context)!, model)[index];
     widget.instance.state[kChipPresetKey] = index;
-    final channel = preset.channelFor(_model);
+    final channel = preset.channelFor(model);
     _write({
+      'chip': model.index.toDouble(),
       'channel': channel.index.toDouble(),
-      ...preset.values(channel),
+      ...preset.values(channel, model),
     });
+  }
+
+  /// Picks [model]. Crossing between the square-wave and the FM chips
+  /// applies the new family's first preset, since none of the sound
+  /// carries over; within a family the channel follows on its own.
+  void _pickChip(ChipModel model) {
+    if (model.isFm == _model.isFm) {
+      _set('chip', model.index);
+      return;
+    }
+    _applyPresetOn(model, 0);
   }
 
   // ── Chip ──────────────────────────────────────────────────────────────────
@@ -328,9 +416,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
         ],
       );
 
-  /// The four chips, two by two on a phone.
+  /// The six chips, two by two on a phone.
   Widget _cartridges(AppLocalizations l10n, GFPanelMetrics m, double width) {
-    final cols = m.wide && width >= 520 ? 4 : 2;
+    final cols = m.wide && width >= 760 ? 6 : (m.wide && width >= 520 ? 3 : 2);
     final cell = ((width - 6 * (cols - 1)) / cols).floorToDouble();
     return Wrap(
       spacing: 6,
@@ -344,7 +432,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
               subtitle: chipSubtitle(l10n, model),
               selected: model == _model,
               minHeight: m.padHeight + 32,
-              onTap: () => _set('chip', model.index),
+              onTap: () => _pickChip(model),
             ),
           ),
       ],
@@ -397,9 +485,49 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
       ChipChannel.noise => _noiseParts(l10n, m),
       ChipChannel.wave => _waveParts(l10n, m),
       ChipChannel.kit => _kitParts(l10n, m, width),
+      ChipChannel.fm => _fmParts(l10n, m, width),
       _ => const [],
     };
   }
+
+  /// The FM algorithm as diagrams, then Brightness and Bite.
+  List<Widget> _fmParts(AppLocalizations l10n, GFPanelMetrics m, double width) {
+    final two = _model.operators == 2;
+    final algos = chipFmAlgorithms(_model);
+    final names = [
+      for (var i = 0; i < algos.length; i++)
+        two ? _linkName(l10n, i) : '${i + 1}',
+    ];
+    return [
+      ChipAlgorithmPicker(
+        label: two ? l10n.chipFmLink : l10n.chipFmAlgorithm,
+        algorithms: algos,
+        operators: _model.operators,
+        selected: _alg,
+        names: names,
+        semanticNames: [
+          for (var i = 0; i < algos.length; i++)
+            two ? names[i] : l10n.chipFmAlgo(i + 1),
+        ],
+        width: width,
+        cellHeight: m.padHeight + 30,
+        accent: _accent,
+        onChanged: (i) => _set('fm_alg', i),
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _percent(m, 'fm_bright', l10n.chipFmBright, l10n),
+          _percent(m, 'fm_bite', l10n.chipFmBite, l10n),
+        ],
+      ),
+      GFHelpText(l10n.chipFmSoundCaption, fontSize: m.labelFont),
+    ];
+  }
+
+  /// The YM3812's two links: FM (1 modulates 2) or additive.
+  static String _linkName(AppLocalizations l10n, int i) =>
+      i == 0 ? l10n.chipFmModulates : l10n.chipFmAdditive;
 
   /// The four duty cycles of a pulse.
   Widget _dutyChoice(AppLocalizations l10n, GFPanelMetrics m) =>
@@ -715,6 +843,122 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     ];
   }
 
+  // ── Operators ─────────────────────────────────────────────────────────────
+
+  /// One block per operator of the FM voice, then what the settings mean.
+  GFPanelCard _operatorsCard(AppLocalizations l10n) => GFPanelCard(
+        id: 'operators',
+        title: l10n.chipOperatorsCard,
+        zone: GFPanelZone.fine,
+        blocks: (m, _) => [
+          for (var k = 1; k <= _model.operators; k++)
+            GFPanelBlock(
+              index: k - 1,
+              minWidth: 340,
+              builder: (context, _) => _parts(m, _operatorParts(l10n, m, k)),
+            ),
+          GFPanelBlock(
+            index: _model.operators,
+            minWidth: 340,
+            builder: (context, _) =>
+                GFHelpText(l10n.chipOperatorsCaption, fontSize: m.labelFont),
+          ),
+        ],
+      );
+
+  /// Operator [k]: whether it is heard, its ratio and level, its envelope,
+  /// and its wave on the YM3812.
+  List<Widget> _operatorParts(AppLocalizations l10n, GFPanelMetrics m, int k) {
+    final carrier = chipFmAlgorithms(_model)[_alg].carriers.contains(k);
+    return [
+      Text(
+        carrier ? l10n.chipOperatorCarrier(k) : l10n.chipOperatorModulator(k),
+        style: TextStyle(
+          color: carrier ? _accent : const Color(0xFFE2E2EA),
+          fontWeight: FontWeight.w600,
+          fontSize: m.labelFont + 1,
+        ),
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _ratioKnob(l10n, m, k),
+          _opPercent(m, k, 'level', l10n.chipOpLevel, l10n),
+        ],
+      ),
+      ..._envelopeRows(m, [
+        _opTime(m, k, 'attack', l10n.chipOpAttack, l10n),
+        _opTime(m, k, 'decay', l10n.chipOpDecay, l10n),
+        _opPercent(m, k, 'sustain', l10n.chipOpSustain, l10n),
+        _opTime(m, k, 'release', l10n.chipOpRelease, l10n),
+      ]),
+      if (_model.operators == 2)
+        GFSegmentedChoice(
+          label: l10n.chipOpWave,
+          options: [
+            l10n.chipWaveSine,
+            l10n.chipOpWaveHalf,
+            l10n.chipOpWaveAbs,
+            l10n.chipOpWaveQuarter,
+          ],
+          selectedIndex: _int('op${k}_wave').clamp(0, 3),
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _set('op${k}_wave', i),
+        ),
+    ];
+  }
+
+  /// An operator's four envelope knobs: one row on a wide panel, two rows
+  /// of two on a phone, where four knobs do not fit across.
+  static List<Widget> _envelopeRows(GFPanelMetrics m, List<Widget> knobs) {
+    Widget row(List<Widget> c) =>
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: c);
+    if (m.wide) return [row(knobs)];
+    return [row(knobs.sublist(0, 2)), row(knobs.sublist(2))];
+  }
+
+  /// The ratio: "× 0.5" at 0, "× n" above.
+  Widget _ratioKnob(AppLocalizations l10n, GFPanelMetrics m, int k) {
+    final r = _int('op${k}_ratio');
+    return _knob(
+      m,
+      id: 'op${k}_ratio',
+      label: l10n.chipOpRatio,
+      text: r == 0 ? l10n.chipOpRatioHalf : '× $r',
+    );
+  }
+
+  /// A 0-100 % setting of operator [k].
+  Widget _opPercent(
+    GFPanelMetrics m,
+    int k,
+    String field,
+    String label,
+    AppLocalizations l10n,
+  ) {
+    final id = 'op${k}_$field';
+    return _knob(m, id: id, label: label, text: '${_value(id).round()} %');
+  }
+
+  /// A time of operator [k]'s envelope, 0-100 % of the chip's range:
+  /// "Instant" at zero.
+  Widget _opTime(
+    GFPanelMetrics m,
+    int k,
+    String field,
+    String label,
+    AppLocalizations l10n,
+  ) {
+    final id = 'op${k}_$field';
+    final v = _value(id);
+    return _knob(
+      m,
+      id: id,
+      label: label,
+      text: v < 0.5 ? l10n.chipOpInstant : '${v.round()} %',
+    );
+  }
+
   // ── Fidelity ──────────────────────────────────────────────────────────────
 
   /// Polyphony, the original detuning and filter, the bend range.
@@ -730,17 +974,34 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
         ],
       );
 
-  /// The fidelity controls; the kit has no pitch to bend or detune.
+  /// The fidelity controls; the kit has no pitch to bend or detune. An FM
+  /// chip's pitch is already its own (F-numbers), so it has no detuning
+  /// switch; the YM2612 has its DAC grain instead.
   List<Widget> _fidelityParts(AppLocalizations l10n, GFPanelMetrics m) {
+    final fmChip = _model.isFm;
+    final voices = _model.maxVoices;
     return [
       GFSegmentedChoice(
         label: l10n.chipPolyphony,
-        options: [l10n.chipOneVoice, l10n.chipEightVoices],
+        options: fmChip
+            ? [l10n.chipOneChannel, l10n.chipWholeChip(voices)]
+            : [l10n.chipOneVoice, l10n.chipEightVoices],
         selectedIndex: _int('voices').clamp(0, 1),
         segmentHeight: m.segmentHeight,
         onChanged: (i) => _set('voices', i),
       ),
-      if (!_isKit)
+      if (fmChip)
+        GFHelpText(l10n.chipFmVoicesCaption(voices), fontSize: m.labelFont),
+      if (_model == ChipModel.ym2612)
+        GFPadToggle(
+          value: _on('fm_grain'),
+          label: l10n.chipFmGrain,
+          caption: l10n.chipFmGrainCaption,
+          minHeight: m.padHeight,
+          accent: _accent,
+          onChanged: (v) => _set('fm_grain', v ? 1 : 0),
+        ),
+      if (!_isKit && !fmChip)
         GFPadToggle(
           value: _on('authentic'),
           label: l10n.chipAuthentic,
@@ -767,7 +1028,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
             text: l10n.chipSemitones('${_int('bend_range')}'),
           ),
         ),
-      if (!_isKit) GFHelpText(l10n.chipXenCaption, fontSize: m.labelFont),
+      if (!_isKit)
+        GFHelpText(fmChip ? l10n.chipFmXenCaption : l10n.chipXenCaption,
+            fontSize: m.labelFont),
     ];
   }
 
@@ -789,6 +1052,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
           'sweep': l10n.chipSweep,
           'vibrato': l10n.chipVibrato,
           'volume': l10n.chipVolume,
+          'fm_alg': l10n.chipCcAlgorithm,
+          'fm_bright': l10n.chipFmBright,
+          'fm_bite': l10n.chipFmBite,
         },
       );
 

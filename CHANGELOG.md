@@ -8,15 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
-- Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910) like a tracker instrument, with starting sounds, a drawn wave and envelope, the fast arpeggio and a drum kit.
+- Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910, and the FM chips YM2612 and YM3812) like a tracker instrument, with presets, a drawn wave and envelope, FM algorithms and operators, the fast arpeggio and a drum kit.
 - Drum Generator: "Plays on" sends the drums to a Chip's drum kit instead of the soundfont.
 
 ### Fixed
 - Google Play: devices without a rear camera or a microphone (Chromebooks, some tablets) can install the app. Only the camera Theremin and the microphone features need them.
+- Android: launchers that sort apps by category file GrooveForge under music instead of media.
 
 ### Architecture
 - `gf_chip.c`/`.h`: the Chip engine, the 2A03, LR35902, SN76489 and AY-3-8910 sound chips played channel by channel (band-limited stepped waves, noise registers, period registers, frame envelopes and arpeggios, General MIDI drum kit). `gf_chip_smoke_test`.
 - `gfpa_chip.cpp`: a pool of eight Chips behind the GFPA handle, driven through the same note, tuning and render calls as Riff; Android bus slots 108-115. `gf_chip_pool_smoke_test`.
+- `gf_chip_fm.cpp`/`.h`: the YM2612 and YM3812 through the vendored ymfm cores (BSD-3, `native_audio/third_party/ymfm`, notice on the licence page), resampled to the stream rate with a windowed-sinc filter and not clocked while silent.
 
 ## [4.1.3] - 2026-12-16
 

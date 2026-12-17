@@ -9,7 +9,8 @@ library;
 
 import 'dart:ui' show Color;
 
-/// The four chips, in the order of the `chip` parameter.
+/// The six chips, in the order of the `chip` parameter: four
+/// square-wave chips (PSG), then two FM chips played through ymfm.
 enum ChipModel {
   /// Two pulses, a stepped triangle and a noise: 8-bit home consoles.
   nes2a03('2A03', Color(0xFFFF6B5B)),
@@ -23,7 +24,14 @@ enum ChipModel {
 
   /// Three squares, a noise, and a hardware envelope that makes basses
   /// buzz: European home computers.
-  ay8910('AY-3-8910', Color(0xFFFFC53D));
+  ay8910('AY-3-8910', Color(0xFFFFC53D)),
+
+  /// Six channels of four-operator FM: 16-bit consoles' brass, basses
+  /// and electric pianos.
+  ym2612('YM2612', Color(0xFFC77DFF)),
+
+  /// Nine channels of two-operator FM: PC sound cards' organs and bells.
+  ym3812('YM3812', Color(0xFF2DD4BF));
 
   const ChipModel(this.label, this.color);
 
@@ -64,6 +72,28 @@ enum ChipModel {
             ChipChannel.noise,
             ChipChannel.kit,
           ],
+        ym2612 || ym3812 => const [ChipChannel.fm, ChipChannel.kit],
+      };
+
+  /// Whether this is an FM chip: its sound comes from operators, not
+  /// from a fixed wave.
+  bool get isFm => this == ym2612 || this == ym3812;
+
+  /// How many operators each FM voice has: 4 on the YM2612, 2 on the
+  /// YM3812, none on the square-wave chips.
+  int get operators => switch (this) {
+        ym2612 => 4,
+        ym3812 => 2,
+        _ => 0,
+      };
+
+  /// How many voices the chip has when it plays all its channels: 6 or 9
+  /// for the FM chips, 8 for the others (the voices are the module's, not
+  /// the chip's).
+  int get maxVoices => switch (this) {
+        ym2612 => 6,
+        ym3812 => 9,
+        _ => 8,
       };
 
   /// Whether this chip has [channel] (gf_chip_has_channel).
@@ -95,14 +125,17 @@ enum ChipChannel {
   /// LR35902: 32 points drawn by the player.
   wave,
 
-  /// Every chip: the noise, its pitch picked by the key.
+  /// The square-wave chips: the noise, its pitch picked by the key.
   noise,
 
   /// AY-3-8910: a square and the noise on one channel.
   toneNoise,
 
   /// Every chip: General MIDI drums made of the chip's channels.
-  kit;
+  kit,
+
+  /// YM2612 and YM3812: a voice made of FM operators.
+  fm;
 
   /// The channel at [index] (the `channel` parameter), pulse when out of
   /// range.
@@ -117,7 +150,7 @@ enum ChipChannel {
         triangle => const [wave, square],
         wave => const [triangle, square],
         toneNoise => const [square, pulse],
-        noise || kit => const [],
+        noise || kit || fm => const [],
       };
 
   /// Whether this channel plays tones, with a pitch (not the noise or the
@@ -142,3 +175,35 @@ const List<List<int>> kChipArpChords = [
 
 /// Index of the held-notes chord in [kChipArpChords].
 const int kChipArpHeldChord = 8;
+
+/// How the operators of an FM algorithm are wired: who modulates whom
+/// ([links], from operator to operator, 1-based) and the carriers, the
+/// operators heard. Mirrors the chips' own tables (kOpnCarriers in
+/// gf_chip_fm.cpp).
+class ChipFmAlgorithm {
+  const ChipFmAlgorithm(this.links, this.carriers);
+
+  final List<(int, int)> links;
+  final List<int> carriers;
+}
+
+/// The YM2612's eight algorithms, or the YM3812's two links (FM: 1
+/// modulates 2; additive: both heard), for [model].
+List<ChipFmAlgorithm> chipFmAlgorithms(ChipModel model) {
+  if (model.operators == 2) {
+    return const [
+      ChipFmAlgorithm([(1, 2)], [2]),
+      ChipFmAlgorithm([], [1, 2]),
+    ];
+  }
+  return const [
+    ChipFmAlgorithm([(1, 2), (2, 3), (3, 4)], [4]),
+    ChipFmAlgorithm([(1, 3), (2, 3), (3, 4)], [4]),
+    ChipFmAlgorithm([(1, 4), (2, 3), (3, 4)], [4]),
+    ChipFmAlgorithm([(1, 2), (2, 4), (3, 4)], [4]),
+    ChipFmAlgorithm([(1, 2), (3, 4)], [2, 4]),
+    ChipFmAlgorithm([(1, 2), (1, 3), (1, 4)], [2, 3, 4]),
+    ChipFmAlgorithm([(1, 2)], [2, 3, 4]),
+    ChipFmAlgorithm([], [1, 2, 3, 4]),
+  ];
+}

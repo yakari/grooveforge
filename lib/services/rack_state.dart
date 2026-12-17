@@ -2421,6 +2421,10 @@ class RackState extends ChangeNotifier {
     if (plugin.pluginId == kChipPluginId && descParam.id == 'channel') {
       nextIndex = _nextChipChannel(plugin, currentIndex);
     }
+    // The YM3812 has two operator links, not eight algorithms.
+    if (plugin.pluginId == kChipPluginId && descParam.id == 'fm_alg') {
+      nextIndex = _nextChipAlgorithm(plugin, currentIndex);
+    }
     final maxIdx = (count - 1).clamp(1, count);
     final nextNorm = nextIndex / maxIdx;
     _applyGfpaParamFromCc(slotId, plugin, descParam, nextNorm);
@@ -2634,6 +2638,16 @@ class RackState extends ChangeNotifier {
     final list = model.channels;
     final at = list.indexOf(ChipChannel.at(current));
     return list[(at + 1) % list.length].index;
+  }
+
+  /// The `fm_alg` index after [current] among the algorithms the Chip in
+  /// [plugin]'s chip has (eight on the YM2612, two links on the YM3812),
+  /// wrapping round.
+  int _nextChipAlgorithm(GFpaPluginInstance plugin, int current) {
+    final chipNorm = (plugin.state['chip'] as num?)?.toDouble() ?? 0.0;
+    final model = ChipModel.at((chipNorm * (ChipModel.values.length - 1)).round());
+    final count = model.operators == 2 ? 2 : 8;
+    return (current + 1) % count;
   }
 
   /// Moves the Chip in [plugin] to a channel its chip has, when a change of

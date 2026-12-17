@@ -35,6 +35,7 @@ import 'services/bass_rack_bridge.dart';
 import 'services/song_chord_follower.dart';
 import 'services/song_structure.dart';
 import 'services/vst_host_service.dart';
+import 'services/native_licenses.dart';
 import 'screens/splash_screen.dart';
 import 'l10n/app_localizations.dart';
 
@@ -161,6 +162,7 @@ Future<void> _loadBundledGfpdPlugins() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerNativeLicenses();
   await _loadBundledGfdrumPatterns();
   await _loadBundledGfpdPlugins();
   // The user's own .gfpd plugins, after the bundled ones (their ids cannot

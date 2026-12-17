@@ -3,20 +3,81 @@ import 'dart:math' as math;
 import '../../l10n/app_localizations.dart';
 import '../../models/chip_model.dart';
 
-/// The Chip panel's data: its starting sounds, the shapes the drawn wave
+/// The Chip panel's data: its presets, the shapes the drawn wave
 /// and envelope start from, the kit's pads, and the translated names of
 /// chips, channels and chords.
 
-/// Slot-state key of the last starting sound applied (an index into
+/// Slot-state key of the last preset applied (an index into
 /// [chipPresets]). Double underscore: slot data outside the descriptor's
 /// parameters, kept by RackState when the parameters are saved.
 const String kChipPresetKey = '__chipPreset';
 
-/// What a starting sound plays: a melody, a bass, or the drums. Picks the
-/// channel it goes on.
-enum ChipRole { tone, bass, kit }
+/// What a preset plays: a melody, a bass, the drums, or an FM voice.
+/// Picks the channel it goes on.
+enum ChipRole { tone, bass, kit, fm }
 
-/// A starting sound: a channel for its role and the playing settings that
+/// One FM operator of a preset, in the units of the panel: [ratio] is the
+/// multiple of the note's pitch (0 = half), the others run from 0 to 1.
+class ChipFmOp {
+  const ChipFmOp(
+    this.ratio,
+    this.level,
+    this.attack,
+    this.decay,
+    this.sustain,
+    this.release,
+  );
+
+  final int ratio;
+  final double level;
+  final double attack;
+  final double decay;
+  final double sustain;
+  final double release;
+
+  /// This operator's parameters as operator [n] (1-4) of chip.gfpd.
+  Map<String, double> values(int n) => {
+        'op${n}_ratio': ratio.toDouble(),
+        'op${n}_level': level * 100,
+        'op${n}_attack': attack * 100,
+        'op${n}_decay': decay * 100,
+        'op${n}_sustain': sustain * 100,
+        'op${n}_release': release * 100,
+      };
+}
+
+/// The FM half of a preset: the YM2612's algorithm, the YM3812's link
+/// (0 = FM, 1 = additive), the two macros and four operators. A
+/// two-operator chip takes the first modulator and the last carrier.
+class ChipFmPatch {
+  const ChipFmPatch({
+    required this.alg,
+    required this.link,
+    required this.bright,
+    required this.bite,
+    required this.ops,
+  });
+
+  final int alg;
+  final int link;
+  final double bright;
+  final double bite;
+  final List<ChipFmOp> ops;
+
+  /// The parameters this patch sets on [model].
+  Map<String, double> values(ChipModel model) {
+    final two = model.operators == 2;
+    final used = two ? [ops[0], ops[3]] : ops;
+    return {
+      'fm_alg': (two ? link : alg).toDouble(),
+      'fm_bright': bright * 100,
+      'fm_bite': bite * 100,
+      for (final (i, op) in used.indexed) ...op.values(i + 1),
+    };
+  }
+}
+
+/// A preset: a channel for its role and the playing settings that
 /// go with it, applied in one go from the screen.
 class ChipPreset {
   const ChipPreset({
@@ -28,6 +89,7 @@ class ChipPreset {
     this.glide = 0,
     this.sweep = 0,
     this.arp = false,
+    this.fm,
   });
 
   /// Shown on the screen.
@@ -50,6 +112,9 @@ class ChipPreset {
   /// Whether the fast arpeggio is on.
   final bool arp;
 
+  /// The FM voice, for an FM preset.
+  final ChipFmPatch? fm;
+
   /// The channel [model] plays this sound on: the first of the role's
   /// channels the chip has.
   ChipChannel channelFor(ChipModel model) {
@@ -61,6 +126,7 @@ class ChipPreset {
           ChipChannel.square,
         ],
       ChipRole.tone => const [ChipChannel.pulse, ChipChannel.square],
+      ChipRole.fm => const [ChipChannel.fm],
     };
     for (final c in wanted) {
       if (model.has(c)) return c;
@@ -68,11 +134,21 @@ class ChipPreset {
     return model.channels.first;
   }
 
-  /// The parameters this sound sets on [channel], by chip.gfpd id. A bass
-  /// on the Wave channel gets a sawtooth, which growls where a sine would
-  /// only hum; the drums set nothing more than their channel.
-  Map<String, double> values(ChipChannel channel) {
+  /// The parameters this sound sets on [channel] of [model], by chip.gfpd
+  /// id. A bass on the Wave channel gets a sawtooth, which growls where a
+  /// sine would only hum; the drums set nothing more than their channel;
+  /// an FM voice sets its patch and leaves the arpeggio and sweep off.
+  Map<String, double> values(ChipChannel channel, ChipModel model) {
     if (role == ChipRole.kit) return const {};
+    if (fm case final patch?) {
+      return {
+        ...patch.values(model),
+        'vibrato': vibrato,
+        'glide': glide,
+        'sweep': 0,
+        'arp': 0,
+      };
+    }
     return {
       'duty': duty.toDouble(),
       'vibrato': vibrato,
@@ -86,8 +162,13 @@ class ChipPreset {
   }
 }
 
-/// The starting sounds, in the order the screen steps through them.
-List<ChipPreset> chipPresets(AppLocalizations l10n) => [
+/// The presets of [model], in the order the screen menu lists them: the
+/// FM chips have their own, the square-wave chips share theirs.
+List<ChipPreset> chipPresets(AppLocalizations l10n, ChipModel model) =>
+    model.isFm ? _fmPresets(l10n) : _psgPresets(l10n);
+
+/// The square-wave chips' presets.
+List<ChipPreset> _psgPresets(AppLocalizations l10n) => [
       ChipPreset(name: l10n.chipPresetLead, role: ChipRole.tone, vibrato: 30),
       ChipPreset(
         name: l10n.chipPresetBass,
@@ -114,6 +195,63 @@ List<ChipPreset> chipPresets(AppLocalizations l10n) => [
         role: ChipRole.tone,
         duty: 0,
         sweep: -80,
+      ),
+      ChipPreset(name: l10n.chipPresetDrums, role: ChipRole.kit),
+    ];
+
+/// The FM chips' presets. Operators: ratio, level, attack, decay, sustain,
+/// release.
+List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
+      ChipPreset(
+        name: l10n.chipPresetEPiano,
+        role: ChipRole.fm,
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.45, bite: 0.1, ops: [
+          ChipFmOp(14, 0.35, 0, 0.35, 0, 0.4),
+          ChipFmOp(1, 1, 0, 0.55, 0.35, 0.45),
+          ChipFmOp(1, 0.55, 0, 0.3, 0.2, 0.4),
+          ChipFmOp(1, 0.9, 0, 0.55, 0.35, 0.45),
+        ]),
+      ),
+      ChipPreset(
+        name: l10n.chipPresetBass,
+        role: ChipRole.fm,
+        fm: const ChipFmPatch(alg: 3, link: 0, bright: 0.6, bite: 0.45, ops: [
+          ChipFmOp(1, 0.7, 0, 0.45, 0.3, 0.25),
+          ChipFmOp(2, 0.45, 0, 0.3, 0.2, 0.25),
+          ChipFmOp(1, 0.35, 0, 0.6, 0.5, 0.25),
+          ChipFmOp(1, 1, 0, 0.5, 0.6, 0.25),
+        ]),
+      ),
+      ChipPreset(
+        name: l10n.chipPresetBrass,
+        role: ChipRole.fm,
+        vibrato: 20,
+        fm: const ChipFmPatch(alg: 2, link: 0, bright: 0.55, bite: 0.55, ops: [
+          ChipFmOp(1, 0.6, 0.35, 0.6, 0.8, 0.3),
+          ChipFmOp(1, 0.5, 0.3, 0.6, 0.8, 0.3),
+          ChipFmOp(1, 0.6, 0.3, 0.6, 0.8, 0.3),
+          ChipFmOp(1, 1, 0.25, 0.6, 0.9, 0.35),
+        ]),
+      ),
+      ChipPreset(
+        name: l10n.chipPresetOrgan,
+        role: ChipRole.fm,
+        fm: const ChipFmPatch(alg: 7, link: 1, bright: 0.2, bite: 0, ops: [
+          ChipFmOp(0, 0.8, 0, 0.5, 1, 0.15),
+          ChipFmOp(1, 0.9, 0, 0.5, 1, 0.15),
+          ChipFmOp(2, 0.6, 0, 0.5, 1, 0.15),
+          ChipFmOp(4, 0.4, 0, 0.5, 1, 0.15),
+        ]),
+      ),
+      ChipPreset(
+        name: l10n.chipPresetBell,
+        role: ChipRole.fm,
+        fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.7, bite: 0, ops: [
+          ChipFmOp(7, 0.6, 0, 0.45, 0, 0.8),
+          ChipFmOp(1, 1, 0, 0.7, 0, 0.8),
+          ChipFmOp(5, 0.5, 0, 0.4, 0, 0.8),
+          ChipFmOp(2, 0.6, 0, 0.6, 0, 0.8),
+        ]),
       ),
       ChipPreset(name: l10n.chipPresetDrums, role: ChipRole.kit),
     ];
@@ -172,6 +310,7 @@ String chipChannelName(AppLocalizations l10n, ChipChannel channel) =>
       ChipChannel.noise => l10n.chipChNoise,
       ChipChannel.toneNoise => l10n.chipChToneNoise,
       ChipChannel.kit => l10n.chipChKit,
+      ChipChannel.fm => l10n.chipChFm,
     };
 
 /// What [channel] sounds like and is for.
@@ -184,6 +323,7 @@ String chipChannelCaption(AppLocalizations l10n, ChipChannel channel) =>
       ChipChannel.noise => l10n.chipChNoiseCaption,
       ChipChannel.toneNoise => l10n.chipChToneNoiseCaption,
       ChipChannel.kit => l10n.chipChKitCaption,
+      ChipChannel.fm => l10n.chipChFmCaption,
     };
 
 /// The line under a chip's part number on its cartridge.
@@ -192,6 +332,8 @@ String chipSubtitle(AppLocalizations l10n, ChipModel model) => switch (model) {
       ChipModel.lr35902 => l10n.chipSubLr35902,
       ChipModel.sn76489 => l10n.chipSubSn76489,
       ChipModel.ay8910 => l10n.chipSubAy8910,
+      ChipModel.ym2612 => l10n.chipSubYm2612,
+      ChipModel.ym3812 => l10n.chipSubYm3812,
     };
 
 /// What a chip sounds like, under the cartridges.
@@ -200,6 +342,8 @@ String chipCaption(AppLocalizations l10n, ChipModel model) => switch (model) {
       ChipModel.lr35902 => l10n.chipCaptionLr35902,
       ChipModel.sn76489 => l10n.chipCaptionSn76489,
       ChipModel.ay8910 => l10n.chipCaptionAy8910,
+      ChipModel.ym2612 => l10n.chipCaptionYm2612,
+      ChipModel.ym3812 => l10n.chipCaptionYm3812,
     };
 
 /// The arpeggio chords' names, in [kChipArpChords]' order (shared with the

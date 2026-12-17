@@ -6,6 +6,8 @@
 //   3. Voices: note on/off, one-note-at-a-time and polyphony.
 //   4. The frame tick: envelope, arpeggio, vibrato, glide, sweep, kit.
 //   5. Rendering, output filters, the public API.
+//   6. The FM chips: their voices are channels of a ymfm chip (gf_chip_fm),
+//      their drums FM patches. Sections 3-5 call into it where they differ.
 
 #include "gf_chip.h"
 
@@ -21,6 +23,10 @@
 /// Peak level of one voice at full volume: eight voices at full level still
 /// stay near full scale before the soft ceiling.
 #define VOICE_GAIN 0.3f
+
+/// Voices of the PSG chips with polyphony on (the FM chips use their own
+/// channel count).
+#define PSG_VOICES 8
 
 /// How many notes the one-voice mode remembers, to fall back on when the
 /// last one is released.
@@ -94,6 +100,7 @@ typedef enum {
     KIND_NOISE,
     KIND_TONE_NOISE,
     KIND_KIT,
+    KIND_FM,
 } voice_kind;
 
 /// One General MIDI drum, built from a tone that falls in pitch and a noise.
@@ -109,6 +116,22 @@ typedef struct {
     int   choke;         ///< Drums with the same non-zero group cut each other
                          ///< (an open hat closed by the closed hat).
 } drum;
+
+/// One drum of the FM kit: a modulator into a carrier, the carrier's pitch
+/// falling from hz0 to hz1. Feedback on the modulator turns it to noise, for
+/// snares and cymbals; high ratios give the metal of the hats. Levels and
+/// times are gf_chip_fm_op's 0-1 units.
+typedef struct {
+    float hz0, hz1;     ///< The carrier starts at hz0 and falls towards hz1.
+    float sweep_ms;     ///< Time constant of that fall.
+    float len_ms;       ///< The key is held this long, then released.
+    int   mod_ratio;
+    float mod_level, mod_decay;
+    int   car_ratio;
+    float car_decay;
+    float bite;         ///< Feedback on the modulator.
+    float release;
+} fm_drum;
 
 /// The mini band-limited oscillator: a phase counted in table steps, and the
 /// sample held back one step so a jump can be smoothed on both its sides.
@@ -152,6 +175,7 @@ typedef struct {
     float g_noise, g_noise_target;
 
     const drum* drum; ///< Kit only.
+    const fm_drum* fdrum; ///< Kit on an FM chip: the FM drum it plays.
     double kit_ms;    ///< Kit: milliseconds since the hit.
 
     osc o;
@@ -162,6 +186,7 @@ struct gf_chip {
     float sr;
     gf_chip_params p;
     voice_kind kind;
+    gf_chip_fm* fm;       ///< The FM chips; voice i plays on its channel i.
 
     voice v[GF_CHIP_VOICES];
     unsigned age;
@@ -194,6 +219,19 @@ static double pitch_hz(double semis) { return 440.0 * pow(2.0, (semis - 69.0) / 
 
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
+/// 1 for the FM chips.
+static int is_fm_model(int model) { return model == GF_CHIP_YM2612 || model == GF_CHIP_YM3812; }
+
+/// 1 when ymfm makes the sound: an FM chip, on its FM channel or its kit.
+static int fm_backed(const gf_chip* c) { return is_fm_model(c->p.model); }
+
+/// The ymfm chip [p] plays: the YM2612 with or without its DAC's grain (the
+/// clean one is its CMOS successor, the YM3438), or the YM3812.
+static int fm_kind(const gf_chip_params* p) {
+    if (p->model == GF_CHIP_YM3812) return GF_CHIP_FM_YM3812;
+    return p->fm_grain ? GF_CHIP_FM_YM2612 : GF_CHIP_FM_YM3438;
+}
+
 /// Fills the volume curve of each chip: the level a 4-bit volume makes.
 static void build_vol_curves(gf_chip* c) {
     for (int n = 0; n < 16; ++n) {
@@ -208,6 +246,10 @@ static void build_vol_curves(gf_chip* c) {
         c->vol_curve[GF_CHIP_SN76489][n] = n ? (float)pow(10.0, -(15 - n) * 2.0 / 20.0) : 0.0f;
         // AY-3-8910: its own logarithmic DAC.
         c->vol_curve[GF_CHIP_AY8910][n] = k_ay_dac[n];
+        // The FM chips set their levels in their own registers; this curve
+        // only keeps the table whole.
+        c->vol_curve[GF_CHIP_YM2612][n] = n / 15.0f;
+        c->vol_curve[GF_CHIP_YM3812][n] = n / 15.0f;
     }
 }
 
@@ -439,6 +481,7 @@ static voice_kind kind_of(const gf_chip_params* p) {
     case GF_CHIP_CH_WAVE: return KIND_WAVE;
     case GF_CHIP_CH_NOISE: return KIND_NOISE;
     case GF_CHIP_CH_TONE_NOISE: return KIND_TONE_NOISE;
+    case GF_CHIP_CH_FM: return KIND_FM;
     default: return KIND_KIT;
     }
 }
@@ -450,9 +493,12 @@ static int one_voice(const gf_chip* c) {
     return c->p.voices <= 1 || c->p.arp;
 }
 
-/// Voices in use: one, or as many as asked (at most GF_CHIP_VOICES).
+/// Voices in use: one, or as many as asked (at most PSG_VOICES), or every
+/// channel of an FM chip.
 static int voice_count(const gf_chip* c) {
-    return one_voice(c) ? 1 : clampi(c->p.voices, 1, GF_CHIP_VOICES);
+    if (one_voice(c)) return 1;
+    if (fm_backed(c)) return gf_chip_fm_channels(fm_kind(&c->p));
+    return clampi(c->p.voices, 1, PSG_VOICES);
 }
 
 /// The voice a new note takes: a free one, else a released one, else the
@@ -475,6 +521,26 @@ static void fade_out(voice* v) {
 
 static void voice_frame(gf_chip* c, voice* v);
 static int ay_env_on(const gf_chip* c);
+static void fm_start(gf_chip* c, voice* v, int legato);
+static void fm_voice_frame(gf_chip* c, voice* v);
+static const fm_drum* fm_drum_for(int key);
+static void fm_choke(gf_chip* c, voice* v, int ch);
+
+/// Channel of the FM chip that voice [v] plays on.
+static int voice_index(const gf_chip* c, const voice* v) { return (int)(v - c->v); }
+
+/// Stops [v] quickly: a fade on the PSG chips; on an FM chip, a key off,
+/// the channel's own release finishing it (a choked drum's at once).
+static void stop_voice(gf_chip* c, voice* v) {
+    if (!fm_backed(c)) {
+        fade_out(v);
+        return;
+    }
+    const int ch = voice_index(c, v);
+    if (v->fdrum) fm_choke(c, v, ch);
+    gf_chip_fm_key(c->fm, ch, 0);
+    v->releasing = 1;
+}
 
 /// Pitch, in semitones, a voice playing [key] sounds at (before effects).
 static double key_pitch(const gf_chip* c, int key) {
@@ -512,6 +578,10 @@ static void start_voice(gf_chip* c, voice* v, int note, float velf, int legato) 
     }
     c->last_pitch = target;
     c->has_last = 1;
+    if (fm_backed(c)) {
+        fm_start(c, v, legato);
+        return;
+    }
     voice_frame(c, v);
 }
 
@@ -538,18 +608,21 @@ static void hit_drum(gf_chip* c, int note, float velf) {
     if (d->choke) {
         for (int i = 0; i < GF_CHIP_VOICES; ++i) {
             voice* o = &c->v[i];
-            if (o->active && !o->fading && o->drum && o->drum->choke == d->choke) fade_out(o);
+            if (o->active && !o->fading && o->drum && o->drum->choke == d->choke) stop_voice(c, o);
         }
     }
     voice* v = pick_voice(c);
     v->drum = d;
+    v->fdrum = fm_backed(c) ? fm_drum_for(note) : NULL;
     start_voice(c, v, note, velf, 0);
 }
 
-/// Begins the release of [v]: the envelope runs down from where it is.
-static void release_voice(voice* v) {
+/// Begins the release of [v]: the envelope runs down from where it is (on
+/// an FM chip, the chip's own release).
+static void release_voice(gf_chip* c, voice* v) {
     if (v->drum) return;  // drums ring out on their own
     v->releasing = 1;
+    if (fm_backed(c)) gf_chip_fm_key(c->fm, voice_index(c, v), 0);
 }
 
 // ─── 4. The frame ───────────────────────────────────────────────────────────
@@ -661,6 +734,10 @@ static void kit_frame(gf_chip* c, voice* v) {
 /// Everything a voice does once per frame.
 static void voice_frame(gf_chip* c, voice* v) {
     if (!v->active || v->fading) return;
+    if (fm_backed(c)) {
+        fm_voice_frame(c, v);
+        return;
+    }
     if (c->kind == KIND_KIT) {
         kit_frame(c, v);
         return;
@@ -792,6 +869,8 @@ static void set_filters(gf_chip* c) {
     case GF_CHIP_2A03: hp1 = 90; hp2 = 440; lp = 14000; break;
     case GF_CHIP_LR35902: hp1 = 30; lp = 0; break;
     case GF_CHIP_SN76489: hp1 = 30; lp = 15000; break;
+    case GF_CHIP_YM2612: hp1 = 20; lp = 8000; break;
+    case GF_CHIP_YM3812: hp1 = 20; lp = 10000; break;
     default: hp1 = 30; lp = 10000; break;
     }
     c->use_hp1 = c->p.output_filter && hp1 > 0;
@@ -804,21 +883,26 @@ static void set_filters(gf_chip* c) {
     c->dc_a = hp_coef(c->sr, 10.0f);
 }
 
+/// Zero for a filter state decayed below hearing. Left alone it would sink
+/// into denormal numbers, which some processors handle a hundred times more
+/// slowly, so a chip at rest would cost more than one playing.
+static inline float settle(float x) { return fabsf(x) < 1e-15f ? 0.0f : x; }
+
 /// The output stage on one sample: filters, volume, a soft ceiling.
 static float output_stage(gf_chip* c, float x) {
-    float y = c->dc_a * (c->dc_y + x - c->dc_x);
+    float y = settle(c->dc_a * (c->dc_y + x - c->dc_x));
     c->dc_x = x;
     c->dc_y = y;
     if (c->use_hp1) {
-        const float h = c->hp1_a * (c->hp1_y + y - c->hp1_x);
+        const float h = settle(c->hp1_a * (c->hp1_y + y - c->hp1_x));
         c->hp1_x = y; c->hp1_y = h; y = h;
     }
     if (c->use_hp2) {
-        const float h = c->hp2_a * (c->hp2_y + y - c->hp2_x);
+        const float h = settle(c->hp2_a * (c->hp2_y + y - c->hp2_x));
         c->hp2_x = y; c->hp2_y = h; y = h;
     }
     if (c->use_lp) {
-        c->lp_y += c->lp_b * (y - c->lp_y);
+        c->lp_y = settle(c->lp_y + c->lp_b * (y - c->lp_y));
         y = c->lp_y;
     }
     y *= c->p.volume;
@@ -831,8 +915,12 @@ static float output_stage(gf_chip* c, float x) {
 /// Renders up to the next frame boundary.
 static void render_span(gf_chip* c, float* out, int n) {
     memset(out, 0, sizeof(float) * (size_t)n);
-    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
-        if (c->v[i].active) render_voice(c, &c->v[i], out, n);
+    if (fm_backed(c)) {
+        gf_chip_fm_render(c->fm, out, n);
+    } else {
+        for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+            if (c->v[i].active) render_voice(c, &c->v[i], out, n);
+        }
     }
     for (int i = 0; i < n; ++i) out[i] = output_stage(c, out[i]);
 }
@@ -853,6 +941,11 @@ gf_chip* gf_chip_create(float sample_rate) {
     if (!(sample_rate >= 8000.0f && sample_rate <= 192000.0f)) return NULL;
     gf_chip* c = calloc(1, sizeof(gf_chip));
     if (!c) return NULL;
+    c->fm = gf_chip_fm_create(sample_rate);
+    if (!c->fm) {
+        free(c);
+        return NULL;
+    }
     c->sr = sample_rate;
     gf_chip_default_params(&c->p);
     c->kind = kind_of(&c->p);
@@ -871,7 +964,11 @@ gf_chip* gf_chip_create(float sample_rate) {
     return c;
 }
 
-void gf_chip_destroy(gf_chip* c) { free(c); }
+void gf_chip_destroy(gf_chip* c) {
+    if (!c) return;
+    gf_chip_fm_destroy(c->fm);
+    free(c);
+}
 
 void gf_chip_default_params(gf_chip_params* p) {
     static const unsigned char pluck[GF_CHIP_ENV_LEN] = {15, 14, 12, 11, 10, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 6};
@@ -894,6 +991,19 @@ void gf_chip_default_params(gf_chip_params* p) {
     p->authentic_pitch = 1;
     p->output_filter = 1;
     p->bend_range = 2.0f;
+    // The FM patch: an electric piano, two modulator-carrier pairs, the
+    // first modulator at fourteen times the note for the tine's ping.
+    static const gf_chip_fm_op piano[GF_CHIP_FM_OPS] = {
+        {14, 0.35f, 0.0f, 0.35f, 0.0f, 0.4f, 0},
+        {1, 1.0f, 0.0f, 0.55f, 0.35f, 0.45f, 0},
+        {1, 0.55f, 0.0f, 0.3f, 0.2f, 0.4f, 0},
+        {1, 0.9f, 0.0f, 0.55f, 0.35f, 0.45f, 0},
+    };
+    p->fm.alg = 4;
+    p->fm.bright = 0.45f;
+    p->fm.bite = 0.1f;
+    memcpy(p->fm.op, piano, sizeof(piano));
+    p->fm_grain = 1;
 }
 
 int gf_chip_has_channel(int model, int channel) {
@@ -903,19 +1013,36 @@ int gf_chip_has_channel(int model, int channel) {
     case GF_CHIP_CH_TRIANGLE: return model == GF_CHIP_2A03;
     case GF_CHIP_CH_WAVE: return model == GF_CHIP_LR35902;
     case GF_CHIP_CH_TONE_NOISE: return model == GF_CHIP_AY8910;
-    case GF_CHIP_CH_NOISE:
+    case GF_CHIP_CH_NOISE: return model >= 0 && model <= GF_CHIP_AY8910;
     case GF_CHIP_CH_KIT: return model >= 0 && model < GF_CHIP_MODEL_COUNT;
+    case GF_CHIP_CH_FM: return is_fm_model(model);
     default: return 0;
     }
 }
 
 /// The first channel of [model]: what a channel it lacks falls back to.
 static int first_channel(int model) {
+    if (is_fm_model(model)) return GF_CHIP_CH_FM;
     return (model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910) ? GF_CHIP_CH_SQUARE : GF_CHIP_CH_PULSE;
+}
+
+/// Silences every voice at once, with no fade: a switch to or from an FM
+/// chip, whose voices live in another engine.
+static void drop_voices(gf_chip* c) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        voice* v = &c->v[i];
+        v->active = v->fading = v->releasing = 0;
+        v->g_tone = v->g_noise = v->g_tone_target = v->g_noise_target = 0.0f;
+        v->drum = NULL;
+        v->fdrum = NULL;
+    }
+    gf_chip_fm_reset(c->fm);
 }
 
 void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     const int old_model = c->p.model, old_kind = c->kind;
+    const int old_fm = is_fm_model(old_model);
+    const int old_fmk = old_fm ? fm_kind(&c->p) : -1;
     c->p = *p;
     c->p.model = clampi(c->p.model, 0, GF_CHIP_MODEL_COUNT - 1);
     if (!gf_chip_has_channel(c->p.model, c->p.channel)) c->p.channel = first_channel(c->p.model);
@@ -923,13 +1050,27 @@ void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     c->p.voices = clampi(c->p.voices, 1, GF_CHIP_VOICES);
     c->p.ay_shape = clampi(c->p.ay_shape, 0, GF_CHIP_AY_SHAPE_COUNT - 1);
     c->kind = kind_of(&c->p);
+    const int new_fmk = fm_backed(c) ? fm_kind(&c->p) : -1;
     // Another chip or channel is another instrument: stop what plays.
-    if (c->p.model != old_model || (int)c->kind != old_kind) {
-        for (int i = 0; i < GF_CHIP_VOICES; ++i) {
-            if (c->v[i].active) fade_out(&c->v[i]);
-            c->v[i].n.reg = lfsr_seed(c->p.model);
+    if (c->p.model != old_model || (int)c->kind != old_kind || new_fmk != old_fmk) {
+        if (old_fm || new_fmk >= 0) {
+            drop_voices(c);
+        } else {
+            for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+                if (c->v[i].active) fade_out(&c->v[i]);
+            }
         }
+        for (int i = 0; i < GF_CHIP_VOICES; ++i) c->v[i].n.reg = lfsr_seed(c->p.model);
         c->held_n = 0;
+    }
+    if (new_fmk >= 0) {
+        gf_chip_fm_select(c->fm, new_fmk);
+        // A turned knob reaches the notes already playing.
+        if (c->kind == KIND_FM) {
+            for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+                if (c->v[i].active) gf_chip_fm_set_patch(c->fm, i, &c->p.fm, c->v[i].velf);
+            }
+        }
     }
     build_tables(c);
     rate_changed(c);
@@ -941,6 +1082,7 @@ void gf_chip_set_sample_rate(gf_chip* c, float sample_rate) {
     const double ratio = c->sr / sample_rate;
     c->sr = sample_rate;
     rate_changed(c);
+    gf_chip_fm_set_rate(c->fm, sample_rate);
     for (int i = 0; i < GF_CHIP_VOICES; ++i) {
         c->v[i].inc *= ratio;
         c->v[i].noise_sps *= ratio;
@@ -954,7 +1096,9 @@ void gf_chip_reset(gf_chip* c) {
         v->g_tone = v->g_noise = v->g_tone_target = v->g_noise_target = 0.0f;
         v->o.pending = 0.0f;
         v->drum = NULL;
+        v->fdrum = NULL;
     }
+    gf_chip_fm_reset(c->fm);
     c->held_n = 0;
     c->hp1_x = c->hp1_y = c->hp2_x = c->hp2_y = c->lp_y = c->dc_x = c->dc_y = 0.0f;
 }
@@ -985,7 +1129,7 @@ void gf_chip_note_off(gf_chip* c, int note) {
     if (!one_voice(c)) {
         for (int i = 0; i < GF_CHIP_VOICES; ++i) {
             voice* v = &c->v[i];
-            if (v->active && !v->releasing && !v->fading && v->note == note) release_voice(v);
+            if (v->active && !v->releasing && !v->fading && v->note == note) release_voice(c, v);
         }
         return;
     }
@@ -994,15 +1138,15 @@ void gf_chip_note_off(gf_chip* c, int note) {
     if (!v->active || v->releasing || v->note != note) return;
     // Back to the key still held, slurred, or let the note go.
     if (c->held_n > 0) start_voice(c, v, c->held[c->held_n - 1], v->velf, 1);
-    else release_voice(v);
+    else release_voice(c, v);
 }
 
 void gf_chip_all_notes_off(gf_chip* c) {
     for (int i = 0; i < GF_CHIP_VOICES; ++i) {
         voice* v = &c->v[i];
         if (!v->active) continue;
-        if (v->drum) fade_out(v);
-        else release_voice(v);
+        if (v->drum) stop_voice(c, v);
+        else release_voice(c, v);
     }
     c->held_n = 0;
 }
@@ -1035,6 +1179,136 @@ void gf_chip_process(gf_chip* c, float* out, int n) {
             c->frame_left += c->frame_len;
         }
     }
+}
+
+// ─── 6. The FM chips ────────────────────────────────────────────────────────
+
+/// The FM drum a General MIDI key plays, keyed like drum_for.
+static const fm_drum* fm_drum_for(int key) {
+    //                         hz0   hz1  swp  len  mod: r  lvl   dec  car: r  dec  bite  rel
+    static const fm_drum kick  = {150, 45, 30, 60, 1, 0.5f, 0.25f, 1, 0.5f, 0.0f, 0.3f};
+    static const fm_drum stick = {420, 380, 10, 20, 3, 0.6f, 0.15f, 1, 0.2f, 0.3f, 0.1f};
+    static const fm_drum snare = {220, 170, 30, 60, 1, 0.9f, 0.35f, 1, 0.35f, 1.0f, 0.25f};
+    static const fm_drum clap  = {300, 300, 1, 40, 7, 0.95f, 0.3f, 1, 0.3f, 1.0f, 0.2f};
+    static const fm_drum chat  = {1100, 1100, 1, 25, 15, 1.0f, 0.12f, 9, 0.12f, 1.0f, 0.08f};
+    static const fm_drum phat  = {1100, 1100, 1, 30, 15, 1.0f, 0.1f, 9, 0.1f, 1.0f, 0.08f};
+    static const fm_drum ohat  = {1100, 1100, 1, 220, 15, 1.0f, 0.5f, 9, 0.5f, 1.0f, 0.3f};
+    static const fm_drum crash = {800, 800, 1, 600, 13, 0.9f, 0.75f, 7, 0.8f, 1.0f, 0.6f};
+    static const fm_drum ride  = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f};
+    static const fm_drum tamb  = {2000, 2000, 1, 40, 15, 0.8f, 0.2f, 11, 0.2f, 1.0f, 0.1f};
+    static const fm_drum bell  = {560, 560, 1, 150, 5, 0.5f, 0.5f, 1, 0.6f, 0.0f, 0.5f};
+    // Toms, low to high (keys 41, 43, 45, 47, 48, 50), pitched as drum_for's.
+    static const fm_drum toms[6] = {
+        {110, 66, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+        {130, 78, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+        {150, 90, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+        {175, 105, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+        {200, 120, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+        {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},
+    };
+    switch (key) {
+    case 35: case 36: return &kick;
+    case 37: return &stick;
+    case 38: case 40: return &snare;
+    case 39: return &clap;
+    case 42: return &chat;
+    case 44: return &phat;
+    case 46: return &ohat;
+    case 49: case 52: case 55: case 57: return &crash;
+    case 51: case 53: case 59: return &ride;
+    case 54: return &tamb;
+    case 56: return &bell;
+    case 41: return &toms[0];
+    case 43: return &toms[1];
+    case 45: return &toms[2];
+    case 47: return &toms[3];
+    case 48: return &toms[4];
+    case 50: return &toms[5];
+    default: return &toms[clampi((key - 36) / 4, 0, 5)];
+    }
+}
+
+/// The patch of FM drum [d]: operator 1 modulating operator 2, the others
+/// silent. On the YM2612 that is algorithm 4 (1 into 2, 3 into 4) with 3
+/// and 4 at zero; on the YM3812, its FM connection.
+static void fm_drum_patch(const gf_chip* c, const fm_drum* d, gf_chip_fm_patch* out) {
+    memset(out, 0, sizeof(*out));
+    out->alg = c->p.model == GF_CHIP_YM3812 ? 0 : 4;
+    out->bright = 0.5f;
+    out->bite = d->bite;
+    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, d->release, 0};
+    const gf_chip_fm_op car = {d->car_ratio, 1.0f, 0.0f, d->car_decay, 0.0f, d->release, 0};
+    out->op[0] = mod;
+    out->op[1] = car;
+}
+
+/// Rewrites drum [v]'s patch with the fastest release, so the key off that
+/// follows cuts it short: an open hat closed by the closed hat.
+static void fm_choke(gf_chip* c, voice* v, int ch) {
+    gf_chip_fm_patch cut;
+    fm_drum_patch(c, v->fdrum, &cut);
+    for (int k = 0; k < GF_CHIP_FM_OPS; ++k) cut.op[k].release = 0.0f;
+    gf_chip_fm_set_patch(c->fm, ch, &cut, v->velf);
+}
+
+/// Starts [v] on its FM channel: the patch (the drum's on the kit), the
+/// pitch, then the key. A slurred note keeps its envelopes and only moves
+/// its pitch.
+static void fm_start(gf_chip* c, voice* v, int legato) {
+    const int ch = voice_index(c, v);
+    if (!legato) {
+        if (c->kind == KIND_KIT) {
+            gf_chip_fm_patch drum_patch;
+            fm_drum_patch(c, v->fdrum, &drum_patch);
+            gf_chip_fm_set_patch(c->fm, ch, &drum_patch, v->velf);
+        } else {
+            gf_chip_fm_set_patch(c->fm, ch, &c->p.fm, v->velf);
+        }
+    }
+    fm_voice_frame(c, v);
+    if (!legato) gf_chip_fm_key(c->fm, ch, 1);
+}
+
+/// An FM drum's frame: its carrier's pitch falls, its key lifts on time.
+static void fm_kit_frame(gf_chip* c, voice* v, int ch) {
+    const fm_drum* d = v->fdrum;
+    const double t = v->kit_ms;
+    const double ratio = pow(2.0, c->p.kit_pitch / 12.0);
+    const double hz = (d->hz1 + (d->hz0 - d->hz1) * exp(-t / d->sweep_ms)) * ratio;
+    v->hz = gf_chip_fm_set_hz(c->fm, ch, hz);
+    v->kit_ms += 1000.0 / c->p.tick_hz;
+    if (!v->releasing && t >= d->len_ms) {
+        gf_chip_fm_key(c->fm, ch, 0);
+        v->releasing = 1;
+    }
+}
+
+/// An FM voice's frame: the arpeggio and the effects move the channel's
+/// pitch register; the chip runs the envelopes. A released voice frees its
+/// channel once the chip has let it fall silent.
+static void fm_voice_frame(gf_chip* c, voice* v) {
+    const int ch = voice_index(c, v);
+    if (v->releasing && gf_chip_fm_channel_silent(c->fm, ch)) {
+        v->active = 0;
+        v->releasing = 0;
+        v->drum = NULL;
+        v->fdrum = NULL;
+        return;
+    }
+    if (c->kind == KIND_KIT) {
+        if (v->fdrum) fm_kit_frame(c, v, ch);
+        return;
+    }
+    const int key = frame_key(c, v);
+    const double hz = pitch_hz(key_pitch(c, key) + frame_effects(c, v));
+    // A sweep that runs the note out of the chip's range mutes it.
+    if (c->p.sweep != 0.0f && (hz < 16.0 || hz > 12000.0)) v->silenced = 1;
+    if (v->silenced) {
+        v->hz = 0.0;
+        if (!v->releasing) stop_voice(c, v);
+        return;
+    }
+    v->hz = gf_chip_fm_set_hz(c->fm, ch, hz);
 }
 
 int gf_chip_debug_active_voices(const gf_chip* c) {

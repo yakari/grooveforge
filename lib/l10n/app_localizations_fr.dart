@@ -6777,7 +6777,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chipBendRange => 'Amplitude du bend';
 
   @override
-  String get chipStartingSound => 'Son de départ';
+  String get chipPresetLabel => 'Preset';
 
   @override
   String get chipPresetLead => 'Lead';
@@ -6816,11 +6816,156 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chipCcChord => 'Accord de l\'arpège (suivant)';
 
   @override
+  String get chipSubYm2612 => '6 canaux · FM 4 opérateurs · console 16 bits';
+
+  @override
+  String get chipSubYm3812 => '9 canaux · FM 2 opérateurs · carte son PC';
+
+  @override
+  String get chipCaptionYm2612 =>
+      'Quatre opérateurs par voix : les cuivres, les basses slap et les pianos électriques des consoles 16 bits.';
+
+  @override
+  String get chipCaptionYm3812 =>
+      'Deux opérateurs par voix : les orgues, les cloches et les leads doux des premières cartes son PC.';
+
+  @override
+  String get chipChFm => 'FM';
+
+  @override
+  String get chipChFmCaption =>
+      'Les opérateurs sont des sinus qui se tordent la hauteur l\'un l\'autre : plus la modulation est forte, plus le son est brillant et riche.';
+
+  @override
+  String get chipFmAlgorithm => 'Algorithme : qui module qui';
+
+  @override
+  String get chipFmLink => 'Liaison des opérateurs';
+
+  @override
+  String chipFmAlgo(int n) {
+    return 'Algorithme $n';
+  }
+
+  @override
+  String chipFmAlgoShort(int n) {
+    return 'ALGO $n';
+  }
+
+  @override
+  String get chipFmModulates => 'FM';
+
+  @override
+  String get chipFmAdditive => 'Additif';
+
+  @override
+  String get chipFmBright => 'Brillance';
+
+  @override
+  String get chipFmBite => 'Mordant';
+
+  @override
+  String get chipFmSoundCaption =>
+      'Les cases pleines sont les porteurs : on les entend. Les autres, les modulateurs, leur donnent leur couleur.\nBrillance : la force des modulateurs. Mordant : l\'opérateur 1 se module lui-même, le son devient râpeux.';
+
+  @override
+  String get chipOperatorsCard => 'Opérateurs';
+
+  @override
+  String chipOperatorCarrier(int n) {
+    return 'Opérateur $n · porteur, on l\'entend';
+  }
+
+  @override
+  String chipOperatorModulator(int n) {
+    return 'Opérateur $n · modulateur, il colore le son';
+  }
+
+  @override
+  String get chipOpRatio => 'Rapport';
+
+  @override
+  String get chipOpRatioHalf => '× 0,5';
+
+  @override
+  String get chipOpLevel => 'Niveau';
+
+  @override
+  String get chipOpAttack => 'Attaque';
+
+  @override
+  String get chipOpDecay => 'Déclin';
+
+  @override
+  String get chipOpSustain => 'Maintien';
+
+  @override
+  String get chipOpRelease => 'Relâche';
+
+  @override
+  String get chipOpInstant => 'Immédiat';
+
+  @override
+  String get chipOpWave => 'Onde';
+
+  @override
+  String get chipOpWaveHalf => 'Demi';
+
+  @override
+  String get chipOpWaveAbs => 'Bosses';
+
+  @override
+  String get chipOpWaveQuarter => 'Quarts';
+
+  @override
+  String get chipOperatorsCaption =>
+      'Rapport : la hauteur de l\'opérateur par rapport à la note. × 1 la note, × 2 l\'octave ; les rapports élevés sonnent comme des cloches.\nChaque opérateur a sa propre enveloppe : un modulateur qui s\'éteint vite donne une attaque brillante qui s\'adoucit.';
+
+  @override
+  String get chipOneChannel => '1 voix, un canal';
+
+  @override
+  String chipWholeChip(int n) {
+    return '$n voix, toute la puce';
+  }
+
+  @override
+  String chipFmVoicesCaption(int n) {
+    return 'En mode $n voix, chaque note prend un canal libre de la puce, avec le même son.';
+  }
+
+  @override
+  String get chipFmXenCaption =>
+      'Branché à Xen, Chip prend son accord microtonal.';
+
+  @override
+  String get chipFmGrain => 'Grain du convertisseur';
+
+  @override
+  String get chipFmGrainCaption =>
+      'Le léger grésillement du convertisseur 9 bits de la puce, audible sur les notes douces.';
+
+  @override
+  String get chipPresetEPiano => 'Piano électrique';
+
+  @override
+  String get chipPresetBrass => 'Cuivres';
+
+  @override
+  String get chipPresetOrgan => 'Orgue';
+
+  @override
+  String get chipPresetBell => 'Cloche';
+
+  @override
+  String get chipCcAlgorithm => 'Algorithme (suivant)';
+
+  @override
   String get guideChipTitle => 'Chip';
 
   @override
   String get guideChipBody =>
-      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les sons de départ règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins.';
+      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, ou les puces FM YM2612 et YM3812), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins.';
 
   @override
   String get drumPlaysOnLabel => 'Joue sur';

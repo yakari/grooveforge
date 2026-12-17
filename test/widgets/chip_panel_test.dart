@@ -92,9 +92,10 @@ void main() {
 
   /// Opens every phone tab in turn.
   Future<void> visitTabs(WidgetTester tester) async {
-    for (final tab in ['Puce', 'Son', 'Jeu', 'Enveloppe', 'Fidélité']) {
+    for (final tab in ['Puce', 'Son', 'Jeu', 'Enveloppe', 'Opérateurs', 'Fidélité']) {
       final found = find.text(tab);
-      if (found.evaluate().isEmpty) continue; // the kit has no Jeu, Enveloppe
+      // The kit has no Jeu nor Enveloppe; only an FM voice has Opérateurs.
+      if (found.evaluate().isEmpty) continue;
       await tester.tap(found.first);
       await tester.pump();
       expect(tester.takeException(), isNull, reason: tab);
@@ -134,12 +135,15 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the starting sound sets the channel for its part',
+  testWidgets('the preset menu sets the channel for its part',
       (tester) async {
     await pump(tester, 1280);
-    // Lead, then Basse: on the 2A03, the bass is the triangle.
+    // Open the menu on Lead and pick Basse: on the 2A03, the bass is the
+    // triangle.
     await tester.tap(find.text('Lead'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basse').last);
+    await tester.pumpAndSettle();
     expect(find.text('Basse'), findsOneWidget);
     expect(saved('channel'), ChipChannel.triangle.index);
     expect(saved('glide'), 20);
@@ -152,6 +156,62 @@ void main() {
     await set(tester, 'channel', ChipChannel.kit.index);
     expect(find.text('Grosse caisse'), findsOneWidget);
     expect(find.text('JEU'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('an FM cartridge brings its own first preset', (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('YM2612'));
+    await tester.pump();
+    expect(saved('chip'), ChipModel.ym2612.index);
+    expect(saved('channel'), ChipChannel.fm.index);
+    expect(saved('fm_alg'), 4);
+    expect(saved('op1_ratio'), 14);
+    expect(find.text('YM2612 · FM · ALGO 5'), findsOneWidget);
+    expect(find.text('Piano électrique'), findsOneWidget);
+    // Back to a square-wave chip: its own first preset.
+    await tester.tap(find.text('SN76489'));
+    await tester.pump();
+    expect(saved('channel'), ChipChannel.square.index);
+    expect(find.text('Lead'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a diagram picks the FM algorithm', (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('YM2612'));
+    await tester.pump();
+    final one = find.descendant(
+      of: find.byType(ChipAlgorithmPicker),
+      matching: find.text('1'),
+    );
+    await tester.tap(one);
+    await tester.pump();
+    expect(saved('fm_alg'), 0);
+    expect(find.text('YM2612 · FM · ALGO 1'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('the YM3812 shows two operators with their waves',
+      (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('YM3812'));
+    await tester.pump();
+    await tester.tap(find.text('Réglages fins'));
+    await tester.pump();
+    expect(find.textContaining('Opérateur 1 ·'), findsOneWidget);
+    expect(find.textContaining('Opérateur 2 ·'), findsOneWidget);
+    expect(find.textContaining('Opérateur 3 ·'), findsNothing);
+    expect(find.text('Bosses'), findsNWidgets(2));
+    expect(find.text('9 voix, toute la puce'), findsOneWidget);
+    expect(find.text('Grain du convertisseur'), findsNothing);
+    expect(find.text("Fausses notes d'origine"), findsNothing);
+    // The additive link: both operators are heard.
+    await tester.tap(find.text('Additif'));
+    await tester.pump();
+    expect(saved('fm_alg'), 1);
+    expect(find.text("Opérateur 1 · porteur, on l'entend"), findsOneWidget);
+    expect(find.text("Opérateur 2 · porteur, on l'entend"), findsOneWidget);
     await finish(tester);
   });
 

@@ -7,7 +7,8 @@
 //
 //   1. A note pushed from the "Dart side" is heard on the next render.
 //   2. Settings sent through gfpa_dsp_set_param reach the chip: the chip,
-//      the channel, one point of the drawn envelope, the volume.
+//      the channel, one point of the drawn envelope, the volume, and an FM
+//      operator's settings by their `opN_` ids.
 //   3. Eight Chips can play at once, beside a Riff; a ninth is refused.
 //   4. A removed Chip's render function stays callable and is silent, and
 //      a reused pool slot starts silent with the default settings.
@@ -91,6 +92,31 @@ static void check_notes_and_settings(GfpaDspHandle a, RenderFn fa) {
     const double kick = render_rms(fa, 8);
     snprintf(d, sizeof d, "rms %.5f once switched, %.4f on the kick", settled, kick);
     report("a change of channel stops the note; the kit plays", settled < 1e-3 && kick > 0.01, d);
+
+    // The YM2612's FM channel: a note sounds; operator 1 turned off (every
+    // operator a carrier, so it alone is heard) silences it.
+    gfpa_dsp_set_param(a, "chip", 4.0);      // YM2612
+    gfpa_dsp_set_param(a, "channel", 7.0);   // FM
+    gfpa_dsp_set_param(a, "fm_alg", 7.0);
+    for (int k = 2; k <= 4; ++k) {
+        char id[16];
+        snprintf(id, sizeof id, "op%d_level", k);
+        gfpa_dsp_set_param(a, id, 0.0);
+    }
+    gfpa_dsp_set_param(a, "op1_sustain", 100.0);
+    gfpa_dsp_set_param(a, "op1_level", 100.0);
+    gfpa_riff_note_on(a, 69, 120);
+    render_rms(fa, 8);
+    const double fm = render_rms(fa, 8);
+    gfpa_dsp_set_param(a, "op1_level", 0.0);
+    render_rms(fa, 8);
+    const double off = render_rms(fa, 8);
+    snprintf(d, sizeof d, "rms %.4f playing, %.6f with operator 1 at 0", fm, off);
+    // The YM2612's DAC keeps a small offset even in silence, which the DC
+    // blocker takes a moment to remove: judged against the note's level.
+    report("the FM channel plays; operator settings reach it by id", fm > 0.05 && off < fm * 0.01, d);
+    gfpa_riff_note_off(a, 69);
+    gfpa_dsp_set_param(a, "op1_level", 35.0);
     gfpa_dsp_set_param(a, "channel", 0.0);   // back to a pulse
     gfpa_dsp_set_param(a, "chip", 0.0);
 }

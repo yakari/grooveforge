@@ -6,8 +6,9 @@ type: instrument
 
 # Chip: one channel of a vintage sound chip (native_audio/gf_chip.h), the way
 # one instrument of a tracker is. The chip is picked by name (2A03, LR35902,
-# SN76489, AY-3-8910), then one of its channels: a pulse, a square, the
-# triangle, the drawn wave, the noise, or a drum kit built from them.
+# SN76489, AY-3-8910, and the FM chips YM2612 and YM3812), then one of its
+# channels: a pulse, a square, the triangle, the drawn wave, the noise, an
+# FM patch, or a drum kit built from them.
 #
 # The chip is native only (gfpa_chip.cpp behind the GFPA DSP handle): the
 # settings below travel the same path as an effect's knobs, so they are saved
@@ -24,10 +25,10 @@ parameters:
     paramId: 0
     name: "Chip"
     min: 0.0
-    max: 3.0
+    max: 5.0
     default: 0.0
     type: selector
-    options: ["2A03", "LR35902", "SN76489", "AY-3-8910"]
+    options: ["2A03", "LR35902", "SN76489", "AY-3-8910", "YM2612", "YM3812"]
 
   # Which channel of the chip. Order matches gf_chip_channel; a channel the
   # chip lacks plays the chip's first one. The panel only offers the
@@ -36,10 +37,10 @@ parameters:
     paramId: 1
     name: "Channel"
     min: 0.0
-    max: 6.0
+    max: 7.0
     default: 0.0
     type: selector
-    options: ["Pulse", "Square", "Triangle", "Wave", "Noise", "Square + noise", "Drums"]
+    options: ["Pulse", "Square", "Triangle", "Wave", "Noise", "Square + noise", "Drums", "FM"]
 
   # Pulse channels: the share of each cycle the wave spends high. The four
   # steps of the real chips.
@@ -168,7 +169,8 @@ parameters:
     default: 1.0
     type: toggle
 
-  # One note at a time, as on the chip, or eight.
+  # One note at a time, as on the chip, or several: eight on the PSG chips,
+  # every channel of an FM chip (six or nine).
   - id: voices
     paramId: 15
     name: "Polyphony"
@@ -176,7 +178,7 @@ parameters:
     max: 1.0
     default: 0.0
     type: selector
-    options: ["1 voice", "8 voices"]
+    options: ["1 voice", "Several voices"]
 
   # Pitches go through the chip's period register, slightly out of tune up
   # high, as on the real thing. Off while a Xen retunes the module.
@@ -508,3 +510,251 @@ parameters:
     min: 0.0
     max: 15.0
     default: 6.0
+
+  # ─── FM chips (YM2612, YM3812) ─────────────────────────────────────────
+  # The FM channel's patch: gf_chip_fm_patch in native_audio/gf_chip_fm.h.
+  # Defaults: an electric piano.
+
+  # How the operators are wired. YM2612: its eight algorithms. YM3812: 0 =
+  # FM (1 modulates 2), 1 = additive (1 and 2 both heard).
+  - id: fm_alg
+    paramId: 68
+    name: "Algorithm"
+    min: 0.0
+    max: 7.0
+    default: 4.0
+    type: selector
+    options: ["1", "2", "3", "4", "5", "6", "7", "8"]
+
+  # Brillance: every modulator up or down at once, so the sound brightens
+  # or dulls.
+  - id: fm_bright
+    paramId: 69
+    name: "Brightness"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+
+  # Mordant: operator 1 modulates itself, from a sine to a rasp.
+  - id: fm_bite
+    paramId: 70
+    name: "Bite"
+    min: 0.0
+    max: 100.0
+    default: 10.0
+    unit: "%"
+
+  # YM2612: the faint grit of its 9-bit DAC (off: the clean YM3438).
+  - id: fm_grain
+    paramId: 71
+    name: "DAC grain"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # Operator 1. Ratio: its frequency as a multiple of the note's (0 =
+  # half). Times: 0 = instant. The YM3812 uses operators 1 and 2.
+  - id: op1_ratio
+    paramId: 72
+    name: "Operator 1 ratio"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: op1_level
+    paramId: 73
+    name: "Operator 1 level"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op1_attack
+    paramId: 74
+    name: "Operator 1 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_decay
+    paramId: 75
+    name: "Operator 1 decay"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op1_sustain
+    paramId: 76
+    name: "Operator 1 sustain"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_release
+    paramId: 77
+    name: "Operator 1 release"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+  - id: op1_wave
+    paramId: 78
+    name: "Operator 1 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 2.
+  - id: op2_ratio
+    paramId: 79
+    name: "Operator 2 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op2_level
+    paramId: 80
+    name: "Operator 2 level"
+    min: 0.0
+    max: 100.0
+    default: 100.0
+    unit: "%"
+  - id: op2_attack
+    paramId: 81
+    name: "Operator 2 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op2_decay
+    paramId: 82
+    name: "Operator 2 decay"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op2_sustain
+    paramId: 83
+    name: "Operator 2 sustain"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op2_release
+    paramId: 84
+    name: "Operator 2 release"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+  - id: op2_wave
+    paramId: 85
+    name: "Operator 2 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 3.
+  - id: op3_ratio
+    paramId: 86
+    name: "Operator 3 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op3_level
+    paramId: 87
+    name: "Operator 3 level"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op3_attack
+    paramId: 88
+    name: "Operator 3 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op3_decay
+    paramId: 89
+    name: "Operator 3 decay"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+  - id: op3_sustain
+    paramId: 90
+    name: "Operator 3 sustain"
+    min: 0.0
+    max: 100.0
+    default: 20.0
+    unit: "%"
+  - id: op3_release
+    paramId: 91
+    name: "Operator 3 release"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+  - id: op3_wave
+    paramId: 92
+    name: "Operator 3 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 4.
+  - id: op4_ratio
+    paramId: 93
+    name: "Operator 4 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op4_level
+    paramId: 94
+    name: "Operator 4 level"
+    min: 0.0
+    max: 100.0
+    default: 90.0
+    unit: "%"
+  - id: op4_attack
+    paramId: 95
+    name: "Operator 4 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op4_decay
+    paramId: 96
+    name: "Operator 4 decay"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op4_sustain
+    paramId: 97
+    name: "Operator 4 sustain"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op4_release
+    paramId: 98
+    name: "Operator 4 release"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+  - id: op4_wave
+    paramId: 99
+    name: "Operator 4 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]

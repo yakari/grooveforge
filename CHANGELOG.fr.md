@@ -8,15 +8,17 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
-- Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910) comme un instrument de tracker, avec des sons de départ, une onde et une enveloppe à dessiner, l'arpège rapide et une batterie.
+- Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910, et les puces FM YM2612 et YM3812) comme un instrument de tracker, avec des presets, une onde et une enveloppe à dessiner, les algorithmes et opérateurs FM, l'arpège rapide et une batterie.
 - Drum Generator : « Joue sur » envoie la batterie vers la batterie d'un Chip au lieu de la soundfont.
 
 ### Corrigé
 - Google Play : les appareils sans caméra arrière ou sans micro (Chromebooks, certaines tablettes) peuvent installer l'app. Seuls le Thérémine à la caméra et les fonctions au micro en ont besoin.
+- Android : les launchers qui trient les applis par catégorie rangent GrooveForge dans la musique au lieu des médias.
 
 ### Architecture
 - `gf_chip.c`/`.h` : le moteur de Chip, les puces 2A03, LR35902, SN76489 et AY-3-8910 jouées canal par canal (ondes en marches à bande limitée, registres de bruit, registres de période, enveloppes et arpèges par image, batterie General MIDI). `gf_chip_smoke_test`.
 - `gfpa_chip.cpp` : un pool de huit Chips derrière le handle GFPA, piloté par les mêmes appels de note, d'accord et de rendu que Riff ; slots du bus Android 108-115. `gf_chip_pool_smoke_test`.
+- `gf_chip_fm.cpp`/`.h` : les YM2612 et YM3812 via les cœurs ymfm intégrés au dépôt (BSD-3, `native_audio/third_party/ymfm`, notice sur la page des licences), rééchantillonnés à la fréquence du flux par un filtre sinc fenêtré, et non cadencés quand ils se taisent.
 
 ## [4.1.3] - 2026-12-16
 

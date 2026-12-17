@@ -278,7 +278,11 @@ class ChipScope extends StatelessWidget {
     required this.wave,
     required this.accent,
     required this.lit,
+    this.fm,
   });
+
+  /// The FM voice drawn instead of a fixed wave, on the FM channel.
+  final ChipFmShape? fm;
 
   /// The channel whose wave is drawn.
   final ChipChannel channel;
@@ -298,7 +302,9 @@ class ChipScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _ScopePainter(_samples(), accent, lit),
+      painter: fm == null
+          ? _ScopePainter(_samples(), accent, lit)
+          : _ScopePainter(fm!.samples(128), accent, lit, smooth: true),
       size: Size.infinite,
     );
   }
@@ -326,6 +332,7 @@ class ChipScope extends StatelessWidget {
         return wave[(p * 32).floor() % 32] / 7.5 - 1;
       case ChipChannel.noise:
       case ChipChannel.kit:
+      case ChipChannel.fm:
         // A fixed pseudo-random pattern: the look of noise.
         return ((i * 7919 + 13) % 31) / 15 - 1;
       case ChipChannel.toneNoise:
@@ -337,11 +344,15 @@ class ChipScope extends StatelessWidget {
 
 /// Paints [ChipScope]'s trace as steps, the way a chip's output moves.
 class _ScopePainter extends CustomPainter {
-  _ScopePainter(this.samples, this.accent, this.lit);
+  _ScopePainter(this.samples, this.accent, this.lit, {this.smooth = false});
 
   final List<double> samples;
   final Color accent;
   final bool lit;
+
+  /// Draws a curve through the samples instead of steps: an FM chip's
+  /// output is a sine bent by its modulators, not a held level.
+  final bool smooth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -360,7 +371,7 @@ class _ScopePainter extends CustomPainter {
       } else {
         path.lineTo(i * dx, y);
       }
-      path.lineTo((i + 1) * dx, y);
+      if (!smooth) path.lineTo((i + 1) * dx, y);
     }
     final trace = Paint()
       ..color = lit ? accent : accent.withValues(alpha: 0.7)
@@ -371,7 +382,366 @@ class _ScopePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScopePainter old) =>
-      old.accent != accent || old.lit != lit || old.samples != samples;
+      old.accent != accent ||
+      old.lit != lit ||
+      old.smooth != smooth ||
+      !_same(old.samples, samples);
+
+  static bool _same(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// An FM voice as the screen draws it: two periods of the sound its
+/// operators make, worked out from the panel's settings (each operator a
+/// sine whose phase the ones wired into it push about).
+class ChipFmShape {
+  const ChipFmShape({
+    required this.algorithm,
+    required this.ratios,
+    required this.levels,
+    required this.waves,
+    required this.bright,
+    required this.bite,
+  });
+
+  /// How the operators are wired.
+  final ChipFmAlgorithm algorithm;
+
+  /// Each operator's ratio (0 = half the note) and level (0-1).
+  final List<int> ratios;
+  final List<double> levels;
+
+  /// Each operator's YM3812 wave (0 = sine); empty on the YM2612.
+  final List<int> waves;
+
+  /// Brightness and bite, 0-1.
+  final double bright;
+  final double bite;
+
+  /// [n] samples over two periods, from -1 to 1.
+  List<double> samples(int n) =>
+      [for (var i = 0; i < n; i++) _at(2 * i / n)];
+
+  /// The voice at phase [ph], in periods of the note.
+  double _at(double ph) {
+    final ops = ratios.length;
+    final out = List<double>.filled(ops + 1, 0);
+    // How hard a modulator pushes, as the Brightness knob sets it.
+    final depth = 0.3 + 2.7 * bright;
+    for (var k = 1; k <= ops; k++) {
+      final r = ratios[k - 1];
+      final theta = 2 * math.pi * ph * (r == 0 ? 0.5 : r);
+      var mod = 0.0;
+      for (final (from, to) in algorithm.links) {
+        if (to == k) mod += out[from] * depth;
+      }
+      if (k == 1) mod += bite * 1.6 * math.sin(theta); // feedback
+      out[k] = _shape(math.sin(theta + mod), theta + mod, k) * levels[k - 1];
+    }
+    final carriers = algorithm.carriers;
+    var sum = 0.0;
+    for (final k in carriers) {
+      sum += out[k];
+    }
+    return (sum / math.sqrt(carriers.length)).clamp(-1.0, 1.0);
+  }
+
+  /// Operator [k]'s sine [v] (at angle [a]) through its YM3812 wave: half
+  /// sine, rectified, or quarter pulses.
+  double _shape(double v, double a, int k) {
+    if (waves.length < k) return v;
+    return switch (waves[k - 1]) {
+      1 => math.max(0, v),
+      2 => v.abs(),
+      3 => (a / (math.pi / 2)) % 2 < 1 ? v.abs() : 0,
+      _ => v,
+    };
+  }
+}
+
+/// The FM algorithms drawn as small diagrams, one to tap: operators in
+/// boxes (filled when heard, the carriers), wires from modulator to the
+/// operator it bends, and operator 1's feedback loop in orange.
+class ChipAlgorithmPicker extends StatelessWidget {
+  const ChipAlgorithmPicker({
+    super.key,
+    required this.algorithms,
+    required this.operators,
+    required this.selected,
+    required this.names,
+    required this.semanticNames,
+    required this.width,
+    required this.cellHeight,
+    required this.accent,
+    required this.onChanged,
+    this.label,
+  });
+
+  /// Shown above the diagrams.
+  final String? label;
+
+  /// The algorithms, in the order of the `fm_alg` parameter.
+  final List<ChipFmAlgorithm> algorithms;
+
+  /// How many operators each voice has (4 or 2).
+  final int operators;
+
+  /// The chosen algorithm.
+  final int selected;
+
+  /// Each algorithm's short name under its diagram, and its spoken name.
+  final List<String> names;
+  final List<String> semanticNames;
+
+  /// The picker's width and the smallest height of a cell.
+  final double width;
+  final double cellHeight;
+
+  /// The chip's colour.
+  final Color accent;
+
+  /// Picks an algorithm.
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = algorithms.length > 4 ? 4 : algorithms.length;
+    final cell = ((width - 6 * (cols - 1)) / cols).floorToDouble();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (label != null) ...[
+          Text(label!, style: const TextStyle(color: kChipMuted, fontSize: 12)),
+          const SizedBox(height: 6),
+        ],
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var i = 0; i < algorithms.length; i++)
+              SizedBox(width: cell, child: _cell(i)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// One algorithm's tappable diagram and name.
+  Widget _cell(int i) {
+    final on = i == selected;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: semanticNames[i],
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => onChanged(i),
+        child: Container(
+          constraints: BoxConstraints(minHeight: cellHeight),
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
+          decoration: BoxDecoration(
+            color: on ? accent.withValues(alpha: 0.14) : kChipCell,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: on ? accent : kChipBorder),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 52,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _AlgorithmPainter(
+                    algorithms[i],
+                    operators,
+                    accent,
+                    on,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                names[i],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: on ? const Color(0xFFECECF3) : kChipMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Draws one algorithm: operators placed in columns by how many steps they
+/// are from the output, carriers on the right.
+class _AlgorithmPainter extends CustomPainter {
+  _AlgorithmPainter(this.algorithm, this.operators, this.accent, this.on);
+
+  final ChipFmAlgorithm algorithm;
+  final int operators;
+  final Color accent;
+  final bool on;
+
+  static const double _boxW = 13;
+  static const double _boxH = 11;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pos = _layout(size);
+    final wire = Paint()
+      ..color = on ? accent : const Color(0xFF6E6E82)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    _drawLinks(canvas, pos, wire);
+    _drawOutput(canvas, size, pos, wire);
+    _drawFeedback(canvas, pos[1]!);
+    for (final e in pos.entries) {
+      _drawBox(canvas, e.key, e.value);
+    }
+  }
+
+  /// Steps from operator [k] to the output: 0 for a carrier.
+  int _depth(int k, Map<int, int> memo) {
+    if (memo[k] case final d?) return d;
+    if (algorithm.carriers.contains(k)) return memo[k] = 0;
+    var deepest = 0;
+    for (final (from, to) in algorithm.links) {
+      if (from == k) deepest = math.max(deepest, _depth(to, memo));
+    }
+    return memo[k] = 1 + deepest;
+  }
+
+  /// Each operator's box, top-left corner: deeper modulators to the left,
+  /// operators of one column spread evenly from top to bottom.
+  Map<int, Offset> _layout(Size size) {
+    final memo = <int, int>{};
+    final columns = <int, List<int>>{};
+    var maxDepth = 0;
+    for (var k = 1; k <= operators; k++) {
+      final d = _depth(k, memo);
+      maxDepth = math.max(maxDepth, d);
+      (columns[d] ??= []).add(k);
+    }
+    final usable = size.width - 18 - _boxW;
+    final colW = maxDepth == 0 ? 0.0 : usable / maxDepth;
+    final pos = <int, Offset>{};
+    for (final e in columns.entries) {
+      final gap = size.height / (e.value.length + 1);
+      for (final (j, k) in e.value.indexed) {
+        pos[k] = Offset(
+          6 + (maxDepth - e.key) * colW,
+          gap * (j + 1) - _boxH / 2,
+        );
+      }
+    }
+    return pos;
+  }
+
+  /// A wire from each modulator to the operator it bends.
+  void _drawLinks(Canvas canvas, Map<int, Offset> pos, Paint wire) {
+    for (final (from, to) in algorithm.links) {
+      final a = pos[from]! + const Offset(_boxW, _boxH / 2);
+      final b = pos[to]! + const Offset(0, _boxH / 2);
+      final mx = (a.dx + b.dx) / 2;
+      canvas.drawPath(
+        Path()
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(mx, a.dy)
+          ..lineTo(mx, b.dy)
+          ..lineTo(b.dx, b.dy),
+        wire,
+      );
+    }
+  }
+
+  /// The carriers gathered on a bus to the output, on the right.
+  void _drawOutput(Canvas canvas, Size size, Map<int, Offset> pos, Paint wire) {
+    final bus = size.width - 6;
+    final ys = <double>[];
+    for (final k in algorithm.carriers) {
+      final p = pos[k]! + const Offset(_boxW, _boxH / 2);
+      canvas.drawLine(p, Offset(bus, p.dy), wire);
+      ys.add(p.dy);
+    }
+    canvas.drawLine(Offset(bus, ys.reduce(math.min)),
+        Offset(bus, ys.reduce(math.max)), wire);
+    canvas.drawLine(Offset(bus, size.height / 2),
+        Offset(size.width, size.height / 2), wire);
+  }
+
+  /// Operator 1's loop into itself: the bite.
+  void _drawFeedback(Canvas canvas, Offset p) {
+    final paint = Paint()
+      ..color = on ? const Color(0xFFFFAD42) : const Color(0xFF4A4A58)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawPath(
+      Path()
+        ..moveTo(p.dx + _boxW, p.dy + 3)
+        ..relativeLineTo(3, 0)
+        ..relativeLineTo(0, -6)
+        ..relativeLineTo(-(_boxW + 6), 0)
+        ..relativeLineTo(0, _boxH / 2 + 3)
+        ..relativeLineTo(3, 0),
+      paint,
+    );
+  }
+
+  /// Operator [k]'s box and number.
+  void _drawBox(Canvas canvas, int k, Offset p) {
+    final carrier = algorithm.carriers.contains(k);
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(p.dx, p.dy, _boxW, _boxH),
+      const Radius.circular(2),
+    );
+    final fill = carrier
+        ? (on ? accent : const Color(0xFF5A5A6A))
+        : const Color(0xFF16161E);
+    canvas.drawRRect(rect, Paint()..color = fill);
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = on ? accent : const Color(0xFF5A5A6A)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    final text = TextPainter(
+      text: TextSpan(
+        text: '$k',
+        style: TextStyle(
+          fontSize: 8,
+          fontWeight: FontWeight.w700,
+          color: carrier
+              ? const Color(0xFF0B0B10)
+              : (on ? const Color(0xFFECECF3) : kChipMuted),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(
+      canvas,
+      p + Offset((_boxW - text.width) / 2, (_boxH - text.height) / 2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AlgorithmPainter old) =>
+      old.algorithm != algorithm ||
+      old.operators != operators ||
+      old.accent != accent ||
+      old.on != on;
 }
 
 /// A chip's cartridge: its part number in a blocky face, a coloured label

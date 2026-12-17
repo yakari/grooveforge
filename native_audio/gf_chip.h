@@ -17,6 +17,12 @@
 //   - **AY-3-8910**: three square waves, a noise, tone and noise mixed on the
 //     same channel, and a hardware envelope that can run at the note's pitch
 //     (the "buzzer" bass).
+//   - **YM2612** and **YM3812**: the FM chips, run by ymfm (gf_chip_fm.h).
+//     Their FM channel plays a patch of four (YM2612) or two (YM3812)
+//     operators; with several voices, each note takes one of the chip's own
+//     channels (six or nine). The tracker's frame effects (arpeggio,
+//     vibrato, glide, sweep) move their pitch registers once a frame, as a
+//     tracker driving the chip did; the envelopes are the chip's own.
 //
 // What is the chip's, and what is the tracker's:
 //
@@ -47,6 +53,8 @@
 #ifndef GF_CHIP_H
 #define GF_CHIP_H
 
+#include "gf_chip_fm.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -60,8 +68,9 @@ extern "C" {
 /// Most steps a fixed arpeggio chord holds.
 #define GF_CHIP_ARP_MAX 8
 
-/// Most notes playing at once (with voices = 8).
-#define GF_CHIP_VOICES 8
+/// Most notes playing at once: eight on the PSG chips, the chip's own six or
+/// nine channels on the FM chips.
+#define GF_CHIP_VOICES 9
 
 /// The chips, in the order the panel lists them.
 typedef enum {
@@ -69,6 +78,8 @@ typedef enum {
     GF_CHIP_LR35902,
     GF_CHIP_SN76489,
     GF_CHIP_AY8910,
+    GF_CHIP_YM2612,
+    GF_CHIP_YM3812,
     GF_CHIP_MODEL_COUNT
 } gf_chip_model;
 
@@ -78,9 +89,10 @@ typedef enum {
     GF_CHIP_CH_SQUARE,      ///< SN76489, AY-3-8910: 50 % only.
     GF_CHIP_CH_TRIANGLE,    ///< 2A03: 32 steps, no volume of its own.
     GF_CHIP_CH_WAVE,        ///< LR35902: 32 points drawn by the player.
-    GF_CHIP_CH_NOISE,       ///< Every chip; the key picks the noise's pitch.
+    GF_CHIP_CH_NOISE,       ///< The PSG chips; the key picks the noise's pitch.
     GF_CHIP_CH_TONE_NOISE,  ///< AY-3-8910: square and noise on one channel.
     GF_CHIP_CH_KIT,         ///< Every chip: General MIDI drums.
+    GF_CHIP_CH_FM,          ///< YM2612, YM3812: an FM patch.
     GF_CHIP_CHANNEL_COUNT
 } gf_chip_channel;
 
@@ -119,13 +131,18 @@ typedef struct {
                         ///< volume instead of env[].
     int   ay_shape;     ///< gf_chip_ay_shape.
     int   ay_follow;    ///< 1 = a repeated shape runs at the note's pitch.
-    int   voices;       ///< 1 = one note at a time, as on the chip; up to 8.
+    int   voices;       ///< 1 = one note at a time, as on the chip; more =
+                        ///< up to 8 on the PSG chips, every channel of an
+                        ///< FM chip.
     int   authentic_pitch; ///< 1 = pitches go through the chip's period
                         ///< register, slightly out of tune up high. Off as
                         ///< soon as a tuning table is set.
     int   output_filter; ///< 1 = the machine's output filters.
     float kit_pitch;    ///< Kit: semitones, -12..12.
     float bend_range;   ///< Semitones a full pitch bend reaches.
+    gf_chip_fm_patch fm; ///< FM channel: the patch.
+    int   fm_grain;     ///< YM2612: 1 = its DAC's ladder effect (the YM2612),
+                        ///< 0 = clean (the YM3438).
 } gf_chip_params;
 
 typedef struct gf_chip gf_chip;
@@ -137,7 +154,8 @@ gf_chip* gf_chip_create(float sample_rate);
 /// Frees [c]. NULL is ignored.
 void gf_chip_destroy(gf_chip* c);
 
-/// The settings of a new Chip: a 2A03 pulse at 25 %, a plucked envelope.
+/// The settings of a new Chip: a 2A03 pulse at 25 %, a plucked envelope, and
+/// an electric piano as the FM patch.
 void gf_chip_default_params(gf_chip_params* out);
 
 /// Applies [p]. A change of chip or channel stops what plays.
