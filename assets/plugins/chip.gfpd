@@ -6,9 +6,9 @@ type: instrument
 
 # Chip: one channel of a vintage sound chip (native_audio/gf_chip.h), the way
 # one instrument of a tracker is. The chip is picked by name (2A03, LR35902,
-# SN76489, AY-3-8910, and the FM chips YM2612 and YM3812), then one of its
-# channels: a pulse, a square, the triangle, the drawn wave, the noise, an
-# FM patch, or a drum kit built from them.
+# SN76489, AY-3-8910, the FM chips YM2612 and YM3812, and the 6581), then
+# one of its channels: a pulse, a square, the triangle, the drawn wave, the
+# noise, an FM patch, a 6581 voice, or a drum kit built from them.
 #
 # The chip is native only (gfpa_chip.cpp behind the GFPA DSP handle): the
 # settings below travel the same path as an effect's knobs, so they are saved
@@ -25,10 +25,10 @@ parameters:
     paramId: 0
     name: "Chip"
     min: 0.0
-    max: 5.0
+    max: 6.0
     default: 0.0
     type: selector
-    options: ["2A03", "LR35902", "SN76489", "AY-3-8910", "YM2612", "YM3812"]
+    options: ["2A03", "LR35902", "SN76489", "AY-3-8910", "YM2612", "YM3812", "6581"]
 
   # Which channel of the chip. Order matches gf_chip_channel; a channel the
   # chip lacks plays the chip's first one. The panel only offers the
@@ -37,10 +37,10 @@ parameters:
     paramId: 1
     name: "Channel"
     min: 0.0
-    max: 7.0
+    max: 8.0
     default: 0.0
     type: selector
-    options: ["Pulse", "Square", "Triangle", "Wave", "Noise", "Square + noise", "Drums", "FM"]
+    options: ["Pulse", "Square", "Triangle", "Wave", "Noise", "Square + noise", "Drums", "FM", "Voice"]
 
   # Pulse channels: the share of each cycle the wave spends high. The four
   # steps of the real chips.
@@ -895,3 +895,166 @@ parameters:
     max: 100.0
     default: 40.0
     unit: "%"
+
+  # ─── 6581 Voice channel (gf_chip_sid_patch) ──────────────────────────────
+  # Its four waves, each on or off: several on at once are combined the
+  # chip's way, all off is silence.
+  - id: sid_tri
+    paramId: 118
+    name: "Triangle"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_saw
+    paramId: 119
+    name: "Saw"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_pulse
+    paramId: 120
+    name: "Pulse"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+  - id: sid_noise
+    paramId: 121
+    name: "Noise"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # The pulse's width, and its swing (PWM): how far and how fast (0.1 to
+  # 8 Hz).
+  - id: sid_pw
+    paramId: 122
+    name: "Pulse width"
+    min: 3.0
+    max: 97.0
+    default: 50.0
+    unit: "%"
+  - id: sid_pwm_depth
+    paramId: 123
+    name: "Pulse swing"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: sid_pwm_rate
+    paramId: 124
+    name: "Swing speed"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+
+  # Sync and ring modulation, and the distance of the second oscillator
+  # they use, in semitones above the note.
+  - id: sid_sync
+    paramId: 125
+    name: "Sync"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_ring
+    paramId: 126
+    name: "Ring modulation"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_semis
+    paramId: 127
+    name: "Distance"
+    min: 0.0
+    max: 24.0
+    default: 12.0
+    unit: "st"
+
+  # The ADSR, in the chip's sixteen steps: attack 2 ms to 8 s, decay and
+  # release 6 ms to 24 s, sustain in sixteenths.
+  - id: sid_attack
+    paramId: 128
+    name: "Attack"
+    min: 0.0
+    max: 15.0
+    default: 0.0
+  - id: sid_decay
+    paramId: 129
+    name: "Decay"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: sid_sustain
+    paramId: 130
+    name: "Sustain"
+    min: 0.0
+    max: 15.0
+    default: 10.0
+  - id: sid_release
+    paramId: 131
+    name: "Release"
+    min: 0.0
+    max: 15.0
+    default: 7.0
+
+  # The filter: its types, which add up, its cutoff (30 Hz to 12 kHz on a
+  # log scale), its resonance, and how far the envelope opens (above 0) or
+  # closes (below 0) it.
+  - id: sid_lp
+    paramId: 132
+    name: "Low pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_bp
+    paramId: 133
+    name: "Band pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_hp
+    paramId: 134
+    name: "High pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_cutoff
+    paramId: 135
+    name: "Cutoff"
+    min: 0.0
+    max: 100.0
+    default: 60.0
+    unit: "%"
+  - id: sid_res
+    paramId: 136
+    name: "Resonance"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+  - id: sid_fenv
+    paramId: 137
+    name: "Filter envelope"
+    min: -100.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # Which chip: the 6581, whose filter growls, or the cleaner 8580.
+  - id: sid_model
+    paramId: 138
+    name: "Model"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["6581", "8580"]

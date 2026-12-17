@@ -77,7 +77,8 @@
 #       AY envelope, the drum kit, and eight voices cheap; the FM chips
 #       (YM2612, YM3812, through ymfm) in tune, at the other chips' level,
 #       resampled without images, with their own polyphony, an FM kit, and
-#       an idle chip that stops costing.
+#       an idle chip that stops costing; the 6581 in tune, its ADSR at the
+#       chip's times, its filter, sync, ring modulation and combined waves.
 #
 #   gf_graph_smoke_test — user .gfpd effects: the native graph interpreter
 #       follows its parameters, sums wires, filters, runs a built-in delay as a

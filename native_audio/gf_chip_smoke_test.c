@@ -34,6 +34,14 @@
 //      stops costing; a repeated key restarts the envelopes; the arpeggio
 //      steps a frame at a time; the FM kit falls, chokes and sounds on both
 //      chips; every channel at once stays cheap.
+//  11. **6581.** Its waves play in tune, authentic pitch lands on its
+//      frequency register; saw, pulse and sync keep their aliases low; the
+//      ADSR runs at the chip's times; the filter darkens, brightens, opens
+//      with the envelope and, all types on, lets everything through; ring
+//      modulation makes inharmonic partials, sync keeps the note's pitch;
+//      combined waves are quieter on the 6581 than on the 8580; the PWM
+//      brings in the even harmonics; eight voices with every feature on
+//      stay cheap; its kit sounds.
 //
 // Build: see CMakeLists.txt — target "gf_chip_smoke_test".
 // Run  : ./scripts/run_smoke_tests.sh chip
@@ -621,7 +629,9 @@ static void test_kit(void) {
     // Every General MIDI drum, 35 to 87, sounds on every square-wave chip.
     int quiet = 0, worst_key = 0, worst_model = 0;
     double worst = 1;
-    for (int m = GF_CHIP_2A03; m <= GF_CHIP_AY8910; ++m) {
+    const int psg_kits[] = {GF_CHIP_2A03, GF_CHIP_LR35902, GF_CHIP_SN76489, GF_CHIP_AY8910, GF_CHIP_SID6581};
+    for (size_t mi = 0; mi < sizeof(psg_kits) / sizeof(psg_kits[0]); ++mi) {
+        const int m = psg_kits[mi];
         for (int key = 35; key <= 87; ++key) {
             const double r = kit_rms(m, key, 0, SR / 20);
             if (r < 0.01) quiet++;
@@ -689,6 +699,22 @@ static void test_robustness(void) {
                 p.fm.op[k].wave = rand() % 4;
             }
             p.fm_grain = rand() % 2;
+            p.sid.waves = rand() % 16;
+            p.sid.pw = (rand() % 3) * 0.45f + 0.03f;
+            p.sid.pwm_depth = (rand() % 3) * 0.5f;
+            p.sid.pwm_rate = (rand() % 3) * 0.5f;
+            p.sid.sync = rand() % 2;
+            p.sid.ring = rand() % 2;
+            p.sid.semis = rand() % 25;
+            p.sid.attack = rand() % 16;
+            p.sid.decay = rand() % 16;
+            p.sid.sustain = rand() % 16;
+            p.sid.release = rand() % 16;
+            p.sid.filter = rand() % 8;
+            p.sid.cutoff = (rand() % 3) * 0.5f;
+            p.sid.resonance = (rand() % 3) * 0.5f;
+            p.sid.filter_env = (rand() % 3 - 1) * 1.0f;
+            p.sid.model8580 = rand() % 2;
             p.voices = rand() % 2 ? 1 : GF_CHIP_VOICES;
             gf_chip_set_params(c, &p);
         }
@@ -1227,6 +1253,324 @@ static void test_fm_cost(void) {
     }
 }
 
+// ─── 13. The 6581 ───────────────────────────────────────────────────────────
+
+/// Settings for measuring the 6581: one wave, the envelope held full, no
+/// filter, exact pitch, no machine filters.
+static gf_chip_params sid_plain(int waves) {
+    gf_chip_params p = plain(GF_CHIP_SID6581, GF_CHIP_CH_VOICE);
+    p.sid.waves = waves;
+    p.sid.attack = 0;
+    p.sid.decay = 0;
+    p.sid.sustain = 15;
+    p.sid.release = 0;
+    p.sid.filter = 0;
+    p.sid.pwm_depth = 0.0f;
+    return p;
+}
+
+/// Renders 16384 samples of [note] on [p], 0.1 s after the key went down.
+static float* sid_take(const gf_chip_params* p, int note) {
+    gf_chip* c = make(SR, p);
+    gf_chip_note_on(c, note, 127);
+    skip(c, SR / 10);
+    float* x = render(c, 16384);
+    gf_chip_destroy(c);
+    return x;
+}
+
+/// Power of the [h]th harmonic of [hz] in [x] (16384 samples), against the
+/// fundamental's, in dB.
+static double harmonic_db(const float* x, double hz, int h) {
+    const int n = 16384;
+    double* win = malloc(sizeof(double) * n);
+    for (int i = 0; i < n; ++i) win[i] = 0.5 - 0.5 * cos(2 * M_PI * i / n);
+    const double r = dft_power(x, win, n, hz * h, SR) / (dft_power(x, win, n, hz, SR) + 1e-30);
+    free(win);
+    return 10.0 * log10(r + 1e-30);
+}
+
+/// Times of a lone voice's envelope, in milliseconds read every
+/// millisecond: [rise] from the key going down to the top, [fall] from the
+/// top to silence (the key held), and [rel] from the key going up after
+/// [hold] seconds to silence.
+static void sid_env_ms(const gf_chip_sid_patch* patch, double hold, double* rise, double* fall, double* rel) {
+    gf_chip_sid_voice v;
+    gf_chip_sid_voice_reset(&v);
+    gf_chip_sid_gate(&v, 1);
+    float scratch[48];
+    const int up_at = (int)(hold * 1000.0);
+    int top = -1;
+    *rise = *fall = *rel = -1;
+    for (int ms = 1; ms < 60000; ++ms) {
+        if (ms == up_at) gf_chip_sid_gate(&v, 0);
+        memset(scratch, 0, sizeof scratch);
+        gf_chip_sid_render(&v, patch, 440.0, 0.5f, SR, 1.0f, scratch, 48);
+        const float l = gf_chip_sid_level(&v);
+        // The top: a fast decay may already have taken a few steps off it
+        // within the millisecond.
+        if (top < 0 && l >= 0.97f) { top = ms; *rise = ms; }
+        if (top >= 0 && *fall < 0 && ms < up_at && l <= 0.004f) *fall = ms - top;
+        if (ms >= up_at && l <= 0.004f) { *rel = ms - up_at; return; }
+    }
+}
+
+static void test_sid(void) {
+    printf("\n13. 6581\n");
+    char d[200];
+
+    // Each wave in tune, A1 to A7, at three rates.
+    const struct { const char* name; int waves; } waves[] = {
+        {"6581 triangle", GF_CHIP_SID_TRI}, {"6581 saw", GF_CHIP_SID_SAW}, {"6581 pulse 50 %", GF_CHIP_SID_PULSE},
+    };
+    const double rates[] = {44100, 48000, 96000};
+    for (size_t k = 0; k < 3; ++k) {
+        gf_chip_params p = sid_plain(waves[k].waves);
+        double worst = 0;
+        int worst_note = 0;
+        for (int r = 0; r < 3; ++r) {
+            for (int note = 33; note <= 105; note += 8) {
+                const double e = fabs(pitch_error(rates[r], &p, note, note_hz(note)));
+                if (e > worst) { worst = e; worst_note = note; }
+            }
+        }
+        snprintf(d, sizeof d, "worst %.2f cents (note %d), A1 to A7 at 44.1/48/96 kHz", worst, worst_note);
+        report(waves[k].name, worst < 1.0, d);
+    }
+
+    // Authentic pitch: E1 on the 16-bit register, PAL clock.
+    gf_chip_params p = sid_plain(GF_CHIP_SID_SAW);
+    p.authentic_pitch = 1;
+    const double reg_hz = floor(note_hz(28) * 16777216.0 / 985248.0 + 0.5) * 985248.0 / 16777216.0;
+    const double ea = pitch_error(SR, &p, 28, reg_hz);
+    snprintf(d, sizeof d, "%.2f cents from the register's %.3f Hz (%.2f cents from E1)", ea, reg_hz, 1200.0 * log2(reg_hz / note_hz(28)));
+    report("6581 E1 lands on its frequency register", fabs(ea) < 0.5, d);
+
+    // Aliasing: saw and thin pulse at C7, sync at C6, against naive waves.
+    const double c7 = note_hz(96), c6 = note_hz(84);
+    p = sid_plain(GF_CHIP_SID_SAW);
+    float* x = sid_take(&p, 96);
+    const double saw = alias_db(x, c7);
+    free(x);
+    p = sid_plain(GF_CHIP_SID_PULSE);
+    p.sid.pw = 0.125f;
+    x = sid_take(&p, 96);
+    const double pul = alias_db(x, c7);
+    free(x);
+    p = sid_plain(GF_CHIP_SID_SAW);
+    p.sid.sync = 1;
+    p.sid.semis = 19;
+    x = sid_take(&p, 84);
+    const double syn = alias_db(x, c6);
+    free(x);
+    float* naive = malloc(sizeof(float) * 16384);
+    for (int i = 0; i < 16384; ++i) naive[i] = (float)(0.3 * (2.0 * fmod(i * c7 / SR, 1.0) - 1.0));
+    const double saw_raw = alias_db(naive, c7);
+    const double ratio = pow(2.0, 19.0 / 12.0);
+    for (int i = 0; i < 16384; ++i) naive[i] = (float)(0.3 * (2.0 * fmod(fmod(i * c6 / SR, 1.0) * ratio, 1.0) - 1.0));
+    const double syn_raw = alias_db(naive, c6);
+    free(naive);
+    snprintf(d, sizeof d, "saw %.1f dB (naive %.1f), pulse 12.5 %% %.1f dB, sync at C6 %.1f dB (naive %.1f)",
+             -saw, -saw_raw, -pul, -syn, -syn_raw);
+    // Sync jumps anywhere in the cycle, at C6 three octaves of harmonics
+    // up: the two-sample BLEP keeps it 15 dB under naive sync.
+    report("6581 saw, pulse and sync keep their aliases low", saw < -30 && pul < -30 && syn < -25 && saw < saw_raw - 10 && syn < syn_raw - 15, d);
+
+    // The ADSR at the chip's times: attack 4 is 38 ms from silence to the
+    // top; decay 6 is 204 ms from the top to silence; release 9, 750 ms.
+    gf_chip_sid_patch env = p.sid;
+    env.attack = 4; env.decay = 6; env.sustain = 0; env.release = 9;
+    double att, dec, rel, unused;
+    sid_env_ms(&env, 2.0, &att, &dec, &unused);
+    env.sustain = 15; env.attack = 0;
+    sid_env_ms(&env, 0.1, &unused, &unused, &rel);
+    env.sustain = 10; env.decay = 0;
+    gf_chip_sid_voice sv;
+    gf_chip_sid_voice_reset(&sv);
+    gf_chip_sid_gate(&sv, 1);
+    float scratch[4800];
+    memset(scratch, 0, sizeof scratch);
+    gf_chip_sid_render(&sv, &env, 440.0, 0.5f, SR, 1.0f, scratch, 4800);
+    const float held = gf_chip_sid_level(&sv);
+    snprintf(d, sizeof d, "attack %.0f ms (38), decay %.0f ms (204), release %.0f ms (750), sustain 10 holds at %.3f (0.667)", att, dec, rel, held);
+    report("6581 ADSR runs at the chip's times", fabs(att - 38) < 4 && fabs(dec - 204) < 25 && fabs(rel - 750) < 75 && fabs(held - 170.0f / 255.0f) < 0.005f, d);
+
+    // The filter: low pass darkens a saw, high pass brightens it, all three
+    // together let it through (on the clean 8580).
+    p = sid_plain(GF_CHIP_SID_SAW);
+    p.sid.model8580 = 1;
+    p.sid.resonance = 0.0f;
+    p.sid.cutoff = 0.45f;  // about 450 Hz
+    gf_chip_params q = p;
+    float* dry = sid_take(&q, 45);
+    const double c_dry = centroid(dry), r_dry = rms(dry, 16384);
+    q.sid.filter = GF_CHIP_SID_LP;
+    x = sid_take(&q, 45);
+    const double c_lp = centroid(x);
+    free(x);
+    q.sid.filter = GF_CHIP_SID_HP;
+    x = sid_take(&q, 45);
+    const double c_hp = centroid(x);
+    free(x);
+    q.sid.filter = GF_CHIP_SID_LP | GF_CHIP_SID_BP | GF_CHIP_SID_HP;
+    x = sid_take(&q, 45);
+    const double r_all = rms(x, 16384);
+    free(x);
+    free(dry);
+    snprintf(d, sizeof d, "centroid: dry %.0f Hz, low pass %.0f, high pass %.0f; all three %.2f dB from dry", c_dry, c_lp, c_hp, db(r_all / r_dry));
+    report("6581 filter: low darkens, high brightens, all three pass", c_lp < c_dry * 0.6 && c_hp > c_dry * 1.3 && fabs(db(r_all / r_dry)) < 0.5, d);
+
+    // The filter envelope: closed cutoff, the envelope opening it and the
+    // decay closing it again: bright at first, dark later.
+    q = sid_plain(GF_CHIP_SID_SAW);
+    q.sid.filter = GF_CHIP_SID_LP;
+    q.sid.cutoff = 0.1f;
+    q.sid.filter_env = 1.0f;
+    q.sid.decay = 9;
+    q.sid.sustain = 4;
+    gf_chip* c = make(SR, &q);
+    gf_chip_note_on(c, 45, 127);
+    x = render(c, 16384);
+    const double h_early = harmonic_db(x, note_hz(45), 8);
+    free(x);
+    skip(c, SR * 2);
+    x = render(c, 16384);
+    const double h_late = harmonic_db(x, note_hz(45), 8);
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "eighth harmonic %.1f dB under the note on the attack, %.1f dB two seconds later", -h_early, -h_late);
+    report("6581 filter follows the envelope", h_early > h_late + 12.0, d);
+
+    // Resonance: a band pass rings louder at the cutoff.
+    q = sid_plain(GF_CHIP_SID_SAW);
+    q.sid.model8580 = 1;
+    q.sid.filter = GF_CHIP_SID_LP;
+    q.sid.cutoff = 0.5f;
+    q.sid.resonance = 0.0f;
+    x = sid_take(&q, 45);
+    const double r0 = rms(x, 16384);
+    free(x);
+    q.sid.resonance = 1.0f;
+    x = sid_take(&q, 45);
+    const double r1 = rms(x, 16384);
+    free(x);
+    snprintf(d, sizeof d, "low pass at full resonance %.1f dB over none", db(r1 / r0));
+    report("6581 resonance lifts the cutoff", r1 > r0 * 1.2, d);
+
+    // Ring modulation: partials off the note's harmonics. Sync: the note's
+    // own pitch, brighter.
+    q = sid_plain(GF_CHIP_SID_TRI);
+    x = sid_take(&q, 57);
+    const double plain_inh = alias_db(x, note_hz(57));
+    const double c_tri = centroid(x);
+    free(x);
+    q.sid.ring = 1;
+    q.sid.semis = 7;
+    x = sid_take(&q, 57);
+    const double ring_inh = alias_db(x, note_hz(57));
+    free(x);
+    q.sid.ring = 0;
+    q.sid.sync = 1;
+    q.sid.semis = 19;
+    const double sync_cents = pitch_error(SR, &q, 57, note_hz(57));
+    x = sid_take(&q, 57);
+    const double c_sync = centroid(x);
+    free(x);
+    snprintf(d, sizeof d, "off-harmonic share: plain %.1f dB, ring %.1f dB; sync %.2f cents off, centroid %.0f Hz (plain %.0f)",
+             plain_inh, ring_inh, sync_cents, c_sync, c_tri);
+    report("6581 ring is inharmonic, sync keeps the pitch and brightens", ring_inh > -15 && plain_inh < -40 && fabs(sync_cents) < 1.0 && c_sync > c_tri * 2, d);
+
+    // Combined waves: quieter than either, more so on the 6581.
+    q = sid_plain(GF_CHIP_SID_SAW);
+    x = sid_take(&q, 57);
+    const double r_saw = rms(x, 16384);
+    free(x);
+    q.sid.waves = GF_CHIP_SID_SAW | GF_CHIP_SID_PULSE;
+    q.sid.pw = 0.5f;
+    x = sid_take(&q, 57);
+    const double r_6581 = rms(x, 16384);
+    free(x);
+    q.sid.model8580 = 1;
+    x = sid_take(&q, 57);
+    const double r_8580 = rms(x, 16384);
+    free(x);
+    snprintf(d, sizeof d, "saw + pulse: 6581 %.1f dB, 8580 %.1f dB, against the saw alone", db(r_6581 / r_saw), db(r_8580 / r_saw));
+    report("6581 combined waves: quieter, more so than the 8580", r_6581 < r_8580 && r_8580 < r_saw * 1.05 && r_6581 > 0.01, d);
+
+    // PWM: a 50 % pulse has no even harmonics; swinging its width brings
+    // them in.
+    q = sid_plain(GF_CHIP_SID_PULSE);
+    q.sid.pw = 0.5f;
+    x = sid_take(&q, 57);
+    const double h2_still = harmonic_db(x, note_hz(57), 2);
+    free(x);
+    q.sid.pwm_depth = 1.0f;
+    q.sid.pwm_rate = 0.5f;
+    x = sid_take(&q, 57);
+    const double h2_pwm = harmonic_db(x, note_hz(57), 2);
+    free(x);
+    snprintf(d, sizeof d, "second harmonic %.1f dB still, %.1f dB with the PWM", h2_still, h2_pwm);
+    report("6581 PWM brings in the even harmonics", h2_still < -40 && h2_pwm > -25, d);
+
+    // Noise alone: not periodic, and heard.
+    q = sid_plain(GF_CHIP_SID_NOISE);
+    x = sid_take(&q, 72);
+    const double r_noise = rms(x, 16384);
+    free(x);
+    snprintf(d, sizeof d, "rms %.1f dB", db(r_noise));
+    report("6581 noise sounds", r_noise > 0.05, d);
+
+    // Voices: eight notes, freed once released.
+    q = sid_plain(GF_CHIP_SID_PULSE);
+    q.voices = 8;
+    q.sid.release = 2;
+    c = make(SR, &q);
+    for (int k = 0; k < 8; ++k) gf_chip_note_on(c, 60 + k, 100);
+    skip(c, SR / 10);
+    const int playing = gf_chip_debug_active_voices(c);
+    for (int k = 0; k < 8; ++k) gf_chip_note_off(c, 60 + k);
+    skip(c, SR / 2);
+    snprintf(d, sizeof d, "voices: %d playing, %d half a second after release", playing, gf_chip_debug_active_voices(c));
+    report("6581 eight voices, freed once released", playing == 8 && gf_chip_debug_active_voices(c) == 0, d);
+    gf_chip_destroy(c);
+
+    // Level: a held pulse as loud as the 2A03's.
+    q = sid_plain(GF_CHIP_SID_PULSE);
+    x = sid_take(&q, 69);
+    const double pk_sid = peak_of(x, 16384);
+    free(x);
+    gf_chip_params n = plain(GF_CHIP_2A03, GF_CHIP_CH_PULSE);
+    n.duty = 2;
+    x = sid_take(&n, 69);
+    const double pk_nes = peak_of(x, 16384);
+    free(x);
+    snprintf(d, sizeof d, "peak %.3f against the 2A03's %.3f", pk_sid, pk_nes);
+    report("6581 voice as loud as the other chips'", fabs(db(pk_sid / pk_nes)) < 3.0, d);
+
+    // Cost: eight high voices, every wave feature and the filter moving.
+    q = sid_plain(GF_CHIP_SID_SAW | GF_CHIP_SID_PULSE);
+    q.voices = 8;
+    q.sid.sync = 1;
+    q.sid.ring = 1;
+    q.sid.semis = 19;
+    q.sid.pwm_depth = 1.0f;
+    q.sid.filter = GF_CHIP_SID_LP | GF_CHIP_SID_BP;
+    q.sid.filter_env = 1.0f;
+    q.sid.decay = 6;
+    q.sid.sustain = 4;
+    q.vibrato = 1.0f;
+    c = make(SR, &q);
+    for (int k = 0; k < 8; ++k) gf_chip_note_on(c, 84 + k * 2, 100);
+    float buf[256];
+    const int secs = 10;
+    const clock_t t0 = clock();
+    for (int block = 0; block < secs * SR / 256; ++block) gf_chip_process(c, buf, 256);
+    const double used = (double)(clock() - t0) / CLOCKS_PER_SEC;
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "%.1f ms of CPU for %d s of audio: %.0fx real time", used * 1000.0, secs, secs / used);
+    report("6581 eight voices, every feature on, stay cheap", secs / used > 40.0, d);
+}
+
 int main(void) {
     printf("Chip smoke test\n");
     test_tuning();
@@ -1246,6 +1590,7 @@ int main(void) {
     test_latin_and_ride();
     test_fm_shaping();
     test_fm_cost();
+    test_sid();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED", g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;
 }

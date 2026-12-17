@@ -83,8 +83,8 @@ class CcParamRegistry {
   /// Chip (`com.grooveforge.chip`): what a player changes during a song.
   /// The chip, its channel, the duty cycle, the FM algorithm and the
   /// arpeggio's chord step on each press, as a tracker's instrument column
-  /// would; the sweep, the vibrato and the FM macros are worth a
-  /// continuous control. "Mute" is the slot's bypass.
+  /// would; the sweep, the vibrato, the FM macros and the 6581's filter
+  /// and pulse width are worth a continuous control. "Mute" is the slot's bypass.
   static const List<CcParamEntry> chip = [
     CcParamEntry(
       paramKey: 'bypass',
@@ -96,7 +96,7 @@ class CcParamRegistry {
       displayName: 'Chip (next)',
       gfpaParamId: 0,
       defaultMode: CcParamMode.cycle,
-      cycleCount: 6,
+      cycleCount: 7,
     ),
     // Steps through the channels the current chip has only (RackState).
     CcParamEntry(
@@ -104,7 +104,7 @@ class CcParamRegistry {
       displayName: 'Channel (next)',
       gfpaParamId: 1,
       defaultMode: CcParamMode.cycle,
-      cycleCount: 8,
+      cycleCount: 9,
     ),
     CcParamEntry(
       paramKey: 'duty',
@@ -164,6 +164,26 @@ class CcParamRegistry {
       paramKey: 'fm_bite',
       displayName: 'Bite',
       gfpaParamId: 70,
+      defaultMode: CcParamMode.absolute,
+    ),
+    // 6581: the filter sweep and the pulse width, the chip's two classic
+    // hand-played moves.
+    CcParamEntry(
+      paramKey: 'sid_cutoff',
+      displayName: 'Filter cutoff',
+      gfpaParamId: 135,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'sid_res',
+      displayName: 'Filter resonance',
+      gfpaParamId: 136,
+      defaultMode: CcParamMode.absolute,
+    ),
+    CcParamEntry(
+      paramKey: 'sid_pw',
+      displayName: 'Pulse width',
+      gfpaParamId: 122,
       defaultMode: CcParamMode.absolute,
     ),
   ];

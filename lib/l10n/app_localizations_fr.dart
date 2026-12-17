@@ -7078,7 +7078,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, ou les puces FM YM2612 et YM3812), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets, rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins.';
+      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, les puces FM YM2612 et YM3812, ou le 6581), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets, rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins. Sur le 6581, allume une onde ou plusieurs, ajoute la synchro ou la modulation en anneau, et façonne le son avec son ADSR et son filtre résonant dans Réglages fins.';
 
   @override
   String get drumPlaysOnLabel => 'Joue sur';
@@ -7193,4 +7193,190 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get chipFmVibratoCaption =>
       'Sur une puce FM, le Vibrato passe par le LFO de la puce, réglé dans Opérateurs.';
+
+  @override
+  String get chipSub6581 => '1 voix · filtre · micro-ordinateur';
+
+  @override
+  String get chipCaption6581 =>
+      'Trois ondes à combiner, synchro et modulation en anneau, et un filtre résonant : les basses qui grognent et les leads qui ondulent des micro-ordinateurs 8 bits.';
+
+  @override
+  String get chipChVoice => 'Voix';
+
+  @override
+  String get chipChVoiceCaption =>
+      'Une voix de la puce : ses ondes, une enveloppe ADSR et son filtre, chaque note avec les siens.';
+
+  @override
+  String get chipSidWaves => 'Ondes';
+
+  @override
+  String get chipSidTri => 'Tri';
+
+  @override
+  String get chipSidSaw => 'Scie';
+
+  @override
+  String get chipSidPulse => 'Pulse';
+
+  @override
+  String get chipSidNoise => 'Bruit';
+
+  @override
+  String get chipSidWavesOne =>
+      'Une onde seule joue telle quelle. Allumez-en plusieurs pour les combiner à la façon de la puce : plus maigre, plus métallique.';
+
+  @override
+  String get chipSidWavesSeveral =>
+      'Les ondes sont combinées bit à bit, comme sur la puce : un son maigre et métallique.';
+
+  @override
+  String get chipSidWavesSilent =>
+      'Aucune onde allumée : la voix se tait, comme sur la puce.';
+
+  @override
+  String get chipSidPw => 'Largeur';
+
+  @override
+  String get chipSidPwmDepth => 'Balancement';
+
+  @override
+  String get chipSidPwmRate => 'Vitesse';
+
+  @override
+  String get chipSidSync => 'Synchro';
+
+  @override
+  String get chipSidSyncCaption =>
+      'La note relance une onde accordée plus haut : un son mordant, presque vocal.';
+
+  @override
+  String get chipSidRing => 'Anneau';
+
+  @override
+  String get chipSidRingCaption =>
+      'Le triangle est replié par une seconde onde : cloches et métal.';
+
+  @override
+  String get chipSidSemis => 'Écart';
+
+  @override
+  String get chipSidModCaption =>
+      'À quelle distance au-dessus de la note joue la seconde onde. Elle ne prend pas de voix.';
+
+  @override
+  String get chipSidRingTriCaption =>
+      'La modulation en anneau n\'agit que sur le triangle : allumez-le pour l\'entendre.';
+
+  @override
+  String get chipSidEnvGraph => 'Le volume au fil du temps';
+
+  @override
+  String get chipSidEnvCaption =>
+      'Les seize crans de la puce pour chaque durée ; le maintien est le niveau tenu tant que la touche est enfoncée.';
+
+  @override
+  String chipSidSeconds(double s) {
+    final intl.NumberFormat sNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String sString = sNumberFormat.format(s);
+
+    return '$sString s';
+  }
+
+  @override
+  String get chipSidFilterCard => 'Filtre';
+
+  @override
+  String get chipSidFilterTypes => 'Types (combinables)';
+
+  @override
+  String get chipSidLp => 'Passe-bas';
+
+  @override
+  String get chipSidBp => 'Passe-bande';
+
+  @override
+  String get chipSidHp => 'Passe-haut';
+
+  @override
+  String get chipSidCutoff => 'Coupure';
+
+  @override
+  String get chipSidRes => 'Résonance';
+
+  @override
+  String get chipSidFenv => 'Enveloppe';
+
+  @override
+  String chipSidFenvOpen(String pct) {
+    return 'Ouvre $pct';
+  }
+
+  @override
+  String chipSidFenvClose(String pct) {
+    return 'Ferme $pct';
+  }
+
+  @override
+  String get chipSidFilterGraph => 'Ce que le filtre laisse passer';
+
+  @override
+  String get chipSidFilterBypass =>
+      'Aucun type allumé : le filtre est contourné';
+
+  @override
+  String get chipSidGraphLow => 'Grave';
+
+  @override
+  String get chipSidGraphHigh => 'Aigu';
+
+  @override
+  String get chipSidFilterCaption =>
+      'Sur la puce, les trois voix partagent un seul filtre ; ici chaque note a le sien, pour que les accords restent justes.';
+
+  @override
+  String chipHz(int hz) {
+    return '$hz Hz';
+  }
+
+  @override
+  String chipKhz(double khz) {
+    final intl.NumberFormat khzNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String khzString = khzNumberFormat.format(khz);
+
+    return '$khzString kHz';
+  }
+
+  @override
+  String get chipSidModel => 'Modèle';
+
+  @override
+  String get chipSidModel6581 => '6581';
+
+  @override
+  String get chipSidModel8580 => '8580';
+
+  @override
+  String get chipSidFidelityCaption =>
+      'Le 6581 est l\'original : son filtre grogne quand la résonance monte, ses mélanges d\'ondes sont faibles. Le 8580 est plus net, avec des mélanges plus forts.';
+
+  @override
+  String get chipPresetSyncLead => 'Lead synchro';
+
+  @override
+  String get chipPresetResoBass => 'Basse résonante';
+
+  @override
+  String get chipPresetFilteredPad => 'Nappe filtrée';
+
+  @override
+  String get chipPresetPwmPad => 'Nappe PWM';
+
+  @override
+  String get chipPresetWind => 'Vent';
 }

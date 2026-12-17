@@ -86,6 +86,12 @@ struct ChipSlot {
     std::atomic<float> opLevel[GF_CHIP_FM_OPS] = {}, opAttack[GF_CHIP_FM_OPS] = {};
     std::atomic<float> opDecay[GF_CHIP_FM_OPS] = {}, opSustain[GF_CHIP_FM_OPS] = {};
     std::atomic<float> opRelease[GF_CHIP_FM_OPS] = {};
+    // 6581: the voice (gf_chip_sid_patch).
+    std::atomic<int>   sidWaves{GF_CHIP_SID_PULSE}, sidSync{0}, sidRing{0}, sidSemis{12};
+    std::atomic<int>   sidAttack{0}, sidDecay{8}, sidSustain{10}, sidRelease{7};
+    std::atomic<int>   sidFilter{0}, sidModel{0};
+    std::atomic<float> sidPw{0.5f}, sidPwmDepth{0.0f}, sidPwmRate{0.4f};
+    std::atomic<float> sidCutoff{0.6f}, sidRes{0.3f}, sidFenv{0.0f};
     std::atomic<bool>  muted{false};
 
     /// Bumped after every knob write; the audio thread rebuilds the chip's
@@ -185,6 +191,27 @@ void readFm(const ChipSlot& s, gf_chip_params& p) {
     }
 }
 
+/// Copies the 6581 voice of [s] into [p].
+void readSid(const ChipSlot& s, gf_chip_params& p) {
+    gf_chip_sid_patch& v = p.sid;
+    v.waves = s.sidWaves.load(std::memory_order_relaxed);
+    v.sync = s.sidSync.load(std::memory_order_relaxed);
+    v.ring = s.sidRing.load(std::memory_order_relaxed);
+    v.semis = s.sidSemis.load(std::memory_order_relaxed);
+    v.attack = s.sidAttack.load(std::memory_order_relaxed);
+    v.decay = s.sidDecay.load(std::memory_order_relaxed);
+    v.sustain = s.sidSustain.load(std::memory_order_relaxed);
+    v.release = s.sidRelease.load(std::memory_order_relaxed);
+    v.filter = s.sidFilter.load(std::memory_order_relaxed);
+    v.model8580 = s.sidModel.load(std::memory_order_relaxed);
+    v.pw = s.sidPw.load(std::memory_order_relaxed);
+    v.pwm_depth = s.sidPwmDepth.load(std::memory_order_relaxed);
+    v.pwm_rate = s.sidPwmRate.load(std::memory_order_relaxed);
+    v.cutoff = s.sidCutoff.load(std::memory_order_relaxed);
+    v.resonance = s.sidRes.load(std::memory_order_relaxed);
+    v.filter_env = s.sidFenv.load(std::memory_order_relaxed);
+}
+
 /// Copies the drawn wave, the drawn envelope and the arpeggio chord into [p].
 void readTables(const ChipSlot& s, gf_chip_params& p) {
     for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i)
@@ -207,6 +234,7 @@ void pushParams(ChipSlot& s) {
     readScalars(s, p);
     readTables(s, p);
     readFm(s, p);
+    readSid(s, p);
     gf_chip_set_params(s.chip, &p);
 }
 
@@ -331,6 +359,23 @@ void resetKnobs(ChipSlot& s) {
         s.opRelease[k].store(o.release);
         s.opWave[k].store(o.wave);
     }
+    const gf_chip_sid_patch& v = p.sid;
+    s.sidWaves.store(v.waves);
+    s.sidSync.store(v.sync);
+    s.sidRing.store(v.ring);
+    s.sidSemis.store(v.semis);
+    s.sidAttack.store(v.attack);
+    s.sidDecay.store(v.decay);
+    s.sidSustain.store(v.sustain);
+    s.sidRelease.store(v.release);
+    s.sidFilter.store(v.filter);
+    s.sidModel.store(v.model8580);
+    s.sidPw.store(v.pw);
+    s.sidPwmDepth.store(v.pwm_depth);
+    s.sidPwmRate.store(v.pwm_rate);
+    s.sidCutoff.store(v.cutoff);
+    s.sidRes.store(v.resonance);
+    s.sidFenv.store(v.filter_env);
     s.muted.store(false);
     s.paramSeq.fetch_add(1, std::memory_order_release);
     // A new owner starts in equal temperament until its Xen says otherwise.
@@ -374,6 +419,42 @@ bool setOperator(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(f, "fade") == 0)    s.opFade[k].store(v / 100.0f);
     else if (std::strcmp(f, "keys") == 0)    s.opKeys[k].store(toInt(v, 0, 3));
     else if (std::strcmp(f, "trem") == 0)    s.opTrem[k].store(toInt(v, 0, 1));
+    return true;
+}
+
+/// Sets or clears [bit] of [mask] from a switch's value.
+void setBit(std::atomic<int>& mask, int bit, float v) {
+    int cur = mask.load(std::memory_order_relaxed);
+    cur = toInt(v, 0, 1) ? (cur | bit) : (cur & ~bit);
+    mask.store(cur, std::memory_order_relaxed);
+}
+
+/// Sets `sid_*`, one setting of the 6581 voice. Returns false when [id] is
+/// not one. Percent settings arrive in percent; the chip takes 0-1.
+bool setSid(ChipSlot& s, const char* id, float v) {
+    if (std::strncmp(id, "sid_", 4) != 0) return false;
+    const char* f = id + 4;
+    if      (std::strcmp(f, "tri") == 0)       setBit(s.sidWaves, GF_CHIP_SID_TRI, v);
+    else if (std::strcmp(f, "saw") == 0)       setBit(s.sidWaves, GF_CHIP_SID_SAW, v);
+    else if (std::strcmp(f, "pulse") == 0)     setBit(s.sidWaves, GF_CHIP_SID_PULSE, v);
+    else if (std::strcmp(f, "noise") == 0)     setBit(s.sidWaves, GF_CHIP_SID_NOISE, v);
+    else if (std::strcmp(f, "lp") == 0)        setBit(s.sidFilter, GF_CHIP_SID_LP, v);
+    else if (std::strcmp(f, "bp") == 0)        setBit(s.sidFilter, GF_CHIP_SID_BP, v);
+    else if (std::strcmp(f, "hp") == 0)        setBit(s.sidFilter, GF_CHIP_SID_HP, v);
+    else if (std::strcmp(f, "sync") == 0)      s.sidSync.store(toInt(v, 0, 1));
+    else if (std::strcmp(f, "ring") == 0)      s.sidRing.store(toInt(v, 0, 1));
+    else if (std::strcmp(f, "semis") == 0)     s.sidSemis.store(toInt(v, 0, 24));
+    else if (std::strcmp(f, "attack") == 0)    s.sidAttack.store(toInt(v, 0, 15));
+    else if (std::strcmp(f, "decay") == 0)     s.sidDecay.store(toInt(v, 0, 15));
+    else if (std::strcmp(f, "sustain") == 0)   s.sidSustain.store(toInt(v, 0, 15));
+    else if (std::strcmp(f, "release") == 0)   s.sidRelease.store(toInt(v, 0, 15));
+    else if (std::strcmp(f, "model") == 0)     s.sidModel.store(toInt(v, 0, 1));
+    else if (std::strcmp(f, "pw") == 0)        s.sidPw.store(v / 100.0f);
+    else if (std::strcmp(f, "pwm_depth") == 0) s.sidPwmDepth.store(v / 100.0f);
+    else if (std::strcmp(f, "pwm_rate") == 0)  s.sidPwmRate.store(v / 100.0f);
+    else if (std::strcmp(f, "cutoff") == 0)    s.sidCutoff.store(v / 100.0f);
+    else if (std::strcmp(f, "res") == 0)       s.sidRes.store(v / 100.0f);
+    else if (std::strcmp(f, "fenv") == 0)      s.sidFenv.store(v / 100.0f);
     return true;
 }
 
@@ -448,7 +529,9 @@ void gfpa_chip_release(int slot) {
 void gfpa_chip_slot_set_param(int slot, const char* id, float v) {
     if (!validSlot(slot) || !id) return;
     ChipSlot& s = g_slots[slot];
-    if (!setTablePoint(s, id, v) && !setOperator(s, id, v) && !setChoice(s, id, v)) setLevel(s, id, v);
+    if (!setTablePoint(s, id, v) && !setOperator(s, id, v) && !setSid(s, id, v) && !setChoice(s, id, v)) {
+        setLevel(s, id, v);
+    }
     s.paramSeq.fetch_add(1, std::memory_order_release);
 }
 

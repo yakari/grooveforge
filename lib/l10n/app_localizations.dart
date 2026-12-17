@@ -12515,7 +12515,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideChipBody.
   ///
   /// In en, this message translates to:
-  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.'**
+  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning.'**
   String get guideChipBody;
 
   /// No description provided for @drumPlaysOnLabel.
@@ -12709,6 +12709,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On an FM chip, the Vibrato goes through the chip\'s LFO, set in Operators.'**
   String get chipFmVibratoCaption;
+
+  /// No description provided for @chipSub6581.
+  ///
+  /// In en, this message translates to:
+  /// **'1 voice · filter · home computer'**
+  String get chipSub6581;
+
+  /// No description provided for @chipCaption6581.
+  ///
+  /// In en, this message translates to:
+  /// **'Three waves you can combine, sync and ring modulation, and a resonant filter: the growling basses and swinging leads of 8-bit home computers.'**
+  String get chipCaption6581;
+
+  /// No description provided for @chipChVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get chipChVoice;
+
+  /// No description provided for @chipChVoiceCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'One voice of the chip: its waves, an ADSR envelope and its filter, each note with its own.'**
+  String get chipChVoiceCaption;
+
+  /// No description provided for @chipSidWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Waves'**
+  String get chipSidWaves;
+
+  /// No description provided for @chipSidTri.
+  ///
+  /// In en, this message translates to:
+  /// **'Tri'**
+  String get chipSidTri;
+
+  /// No description provided for @chipSidSaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Saw'**
+  String get chipSidSaw;
+
+  /// No description provided for @chipSidPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get chipSidPulse;
+
+  /// No description provided for @chipSidNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get chipSidNoise;
+
+  /// No description provided for @chipSidWavesOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One wave plays as it is. Switch on several to combine them the chip\'s way: thinner, more metallic.'**
+  String get chipSidWavesOne;
+
+  /// No description provided for @chipSidWavesSeveral.
+  ///
+  /// In en, this message translates to:
+  /// **'Several waves are combined bit by bit, as the chip does: a thin, metallic sound.'**
+  String get chipSidWavesSeveral;
+
+  /// No description provided for @chipSidWavesSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No wave on: the voice is silent, as on the chip.'**
+  String get chipSidWavesSilent;
+
+  /// No description provided for @chipSidPw.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get chipSidPw;
+
+  /// No description provided for @chipSidPwmDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Swing'**
+  String get chipSidPwmDepth;
+
+  /// No description provided for @chipSidPwmRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get chipSidPwmRate;
+
+  /// No description provided for @chipSidSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get chipSidSync;
+
+  /// No description provided for @chipSidSyncCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The note restarts a wave tuned higher: a biting, vocal sound.'**
+  String get chipSidSyncCaption;
+
+  /// No description provided for @chipSidRing.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring'**
+  String get chipSidRing;
+
+  /// No description provided for @chipSidRingCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The triangle is folded by a second wave: bells and metal.'**
+  String get chipSidRingCaption;
+
+  /// No description provided for @chipSidSemis.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get chipSidSemis;
+
+  /// No description provided for @chipSidModCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'How far above the note the second wave is. It takes no voice.'**
+  String get chipSidModCaption;
+
+  /// No description provided for @chipSidRingTriCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring modulation only acts on the triangle: switch it on to hear it.'**
+  String get chipSidRingTriCaption;
+
+  /// No description provided for @chipSidEnvGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume over time'**
+  String get chipSidEnvGraph;
+
+  /// No description provided for @chipSidEnvCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chip\'s sixteen steps for each time; sustain is the level held while the key is down.'**
+  String get chipSidEnvCaption;
+
+  /// No description provided for @chipSidSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{s} s'**
+  String chipSidSeconds(double s);
+
+  /// No description provided for @chipSidFilterCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get chipSidFilterCard;
+
+  /// No description provided for @chipSidFilterTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Types (combine them)'**
+  String get chipSidFilterTypes;
+
+  /// No description provided for @chipSidLp.
+  ///
+  /// In en, this message translates to:
+  /// **'Low pass'**
+  String get chipSidLp;
+
+  /// No description provided for @chipSidBp.
+  ///
+  /// In en, this message translates to:
+  /// **'Band pass'**
+  String get chipSidBp;
+
+  /// No description provided for @chipSidHp.
+  ///
+  /// In en, this message translates to:
+  /// **'High pass'**
+  String get chipSidHp;
+
+  /// No description provided for @chipSidCutoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Cutoff'**
+  String get chipSidCutoff;
+
+  /// No description provided for @chipSidRes.
+  ///
+  /// In en, this message translates to:
+  /// **'Resonance'**
+  String get chipSidRes;
+
+  /// No description provided for @chipSidFenv.
+  ///
+  /// In en, this message translates to:
+  /// **'Envelope'**
+  String get chipSidFenv;
+
+  /// No description provided for @chipSidFenvOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {pct}'**
+  String chipSidFenvOpen(String pct);
+
+  /// No description provided for @chipSidFenvClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Closes {pct}'**
+  String chipSidFenvClose(String pct);
+
+  /// No description provided for @chipSidFilterGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'What the filter lets through'**
+  String get chipSidFilterGraph;
+
+  /// No description provided for @chipSidFilterBypass.
+  ///
+  /// In en, this message translates to:
+  /// **'No type on: the filter is out of the path'**
+  String get chipSidFilterBypass;
+
+  /// No description provided for @chipSidGraphLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get chipSidGraphLow;
+
+  /// No description provided for @chipSidGraphHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get chipSidGraphHigh;
+
+  /// No description provided for @chipSidFilterCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'On the chip the three voices share one filter; here each note has its own, so chords stay in tune.'**
+  String get chipSidFilterCaption;
+
+  /// No description provided for @chipHz.
+  ///
+  /// In en, this message translates to:
+  /// **'{hz} Hz'**
+  String chipHz(int hz);
+
+  /// No description provided for @chipKhz.
+  ///
+  /// In en, this message translates to:
+  /// **'{khz} kHz'**
+  String chipKhz(double khz);
+
+  /// No description provided for @chipSidModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get chipSidModel;
+
+  /// No description provided for @chipSidModel6581.
+  ///
+  /// In en, this message translates to:
+  /// **'6581'**
+  String get chipSidModel6581;
+
+  /// No description provided for @chipSidModel8580.
+  ///
+  /// In en, this message translates to:
+  /// **'8580'**
+  String get chipSidModel8580;
+
+  /// No description provided for @chipSidFidelityCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The 6581 is the original: its filter growls as the resonance rises, its combined waves are faint. The 8580 is cleaner, with louder combined waves.'**
+  String get chipSidFidelityCaption;
+
+  /// No description provided for @chipPresetSyncLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync lead'**
+  String get chipPresetSyncLead;
+
+  /// No description provided for @chipPresetResoBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Resonant bass'**
+  String get chipPresetResoBass;
+
+  /// No description provided for @chipPresetFilteredPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered pad'**
+  String get chipPresetFilteredPad;
+
+  /// No description provided for @chipPresetPwmPad.
+  ///
+  /// In en, this message translates to:
+  /// **'PWM pad'**
+  String get chipPresetPwmPad;
+
+  /// No description provided for @chipPresetWind.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind'**
+  String get chipPresetWind;
 }
 
 class _AppLocalizationsDelegate

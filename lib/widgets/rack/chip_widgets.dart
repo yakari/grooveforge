@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../models/chip_model.dart';
+import 'chip_sid_widgets.dart';
 
 /// The Chip panel's own controls: the cartridges that pick a chip, the
 /// grids of choices, the screen and the step editors (the drawn wave and
@@ -279,10 +280,14 @@ class ChipScope extends StatelessWidget {
     required this.accent,
     required this.lit,
     this.fm,
+    this.sid,
   });
 
   /// The FM voice drawn instead of a fixed wave, on the FM channel.
   final ChipFmShape? fm;
+
+  /// The 6581 voice drawn instead of a fixed wave, on its voice channel.
+  final ChipSidShape? sid;
 
   /// The channel whose wave is drawn.
   final ChipChannel channel;
@@ -301,10 +306,13 @@ class ChipScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final painter = switch ((fm, sid)) {
+      (final f?, _) => _ScopePainter(f.samples(128), accent, lit, smooth: true),
+      (_, final s?) => _ScopePainter(s.samples(128), accent, lit, smooth: true),
+      _ => _ScopePainter(_samples(), accent, lit),
+    };
     return CustomPaint(
-      painter: fm == null
-          ? _ScopePainter(_samples(), accent, lit)
-          : _ScopePainter(fm!.samples(128), accent, lit, smooth: true),
+      painter: painter,
       size: Size.infinite,
     );
   }
@@ -333,6 +341,7 @@ class ChipScope extends StatelessWidget {
       case ChipChannel.noise:
       case ChipChannel.kit:
       case ChipChannel.fm:
+      case ChipChannel.voice:
         // A fixed pseudo-random pattern: the look of noise.
         return ((i * 7919 + 13) % 31) / 15 - 1;
       case ChipChannel.toneNoise:

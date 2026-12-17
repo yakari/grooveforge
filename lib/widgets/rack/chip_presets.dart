@@ -14,8 +14,9 @@ import '../../models/chip_model.dart';
 const String kChipPresetKey = '__chipPreset';
 
 /// What a preset plays: a melody, a bass, a sound on the drawn wave, the
-/// noise, the drums, or an FM voice. Picks the channel it goes on.
-enum ChipRole { tone, bass, wave, noise, kit, fm }
+/// noise, the drums, an FM voice or a 6581 voice. Picks the channel it
+/// goes on.
+enum ChipRole { tone, bass, wave, noise, kit, fm, sid }
 
 /// The headings of the preset menu, in the order it lists them.
 enum ChipPresetCategory { lead, bass, keys, brass, pad, fx, drums }
@@ -142,6 +143,73 @@ class ChipFmPatch {
   }
 }
 
+/// The 6581 half of a preset: its waves, pulse width and swing, sync and
+/// ring modulation, ADSR (the chip's 0-15 steps) and filter. Every 6581
+/// preset sets all of them; the chip model is the player's, left alone.
+class ChipSidPatch {
+  const ChipSidPatch({
+    this.tri = false,
+    this.saw = false,
+    this.pulse = false,
+    this.noise = false,
+    this.pw = 0.5,
+    this.pwmDepth = 0,
+    this.pwmRate = 0.4,
+    this.sync = false,
+    this.ring = false,
+    this.semis = 12,
+    required this.adsr,
+    this.lowPass = false,
+    this.bandPass = false,
+    this.highPass = false,
+    this.cutoff = 0.6,
+    this.resonance = 0.3,
+    this.filterEnv = 0,
+  });
+
+  /// The waves switched on; several are combined the chip's way.
+  final bool tri, saw, pulse, noise;
+
+  /// The pulse width (0-1) and its swing: depth and speed, 0-1.
+  final double pw, pwmDepth, pwmRate;
+
+  /// Sync and ring modulation, and the second oscillator's distance.
+  final bool sync, ring;
+  final int semis;
+
+  /// Attack, decay, sustain and release, each 0-15.
+  final (int, int, int, int) adsr;
+
+  /// The filter: its types, cutoff and resonance (0-1), and how far the
+  /// envelope opens (above 0) or closes it, -1..1.
+  final bool lowPass, bandPass, highPass;
+  final double cutoff, resonance, filterEnv;
+
+  /// The parameters this patch sets, by chip.gfpd id.
+  Map<String, double> values() => {
+        'sid_tri': tri ? 1 : 0,
+        'sid_saw': saw ? 1 : 0,
+        'sid_pulse': pulse ? 1 : 0,
+        'sid_noise': noise ? 1 : 0,
+        'sid_pw': pw * 100,
+        'sid_pwm_depth': pwmDepth * 100,
+        'sid_pwm_rate': pwmRate * 100,
+        'sid_sync': sync ? 1 : 0,
+        'sid_ring': ring ? 1 : 0,
+        'sid_semis': semis.toDouble(),
+        'sid_attack': adsr.$1.toDouble(),
+        'sid_decay': adsr.$2.toDouble(),
+        'sid_sustain': adsr.$3.toDouble(),
+        'sid_release': adsr.$4.toDouble(),
+        'sid_lp': lowPass ? 1 : 0,
+        'sid_bp': bandPass ? 1 : 0,
+        'sid_hp': highPass ? 1 : 0,
+        'sid_cutoff': cutoff * 100,
+        'sid_res': resonance * 100,
+        'sid_fenv': filterEnv * 100,
+      };
+}
+
 /// A preset: a channel for its role and the playing settings that
 /// go with it, applied in one go from the screen. Every preset sets every
 /// setting of its family, so picking one clears what the last one left.
@@ -166,6 +234,7 @@ class ChipPreset {
     this.ayShape,
     this.poly = false,
     this.fm,
+    this.sid,
   });
 
   /// What the slot saves to remember the preset: never shown, never
@@ -225,6 +294,9 @@ class ChipPreset {
   /// The FM voice, for an FM preset.
   final ChipFmPatch? fm;
 
+  /// The 6581 voice, for a 6581 preset.
+  final ChipSidPatch? sid;
+
   /// The channel [model] plays this sound on: the first of the role's
   /// channels the chip has.
   ChipChannel channelFor(ChipModel model) {
@@ -239,6 +311,7 @@ class ChipPreset {
       ChipRole.wave => const [ChipChannel.wave, ChipChannel.pulse],
       ChipRole.noise => const [ChipChannel.noise],
       ChipRole.fm => const [ChipChannel.fm],
+      ChipRole.sid => const [ChipChannel.voice],
     };
     for (final c in wanted) {
       if (model.has(c)) return c;
@@ -260,6 +333,17 @@ class ChipPreset {
         'glide': glide,
         'sweep': 0,
         'arp': 0,
+        'voices': voices,
+      };
+    }
+    if (sid case final patch?) {
+      return {
+        ...patch.values(),
+        'vibrato': vibrato,
+        'glide': glide,
+        'sweep': sweep,
+        'arp': arp ? 1 : 0,
+        'arp_chord': chord.toDouble(),
         'voices': voices,
       };
     }
@@ -299,10 +383,13 @@ class ChipPreset {
 }
 
 /// The presets of [model], in the order the screen menu lists them: by
-/// heading, the FM chips with their own, the square-wave chips sharing
-/// theirs, and a few kept for the one chip that can play them.
+/// heading, the FM chips and the 6581 with their own, the square-wave
+/// chips sharing theirs, and a few kept for the one chip that can play
+/// them.
 List<ChipPreset> chipPresets(AppLocalizations l10n, ChipModel model) {
-  final all = model.isFm ? _fmPresets(l10n) : _psgPresets(l10n);
+  final all = model.isSid
+      ? _sidPresets(l10n)
+      : (model.isFm ? _fmPresets(l10n) : _psgPresets(l10n));
   // Heading by heading; within one, the order written below.
   return [
     for (final category in ChipPresetCategory.values)
@@ -891,6 +978,185 @@ List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
       ),
     ];
 
+/// The 6581's presets. ADSR in the chip's steps: attack 0 is 2 ms, 4 is
+/// 38 ms, 9 is 250 ms; decay and release 3 is 72 ms, 7 is 240 ms, 9 is
+/// 750 ms, 11 is 2.4 s.
+List<ChipPreset> _sidPresets(AppLocalizations l10n) => [
+      // ── Leads ──
+      ChipPreset(
+        id: 'sid_lead',
+        name: l10n.chipPresetLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.sid,
+        vibrato: 30,
+        // The chip's signature lead: a pulse whose width swings.
+        sid: const ChipSidPatch(pulse: true, pw: 0.4, pwmDepth: 0.5, pwmRate: 0.35, adsr: (0, 8, 11, 7)),
+      ),
+      ChipPreset(
+        id: 'sid_lead_sync',
+        name: l10n.chipPresetSyncLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.sid,
+        vibrato: 20,
+        // A saw restarted by the note: biting, vocal.
+        sid: const ChipSidPatch(saw: true, sync: true, semis: 19, adsr: (1, 9, 10, 8), lowPass: true, cutoff: 0.85),
+      ),
+      ChipPreset(
+        id: 'sid_lead_soft',
+        name: l10n.chipPresetSoftLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.sid,
+        vibrato: 35,
+        sid: const ChipSidPatch(tri: true, adsr: (3, 9, 12, 8)),
+      ),
+      ChipPreset(
+        id: 'sid_lead_glide',
+        name: l10n.chipPresetGlideLead,
+        category: ChipPresetCategory.lead,
+        role: ChipRole.sid,
+        glide: 45,
+        vibrato: 20,
+        sid: const ChipSidPatch(pulse: true, pw: 0.3, pwmDepth: 0.3, pwmRate: 0.3, adsr: (0, 8, 12, 6)),
+      ),
+      // ── Basses ──
+      ChipPreset(
+        id: 'sid_bass',
+        name: l10n.chipPresetBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.sid,
+        glide: 15,
+        // A saw whose filter opens on each note and closes behind it.
+        sid: const ChipSidPatch(saw: true, adsr: (0, 6, 5, 4), lowPass: true, cutoff: 0.3, resonance: 0.6, filterEnv: 0.5),
+      ),
+      ChipPreset(
+        id: 'sid_bass_pulse',
+        name: l10n.chipPresetPulseBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.sid,
+        sid: const ChipSidPatch(pulse: true, pw: 0.25, adsr: (0, 5, 9, 3), lowPass: true, cutoff: 0.45, resonance: 0.2, filterEnv: 0.2),
+      ),
+      ChipPreset(
+        id: 'sid_bass_pluck',
+        name: l10n.chipPresetPluckBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.sid,
+        sid: const ChipSidPatch(saw: true, adsr: (0, 5, 0, 3), lowPass: true, cutoff: 0.25, resonance: 0.4, filterEnv: 0.6),
+      ),
+      ChipPreset(
+        id: 'sid_bass_reso',
+        name: l10n.chipPresetResoBass,
+        category: ChipPresetCategory.bass,
+        role: ChipRole.sid,
+        glide: 25,
+        // Resonance near the top: the filter sings as it closes.
+        sid: const ChipSidPatch(saw: true, adsr: (0, 7, 2, 4), lowPass: true, cutoff: 0.15, resonance: 0.9, filterEnv: 0.7),
+      ),
+      // ── Keys ──
+      ChipPreset(
+        id: 'sid_chord',
+        name: l10n.chipPresetChord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.sid,
+        arp: true,
+        sid: const ChipSidPatch(pulse: true, pw: 0.3, pwmDepth: 0.4, pwmRate: 0.5, adsr: (0, 7, 9, 5)),
+      ),
+      ChipPreset(
+        id: 'sid_chord_minor',
+        name: l10n.chipPresetMinorChord,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.sid,
+        arp: true,
+        chord: 1,
+        sid: const ChipSidPatch(pulse: true, pw: 0.3, pwmDepth: 0.4, pwmRate: 0.5, adsr: (0, 7, 9, 5)),
+      ),
+      ChipPreset(
+        id: 'sid_bell',
+        name: l10n.chipPresetBell,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.sid,
+        poly: true,
+        // A triangle ring-modulated off the note's harmonics: struck metal.
+        sid: const ChipSidPatch(tri: true, ring: true, semis: 17, adsr: (0, 11, 0, 11)),
+      ),
+      ChipPreset(
+        id: 'sid_organ',
+        name: l10n.chipPresetOrgan,
+        category: ChipPresetCategory.keys,
+        role: ChipRole.sid,
+        poly: true,
+        sid: const ChipSidPatch(pulse: true, adsr: (0, 0, 15, 3), lowPass: true, cutoff: 0.55, resonance: 0.1),
+      ),
+      // ── Brass ──
+      ChipPreset(
+        id: 'sid_brass',
+        name: l10n.chipPresetBrass,
+        category: ChipPresetCategory.brass,
+        role: ChipRole.sid,
+        poly: true,
+        vibrato: 15,
+        // The filter opens with a slow attack: a blown note.
+        sid: const ChipSidPatch(saw: true, adsr: (4, 8, 11, 6), lowPass: true, cutoff: 0.2, resonance: 0.3, filterEnv: 0.55),
+      ),
+      // ── Pads ──
+      ChipPreset(
+        id: 'sid_pad',
+        name: l10n.chipPresetFilteredPad,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.sid,
+        poly: true,
+        vibrato: 20,
+        sid: const ChipSidPatch(saw: true, adsr: (9, 10, 12, 11), lowPass: true, cutoff: 0.25, resonance: 0.75, filterEnv: 0.4),
+      ),
+      ChipPreset(
+        id: 'sid_pad_pwm',
+        name: l10n.chipPresetPwmPad,
+        category: ChipPresetCategory.pad,
+        role: ChipRole.sid,
+        poly: true,
+        sid: const ChipSidPatch(pulse: true, pwmDepth: 0.7, pwmRate: 0.25, adsr: (8, 9, 13, 10), lowPass: true, cutoff: 0.55, resonance: 0.2),
+      ),
+      // ── Effects ──
+      ChipPreset(
+        id: 'sid_laser',
+        name: l10n.chipPresetLaser,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.sid,
+        sweep: -80,
+        sid: const ChipSidPatch(pulse: true, adsr: (0, 6, 0, 6)),
+      ),
+      ChipPreset(
+        id: 'sid_jump',
+        name: l10n.chipPresetJump,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.sid,
+        sweep: 60,
+        sid: const ChipSidPatch(tri: true, adsr: (0, 8, 0, 7)),
+      ),
+      ChipPreset(
+        id: 'sid_wind',
+        name: l10n.chipPresetWind,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.sid,
+        poly: true,
+        // Noise through a ringing low pass that the envelope opens: a howl.
+        sid: const ChipSidPatch(noise: true, adsr: (6, 10, 11, 10), lowPass: true, cutoff: 0.45, resonance: 0.7, filterEnv: 0.3),
+      ),
+      ChipPreset(
+        id: 'sid_blast',
+        name: l10n.chipPresetBlast,
+        category: ChipPresetCategory.fx,
+        role: ChipRole.sid,
+        sid: const ChipSidPatch(noise: true, adsr: (0, 9, 0, 9), lowPass: true, cutoff: 0.7, filterEnv: -0.6),
+      ),
+      // ── Drums ──
+      ChipPreset(
+        id: 'drums',
+        name: l10n.chipPresetDrums,
+        category: ChipPresetCategory.drums,
+        role: ChipRole.kit,
+      ),
+    ];
+
 /// The drawn wave's starting shapes, 32 points of 0-15: sine, sawtooth,
 /// square, organ (a sine with its octave).
 List<int> chipWaveShape(int index) {
@@ -946,6 +1212,7 @@ String chipChannelName(AppLocalizations l10n, ChipChannel channel) =>
       ChipChannel.toneNoise => l10n.chipChToneNoise,
       ChipChannel.kit => l10n.chipChKit,
       ChipChannel.fm => l10n.chipChFm,
+      ChipChannel.voice => l10n.chipChVoice,
     };
 
 /// What [channel] sounds like and is for.
@@ -959,6 +1226,7 @@ String chipChannelCaption(AppLocalizations l10n, ChipChannel channel) =>
       ChipChannel.toneNoise => l10n.chipChToneNoiseCaption,
       ChipChannel.kit => l10n.chipChKitCaption,
       ChipChannel.fm => l10n.chipChFmCaption,
+      ChipChannel.voice => l10n.chipChVoiceCaption,
     };
 
 /// The line under a chip's part number on its cartridge.
@@ -969,6 +1237,7 @@ String chipSubtitle(AppLocalizations l10n, ChipModel model) => switch (model) {
       ChipModel.ay8910 => l10n.chipSubAy8910,
       ChipModel.ym2612 => l10n.chipSubYm2612,
       ChipModel.ym3812 => l10n.chipSubYm3812,
+      ChipModel.sid6581 => l10n.chipSub6581,
     };
 
 /// What a chip sounds like, under the cartridges.
@@ -979,6 +1248,7 @@ String chipCaption(AppLocalizations l10n, ChipModel model) => switch (model) {
       ChipModel.ay8910 => l10n.chipCaptionAy8910,
       ChipModel.ym2612 => l10n.chipCaptionYm2612,
       ChipModel.ym3812 => l10n.chipCaptionYm3812,
+      ChipModel.sid6581 => l10n.chipCaption6581,
     };
 
 /// The arpeggio chords' names, in [kChipArpChords]' order (shared with the

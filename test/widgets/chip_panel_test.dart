@@ -17,6 +17,7 @@ import 'package:grooveforge/services/cc_mapping_service.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/rack/chip_presets.dart';
+import 'package:grooveforge/widgets/rack/chip_sid_widgets.dart';
 import 'package:grooveforge/widgets/rack/chip_slot_ui.dart';
 import 'package:grooveforge/widgets/rack/chip_widgets.dart';
 
@@ -93,9 +94,10 @@ void main() {
 
   /// Opens every phone tab in turn.
   Future<void> visitTabs(WidgetTester tester) async {
-    for (final tab in ['Puce', 'Son', 'Jeu', 'Enveloppe', 'Opérateurs', 'Fidélité']) {
+    for (final tab in ['Puce', 'Son', 'Jeu', 'Enveloppe', 'Opérateurs', 'Filtre', 'Fidélité']) {
       final found = find.text(tab);
-      // The kit has no Jeu nor Enveloppe; only an FM voice has Opérateurs.
+      // The kit has no Jeu nor Enveloppe; only an FM voice has Opérateurs,
+      // only the 6581 a Filtre.
       if (found.evaluate().isEmpty) continue;
       await tester.tap(found.first);
       await tester.pump();
@@ -203,6 +205,77 @@ void main() {
     expect(saved('channel'), ChipChannel.square.index);
     expect(find.text('Lead'), findsOneWidget);
     await finish(tester);
+  });
+
+  testWidgets('the 6581 shows its waves, ADSR, filter and model',
+      (tester) async {
+    await pump(tester, 1280);
+    await tester.tap(find.text('6581').first);
+    await tester.pump();
+    expect(saved('chip'), ChipModel.sid6581.index);
+    expect(saved('channel'), ChipChannel.voice.index);
+    // Its first preset: a pulse whose width swings.
+    expect(find.text('6581 · VOIX · PULSE'), findsOneWidget);
+    expect(find.text('Balancement'), findsOneWidget);
+    // A second wave: they combine, and the caption says so.
+    await tester.tap(find.text('Scie'));
+    await tester.pump();
+    expect(saved('sid_saw'), 1);
+    expect(find.text('6581 · VOIX · SCIE+PULSE'), findsOneWidget);
+    // Sync brings its distance knob.
+    expect(find.text('Écart'), findsNothing);
+    await tester.tap(find.text('Synchro'));
+    await tester.pump();
+    expect(saved('sid_sync'), 1);
+    expect(find.text('Écart'), findsOneWidget);
+    await tester.tap(find.text('Réglages fins'));
+    await tester.pump();
+    expect(find.byType(ChipSidEnvelopeGraph), findsOneWidget);
+    expect(find.byType(ChipFilterGraph), findsOneWidget);
+    // The drawn envelope of the square-wave chips is not offered.
+    expect(find.byType(ChipStepEditor), findsNothing);
+    expect(find.text("Fausses notes d'origine"), findsNothing);
+    await tester.tap(find.text('Passe-haut'));
+    await tester.pump();
+    expect(saved('sid_hp'), 1);
+    await tester.tap(find.text('8580'));
+    await tester.pump();
+    expect(saved('sid_model'), 1);
+    // Another preset keeps the model chosen.
+    await tester.tap(find.text('Lead'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basse résonante').last);
+    await tester.pumpAndSettle();
+    expect(saved('sid_model'), 1);
+    expect(saved('sid_sync'), 0);
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  test('the 6581 envelope climbs, falls to the sustain, and lets go', () {
+    const g = ChipSidEnvelopeGraph(
+      attack: 4, decay: 7, sustain: 10, release: 7,
+      accent: Colors.pink, heldLabel: '', releasedLabel: '', height: 80,
+    );
+    expect(g.levelAt(19), closeTo(0.5, 0.01)); // halfway up a 38 ms attack
+    expect(g.levelAt(38), closeTo(1, 0.01));
+    expect(g.levelAt(1400), closeTo(10 / 15, 0.01));
+  });
+
+  test('the filter graph passes, cuts and rings where it should', () {
+    ChipFilterGraph graph({bool lp = false, bool hp = false, double res = 0}) =>
+        ChipFilterGraph(
+          lowPass: lp, bandPass: false, highPass: hp, cutoff: 0.5,
+          resonance: res, accent: Colors.pink, lowLabel: '', highLabel: '',
+          height: 80,
+        );
+    final fc = sidCutoffHz(0.5);
+    expect(graph(lp: true).gainDb(fc / 20), closeTo(0, 0.5));
+    expect(graph(lp: true).gainDb(fc * 10), lessThan(-35));
+    expect(graph(hp: true).gainDb(fc / 10), lessThan(-35));
+    expect(graph(lp: true, res: 1).gainDb(fc), greaterThan(12));
+    // No type on: the filter is out of the path.
+    expect(graph().gainDb(fc * 10), 0);
   });
 
   testWidgets('a diagram picks the FM algorithm', (tester) async {

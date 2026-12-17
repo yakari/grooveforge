@@ -95,6 +95,7 @@ add_library(native-lib SHARED
         ../../../../../../native_audio/gf_riff.c
         ../../../../../../native_audio/gf_chip.c
         ../../../../../../native_audio/gf_chip_fm.cpp
+        ../../../../../../native_audio/gf_chip_sid.c
         ../../../../../../native_audio/gf_riff_samples.c
         # Master-bus limiter, the last stage before AAudio / USB direct.
         ../../../../../../native_audio/gf_limiter.c

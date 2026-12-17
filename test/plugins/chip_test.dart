@@ -63,7 +63,7 @@ void main() {
       expect(descriptor.type, GFPluginType.instrument);
       // paramId values are stored in saved projects: never renumber these.
       final ids = {for (final p in descriptor.parameters) p.paramId: p.id};
-      expect(ids.length, 118);
+      expect(ids.length, 139);
       const front = [
         'chip', 'channel', 'duty', 'noise_mode', 'volume', 'vibrato',
         'glide', 'sweep', 'arp', 'arp_chord', 'tick_rate', 'env_loop',
@@ -97,6 +97,10 @@ void main() {
       }
       expect(ids[116], 'fm_lfo');
       expect(ids[117], 'fm_trem');
+      // The 6581's voice, added after the FM chips.
+      for (final (i, f) in _sidFields.indexed) {
+        expect(ids[118 + i], 'sid_$f');
+      }
     });
 
     test('every parameter is one the native chip recognises', () {
@@ -104,7 +108,8 @@ void main() {
         final table = p.id.startsWith('wave_') ||
             (p.id.startsWith('env_') && p.id != 'env_loop');
         final op = RegExp(r'^op[1-4]_').hasMatch(p.id);
-        if (table || op) continue; // matched by prefix, checked below
+        final sid = p.id.startsWith('sid_');
+        if (table || op || sid) continue; // matched by prefix, checked below
         expect(pool, contains('strcmp(id, "${p.id}")'),
             reason: '${p.id} would be silently ignored by the native chip');
       }
@@ -114,6 +119,11 @@ void main() {
       expect(pool, contains('strncmp(id, "op", 2)'));
       for (final f in [..._opFields, ..._opShaping]) {
         expect(pool, contains('strcmp(f, "$f")'), reason: 'op*_$f');
+      }
+      // The 6581's settings: "sid_", then the field.
+      expect(pool, contains('strncmp(id, "sid_", 4)'));
+      for (final f in _sidFields) {
+        expect(pool, contains('strcmp(f, "$f")'), reason: 'sid_$f');
       }
     });
 
@@ -133,7 +143,8 @@ void main() {
           .where((n) => n != 'MODEL_COUNT')
           .toList();
       expect(models,
-          ['2A03', 'LR35902', 'SN76489', 'AY8910', 'YM2612', 'YM3812']);
+          ['2A03', 'LR35902', 'SN76489', 'AY8910', 'YM2612', 'YM3812',
+           'SID6581']);
       expect(param('chip').options, [for (final m in ChipModel.values) m.label]);
 
       final channels = RegExp(r'GF_CHIP_CH_(\w+?)(?: = 0)?,')
@@ -163,6 +174,9 @@ void main() {
       expect(ChipModel.ym3812.closest(ChipChannel.triangle), ChipChannel.fm);
       expect(ChipModel.ym2612.closest(ChipChannel.kit), ChipChannel.kit);
       expect(ChipModel.nes2a03.closest(ChipChannel.fm), ChipChannel.pulse);
+      // The 6581 plays its voice and drums only.
+      expect(ChipModel.sid6581.channels, [ChipChannel.voice, ChipChannel.kit]);
+      expect(ChipModel.sid6581.closest(ChipChannel.pulse), ChipChannel.voice);
     });
 
     test('the FM algorithms hear the carriers gf_chip_fm.cpp gives them', () {
@@ -279,9 +293,9 @@ void main() {
       final live = rack.audioEffectInstanceForSlot('chip-valid')!;
       final notifier = rack.audioEffectParamNotifierForSlot('chip-valid')!;
       // The 2A03's triangle, then the LR35902, which has none.
-      live.setParameter(1, ChipChannel.triangle.index / 7);
+      live.setParameter(1, ChipChannel.triangle.index / 8);
       notifier.value++;
-      live.setParameter(0, ChipModel.lr35902.index / 5);
+      live.setParameter(0, ChipModel.lr35902.index / 6);
       notifier.value++;
       expect(saved(slot, 'channel'), ChipChannel.wave.index);
       rack.dispose();
@@ -308,7 +322,7 @@ void main() {
     test('a CC steps through the YM3812\'s two links only', () async {
       final (rack, slot) = await chipRack('chip-alg');
       final live = rack.audioEffectInstanceForSlot('chip-alg')!;
-      live.setParameter(0, ChipModel.ym3812.index / 5);
+      live.setParameter(0, ChipModel.ym3812.index / 6);
       live.setParameter(68, 0);
       rack.audioEffectParamNotifierForSlot('chip-alg')!.value++;
       final entry = CcParamRegistry.findParam(kChipPluginId, 'fm_alg')!;
@@ -395,6 +409,22 @@ void main() {
       expect(_presetsOf(ChipModel.ay8910).first.role, ChipRole.tone);
     });
 
+    test('the 6581 gets its own presets, leaving its model alone', () {
+      final sid = _presetsOf(ChipModel.sid6581);
+      expect(sid.first.role, ChipRole.sid);
+      expect(sid.first.channelFor(ChipModel.sid6581), ChipChannel.voice);
+      expect(sid.last.channelFor(ChipModel.sid6581), ChipChannel.kit);
+      final sync = sid.firstWhere((p) => p.id == 'sid_lead_sync');
+      final v = sync.values(ChipChannel.voice, ChipModel.sid6581);
+      expect(v['sid_sync'], 1);
+      expect(v['sid_saw'], 1);
+      expect(v['sid_pulse'], 0);
+      // The 6581 or 8580 is the player's choice, kept across presets.
+      for (final p in sid) {
+        expect(p.values(ChipChannel.voice, ChipModel.sid6581).containsKey('sid_model'), isFalse);
+      }
+    });
+
     test('each chip lists its presets heading by heading, ids unique', () {
       for (final model in ChipModel.values) {
         final presets = _presetsOf(model);
@@ -441,6 +471,13 @@ const List<String> _opFields = [
 
 /// The operator shaping fields, ids 100-115, in the descriptor's order.
 const List<String> _opShaping = ['detune', 'fade', 'keys', 'trem'];
+
+/// The 6581's fields, ids 118-138, in the descriptor's order.
+const List<String> _sidFields = [
+  'tri', 'saw', 'pulse', 'noise', 'pw', 'pwm_depth', 'pwm_rate', 'sync',
+  'ring', 'semis', 'attack', 'decay', 'sustain', 'release', 'lp', 'bp', 'hp',
+  'cutoff', 'res', 'fenv', 'model',
+];
 
 /// The real presets of [model], named in English.
 List<ChipPreset> _presetsOf(ChipModel model) =>

@@ -141,6 +141,7 @@ add_library(${PROJECT_NAME} SHARED
   ${GF_NATIVE_AUDIO_DIR}/gf_riff.c
   ${GF_NATIVE_AUDIO_DIR}/gf_chip.c
   ${GF_NATIVE_AUDIO_DIR}/gf_chip_fm.cpp
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip_sid.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff_samples.c
   ${GF_NATIVE_AUDIO_DIR}/gf_limiter.c
   # miniaudio-based audio backend (WASAPI on Windows, CoreAudio on macOS)

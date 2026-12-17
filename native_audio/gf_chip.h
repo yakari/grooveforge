@@ -23,6 +23,11 @@
 //     channels (six or nine). The tracker's frame effects (arpeggio,
 //     vibrato, glide, sweep) move their pitch registers once a frame, as a
 //     tracker driving the chip did; the envelopes are the chip's own.
+//   - **6581**: the home computer chip with a real filter, an in-house model
+//     (gf_chip_sid.h): four waves that combine, sync, ring modulation, the
+//     chip's ADSR and a resonant filter, low, band and high pass. Its Voice
+//     channel runs at audio rate; the tracker's frame effects move its pitch
+//     and its pulse width once a frame. Its kit is the square-wave chips'.
 //
 // What is the chip's, and what is the tracker's:
 //
@@ -54,6 +59,7 @@
 #define GF_CHIP_H
 
 #include "gf_chip_fm.h"
+#include "gf_chip_sid.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,6 +86,7 @@ typedef enum {
     GF_CHIP_AY8910,
     GF_CHIP_YM2612,
     GF_CHIP_YM3812,
+    GF_CHIP_SID6581,
     GF_CHIP_MODEL_COUNT
 } gf_chip_model;
 
@@ -93,6 +100,7 @@ typedef enum {
     GF_CHIP_CH_TONE_NOISE,  ///< AY-3-8910: square and noise on one channel.
     GF_CHIP_CH_KIT,         ///< Every chip: General MIDI drums.
     GF_CHIP_CH_FM,          ///< YM2612, YM3812: an FM patch.
+    GF_CHIP_CH_VOICE,         ///< 6581: a voice of the chip (gf_chip_sid_patch).
     GF_CHIP_CHANNEL_COUNT
 } gf_chip_channel;
 
@@ -143,6 +151,7 @@ typedef struct {
     gf_chip_fm_patch fm; ///< FM channel: the patch.
     int   fm_grain;     ///< YM2612: 1 = its DAC's ladder effect (the YM2612),
                         ///< 0 = clean (the YM3438).
+    gf_chip_sid_patch sid; ///< 6581 Voice channel: waves, envelope, filter.
 } gf_chip_params;
 
 typedef struct gf_chip gf_chip;
@@ -154,8 +163,8 @@ gf_chip* gf_chip_create(float sample_rate);
 /// Frees [c]. NULL is ignored.
 void gf_chip_destroy(gf_chip* c);
 
-/// The settings of a new Chip: a 2A03 pulse at 25 %, a plucked envelope, and
-/// an electric piano as the FM patch.
+/// The settings of a new Chip: a 2A03 pulse at 25 %, a plucked envelope, an
+/// electric piano as the FM patch, and a plain pulse on the 6581.
 void gf_chip_default_params(gf_chip_params* out);
 
 /// Applies [p]. A change of chip or channel stops what plays.

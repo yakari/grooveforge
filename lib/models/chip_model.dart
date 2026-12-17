@@ -9,8 +9,9 @@ library;
 
 import 'dart:ui' show Color;
 
-/// The six chips, in the order of the `chip` parameter: four
-/// square-wave chips (PSG), then two FM chips played through ymfm.
+/// The seven chips, in the order of the `chip` parameter: four
+/// square-wave chips (PSG), two FM chips played through ymfm, and the 6581
+/// with its filter.
 enum ChipModel {
   /// Two pulses, a stepped triangle and a noise: 8-bit home consoles.
   nes2a03('2A03', Color(0xFFFF6B5B)),
@@ -31,7 +32,11 @@ enum ChipModel {
   ym2612('YM2612', Color(0xFFC77DFF)),
 
   /// Nine channels of two-operator FM: PC sound cards' organs and bells.
-  ym3812('YM3812', Color(0xFF2DD4BF));
+  ym3812('YM3812', Color(0xFF2DD4BF)),
+
+  /// Waves to combine, sync, ring modulation and a resonant filter: the
+  /// singing chip of 8-bit home computers.
+  sid6581('6581', Color(0xFFF472B6));
 
   const ChipModel(this.label, this.color);
 
@@ -73,11 +78,16 @@ enum ChipModel {
             ChipChannel.kit,
           ],
         ym2612 || ym3812 => const [ChipChannel.fm, ChipChannel.kit],
+        sid6581 => const [ChipChannel.voice, ChipChannel.kit],
       };
 
   /// Whether this is an FM chip: its sound comes from operators, not
   /// from a fixed wave.
   bool get isFm => this == ym2612 || this == ym3812;
+
+  /// Whether this is the 6581: its sound is a voice of waves through a
+  /// filter, shaped by an ADSR.
+  bool get isSid => this == sid6581;
 
   /// How many operators each FM voice has: 4 on the YM2612, 2 on the
   /// YM3812, none on the square-wave chips.
@@ -135,7 +145,10 @@ enum ChipChannel {
   kit,
 
   /// YM2612 and YM3812: a voice made of FM operators.
-  fm;
+  fm,
+
+  /// 6581: a voice of the chip, its waves through its filter.
+  voice;
 
   /// The channel at [index] (the `channel` parameter), pulse when out of
   /// range.
@@ -150,7 +163,7 @@ enum ChipChannel {
         triangle => const [wave, square],
         wave => const [triangle, square],
         toneNoise => const [square, pulse],
-        noise || kit || fm => const [],
+        noise || kit || fm || voice => const [],
       };
 
   /// Whether this channel plays tones, with a pitch (not the noise or the

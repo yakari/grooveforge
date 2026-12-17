@@ -117,6 +117,25 @@ static void check_notes_and_settings(GfpaDspHandle a, RenderFn fa) {
     report("the FM channel plays; operator settings reach it by id", fm > 0.05 && off < fm * 0.01, d);
     gfpa_riff_note_off(a, 69);
     gfpa_dsp_set_param(a, "op1_level", 35.0);
+
+    // The 6581's voice: a note sounds; switching its only wave off
+    // silences it (a voice with no wave is silent on the chip).
+    gfpa_dsp_set_param(a, "chip", 6.0);      // 6581
+    gfpa_dsp_set_param(a, "channel", 8.0);   // Voice
+    gfpa_dsp_set_param(a, "sid_saw", 1.0);
+    gfpa_dsp_set_param(a, "sid_pulse", 0.0);
+    gfpa_dsp_set_param(a, "sid_sustain", 15.0);
+    gfpa_riff_note_on(a, 57, 120);
+    render_rms(fa, 8);
+    const double sid = render_rms(fa, 8);
+    gfpa_dsp_set_param(a, "sid_saw", 0.0);
+    render_rms(fa, 8);
+    const double mute = render_rms(fa, 8);
+    snprintf(d, sizeof d, "rms %.4f playing, %.6f with no wave", sid, mute);
+    report("the 6581 voice plays; its settings reach it by id", sid > 0.02 && mute < sid * 0.01, d);
+    gfpa_riff_note_off(a, 57);
+    gfpa_dsp_set_param(a, "sid_pulse", 1.0);
+    gfpa_dsp_set_param(a, "sid_sustain", 10.0);
     gfpa_dsp_set_param(a, "channel", 0.0);   // back to a pulse
     gfpa_dsp_set_param(a, "chip", 0.0);
 }

@@ -12,8 +12,11 @@ import '../../models/plugin_instance.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
 import 'chip_presets.dart';
+import 'chip_sid_widgets.dart';
 import 'chip_widgets.dart';
 import 'slot_cc_bindings.dart';
+
+part 'chip_slot_ui_sid.dart';
 
 /// Rack-slot body for Chip (`com.grooveforge.chip`): one channel of a
 /// vintage sound chip, the way one instrument of a tracker is.
@@ -28,7 +31,8 @@ import 'slot_cc_bindings.dart';
 ///   chip's algorithm with its Brightness and Bite).
 /// * **Play**: volume, vibrato, glide, sweep, and the tracker arpeggio.
 /// * **Envelope** (fine): the 16 drawn steps of the volume; on an FM chip
-///   the **Operators** card instead, each with its own envelope.
+///   the **Operators** card instead, each with its own envelope; on the
+///   6581 its ADSR, and a **Filter** card (gf_chip_sid.c).
 /// * **Fidelity** (fine): polyphony, the original detuning or DAC grain,
 ///   and the output filter.
 /// * **MIDI controller** (fine).
@@ -180,7 +184,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
             _soundCard(l10n),
             if (!_isKit) _playCard(l10n),
             if (_isFm) _operatorsCard(l10n),
-            if (!_isKit && !_isFm) _envelopeCard(l10n),
+            if (_isSid) _sidEnvelopeCard(l10n),
+            if (_isSid) _sidFilterCard(l10n),
+            if (!_isKit && !_isFm && !_isSid) _envelopeCard(l10n),
             _fidelityCard(l10n),
             if (_ccCard(l10n) case final cc?) cc,
           ],
@@ -230,6 +236,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
               accent: _accent,
               lit: _tryNote != null,
               fm: _isFm ? _fmShape : null,
+              sid: _isSid ? _sidShape : null,
             ),
           ),
           const SizedBox(height: 8),
@@ -240,13 +247,17 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   }
 
   /// "2A03 · PULSE" in blocky letters; an FM chip adds its algorithm
-  /// ("YM2612 · FM · ALGO 5", "YM3812 · FM · ADDITIVE").
+  /// ("YM2612 · FM · ALGO 5", "YM3812 · FM · ADDITIVE"), the 6581 its
+  /// waves and modulations ("6581 · VOICE · SAW · SYNC").
   Widget _screenTitle(AppLocalizations l10n) {
     final channel = chipChannelName(l10n, _channel).toUpperCase();
-    final algo = !_isFm
-        ? ''
-        : ' · ${_model.operators == 2 ? _linkName(l10n, _alg) : l10n.chipFmAlgoShort(_alg + 1)}'
-            .toUpperCase();
+    final extra = _isSid ? _sidTitle(l10n) : '';
+    final algo = _isSid
+        ? (extra.isEmpty ? '' : ' · $extra'.toUpperCase())
+        : !_isFm
+            ? ''
+            : ' · ${_model.operators == 2 ? _linkName(l10n, _alg) : l10n.chipFmAlgoShort(_alg + 1)}'
+                .toUpperCase();
     return Text(
       '${_model.label} · $channel$algo',
       maxLines: 1,
@@ -439,11 +450,12 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     });
   }
 
-  /// Picks [model]. Crossing between the square-wave and the FM chips
-  /// applies the new family's first preset, since none of the sound
-  /// carries over; within a family the channel follows on its own.
+  /// Picks [model]. Crossing between the families (the square-wave
+  /// chips, the FM chips, the 6581) applies the new family's first
+  /// preset, since none of the sound carries over; within a family the
+  /// channel follows on its own.
   void _pickChip(ChipModel model) {
-    if (model.isFm == _model.isFm) {
+    if (model.isFm == _model.isFm && model.isSid == _model.isSid) {
       _set('chip', model.index);
       return;
     }
@@ -517,14 +529,17 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
         id: 'sound',
         title: l10n.chipSoundCard,
         blocks: (m, _) => [
-          GFPanelBlock(
-            minWidth: 380,
-            builder: (context, width) => _parts(m, [
-              ..._soundParts(l10n, m, width),
-              GFHelpText(chipChannelCaption(l10n, _channel),
-                  fontSize: m.labelFont),
-            ]),
-          ),
+          if (_isSid)
+            ..._sidSoundBlocks(l10n, m)
+          else
+            GFPanelBlock(
+              minWidth: 380,
+              builder: (context, width) => _parts(m, [
+                ..._soundParts(l10n, m, width),
+                GFHelpText(chipChannelCaption(l10n, _channel),
+                    fontSize: m.labelFont),
+              ]),
+            ),
           if (_model == ChipModel.ay8910 && _channel.isTonal)
             GFPanelBlock(
               index: 1,
@@ -1210,6 +1225,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     final fmChip = _model.isFm;
     final voices = _model.maxVoices;
     return [
+      if (_model.isSid) ..._sidFidelityParts(l10n, m),
       GFSegmentedChoice(
         label: l10n.chipPolyphony,
         options: fmChip
@@ -1230,7 +1246,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
           accent: _accent,
           onChanged: (v) => _set('fm_grain', v ? 1 : 0),
         ),
-      if (!_isKit && !fmChip)
+      if (!_isKit && !fmChip && !_model.isSid)
         GFPadToggle(
           value: _on('authentic'),
           label: l10n.chipAuthentic,
@@ -1284,6 +1300,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
           'fm_alg': l10n.chipCcAlgorithm,
           'fm_bright': l10n.chipFmBright,
           'fm_bite': l10n.chipFmBite,
+          'sid_cutoff': l10n.chipSidCutoff,
+          'sid_res': l10n.chipSidRes,
+          'sid_pw': l10n.chipSidPw,
         },
       );
 

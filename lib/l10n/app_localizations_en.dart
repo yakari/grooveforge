@@ -7046,7 +7046,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, or the FM chips YM2612 and YM3812), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning.';
+      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning.';
 
   @override
   String get drumPlaysOnLabel => 'Plays on';
@@ -7161,4 +7161,189 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chipFmVibratoCaption =>
       'On an FM chip, the Vibrato goes through the chip\'s LFO, set in Operators.';
+
+  @override
+  String get chipSub6581 => '1 voice · filter · home computer';
+
+  @override
+  String get chipCaption6581 =>
+      'Three waves you can combine, sync and ring modulation, and a resonant filter: the growling basses and swinging leads of 8-bit home computers.';
+
+  @override
+  String get chipChVoice => 'Voice';
+
+  @override
+  String get chipChVoiceCaption =>
+      'One voice of the chip: its waves, an ADSR envelope and its filter, each note with its own.';
+
+  @override
+  String get chipSidWaves => 'Waves';
+
+  @override
+  String get chipSidTri => 'Tri';
+
+  @override
+  String get chipSidSaw => 'Saw';
+
+  @override
+  String get chipSidPulse => 'Pulse';
+
+  @override
+  String get chipSidNoise => 'Noise';
+
+  @override
+  String get chipSidWavesOne =>
+      'One wave plays as it is. Switch on several to combine them the chip\'s way: thinner, more metallic.';
+
+  @override
+  String get chipSidWavesSeveral =>
+      'Several waves are combined bit by bit, as the chip does: a thin, metallic sound.';
+
+  @override
+  String get chipSidWavesSilent =>
+      'No wave on: the voice is silent, as on the chip.';
+
+  @override
+  String get chipSidPw => 'Width';
+
+  @override
+  String get chipSidPwmDepth => 'Swing';
+
+  @override
+  String get chipSidPwmRate => 'Speed';
+
+  @override
+  String get chipSidSync => 'Sync';
+
+  @override
+  String get chipSidSyncCaption =>
+      'The note restarts a wave tuned higher: a biting, vocal sound.';
+
+  @override
+  String get chipSidRing => 'Ring';
+
+  @override
+  String get chipSidRingCaption =>
+      'The triangle is folded by a second wave: bells and metal.';
+
+  @override
+  String get chipSidSemis => 'Distance';
+
+  @override
+  String get chipSidModCaption =>
+      'How far above the note the second wave is. It takes no voice.';
+
+  @override
+  String get chipSidRingTriCaption =>
+      'Ring modulation only acts on the triangle: switch it on to hear it.';
+
+  @override
+  String get chipSidEnvGraph => 'Volume over time';
+
+  @override
+  String get chipSidEnvCaption =>
+      'The chip\'s sixteen steps for each time; sustain is the level held while the key is down.';
+
+  @override
+  String chipSidSeconds(double s) {
+    final intl.NumberFormat sNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String sString = sNumberFormat.format(s);
+
+    return '$sString s';
+  }
+
+  @override
+  String get chipSidFilterCard => 'Filter';
+
+  @override
+  String get chipSidFilterTypes => 'Types (combine them)';
+
+  @override
+  String get chipSidLp => 'Low pass';
+
+  @override
+  String get chipSidBp => 'Band pass';
+
+  @override
+  String get chipSidHp => 'High pass';
+
+  @override
+  String get chipSidCutoff => 'Cutoff';
+
+  @override
+  String get chipSidRes => 'Resonance';
+
+  @override
+  String get chipSidFenv => 'Envelope';
+
+  @override
+  String chipSidFenvOpen(String pct) {
+    return 'Opens $pct';
+  }
+
+  @override
+  String chipSidFenvClose(String pct) {
+    return 'Closes $pct';
+  }
+
+  @override
+  String get chipSidFilterGraph => 'What the filter lets through';
+
+  @override
+  String get chipSidFilterBypass => 'No type on: the filter is out of the path';
+
+  @override
+  String get chipSidGraphLow => 'Low';
+
+  @override
+  String get chipSidGraphHigh => 'High';
+
+  @override
+  String get chipSidFilterCaption =>
+      'On the chip the three voices share one filter; here each note has its own, so chords stay in tune.';
+
+  @override
+  String chipHz(int hz) {
+    return '$hz Hz';
+  }
+
+  @override
+  String chipKhz(double khz) {
+    final intl.NumberFormat khzNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String khzString = khzNumberFormat.format(khz);
+
+    return '$khzString kHz';
+  }
+
+  @override
+  String get chipSidModel => 'Model';
+
+  @override
+  String get chipSidModel6581 => '6581';
+
+  @override
+  String get chipSidModel8580 => '8580';
+
+  @override
+  String get chipSidFidelityCaption =>
+      'The 6581 is the original: its filter growls as the resonance rises, its combined waves are faint. The 8580 is cleaner, with louder combined waves.';
+
+  @override
+  String get chipPresetSyncLead => 'Sync lead';
+
+  @override
+  String get chipPresetResoBass => 'Resonant bass';
+
+  @override
+  String get chipPresetFilteredPad => 'Filtered pad';
+
+  @override
+  String get chipPresetPwmPad => 'PWM pad';
+
+  @override
+  String get chipPresetWind => 'Wind';
 }

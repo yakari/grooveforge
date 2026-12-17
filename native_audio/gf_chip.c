@@ -8,6 +8,8 @@
 //   5. Rendering, output filters, the public API.
 //   6. The FM chips: their voices are channels of a ymfm chip (gf_chip_fm),
 //      their drums FM patches. Sections 3-5 call into it where they differ.
+//   7. The 6581: each voice runs a gf_chip_sid_voice at audio rate; the frame
+//      moves its pitch and pulse width.
 
 #include "gf_chip.h"
 
@@ -108,6 +110,7 @@ typedef enum {
     KIND_TONE_NOISE,
     KIND_KIT,
     KIND_FM,
+    KIND_SID,
 } voice_kind;
 
 /// One General MIDI drum, built from a tone that falls in pitch and a noise.
@@ -198,6 +201,8 @@ typedef struct {
 
     osc o;
     noise n;
+    gf_chip_sid_voice sv; ///< 6581 Voice channel: the chip's voice.
+    float sid_pw;     ///< 6581: this frame's pulse width, PWM included.
 } voice;
 
 struct gf_chip {
@@ -224,6 +229,7 @@ struct gf_chip {
     // Tables, bipolar (-1..1), rebuilt by set_params.
     float pulse_nes[4][8], pulse_gb[4][8], triangle[32], wave[32];
     float square[2], ay_follow[32];
+    float smooth_tri[64]; ///< 6581 kit: the chip's fine triangle, not stepped.
     float vol_curve[GF_CHIP_MODEL_COUNT][16];
 
     // Output filters: two high-passes, a low-pass, a DC blocker.
@@ -271,6 +277,8 @@ static void build_vol_curves(gf_chip* c) {
         // only keeps the table whole.
         c->vol_curve[GF_CHIP_YM2612][n] = n / 15.0f;
         c->vol_curve[GF_CHIP_YM3812][n] = n / 15.0f;
+        // 6581: its master volume is linear; its kit steps through it.
+        c->vol_curve[GF_CHIP_SID6581][n] = n / 15.0f;
     }
 }
 
@@ -290,6 +298,10 @@ static void build_tables(gf_chip* c) {
     for (int i = 0; i < GF_CHIP_WAVE_LEN; ++i) c->wave[i] = clampi(c->p.wave[i], 0, 15) / 7.5f - 1.0f;
     c->square[0] = 1.0f;
     c->square[1] = -1.0f;
+    for (int i = 0; i < 64; ++i) {
+        const int v = i < 32 ? 31 - i : i - 32;
+        c->smooth_tri[i] = v / 15.5f - 1.0f;
+    }
 
     // The AY envelope at the note's pitch: one cycle of the shape per period
     // of the note, through the AY's DAC. With the square tone on (the Square
@@ -336,6 +348,8 @@ static double quantize(const gf_chip* c, voice_kind kind, double hz) {
         if (reg < 1 || reg > 4095) return hz;
         out = AY_CLOCK_HZ / (16.0 * reg);
         return out;
+    case KIND_SID:         // f = reg · clock / 2^24, 16 bits
+        return gf_chip_sid_quantize(hz);
     default:
         return hz;
     }
@@ -348,6 +362,7 @@ static double noise_rate(int model, double key) {
     const int k = (int)floor(key + 0.5);
     switch (model) {
     case GF_CHIP_2A03:
+    case GF_CHIP_SID6581:  // its kit's noise spans the same range
         return NES_CPU_HZ / k_nes_noise_period[15 - clampi(k - 48, 0, 15)];
     case GF_CHIP_LR35902: {
         // 524288 / r / 2^(s+1): divisor r and shift s, spaced about half an
@@ -384,6 +399,10 @@ static int lfsr_step(uint32_t* r, int model, int mode) {
         fb = mode ? (*r & 1u) : ((*r ^ (*r >> 3)) & 1u);
         *r = (*r >> 1) | (fb << 15);
         return (int)(*r & 1u);
+    case GF_CHIP_SID6581:  // 23 bits, taps 22 and 17, shifting left
+        fb = ((*r >> 22) ^ (*r >> 17)) & 1u;
+        *r = ((*r << 1) | fb) & 0x7FFFFFu;
+        return (int)((*r >> 22) & 1u);
     default:  // AY: 17 bits, taps 0 and 3
         fb = (*r ^ (*r >> 3)) & 1u;
         *r = (*r >> 1) | (fb << 16);
@@ -392,7 +411,10 @@ static int lfsr_step(uint32_t* r, int model, int mode) {
 }
 
 /// The value a register starts from: never zero, which would stick.
-static uint32_t lfsr_seed(int model) { return model == GF_CHIP_SN76489 ? 0x8000u : 1u; }
+static uint32_t lfsr_seed(int model) {
+    if (model == GF_CHIP_SID6581) return 0x7FFFF8u;
+    return model == GF_CHIP_SN76489 ? 0x8000u : 1u;
+}
 
 /// The General MIDI drum kit, keys 35 to 87 (General MIDI 2 adds 82-87),
 /// each built from a tone and a noise, the way trackers draw drums.
@@ -539,6 +561,7 @@ static voice_kind kind_of(const gf_chip_params* p) {
     case GF_CHIP_CH_NOISE: return KIND_NOISE;
     case GF_CHIP_CH_TONE_NOISE: return KIND_TONE_NOISE;
     case GF_CHIP_CH_FM: return KIND_FM;
+    case GF_CHIP_CH_VOICE: return KIND_SID;
     default: return KIND_KIT;
     }
 }
@@ -589,6 +612,7 @@ static void fm_start(gf_chip* c, voice* v, int legato);
 static void fm_voice_frame(gf_chip* c, voice* v);
 static const fm_drum* fm_drum_for(int key);
 static void fm_choke(gf_chip* c, voice* v, int ch);
+static void sid_frame(gf_chip* c, voice* v);
 
 /// Channel of the FM chip that voice [v] plays on.
 static int voice_index(const gf_chip* c, const voice* v) { return (int)(v - c->v); }
@@ -646,6 +670,12 @@ static void start_voice(gf_chip* c, voice* v, int note, float velf, int legato) 
         fm_start(c, v, legato);
         return;
     }
+    if (c->kind == KIND_SID && !legato) {
+        // An idle voice starts from silence with its wave at the top; a
+        // busy one attacks again from where its envelope is.
+        if (!was_active) gf_chip_sid_voice_reset(&v->sv);
+        gf_chip_sid_gate(&v->sv, 1);
+    }
     voice_frame(c, v);
 }
 
@@ -696,6 +726,7 @@ static void release_voice(gf_chip* c, voice* v) {
     if (v->drum) return;  // drums ring out on their own
     v->releasing = 1;
     if (fm_backed(c)) gf_chip_fm_key(c->fm, voice_index(c, v), 0);
+    if (c->kind == KIND_SID) gf_chip_sid_gate(&v->sv, 0);
 }
 
 // ─── 4. The frame ───────────────────────────────────────────────────────────
@@ -786,6 +817,10 @@ static void pick_kit_table(gf_chip* c, voice* v, const drum* d) {
     if (model == GF_CHIP_2A03) {
         v->table = d->pulse ? c->pulse_nes[1] : c->triangle;
         v->table_len = d->pulse ? 8 : 32;
+    } else if (model == GF_CHIP_SID6581) {
+        // The 6581's triangle is twelve bits fine: no steps to hear.
+        v->table = d->pulse ? c->pulse_nes[1] : c->smooth_tri;
+        v->table_len = d->pulse ? 8 : 64;
     } else if (model == GF_CHIP_LR35902) {
         v->table = c->pulse_gb[d->pulse ? 1 : 2];
         v->table_len = 8;
@@ -857,6 +892,10 @@ static void voice_frame(gf_chip* c, voice* v) {
         kit_frame(c, v);
         return;
     }
+    if (c->kind == KIND_SID) {
+        sid_frame(c, v);
+        return;
+    }
     const float lvl = frame_level(c, v);
     if (v->releasing && lvl <= 0.0f) {
         fade_out(v);
@@ -923,8 +962,14 @@ static int ay_level_at(int shape, double t) {
     }
 }
 
+static void render_sid_voice(gf_chip* c, voice* v, float* out, int n);
+
 /// Adds [n] samples of voice [v] to [out].
 static void render_voice(gf_chip* c, voice* v, float* out, int n) {
+    if (c->kind == KIND_SID) {
+        render_sid_voice(c, v, out, n);
+        return;
+    }
     const int model = c->p.model;
     // A kit drum picks its own noise mode: the short loop rings like metal.
     const int mode = (c->kind == KIND_KIT && v->drum) ? v->drum->metal : c->p.noise_mode;
@@ -987,6 +1032,7 @@ static void set_filters(gf_chip* c) {
     case GF_CHIP_SN76489: hp1 = 30; lp = 15000; break;
     case GF_CHIP_YM2612: hp1 = 20; lp = 8000; break;
     case GF_CHIP_YM3812: hp1 = 20; lp = 10000; break;
+    case GF_CHIP_SID6581: hp1 = 16; lp = 15000; break;
     default: hp1 = 30; lp = 10000; break;
     }
     c->use_hp1 = c->p.output_filter && hp1 > 0;
@@ -1074,6 +1120,7 @@ gf_chip* gf_chip_create(float sample_rate) {
         c->v[m].n.out = 1.0f;
         c->v[m].table = c->square;
         c->v[m].table_len = 2;
+        gf_chip_sid_voice_reset(&c->v[m].sv);
     }
     build_vol_curves(c);
     build_tables(c);
@@ -1129,6 +1176,16 @@ void gf_chip_default_params(gf_chip_params* p) {
     p->fm.vibrato = 0.0f;
     memcpy(p->fm.op, piano, sizeof(piano));
     p->fm_grain = 1;
+    // The 6581: a plain pulse, a short decay to a held level, no filter.
+    p->sid.waves = GF_CHIP_SID_PULSE;
+    p->sid.pw = 0.5f;
+    p->sid.pwm_rate = 0.4f;
+    p->sid.semis = 12;
+    p->sid.decay = 8;
+    p->sid.sustain = 10;
+    p->sid.release = 7;
+    p->sid.cutoff = 0.6f;
+    p->sid.resonance = 0.3f;
 }
 
 int gf_chip_has_channel(int model, int channel) {
@@ -1141,6 +1198,7 @@ int gf_chip_has_channel(int model, int channel) {
     case GF_CHIP_CH_NOISE: return model >= 0 && model <= GF_CHIP_AY8910;
     case GF_CHIP_CH_KIT: return model >= 0 && model < GF_CHIP_MODEL_COUNT;
     case GF_CHIP_CH_FM: return is_fm_model(model);
+    case GF_CHIP_CH_VOICE: return model == GF_CHIP_SID6581;
     default: return 0;
     }
 }
@@ -1148,6 +1206,7 @@ int gf_chip_has_channel(int model, int channel) {
 /// The first channel of [model]: what a channel it lacks falls back to.
 static int first_channel(int model) {
     if (is_fm_model(model)) return GF_CHIP_CH_FM;
+    if (model == GF_CHIP_SID6581) return GF_CHIP_CH_VOICE;
     return (model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910) ? GF_CHIP_CH_SQUARE : GF_CHIP_CH_PULSE;
 }
 
@@ -1225,6 +1284,7 @@ void gf_chip_reset(gf_chip* c) {
         v->o.pending = 0.0f;
         v->drum = NULL;
         v->fdrum = NULL;
+        gf_chip_sid_voice_reset(&v->sv);
     }
     gf_chip_fm_reset(c->fm);
     c->held_n = 0;
@@ -1471,4 +1531,44 @@ int gf_chip_debug_active_voices(const gf_chip* c) {
 double gf_chip_debug_voice_hz(const gf_chip* c, int i) {
     if (i < 0 || i >= GF_CHIP_VOICES || !c->v[i].active) return 0.0;
     return c->v[i].hz;
+}
+
+// ─── 7. The 6581 ────────────────────────────────────────────────────────────
+
+/// A 6581 voice's frame: the arpeggio and the effects move its pitch, the
+/// PWM its pulse width. The envelope and the filter run at audio rate.
+static void sid_frame(gf_chip* c, voice* v) {
+    const int key = frame_key(c, v);
+    const double t = v->frames / (double)c->p.tick_hz;
+    const double hz = quantize(c, KIND_SID, pitch_hz(key_pitch(c, key) + frame_effects(c, v)));
+    // A sweep that runs the note out of the chip's range mutes it.
+    if (c->p.sweep != 0.0f && (hz < 16.0 || hz > 12000.0)) v->silenced = 1;
+    v->hz = v->silenced ? 0.0 : hz;
+    v->sid_pw = gf_chip_sid_pw_at(&c->p.sid, t);
+    v->g_tone_target = VOICE_GAIN * v->velf;
+}
+
+/// Samples a 6581 voice renders between two steps of its fade gain.
+#define SID_CHUNK 32
+
+/// Adds [n] samples of 6581 voice [v] to [out]. The voice's gain glides
+/// chunk by chunk, so a voice stopped or stolen fades instead of clicking;
+/// a released voice frees itself once its envelope is silent.
+static void render_sid_voice(gf_chip* c, voice* v, float* out, int n) {
+    float tmp[SID_CHUNK];
+    for (int done = 0; done < n; done += SID_CHUNK) {
+        const int len = n - done < SID_CHUNK ? n - done : SID_CHUNK;
+        memset(tmp, 0, sizeof(float) * (size_t)len);
+        gf_chip_sid_render(&v->sv, &c->p.sid, v->hz, v->sid_pw, c->sr, 1.0f, tmp, len);
+        for (int i = 0; i < len; ++i) {
+            v->g_tone += (v->g_tone_target - v->g_tone) * c->smooth_k;
+            out[done + i] += tmp[i] * v->g_tone;
+        }
+    }
+    const int ended = v->releasing && gf_chip_sid_silent(&v->sv);
+    if (ended || (v->fading && v->g_tone < 1e-5f)) {
+        v->active = 0;
+        v->fading = 0;
+        v->releasing = 0;
+    }
 }
