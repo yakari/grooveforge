@@ -55,6 +55,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   /// The note the Try button holds, or null.
   int? _tryNote;
 
+  /// The operator the Operators card edits, 1-4, as the player picked it.
+  int _opPicked = 1;
+
   @override
   void dispose() {
     _releaseTry();
@@ -709,6 +712,8 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
                   _sweepKnob(l10n, m),
                 ],
               ),
+              if (_isFm)
+                GFHelpText(l10n.chipFmVibratoCaption, fontSize: m.labelFont),
             ]),
           ),
           if (_on('arp'))
@@ -845,54 +850,140 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
 
   // ── Operators ─────────────────────────────────────────────────────────────
 
-  /// One block per operator of the FM voice, then what the settings mean.
+  /// The Operators card, one operator at a time: which operator to edit
+  /// and every envelope on one graph; the edited operator's settings; the
+  /// chip's LFO, which the whole voice shares.
   GFPanelCard _operatorsCard(AppLocalizations l10n) => GFPanelCard(
         id: 'operators',
         title: l10n.chipOperatorsCard,
         zone: GFPanelZone.fine,
         blocks: (m, _) => [
-          for (var k = 1; k <= _model.operators; k++)
-            GFPanelBlock(
-              index: k - 1,
-              minWidth: 340,
-              builder: (context, _) => _parts(m, _operatorParts(l10n, m, k)),
-            ),
           GFPanelBlock(
-            index: _model.operators,
-            minWidth: 340,
-            builder: (context, _) =>
-                GFHelpText(l10n.chipOperatorsCaption, fontSize: m.labelFont),
+            index: 0,
+            minWidth: 360,
+            builder: (context, _) => _parts(m, _graphParts(l10n, m)),
+          ),
+          GFPanelBlock(
+            index: 1,
+            minWidth: _model.operators == 4 ? 420 : 340,
+            builder: (context, width) =>
+                _parts(m, _operatorParts(l10n, m, _op, width)),
+          ),
+          GFPanelBlock(
+            index: 2,
+            minWidth: 300,
+            builder: (context, _) => _parts(m, _lfoParts(l10n, m)),
           ),
         ],
       );
 
-  /// Operator [k]: whether it is heard, its ratio and level, its envelope,
-  /// and its wave on the YM3812.
-  List<Widget> _operatorParts(AppLocalizations l10n, GFPanelMetrics m, int k) {
-    final carrier = chipFmAlgorithms(_model)[_alg].carriers.contains(k);
+  /// The operator being edited, clamped to the chip's operators (a
+  /// YM3812 has two, so operator 4 of a YM2612 becomes its operator 2).
+  int get _op => _opPicked.clamp(1, _model.operators);
+
+  /// The operator picker, the envelope graph and what the new settings
+  /// mean.
+  List<Widget> _graphParts(AppLocalizations l10n, GFPanelMetrics m) {
+    final ops = _model.operators;
     return [
-      Text(
-        carrier ? l10n.chipOperatorCarrier(k) : l10n.chipOperatorModulator(k),
-        style: TextStyle(
-          color: carrier ? _accent : const Color(0xFFE2E2EA),
-          fontWeight: FontWeight.w600,
-          fontSize: m.labelFont + 1,
-        ),
+      GFSegmentedChoice(
+        label: l10n.chipOpToEdit,
+        options: [for (var k = 1; k <= ops; k++) l10n.chipOpShort(k)],
+        selectedIndex: _op - 1,
+        segmentHeight: m.segmentHeight,
+        onChanged: (i) => setState(() => _opPicked = i + 1),
       ),
+      ChipEnvelopeGraph(
+        envelopes: [for (var k = 1; k <= ops; k++) _opEnvelope(k)],
+        selected: _op - 1,
+        accent: _accent,
+        heldLabel: l10n.chipOpGraphHeld,
+        releasedLabel: l10n.chipOpGraphReleased,
+        height: m.wide ? 104 : 88,
+      ),
+      GFHelpText(
+        ops == 4 ? l10n.chipOpGraphCaption4 : l10n.chipOpGraphCaption2,
+        fontSize: m.labelFont,
+      ),
+    ];
+  }
+
+  /// Operator [k]'s envelope as the graph draws it.
+  ChipOpEnvelope _opEnvelope(int k) => ChipOpEnvelope(
+        attack: _value('op${k}_attack') / 100,
+        decay: _value('op${k}_decay') / 100,
+        sustain: _value('op${k}_sustain') / 100,
+        release: _value('op${k}_release') / 100,
+        fade: _value('op${k}_fade') / 100,
+        fadeAtReleaseSpeed: _model.operators == 2,
+      );
+
+  /// Operator [k]: whether it is heard, its ratio, detune and level, its
+  /// envelope, key tracking, its wave and fade on the YM3812, tremolo.
+  List<Widget> _operatorParts(
+    AppLocalizations l10n,
+    GFPanelMetrics m,
+    int k,
+    double width,
+  ) {
+    final four = _model.operators == 4;
+    return [
+      _operatorHeader(l10n, m, k),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _ratioKnob(l10n, m, k),
+          if (four) _detuneKnob(l10n, m, k),
           _opPercent(m, k, 'level', l10n.chipOpLevel, l10n),
         ],
       ),
-      ..._envelopeRows(m, [
+      ..._envelopeRows(m, width, [
         _opTime(m, k, 'attack', l10n.chipOpAttack, l10n),
         _opTime(m, k, 'decay', l10n.chipOpDecay, l10n),
         _opPercent(m, k, 'sustain', l10n.chipOpSustain, l10n),
+        if (four) _fadeKnob(l10n, m, k),
         _opTime(m, k, 'release', l10n.chipOpRelease, l10n),
       ]),
-      if (_model.operators == 2)
+      GFSegmentedChoice(
+        label: l10n.chipOpKeys,
+        options: [
+          l10n.chipOpKeysNone,
+          l10n.chipOpKeysLight,
+          l10n.chipOpKeysMedium,
+          l10n.chipOpKeysStrong,
+        ],
+        selectedIndex: _int('op${k}_keys').clamp(0, 3),
+        segmentHeight: m.segmentHeight,
+        onChanged: (i) => _set('op${k}_keys', i),
+      ),
+      if (!four) ..._twoOpParts(l10n, m, k),
+      GFPadToggle(
+        value: _on('op${k}_trem'),
+        label: l10n.chipOpTremolo,
+        caption: l10n.chipOpTremoloCaption,
+        minHeight: m.padHeight,
+        accent: _accent,
+        onChanged: (v) => _set('op${k}_trem', v ? 1 : 0),
+      ),
+    ];
+  }
+
+  /// "Operator k · carrier" in the chip's colour, or "· modulator".
+  Widget _operatorHeader(AppLocalizations l10n, GFPanelMetrics m, int k) {
+    final carrier = chipFmAlgorithms(_model)[_alg].carriers.contains(k);
+    return Text(
+      carrier ? l10n.chipOperatorCarrier(k) : l10n.chipOperatorModulator(k),
+      style: TextStyle(
+        color: carrier ? _accent : const Color(0xFFE2E2EA),
+        fontWeight: FontWeight.w600,
+        fontSize: m.labelFont + 1,
+      ),
+    );
+  }
+
+  /// The YM3812's own operator settings: its four waves, and its only
+  /// second decay, a switch that runs at the release speed.
+  List<Widget> _twoOpParts(AppLocalizations l10n, GFPanelMetrics m, int k) => [
         GFSegmentedChoice(
           label: l10n.chipOpWave,
           options: [
@@ -905,16 +996,101 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
           segmentHeight: m.segmentHeight,
           onChanged: (i) => _set('op${k}_wave', i),
         ),
+        GFPadToggle(
+          value: _value('op${k}_fade') >= 0.5,
+          label: l10n.chipOpFadesHeld,
+          caption: l10n.chipOpFadesHeldCaption,
+          minHeight: m.padHeight,
+          accent: _accent,
+          onChanged: (v) => _set('op${k}_fade', v ? 100 : 0),
+        ),
+      ];
+
+  /// The chip's LFO: speed and tremolo depth on the YM2612; the YM3812's
+  /// speed is fixed, so only a light or deep depth.
+  List<Widget> _lfoParts(AppLocalizations l10n, GFPanelMetrics m) {
+    final title = Text(
+      l10n.chipLfoTitle,
+      style: TextStyle(
+        color: const Color(0xFFE2E2EA),
+        fontWeight: FontWeight.w600,
+        fontSize: m.labelFont + 1,
+      ),
+    );
+    if (_model.operators == 2) {
+      return [
+        title,
+        GFSegmentedChoice(
+          label: l10n.chipLfoDepth,
+          options: [l10n.chipLfoLight, l10n.chipLfoDeep],
+          selectedIndex: _value('fm_trem') >= 50 ? 1 : 0,
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _set('fm_trem', i == 1 ? 100 : 0),
+        ),
+        GFHelpText(l10n.chipLfoFixedCaption, fontSize: m.labelFont),
+      ];
+    }
+    return [
+      title,
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _knob(
+            m,
+            id: 'fm_lfo',
+            label: l10n.chipLfoSpeed,
+            text: l10n.chipLfoHz(_kLfoHz[_int('fm_lfo').clamp(0, 7)]),
+          ),
+          _percent(m, 'fm_trem', l10n.chipLfoTremolo, l10n),
+        ],
+      ),
+      GFHelpText(l10n.chipLfoCaption, fontSize: m.labelFont),
     ];
   }
 
-  /// An operator's four envelope knobs: one row on a wide panel, two rows
-  /// of two on a phone, where four knobs do not fit across.
-  static List<Widget> _envelopeRows(GFPanelMetrics m, List<Widget> knobs) {
+  /// The YM2612's eight LFO speeds, in Hz, as its datasheet lists them.
+  static const List<double> _kLfoHz = [
+    3.98, 5.56, 6.02, 6.37, 6.88, 9.63, 48.1, 72.2,
+  ];
+
+  /// An operator's envelope knobs: one row when they fit across the
+  /// block's [width]; else rows of two, or three then two for the
+  /// YM2612's five.
+  static List<Widget> _envelopeRows(
+    GFPanelMetrics m,
+    double width,
+    List<Widget> knobs,
+  ) {
     Widget row(List<Widget> c) =>
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: c);
-    if (m.wide) return [row(knobs)];
-    return [row(knobs.sublist(0, 2)), row(knobs.sublist(2))];
+    // A knob takes about one and a half times its dial, with its label.
+    if (width >= knobs.length * m.knob * 1.6) return [row(knobs)];
+    final split = knobs.length > 4 ? 3 : 2;
+    return [row(knobs.sublist(0, split)), row(knobs.sublist(split))];
+  }
+
+  /// The detune, −3 to +3: a hair flat or sharp of the note.
+  Widget _detuneKnob(AppLocalizations l10n, GFPanelMetrics m, int k) {
+    final d = _int('op${k}_detune');
+    final text = d == 0 ? '0' : (d > 0 ? '+$d' : '−${-d}');
+    return _knob(
+      m,
+      id: 'op${k}_detune',
+      label: l10n.chipOpDetune,
+      text: text,
+      origin: 0.5,
+    );
+  }
+
+  /// The YM2612's second decay: "Held" at zero, else how fast it fades.
+  Widget _fadeKnob(AppLocalizations l10n, GFPanelMetrics m, int k) {
+    final v = _value('op${k}_fade');
+    return _knob(
+      m,
+      id: 'op${k}_fade',
+      label: l10n.chipOpFade,
+      text: v < 0.5 ? l10n.chipOpHeld : '${v.round()} %',
+    );
   }
 
   /// The ratio: "× 0.5" at 0, "× n" above.

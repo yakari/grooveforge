@@ -156,6 +156,26 @@ int rate(float t, int top, int slowest) {
     return clampi(top - (int)lroundf(s * (top - slowest)), slowest, top);
 }
 
+/// The YM2612's detune field for [dt] (-3..3): 1-3 sharpen, 5-7 flatten.
+int opnDetune(int dt) {
+    dt = clampi(dt, -3, 3);
+    return dt >= 0 ? dt : 4 - dt;
+}
+
+/// The YM2612's second decay rate for an Extinction knob: 0 holds the
+/// sustain, the knob's top fades it fastest.
+int extinctionRate(float e) {
+    if (e < 0.005f) return 0;
+    return rate(1.0f - e, 31, 1);
+}
+
+/// The YM3812's key scale level bits for a 0-3 tracking amount: 0, 1.5, 3
+/// and 6 dB an octave (the register orders them 0, 3, 1.5, 6).
+int oplKeyScaleLevel(int ks) {
+    static const int kBits[4] = {0, 2, 1, 3};
+    return kBits[clampi(ks, 0, 3)];
+}
+
 /// Operator [i] of YM2612 channel [ch].
 void opnOperator(gf_chip_fm* f, int ch, int i, const gf_chip_fm_patch* p, float velf) {
     const gf_chip_fm_op& o = p->op[i];
@@ -163,11 +183,13 @@ void opnOperator(gf_chip_fm* f, int ch, int i, const gf_chip_fm_patch* p, float 
     const int off = kOpnOpOffset[i];
     const int tl = attenuation(o, carrier, p->bright, velf, 72, 127);
     const int sl = clampi((int)lroundf((1.0f - clampf(o.sustain, 0.0f, 1.0f)) * 15.0f), 0, 15);
-    opnChannelWrite(f, ch, 0x30 + off, clampi(o.ratio, 0, 15));          // detune 0, multiple
+    const int ks = clampi(o.key_scale, 0, 3) << 6;
+    const int am = o.tremolo ? 0x80 : 0;
+    opnChannelWrite(f, ch, 0x30 + off, (opnDetune(o.detune) << 4) | clampi(o.ratio, 0, 15));
     opnChannelWrite(f, ch, 0x40 + off, tl);                               // total level
-    opnChannelWrite(f, ch, 0x50 + off, rate(o.attack, 31, 4));            // key scale 0, attack
-    opnChannelWrite(f, ch, 0x60 + off, rate(o.decay, 31, 3));             // decay to sustain
-    opnChannelWrite(f, ch, 0x70 + off, 0);                                // sustain holds
+    opnChannelWrite(f, ch, 0x50 + off, ks | rate(o.attack, 31, 4));       // key scale, attack
+    opnChannelWrite(f, ch, 0x60 + off, am | rate(o.decay, 31, 3));        // tremolo, decay to sustain
+    opnChannelWrite(f, ch, 0x70 + off, extinctionRate(o.extinction));     // fade while held
     opnChannelWrite(f, ch, 0x80 + off, (sl << 4) | rate(o.release, 15, 1));
     opnChannelWrite(f, ch, 0x90 + off, 0);                                // no SSG envelope
 }
@@ -179,8 +201,14 @@ void oplOperator(gf_chip_fm* f, int ch, int i, const gf_chip_fm_patch* p, float 
     const int slot = kOplSlot[ch] + (i ? 3 : 0);
     const int tl = attenuation(o, carrier, p->bright, velf, 48, 63);
     const int sl = clampi((int)lroundf((1.0f - clampf(o.sustain, 0.0f, 1.0f)) * 15.0f), 0, 15);
-    oplWrite(f, 0x20 + slot, 0x20 | clampi(o.ratio, 0, 15));   // sustaining envelope, multiple
-    oplWrite(f, 0x40 + slot, tl);                              // key scale 0, total level
+    // Tremolo, vibrato, sustaining (or fading) envelope, faster envelopes up
+    // high, multiple.
+    const int am = o.tremolo ? 0x80 : 0;
+    const int vib = p->vibrato > 0.005f ? 0x40 : 0;
+    const int egt = o.extinction > 0.005f ? 0 : 0x20;
+    const int ksr = o.key_scale >= 2 ? 0x10 : 0;
+    oplWrite(f, 0x20 + slot, am | vib | egt | ksr | clampi(o.ratio, 0, 15));
+    oplWrite(f, 0x40 + slot, (oplKeyScaleLevel(o.key_scale) << 6) | tl);
     oplWrite(f, 0x60 + slot, (rate(o.attack, 15, 2) << 4) | rate(o.decay, 15, 1));
     oplWrite(f, 0x80 + slot, (sl << 4) | rate(o.release, 15, 1));
     oplWrite(f, 0xE0 + slot, clampi(o.wave, 0, 3));
@@ -386,10 +414,21 @@ void gf_chip_fm_set_patch(gf_chip_fm* f, int ch, const gf_chip_fm_patch* p, floa
     if (f->kind == GF_CHIP_FM_YM3812) {
         for (int i = 0; i < 2; ++i) oplOperator(f, ch, i, p, velf);
         oplWrite(f, 0xC0 + ch, (fb << 1) | (p->alg == 1 ? 1 : 0));
+        // The LFO's depths are the chip's, not the channel's.
+        oplWrite(f, 0xBD, (p->tremolo >= 0.5f ? 0x80 : 0) | (p->vibrato > 0.5f ? 0x40 : 0));
         return;
     }
     for (int i = 0; i < 4; ++i) opnOperator(f, ch, i, p, velf);
     opnChannelWrite(f, ch, 0xB0, (fb << 3) | clampi(p->alg, 0, 7));
+    // The LFO: one speed for the chip, its depths per channel (both
+    // speakers on).
+    const int ams = clampi((int)lroundf(clampf(p->tremolo, 0.0f, 1.0f) * 3.0f), 0, 3);
+    const int pms = clampi((int)lroundf(clampf(p->vibrato, 0.0f, 1.0f) * 7.0f), 0, 7);
+    // The LFO runs only when something listens to it.
+    int heard = pms > 0;
+    for (int i = 0; i < 4; ++i) heard |= ams > 0 && p->op[i].tremolo;
+    opnWrite(f, 0, 0x22, heard ? 0x08 | clampi(p->lfo_rate, 0, 7) : 0x00);
+    opnChannelWrite(f, ch, 0xB4, 0xC0 | (ams << 4) | pms);
 }
 
 double gf_chip_fm_set_hz(gf_chip_fm* f, int ch, double hz) {

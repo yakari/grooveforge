@@ -6886,10 +6886,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chipOpWaveQuarter => 'Quarters';
 
   @override
-  String get chipOperatorsCaption =>
-      'Ratio: the operator\'s pitch against the note\'s. × 1 is the note, × 2 its octave; high ratios ring like bells.\nEach operator has its own envelope: a modulator that fades fast gives a bright attack that softens.';
-
-  @override
   String get chipOneChannel => '1 voice, one channel';
 
   @override
@@ -6948,4 +6944,104 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get drumPlaysOnNotKit =>
       'That Chip is not set to Drums: pick its Drums channel to hear a kit.';
+
+  @override
+  String get chipOpToEdit => 'Operator to edit';
+
+  @override
+  String chipOpShort(int n) {
+    return 'Op $n';
+  }
+
+  @override
+  String get chipOpGraphHeld => 'key held';
+
+  @override
+  String get chipOpGraphReleased => 'released';
+
+  @override
+  String get chipOpGraphCaption4 =>
+      'Detune: the operator drifts a hair off the note. Two operators detuned in opposite directions give a wide sound that choruses.\nFade: while the key is held, the sound keeps falling. Pianos, basses and guitars need it; organs and brass do not.';
+
+  @override
+  String get chipOpGraphCaption2 =>
+      'Key tracking: the higher the note, the faster the envelope and the softer the operator, as on a real instrument.';
+
+  @override
+  String get chipOpDetune => 'Detune';
+
+  @override
+  String get chipOpFade => 'Fade';
+
+  @override
+  String get chipOpHeld => 'Held';
+
+  @override
+  String get chipOpKeys => 'Key tracking';
+
+  @override
+  String get chipOpKeysNone => 'None';
+
+  @override
+  String get chipOpKeysLight => 'Light';
+
+  @override
+  String get chipOpKeysMedium => 'Medium';
+
+  @override
+  String get chipOpKeysStrong => 'Strong';
+
+  @override
+  String get chipOpFadesHeld => 'Fades while held';
+
+  @override
+  String get chipOpFadesHeldCaption =>
+      'After the decay, the sound keeps falling at the release speed, like a plucked string.';
+
+  @override
+  String get chipOpTremolo => 'Tremolo';
+
+  @override
+  String get chipOpTremoloCaption =>
+      'The chip\'s LFO makes this operator\'s volume wobble.';
+
+  @override
+  String get chipLfoTitle => 'Chip LFO';
+
+  @override
+  String get chipLfoSpeed => 'Speed';
+
+  @override
+  String chipLfoHz(double hz) {
+    final intl.NumberFormat hzNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String hzString = hzNumberFormat.format(hz);
+
+    return '$hzString Hz';
+  }
+
+  @override
+  String get chipLfoTremolo => 'Tremolo';
+
+  @override
+  String get chipLfoCaption =>
+      'One LFO for the whole chip. The Play card\'s Vibrato goes through it too, at this speed.\nAt 48 and 72 Hz it no longer wobbles: it buzzes, for metallic sounds.';
+
+  @override
+  String get chipLfoDepth => 'Depth';
+
+  @override
+  String get chipLfoLight => 'Light';
+
+  @override
+  String get chipLfoDeep => 'Deep';
+
+  @override
+  String get chipLfoFixedCaption =>
+      'This chip\'s LFO has a fixed speed: 6 Hz for vibrato, 3.7 Hz for tremolo. The Play card\'s Vibrato goes through it.';
+
+  @override
+  String get chipFmVibratoCaption =>
+      'On an FM chip, the Vibrato goes through the chip\'s LFO, set in Operators.';
 }

@@ -63,7 +63,7 @@ void main() {
       expect(descriptor.type, GFPluginType.instrument);
       // paramId values are stored in saved projects: never renumber these.
       final ids = {for (final p in descriptor.parameters) p.paramId: p.id};
-      expect(ids.length, 100);
+      expect(ids.length, 118);
       const front = [
         'chip', 'channel', 'duty', 'noise_mode', 'volume', 'vibrato',
         'glide', 'sweep', 'arp', 'arp_chord', 'tick_rate', 'env_loop',
@@ -89,6 +89,14 @@ void main() {
           expect(ids[72 + k * _opFields.length + j], 'op${k + 1}_$f');
         }
       }
+      // Operator shaping and the LFO, added after the first 100.
+      for (var k = 0; k < 4; k++) {
+        for (final (j, f) in _opShaping.indexed) {
+          expect(ids[100 + k * _opShaping.length + j], 'op${k + 1}_$f');
+        }
+      }
+      expect(ids[116], 'fm_lfo');
+      expect(ids[117], 'fm_trem');
     });
 
     test('every parameter is one the native chip recognises', () {
@@ -104,7 +112,7 @@ void main() {
       expect(pool, contains('strncmp(id, "env_", 4)'));
       // An operator's settings: "op", its number, then the field.
       expect(pool, contains('strncmp(id, "op", 2)'));
-      for (final f in _opFields) {
+      for (final f in [..._opFields, ..._opShaping]) {
         expect(pool, contains('strcmp(f, "$f")'), reason: 'op*_$f');
       }
     });
@@ -387,6 +395,9 @@ void main() {
 const List<String> _opFields = [
   'ratio', 'level', 'attack', 'decay', 'sustain', 'release', 'wave',
 ];
+
+/// The operator shaping fields, ids 100-115, in the descriptor's order.
+const List<String> _opShaping = ['detune', 'fade', 'keys', 'trem'];
 
 /// The real presets of [model], named in English.
 List<ChipPreset> _presetsOf(ChipModel model) =>

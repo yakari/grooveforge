@@ -192,27 +192,98 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('the YM3812 shows two operators with their waves',
+  testWidgets('the YM3812 edits one of its two operators at a time',
       (tester) async {
     await pump(tester, 1280);
     await tester.tap(find.text('YM3812'));
     await tester.pump();
     await tester.tap(find.text('Réglages fins'));
     await tester.pump();
+    // One operator shown, picked among two.
+    expect(find.text('Op 1'), findsOneWidget);
+    expect(find.text('Op 2'), findsOneWidget);
+    expect(find.text('Op 3'), findsNothing);
+    expect(find.byType(ChipEnvelopeGraph), findsOneWidget);
     expect(find.textContaining('Opérateur 1 ·'), findsOneWidget);
-    expect(find.textContaining('Opérateur 2 ·'), findsOneWidget);
-    expect(find.textContaining('Opérateur 3 ·'), findsNothing);
-    expect(find.text('Bosses'), findsNWidgets(2));
+    expect(find.textContaining('Opérateur 2 ·'), findsNothing);
+    expect(find.text('Bosses'), findsOneWidget);
+    // Only the YM2612 has detune and a second decay knob.
+    expect(find.text('Désaccord'), findsNothing);
+    expect(find.text('Extinction'), findsNothing);
     expect(find.text('9 voix, toute la puce'), findsOneWidget);
     expect(find.text('Grain du convertisseur'), findsNothing);
     expect(find.text("Fausses notes d'origine"), findsNothing);
+    // Operator 2: its fade-while-held switch and its tremolo.
+    await tester.tap(find.text('Op 2'));
+    await tester.pump();
+    expect(find.textContaining('Opérateur 2 ·'), findsOneWidget);
+    // The preset's operator 2 already fades: the switch turns it off.
+    final fading = saved('op2_fade') >= 0.5;
+    await tester.tap(find.text("S'éteint touche tenue"));
+    await tester.pump();
+    expect(saved('op2_fade'), fading ? 0 : 100);
+    await tester.tap(find.text('Trémolo'));
+    await tester.pump();
+    expect(saved('op2_trem'), 1);
+    await tester.tap(find.text('Fort'));
+    await tester.pump();
+    expect(saved('op2_keys'), 3);
+    // The fixed-speed LFO only has a depth.
+    expect(find.text('Vitesse'), findsNothing);
+    await tester.tap(find.text('Forte'));
+    await tester.pump();
+    expect(saved('fm_trem'), 100);
     // The additive link: both operators are heard.
     await tester.tap(find.text('Additif'));
     await tester.pump();
     expect(saved('fm_alg'), 1);
-    expect(find.text("Opérateur 1 · porteur, on l'entend"), findsOneWidget);
     expect(find.text("Opérateur 2 · porteur, on l'entend"), findsOneWidget);
+    await tester.tap(find.text('Op 1'));
+    await tester.pump();
+    expect(find.text("Opérateur 1 · porteur, on l'entend"), findsOneWidget);
     await finish(tester);
+  });
+
+  for (final width in [1280.0, 390.0]) {
+    testWidgets('the YM2612 shows detune, fade and its LFO at $width px',
+        (tester) async {
+      await pump(tester, width);
+      await tester.tap(find.text('YM2612'));
+      await tester.pump();
+      if (width < 600) {
+        await tester.tap(find.text('Opérateurs').first);
+      } else {
+        await tester.tap(find.text('Réglages fins'));
+      }
+      await tester.pump();
+      for (final label in ['Op 4', 'Désaccord', 'Extinction', 'Vitesse']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      // The electric piano preset fades operator 2 and detunes it up.
+      await tester.tap(find.text('Op 2'));
+      await tester.pump();
+      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('35 %'), findsWidgets);
+      expect(find.text('5,56 Hz'), findsNothing);
+      expect(find.text('6,37 Hz'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await finish(tester);
+    });
+  }
+
+  test('an operator that fades keeps falling while the key is held', () {
+    const held = ChipOpEnvelope(attack: 0, decay: 0.3, sustain: 0.6, release: 0.3);
+    const fading = ChipOpEnvelope(
+      attack: 0, decay: 0.3, sustain: 0.6, release: 0.3, fade: 0.5);
+    // Both reach the sustain; only the fading one goes on down.
+    expect(held.levelAt(1400), closeTo(0.6, 0.01));
+    expect(fading.levelAt(1400), lessThan(0.6 * 0.8));
+    // Once released, both die away.
+    expect(held.levelAt(2400), lessThan(0.05));
+    // The YM3812's fade runs at its release speed.
+    const opl = ChipOpEnvelope(attack: 0, decay: 0.3, sustain: 0.6,
+        release: 0.3, fade: 1, fadeAtReleaseSpeed: true);
+    expect(opl.levelAt(1400), lessThan(0.1));
   });
 
   testWidgets('dragging across the envelope draws it', (tester) async {

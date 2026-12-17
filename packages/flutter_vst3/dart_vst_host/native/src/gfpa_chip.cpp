@@ -77,8 +77,11 @@ struct ChipSlot {
     std::atomic<int>   wave[GF_CHIP_WAVE_LEN] = {};
     std::atomic<int>   env[GF_CHIP_ENV_LEN] = {};
     // FM chips: the patch, operator by operator (gf_chip_fm_patch).
-    std::atomic<int>   fmAlg{4}, fmGrain{1};
-    std::atomic<float> fmBright{0.5f}, fmBite{0.0f};
+    std::atomic<int>   fmAlg{4}, fmGrain{1}, fmLfo{3};
+    std::atomic<float> fmBright{0.5f}, fmBite{0.0f}, fmTrem{0.4f};
+    std::atomic<int>   opDetune[GF_CHIP_FM_OPS] = {}, opKeys[GF_CHIP_FM_OPS] = {};
+    std::atomic<int>   opTrem[GF_CHIP_FM_OPS] = {};
+    std::atomic<float> opFade[GF_CHIP_FM_OPS] = {};
     std::atomic<int>   opRatio[GF_CHIP_FM_OPS] = {}, opWave[GF_CHIP_FM_OPS] = {};
     std::atomic<float> opLevel[GF_CHIP_FM_OPS] = {}, opAttack[GF_CHIP_FM_OPS] = {};
     std::atomic<float> opDecay[GF_CHIP_FM_OPS] = {}, opSustain[GF_CHIP_FM_OPS] = {};
@@ -164,8 +167,14 @@ void readFm(const ChipSlot& s, gf_chip_params& p) {
     p.fm.bright = s.fmBright.load(std::memory_order_relaxed);
     p.fm.bite = s.fmBite.load(std::memory_order_relaxed);
     p.fm_grain = s.fmGrain.load(std::memory_order_relaxed);
+    p.fm.lfo_rate = s.fmLfo.load(std::memory_order_relaxed);
+    p.fm.tremolo = s.fmTrem.load(std::memory_order_relaxed);
     for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
         gf_chip_fm_op& o = p.fm.op[k];
+        o.detune = s.opDetune[k].load(std::memory_order_relaxed);
+        o.extinction = s.opFade[k].load(std::memory_order_relaxed);
+        o.key_scale = s.opKeys[k].load(std::memory_order_relaxed);
+        o.tremolo = s.opTrem[k].load(std::memory_order_relaxed);
         o.ratio = s.opRatio[k].load(std::memory_order_relaxed);
         o.level = s.opLevel[k].load(std::memory_order_relaxed);
         o.attack = s.opAttack[k].load(std::memory_order_relaxed);
@@ -306,8 +315,14 @@ void resetKnobs(ChipSlot& s) {
     s.fmBright.store(p.fm.bright);
     s.fmBite.store(p.fm.bite);
     s.fmGrain.store(p.fm_grain);
+    s.fmLfo.store(p.fm.lfo_rate);
+    s.fmTrem.store(p.fm.tremolo);
     for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
         const gf_chip_fm_op& o = p.fm.op[k];
+        s.opDetune[k].store(o.detune);
+        s.opFade[k].store(o.extinction);
+        s.opKeys[k].store(o.key_scale);
+        s.opTrem[k].store(o.tremolo);
         s.opRatio[k].store(o.ratio);
         s.opLevel[k].store(o.level);
         s.opAttack[k].store(o.attack);
@@ -355,6 +370,10 @@ bool setOperator(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(f, "decay") == 0)   s.opDecay[k].store(v / 100.0f);
     else if (std::strcmp(f, "sustain") == 0) s.opSustain[k].store(v / 100.0f);
     else if (std::strcmp(f, "release") == 0) s.opRelease[k].store(v / 100.0f);
+    else if (std::strcmp(f, "detune") == 0)  s.opDetune[k].store(toInt(v, -3, 3));
+    else if (std::strcmp(f, "fade") == 0)    s.opFade[k].store(v / 100.0f);
+    else if (std::strcmp(f, "keys") == 0)    s.opKeys[k].store(toInt(v, 0, 3));
+    else if (std::strcmp(f, "trem") == 0)    s.opTrem[k].store(toInt(v, 0, 1));
     return true;
 }
 
@@ -376,6 +395,7 @@ bool setChoice(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(id, "out_filter") == 0) s.outFilter.store(toInt(v, 0, 1));
     else if (std::strcmp(id, "fm_alg") == 0)     s.fmAlg.store(toInt(v, 0, 7));
     else if (std::strcmp(id, "fm_grain") == 0)   s.fmGrain.store(toInt(v, 0, 1));
+    else if (std::strcmp(id, "fm_lfo") == 0)     s.fmLfo.store(toInt(v, 0, 7));
     else return false;
     return true;
 }
@@ -390,6 +410,7 @@ void setLevel(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(id, "bend_range") == 0) s.bendRange.store(v);
     else if (std::strcmp(id, "fm_bright") == 0)  s.fmBright.store(v / 100.0f);
     else if (std::strcmp(id, "fm_bite") == 0)    s.fmBite.store(v / 100.0f);
+    else if (std::strcmp(id, "fm_trem") == 0)    s.fmTrem.store(v / 100.0f);
 }
 
 } // namespace

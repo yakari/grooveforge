@@ -828,3 +828,215 @@ TextStyle chipPixelStyle(Color color, double size) => TextStyle(
       fontWeight: FontWeight.w800,
       letterSpacing: 1.2,
     );
+
+/// One FM operator's envelope settings, each 0-1 as the panel's knobs
+/// show them, and the level they give over time.
+///
+/// The times are a drawing, not a measure: the real chip's speeds depend
+/// on the note played (key scaling), so the graph shows the shape of the
+/// envelope at middle C, as the mockup agreed.
+class ChipOpEnvelope {
+  const ChipOpEnvelope({
+    required this.attack,
+    required this.decay,
+    required this.sustain,
+    required this.release,
+    this.fade = 0,
+    this.fadeAtReleaseSpeed = false,
+  });
+
+  /// How long the level takes to climb to full.
+  final double attack;
+
+  /// How long it takes to fall from full to [sustain].
+  final double decay;
+
+  /// The level held while the key stays down, before [fade].
+  final double sustain;
+
+  /// How long the level takes to die once the key is let go.
+  final double release;
+
+  /// The YM2612's second decay: 0 holds the sustain, above 0 the level
+  /// keeps falling while the key is held, faster as it grows.
+  final double fade;
+
+  /// The YM3812's "fades while held": its only second decay runs at the
+  /// release speed, so [fade] only switches it on.
+  final bool fadeAtReleaseSpeed;
+
+  /// Where the graph lets the key go, in milliseconds.
+  static const double releaseAtMs = 1500;
+
+  /// How much time the graph spans, in milliseconds.
+  static const double spanMs = 2400;
+
+  double get _attackMs => attack * attack * 2000;
+  double get _decayMs => math.max(20, decay * decay * 3000);
+  double get _releaseMs => math.max(20, release * release * 3000);
+
+  /// The time constant of the fall while held, or 0 when the sustain
+  /// holds.
+  double get _fadeMs {
+    if (fade < 0.005) return 0;
+    if (fadeAtReleaseSpeed) return math.max(120, _releaseMs);
+    return 150 + 5000 * (1 - fade) * (1 - fade);
+  }
+
+  /// The level, 0-1, while the key is held, [ms] after the note starts.
+  double _heldLevel(double ms) {
+    final a = _attackMs;
+    if (ms < a) return ms / a; // the attack climbs in a straight line
+    // The decay falls towards the sustain; the fade, if any, pulls the
+    // whole curve down while the key stays held.
+    final fall = math.exp(-(ms - a) / _decayMs * 3);
+    final fadeMs = _fadeMs;
+    final held = fadeMs > 0 ? math.exp(-(ms - a) / fadeMs) : 1.0;
+    return (sustain + (1 - sustain) * fall) * held;
+  }
+
+  /// The level, 0-1, [ms] after the note starts, the key being let go at
+  /// [releaseAtMs].
+  double levelAt(double ms) {
+    if (ms <= releaseAtMs) return _heldLevel(ms);
+    final atRelease = _heldLevel(releaseAtMs);
+    return atRelease * math.exp(-(ms - releaseAtMs) / _releaseMs * 3);
+  }
+}
+
+/// The envelopes of every operator of an FM voice on one graph: the one
+/// being edited in the chip's colour, the others in grey behind it, and a
+/// mark where the key is let go.
+class ChipEnvelopeGraph extends StatelessWidget {
+  const ChipEnvelopeGraph({
+    super.key,
+    required this.envelopes,
+    required this.selected,
+    required this.accent,
+    required this.heldLabel,
+    required this.releasedLabel,
+    this.height = 96,
+  });
+
+  /// One envelope per operator, operator 1 first.
+  final List<ChipOpEnvelope> envelopes;
+
+  /// The index in [envelopes] of the operator being edited.
+  final int selected;
+
+  /// The colour of the edited operator's curve.
+  final Color accent;
+
+  /// The label over the held part of the graph.
+  final String heldLabel;
+
+  /// The label at the release mark.
+  final String releasedLabel;
+
+  /// The graph's height.
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _EnvelopePainter(
+          envelopes,
+          selected,
+          accent,
+          heldLabel,
+          releasedLabel,
+        ),
+      ),
+    );
+  }
+}
+
+/// Paints [ChipEnvelopeGraph].
+class _EnvelopePainter extends CustomPainter {
+  _EnvelopePainter(
+    this.envelopes,
+    this.selected,
+    this.accent,
+    this.heldLabel,
+    this.releasedLabel,
+  );
+
+  final List<ChipOpEnvelope> envelopes;
+  final int selected;
+  final Color accent;
+  final String heldLabel;
+  final String releasedLabel;
+
+  /// Room left above the curves for the labels.
+  static const double _top = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(box, Paint()..color = kChipCell);
+    final releaseX = size.width *
+        ChipOpEnvelope.releaseAtMs /
+        ChipOpEnvelope.spanMs;
+    _paintReleaseMark(canvas, size, releaseX);
+    // The other operators first, so the edited one is drawn on top.
+    for (var i = 0; i < envelopes.length; i++) {
+      if (i != selected) _paintCurve(canvas, size, envelopes[i], kChipBorder);
+    }
+    if (selected >= 0 && selected < envelopes.length) {
+      _paintCurve(canvas, size, envelopes[selected], accent);
+    }
+    _paintLabel(canvas, heldLabel, const Offset(6, 2));
+    _paintLabel(canvas, releasedLabel, Offset(releaseX + 4, 2));
+  }
+
+  /// A dashed vertical line where the key is let go.
+  void _paintReleaseMark(Canvas canvas, Size size, double x) {
+    final dash = Paint()
+      ..color = kChipMuted.withValues(alpha: 0.5)
+      ..strokeWidth = 1;
+    for (var y = _top; y < size.height; y += 6) {
+      canvas.drawLine(Offset(x, y), Offset(x, math.min(y + 3, size.height)), dash);
+    }
+  }
+
+  /// One envelope as a line across the graph.
+  void _paintCurve(Canvas canvas, Size size, ChipOpEnvelope env, Color color) {
+    final usable = size.height - _top - 4;
+    final path = Path();
+    const steps = 160;
+    for (var i = 0; i <= steps; i++) {
+      final ms = ChipOpEnvelope.spanMs * i / steps;
+      final x = size.width * i / steps;
+      final y = _top + (1 - env.levelAt(ms).clamp(0.0, 1.0)) * usable;
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  /// A small muted label at [at].
+  void _paintLabel(Canvas canvas, String text, Offset at) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(color: kChipMuted, fontSize: 10),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at);
+  }
+
+  @override
+  bool shouldRepaint(_EnvelopePainter old) => true; // cheap; params change often
+}

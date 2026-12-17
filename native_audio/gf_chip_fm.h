@@ -67,6 +67,15 @@ typedef struct {
     float release;  ///< 0-1: instant to a long ring after the key is let go.
     int   wave;     ///< YM3812 only, 0-3: sine, half sine, absolute sine,
                     ///< quarter sine. The YM2612 plays sines.
+    int   detune;   ///< YM2612 only, -3..3: a hair off the note, for the
+                    ///< wide, chorusing sound of two operators pulled apart.
+    float extinction; ///< 0 = the sustain holds while the key is down; more
+                    ///< = it keeps fading (a piano, a plucked bass). The
+                    ///< YM2612 sets how fast; the YM3812 only has on or
+                    ///< off, fading at the release rate.
+    int   key_scale; ///< 0-3: how much higher notes run their envelope
+                    ///< faster (and, on the YM3812, play softer).
+    int   tremolo;  ///< 1 = the chip's LFO rocks this operator's level.
 } gf_chip_fm_op;
 
 /// One channel's sound.
@@ -75,6 +84,14 @@ typedef struct {
                     ///< 1 = additive (1 and 2 both heard).
     float bright;   ///< 0-1, 0.5 neutral: scales every modulator's level.
     float bite;     ///< 0-1: operator 1's feedback.
+    int   lfo_rate; ///< YM2612 only, 0-7: the LFO's speed, 3.98 to 72.2 Hz.
+                    ///< The YM3812's is fixed (6.1 Hz vibrato, 3.7 Hz
+                    ///< tremolo).
+    float tremolo;  ///< 0-1: the LFO's depth on the operators that take
+                    ///< it. YM3812: below 0.5 light (1 dB), above deep
+                    ///< (4.8 dB).
+    float vibrato;  ///< 0-1: the LFO's pitch depth, on every operator. On
+                    ///< the YM3812, any vibrato turns it on, above 0.5 deep.
     gf_chip_fm_op op[GF_CHIP_FM_OPS]; ///< Operators 1 to 4.
 } gf_chip_fm_patch;
 

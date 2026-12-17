@@ -17,7 +17,9 @@ const String kChipPresetKey = '__chipPreset';
 enum ChipRole { tone, bass, kit, fm }
 
 /// One FM operator of a preset, in the units of the panel: [ratio] is the
-/// multiple of the note's pitch (0 = half), the others run from 0 to 1.
+/// multiple of the note's pitch (0 = half), the others run from 0 to 1;
+/// [detune] is -3..3, [keys] (key tracking) 0-3. Every preset sets all of
+/// them, so picking one clears what the last one left.
 class ChipFmOp {
   const ChipFmOp(
     this.ratio,
@@ -25,8 +27,12 @@ class ChipFmOp {
     this.attack,
     this.decay,
     this.sustain,
-    this.release,
-  );
+    this.release, {
+    this.detune = 0,
+    this.fade = 0,
+    this.keys = 0,
+    this.trem = false,
+  });
 
   final int ratio;
   final double level;
@@ -34,6 +40,18 @@ class ChipFmOp {
   final double decay;
   final double sustain;
   final double release;
+
+  /// A hair off the note (YM2612): pulled apart, two operators chorus.
+  final int detune;
+
+  /// Extinction: how fast a held note keeps fading; 0 holds it.
+  final double fade;
+
+  /// Key tracking: how much faster higher notes run their envelope.
+  final int keys;
+
+  /// Whether the chip's LFO rocks this operator's level.
+  final bool trem;
 
   /// This operator's parameters as operator [n] (1-4) of chip.gfpd.
   Map<String, double> values(int n) => {
@@ -43,6 +61,10 @@ class ChipFmOp {
         'op${n}_decay': decay * 100,
         'op${n}_sustain': sustain * 100,
         'op${n}_release': release * 100,
+        'op${n}_detune': detune.toDouble(),
+        'op${n}_fade': fade * 100,
+        'op${n}_keys': keys.toDouble(),
+        'op${n}_trem': trem ? 1 : 0,
       };
 }
 
@@ -56,6 +78,8 @@ class ChipFmPatch {
     required this.bright,
     required this.bite,
     required this.ops,
+    this.lfo = 3,
+    this.trem = 0.4,
   });
 
   final int alg;
@@ -63,6 +87,12 @@ class ChipFmPatch {
   final double bright;
   final double bite;
   final List<ChipFmOp> ops;
+
+  /// The chip's LFO speed, 0-7 (YM2612: 3.98 to 72.2 Hz).
+  final int lfo;
+
+  /// The tremolo's depth, 0-1, on the operators that take it.
+  final double trem;
 
   /// The parameters this patch sets on [model].
   Map<String, double> values(ChipModel model) {
@@ -72,6 +102,8 @@ class ChipFmPatch {
       'fm_alg': (two ? link : alg).toDouble(),
       'fm_bright': bright * 100,
       'fm_bite': bite * 100,
+      'fm_lfo': lfo.toDouble(),
+      'fm_trem': trem * 100,
       for (final (i, op) in used.indexed) ...op.values(i + 1),
     };
   }
@@ -208,19 +240,19 @@ List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
         role: ChipRole.fm,
         fm: const ChipFmPatch(alg: 4, link: 0, bright: 0.45, bite: 0.1, ops: [
           ChipFmOp(14, 0.35, 0, 0.35, 0, 0.4),
-          ChipFmOp(1, 1, 0, 0.55, 0.35, 0.45),
-          ChipFmOp(1, 0.55, 0, 0.3, 0.2, 0.4),
-          ChipFmOp(1, 0.9, 0, 0.55, 0.35, 0.45),
+          ChipFmOp(1, 1, 0, 0.55, 0.35, 0.45, detune: 1, fade: 0.35, keys: 1),
+          ChipFmOp(1, 0.55, 0, 0.3, 0.2, 0.4, detune: -1),
+          ChipFmOp(1, 0.9, 0, 0.55, 0.35, 0.45, detune: -1, fade: 0.35, keys: 1),
         ]),
       ),
       ChipPreset(
         name: l10n.chipPresetBass,
         role: ChipRole.fm,
         fm: const ChipFmPatch(alg: 3, link: 0, bright: 0.6, bite: 0.45, ops: [
-          ChipFmOp(1, 0.7, 0, 0.45, 0.3, 0.25),
+          ChipFmOp(1, 0.7, 0, 0.45, 0.3, 0.25, fade: 0.3),
           ChipFmOp(2, 0.45, 0, 0.3, 0.2, 0.25),
           ChipFmOp(1, 0.35, 0, 0.6, 0.5, 0.25),
-          ChipFmOp(1, 1, 0, 0.5, 0.6, 0.25),
+          ChipFmOp(1, 1, 0, 0.5, 0.6, 0.25, fade: 0.45),
         ]),
       ),
       ChipPreset(
@@ -228,10 +260,10 @@ List<ChipPreset> _fmPresets(AppLocalizations l10n) => [
         role: ChipRole.fm,
         vibrato: 20,
         fm: const ChipFmPatch(alg: 2, link: 0, bright: 0.55, bite: 0.55, ops: [
-          ChipFmOp(1, 0.6, 0.35, 0.6, 0.8, 0.3),
-          ChipFmOp(1, 0.5, 0.3, 0.6, 0.8, 0.3),
-          ChipFmOp(1, 0.6, 0.3, 0.6, 0.8, 0.3),
-          ChipFmOp(1, 1, 0.25, 0.6, 0.9, 0.35),
+          ChipFmOp(1, 0.6, 0.35, 0.6, 0.8, 0.3, detune: 2),
+          ChipFmOp(1, 0.5, 0.3, 0.6, 0.8, 0.3, detune: -2),
+          ChipFmOp(1, 0.6, 0.3, 0.6, 0.8, 0.3, detune: 1),
+          ChipFmOp(1, 1, 0.25, 0.6, 0.9, 0.35, detune: -1),
         ]),
       ),
       ChipPreset(

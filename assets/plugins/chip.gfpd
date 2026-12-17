@@ -758,3 +758,140 @@ parameters:
     default: 0.0
     type: selector
     options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator shaping, operator by operator (added after the first 100
+  # parameters, so their ids stay put). Detune (YM2612): a hair off the note,
+  # -3..3. Extinction: the held note keeps fading (YM2612: how fast; YM3812:
+  # on above 0). Key tracking 0-3: higher notes run their envelope faster.
+  # Tremolo: the chip's LFO rocks this operator's level.
+  - id: op1_detune
+    paramId: 100
+    name: "Operator 1 detune"
+    min: -3.0
+    max: 3.0
+    default: 0.0
+  - id: op1_fade
+    paramId: 101
+    name: "Operator 1 extinction"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_keys
+    paramId: 102
+    name: "Operator 1 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op1_trem
+    paramId: 103
+    name: "Operator 1 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op2_detune
+    paramId: 104
+    name: "Operator 2 detune"
+    min: -3.0
+    max: 3.0
+    default: 1.0
+  - id: op2_fade
+    paramId: 105
+    name: "Operator 2 extinction"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op2_keys
+    paramId: 106
+    name: "Operator 2 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op2_trem
+    paramId: 107
+    name: "Operator 2 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op3_detune
+    paramId: 108
+    name: "Operator 3 detune"
+    min: -3.0
+    max: 3.0
+    default: -1.0
+  - id: op3_fade
+    paramId: 109
+    name: "Operator 3 extinction"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op3_keys
+    paramId: 110
+    name: "Operator 3 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op3_trem
+    paramId: 111
+    name: "Operator 3 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op4_detune
+    paramId: 112
+    name: "Operator 4 detune"
+    min: -3.0
+    max: 3.0
+    default: -1.0
+  - id: op4_fade
+    paramId: 113
+    name: "Operator 4 extinction"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op4_keys
+    paramId: 114
+    name: "Operator 4 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op4_trem
+    paramId: 115
+    name: "Operator 4 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # The chip's LFO (YM2612: its speed, 3.98 to 72.2 Hz; the YM3812's is
+  # fixed) and the tremolo's depth (YM3812: light below 50 %, deep above).
+  # The Vibrato knob drives its pitch depth on the FM chips.
+  - id: fm_lfo
+    paramId: 116
+    name: "LFO speed"
+    min: 0.0
+    max: 7.0
+    default: 3.0
+    type: selector
+    options: ["3.98 Hz", "5.56 Hz", "6.02 Hz", "6.37 Hz", "6.88 Hz", "9.63 Hz", "48.1 Hz", "72.2 Hz"]
+  - id: fm_trem
+    paramId: 117
+    name: "Tremolo depth"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"

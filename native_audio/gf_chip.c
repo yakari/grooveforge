@@ -719,7 +719,8 @@ static float frame_level(gf_chip* c, voice* v) {
 /// Semitones the effects add this frame: bend, vibrato, glide, sweep.
 static double frame_effects(gf_chip* c, voice* v) {
     const double t = v->frames / (double)c->p.tick_hz;
-    const double vib = c->p.vibrato * VIB_DEPTH_ST * sin(2.0 * M_PI * VIB_HZ * t);
+    // An FM chip vibrates through its own LFO (gf_chip_fm_patch.vibrato).
+    const double vib = fm_backed(c) ? 0.0 : c->p.vibrato * VIB_DEPTH_ST * sin(2.0 * M_PI * VIB_HZ * t);
     const double s = c->p.sweep;
     const double fx = c->bend * c->p.bend_range + vib + v->glide_off + v->sweep_off;
     // The glide closes in, the sweep runs on.
@@ -1090,14 +1091,18 @@ void gf_chip_default_params(gf_chip_params* p) {
     // The FM patch: an electric piano, two modulator-carrier pairs, the
     // first modulator at fourteen times the note for the tine's ping.
     static const gf_chip_fm_op piano[GF_CHIP_FM_OPS] = {
-        {14, 0.35f, 0.0f, 0.35f, 0.0f, 0.4f, 0},
-        {1, 1.0f, 0.0f, 0.55f, 0.35f, 0.45f, 0},
-        {1, 0.55f, 0.0f, 0.3f, 0.2f, 0.4f, 0},
-        {1, 0.9f, 0.0f, 0.55f, 0.35f, 0.45f, 0},
+    //  ratio level attack decay sustain release wave detune extinction keys tremolo
+        {14, 0.35f, 0.0f, 0.35f, 0.0f, 0.4f, 0, 0, 0.0f, 0, 0},
+        {1, 1.0f, 0.0f, 0.55f, 0.35f, 0.45f, 0, 1, 0.35f, 1, 0},
+        {1, 0.55f, 0.0f, 0.3f, 0.2f, 0.4f, 0, -1, 0.0f, 0, 0},
+        {1, 0.9f, 0.0f, 0.55f, 0.35f, 0.45f, 0, -1, 0.35f, 1, 0},
     };
     p->fm.alg = 4;
     p->fm.bright = 0.45f;
     p->fm.bite = 0.1f;
+    p->fm.lfo_rate = 3;
+    p->fm.tremolo = 0.4f;
+    p->fm.vibrato = 0.0f;
     memcpy(p->fm.op, piano, sizeof(piano));
     p->fm_grain = 1;
 }
@@ -1146,6 +1151,8 @@ void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     c->p.voices = clampi(c->p.voices, 1, GF_CHIP_VOICES);
     c->p.ay_shape = clampi(c->p.ay_shape, 0, GF_CHIP_AY_SHAPE_COUNT - 1);
     c->kind = kind_of(&c->p);
+    // On an FM chip the Vibrato knob drives the chip's own LFO.
+    c->p.fm.vibrato = c->p.vibrato;
     const int new_fmk = fm_backed(c) ? fm_kind(&c->p) : -1;
     // Another chip or channel is another instrument: stop what plays.
     if (c->p.model != old_model || (int)c->kind != old_kind || new_fmk != old_fmk) {
@@ -1354,8 +1361,8 @@ static void fm_drum_patch(const gf_chip* c, const fm_drum* d, gf_chip_fm_patch* 
     out->alg = c->p.model == GF_CHIP_YM3812 ? 0 : 4;
     out->bright = 0.5f;
     out->bite = d->bite;
-    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, d->release, 0};
-    const gf_chip_fm_op car = {d->car_ratio, 1.0f, 0.0f, d->car_decay, 0.0f, d->release, 0};
+    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
+    const gf_chip_fm_op car = {d->car_ratio, 1.0f, 0.0f, d->car_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
     out->op[0] = mod;
     out->op[1] = car;
 }

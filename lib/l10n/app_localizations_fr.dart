@@ -6918,10 +6918,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chipOpWaveQuarter => 'Quarts';
 
   @override
-  String get chipOperatorsCaption =>
-      'Rapport : la hauteur de l\'opérateur par rapport à la note. × 1 la note, × 2 l\'octave ; les rapports élevés sonnent comme des cloches.\nChaque opérateur a sa propre enveloppe : un modulateur qui s\'éteint vite donne une attaque brillante qui s\'adoucit.';
-
-  @override
   String get chipOneChannel => '1 voix, un canal';
 
   @override
@@ -6980,4 +6976,104 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get drumPlaysOnNotKit =>
       'Ce Chip n\'est pas réglé sur Batterie : choisis son canal Batterie pour entendre une batterie.';
+
+  @override
+  String get chipOpToEdit => 'Opérateur à régler';
+
+  @override
+  String chipOpShort(int n) {
+    return 'Op $n';
+  }
+
+  @override
+  String get chipOpGraphHeld => 'touche tenue';
+
+  @override
+  String get chipOpGraphReleased => 'relâchée';
+
+  @override
+  String get chipOpGraphCaption4 =>
+      'Désaccord : l\'opérateur s\'écarte d\'un cheveu de la note. Deux opérateurs désaccordés en sens contraire donnent un son large qui chorusse.\nExtinction : touche tenue, le son continue de baisser. Les pianos, les basses et les guitares en ont besoin ; les orgues et les cuivres, non.';
+
+  @override
+  String get chipOpGraphCaption2 =>
+      'Suivi du clavier : plus la note est aiguë, plus l\'enveloppe va vite et plus l\'opérateur s\'adoucit, comme sur un vrai instrument.';
+
+  @override
+  String get chipOpDetune => 'Désaccord';
+
+  @override
+  String get chipOpFade => 'Extinction';
+
+  @override
+  String get chipOpHeld => 'Tenue';
+
+  @override
+  String get chipOpKeys => 'Suivi du clavier';
+
+  @override
+  String get chipOpKeysNone => 'Aucun';
+
+  @override
+  String get chipOpKeysLight => 'Léger';
+
+  @override
+  String get chipOpKeysMedium => 'Moyen';
+
+  @override
+  String get chipOpKeysStrong => 'Fort';
+
+  @override
+  String get chipOpFadesHeld => 'S\'éteint touche tenue';
+
+  @override
+  String get chipOpFadesHeldCaption =>
+      'Après le déclin, le son continue de baisser à la vitesse de la relâche, comme une corde pincée.';
+
+  @override
+  String get chipOpTremolo => 'Trémolo';
+
+  @override
+  String get chipOpTremoloCaption =>
+      'Le LFO de la puce fait onduler le volume de cet opérateur.';
+
+  @override
+  String get chipLfoTitle => 'LFO de la puce';
+
+  @override
+  String get chipLfoSpeed => 'Vitesse';
+
+  @override
+  String chipLfoHz(double hz) {
+    final intl.NumberFormat hzNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String hzString = hzNumberFormat.format(hz);
+
+    return '$hzString Hz';
+  }
+
+  @override
+  String get chipLfoTremolo => 'Trémolo';
+
+  @override
+  String get chipLfoCaption =>
+      'Un seul LFO pour toute la puce. Le Vibrato de la carte Jeu passe aussi par lui, à cette vitesse.\nÀ 48 et 72 Hz, il ne fait plus onduler : il grésille, pour les sons métalliques.';
+
+  @override
+  String get chipLfoDepth => 'Profondeur';
+
+  @override
+  String get chipLfoLight => 'Légère';
+
+  @override
+  String get chipLfoDeep => 'Forte';
+
+  @override
+  String get chipLfoFixedCaption =>
+      'Le LFO de cette puce a une vitesse fixe : 6 Hz pour le vibrato, 3,7 Hz pour le trémolo. Le Vibrato de la carte Jeu passe par lui.';
+
+  @override
+  String get chipFmVibratoCaption =>
+      'Sur une puce FM, le Vibrato passe par le LFO de la puce, réglé dans Opérateurs.';
 }

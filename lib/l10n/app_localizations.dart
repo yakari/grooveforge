@@ -12206,12 +12206,6 @@ abstract class AppLocalizations {
   /// **'Quarters'**
   String get chipOpWaveQuarter;
 
-  /// No description provided for @chipOperatorsCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Ratio: the operator\'s pitch against the note\'s. × 1 is the note, × 2 its octave; high ratios ring like bells.\nEach operator has its own envelope: a modulator that fades fast gives a bright attack that softens.'**
-  String get chipOperatorsCaption;
-
   /// No description provided for @chipOneChannel.
   ///
   /// In en, this message translates to:
@@ -12313,6 +12307,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That Chip is not set to Drums: pick its Drums channel to hear a kit.'**
   String get drumPlaysOnNotKit;
+
+  /// No description provided for @chipOpToEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator to edit'**
+  String get chipOpToEdit;
+
+  /// No description provided for @chipOpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Op {n}'**
+  String chipOpShort(int n);
+
+  /// No description provided for @chipOpGraphHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'key held'**
+  String get chipOpGraphHeld;
+
+  /// No description provided for @chipOpGraphReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'released'**
+  String get chipOpGraphReleased;
+
+  /// No description provided for @chipOpGraphCaption4.
+  ///
+  /// In en, this message translates to:
+  /// **'Detune: the operator drifts a hair off the note. Two operators detuned in opposite directions give a wide sound that choruses.\nFade: while the key is held, the sound keeps falling. Pianos, basses and guitars need it; organs and brass do not.'**
+  String get chipOpGraphCaption4;
+
+  /// No description provided for @chipOpGraphCaption2.
+  ///
+  /// In en, this message translates to:
+  /// **'Key tracking: the higher the note, the faster the envelope and the softer the operator, as on a real instrument.'**
+  String get chipOpGraphCaption2;
+
+  /// No description provided for @chipOpDetune.
+  ///
+  /// In en, this message translates to:
+  /// **'Detune'**
+  String get chipOpDetune;
+
+  /// No description provided for @chipOpFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get chipOpFade;
+
+  /// No description provided for @chipOpHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get chipOpHeld;
+
+  /// No description provided for @chipOpKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Key tracking'**
+  String get chipOpKeys;
+
+  /// No description provided for @chipOpKeysNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get chipOpKeysNone;
+
+  /// No description provided for @chipOpKeysLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get chipOpKeysLight;
+
+  /// No description provided for @chipOpKeysMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get chipOpKeysMedium;
+
+  /// No description provided for @chipOpKeysStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get chipOpKeysStrong;
+
+  /// No description provided for @chipOpFadesHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Fades while held'**
+  String get chipOpFadesHeld;
+
+  /// No description provided for @chipOpFadesHeldCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'After the decay, the sound keeps falling at the release speed, like a plucked string.'**
+  String get chipOpFadesHeldCaption;
+
+  /// No description provided for @chipOpTremolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo'**
+  String get chipOpTremolo;
+
+  /// No description provided for @chipOpTremoloCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chip\'s LFO makes this operator\'s volume wobble.'**
+  String get chipOpTremoloCaption;
+
+  /// No description provided for @chipLfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip LFO'**
+  String get chipLfoTitle;
+
+  /// No description provided for @chipLfoSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get chipLfoSpeed;
+
+  /// No description provided for @chipLfoHz.
+  ///
+  /// In en, this message translates to:
+  /// **'{hz} Hz'**
+  String chipLfoHz(double hz);
+
+  /// No description provided for @chipLfoTremolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo'**
+  String get chipLfoTremolo;
+
+  /// No description provided for @chipLfoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'One LFO for the whole chip. The Play card\'s Vibrato goes through it too, at this speed.\nAt 48 and 72 Hz it no longer wobbles: it buzzes, for metallic sounds.'**
+  String get chipLfoCaption;
+
+  /// No description provided for @chipLfoDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get chipLfoDepth;
+
+  /// No description provided for @chipLfoLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get chipLfoLight;
+
+  /// No description provided for @chipLfoDeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep'**
+  String get chipLfoDeep;
+
+  /// No description provided for @chipLfoFixedCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'This chip\'s LFO has a fixed speed: 6 Hz for vibrato, 3.7 Hz for tremolo. The Play card\'s Vibrato goes through it.'**
+  String get chipLfoFixedCaption;
+
+  /// No description provided for @chipFmVibratoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'On an FM chip, the Vibrato goes through the chip\'s LFO, set in Operators.'**
+  String get chipFmVibratoCaption;
 }
 
 class _AppLocalizationsDelegate
