@@ -244,7 +244,7 @@ Next:
 - [x] FM chips through ymfm (BSD-3, vendored in `native_audio/third_party/ymfm`): YM2612 and YM3812, `gf_chip_fm.cpp` (windowed-sinc resampler, idle skip), FM presets, algorithm diagrams, Operators card, licence page notice. Listen on desktop and phone.
 - [x] FM shaping: operator detune, fade (second decay), key tracking, tremolo, and the chip's LFO; the Operators card edits one operator at a time over an envelope graph.
 - [x] Preset bank: 21-23 presets per chip under menu headings (Leads, Basses, Keys, Brass, Pads, Effects, Drums), original sounds only (no ripped patches, no game names); a few kept for the chip that can play them (drawn-wave flute and organ on the LR35902, buzz bass on the AY-3-8910); YM3812 versions of its own where the 4-to-2 operator mapping falls short. Listen to the bank.
-- [ ] Revisit the salsa and jazz kit sounds (Yann: techno very good, bossa fairly good, salsa and jazz still bad).
+- [ ] Salsa and jazz kit sounds: hand drums, bells, claves and timbales recalibrated on the GM soundfont (ring times), ride and ride bell brought down under the kick (2026-12-17). Yann to listen.
 - [ ] Optional: sampled drums on the YM2612's DAC channel.
 - [ ] An in-house SID-like core (reSID is GPL).
 - [ ] Amiga Paula and SNES S-DSP colour (sample-based channels).

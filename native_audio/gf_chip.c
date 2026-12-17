@@ -147,6 +147,8 @@ typedef struct {
     float car_decay;
     float bite;         ///< Feedback on the modulator.
     float release;
+    float level;        ///< The carrier's level, 0-1; 0 (left out) = full.
+                        ///< A ride under the kick, as a drummer plays it.
 } fm_drum;
 
 /// The mini band-limited oscillator: a phase counted in table steps, and the
@@ -417,22 +419,22 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [48 - GM_KIT_FIRST] = {200, 120, 90, 160, 1.0f, 55, 12, 0.25f},         // High-mid tom
     [49 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 68, 700, 0.80f},               // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 150, 1.0f, 55, 12, 0.25f},         // High tom
-    [51 - GM_KIT_FIRST] = {2600, 2600, 1, 60, 0.25f, 63, 450, 0.45f, 0, 1, 1},   // Ride
+    [51 - GM_KIT_FIRST] = {2600, 2600, 1, 60, 0.09f, 63, 450, 0.16f, 0, 1, 1},   // Ride
     [52 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 61, 600, 0.80f, 0, 1},              // China
-    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 300, 0.7f, 63, 80, 0.30f, 0, 1, 1},    // Ride bell
+    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 300, 0.15f, 63, 80, 0.08f, 0, 1, 1},   // Ride bell
     [54 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 78, 60, 0.60f, 0, 1},               // Tambourine
     [55 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 300, 0.70f},                    // Splash
-    [56 - GM_KIT_FIRST] = {560, 560, 1, 90, 0.8f, 0, 1, 0.0f, 0, 0, 1},          // Cowbell
+    [56 - GM_KIT_FIRST] = {540, 540, 1, 30, 0.8f, 0, 1, 0.0f, 0, 0, 1},          // Cowbell
     [57 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 800, 0.80f},                    // Crash 2
     [58 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 62, 450, 0.70f, 0, 1, 0, 0, 1},     // Vibraslap
-    [59 - GM_KIT_FIRST] = {2300, 2300, 1, 50, 0.2f, 62, 400, 0.45f, 0, 1, 1},    // Ride 2
-    [60 - GM_KIT_FIRST] = {420, 360, 15, 60, 1.0f, 60, 8, 0.25f},                // High bongo
-    [61 - GM_KIT_FIRST] = {310, 270, 15, 80, 1.0f, 58, 8, 0.25f},                // Low bongo
-    [62 - GM_KIT_FIRST] = {340, 310, 10, 35, 1.0f, 60, 12, 0.30f},               // Muted conga
-    [63 - GM_KIT_FIRST] = {330, 300, 20, 160, 1.0f, 56, 8, 0.15f},               // Open conga
-    [64 - GM_KIT_FIRST] = {230, 210, 20, 180, 1.0f, 54, 8, 0.15f},               // Low conga
-    [65 - GM_KIT_FIRST] = {520, 480, 10, 100, 0.9f, 63, 70, 0.40f, 0, 1},        // High timbale
-    [66 - GM_KIT_FIRST] = {400, 370, 10, 120, 0.9f, 62, 80, 0.40f, 0, 1},        // Low timbale
+    [59 - GM_KIT_FIRST] = {2300, 2300, 1, 50, 0.07f, 62, 400, 0.16f, 0, 1, 1},   // Ride 2
+    [60 - GM_KIT_FIRST] = {500, 450, 12, 31, 1.0f, 60, 8, 0.25f},                // High bongo
+    [61 - GM_KIT_FIRST] = {390, 350, 12, 23, 1.0f, 58, 8, 0.25f},                // Low bongo
+    [62 - GM_KIT_FIRST] = {520, 380, 8, 19, 1.0f, 62, 10, 0.45f},                // Muted conga
+    [63 - GM_KIT_FIRST] = {330, 300, 20, 60, 1.0f, 56, 8, 0.15f},                // Open conga
+    [64 - GM_KIT_FIRST] = {230, 210, 20, 55, 1.0f, 54, 8, 0.15f},                // Low conga
+    [65 - GM_KIT_FIRST] = {430, 400, 10, 70, 0.9f, 63, 50, 0.40f, 0, 1},         // High timbale
+    [66 - GM_KIT_FIRST] = {330, 300, 10, 66, 0.9f, 62, 44, 0.40f, 0, 1},         // Low timbale
     [67 - GM_KIT_FIRST] = {900, 900, 1, 120, 0.8f, 0, 1, 0.0f, 0, 0, 1},         // High agogo
     [68 - GM_KIT_FIRST] = {680, 680, 1, 130, 0.8f, 0, 1, 0.0f, 0, 0, 1},         // Low agogo
     [69 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 76, 45, 0.55f},                     // Cabasa
@@ -441,7 +443,7 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [72 - GM_KIT_FIRST] = {2300, 2300, 1, 600, 0.8f, 0, 1, 0.0f, 0, 0, 1, 0.6f}, // Long whistle
     [73 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 110, 0.80f, 0, 0, 0, 0, 1},     // Short guiro
     [74 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 64, 320, 0.80f, 0, 0, 0, 0, 1},     // Long guiro
-    [75 - GM_KIT_FIRST] = {2500, 2500, 1, 35, 1.0f, 0, 1, 0.0f},                 // Claves
+    [75 - GM_KIT_FIRST] = {2500, 2500, 1, 16, 1.0f, 0, 1, 0.0f},                 // Claves
     [76 - GM_KIT_FIRST] = {1750, 1650, 8, 45, 1.0f, 0, 1, 0.0f},                 // High wood block
     [77 - GM_KIT_FIRST] = {1250, 1180, 8, 55, 1.0f, 0, 1, 0.0f},                 // Low wood block
     [78 - GM_KIT_FIRST] = {520, 700, 40, 70, 0.9f, 0, 1, 0.0f},                  // Muted cuica
@@ -1331,22 +1333,22 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [48 - GM_KIT_FIRST] = {200, 120, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High-mid tom
     [49 - GM_KIT_FIRST] = {800, 800, 1, 600, 13, 0.9f, 0.75f, 7, 0.8f, 1.0f, 0.6f},     // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High tom
-    [51 - GM_KIT_FIRST] = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f},    // Ride
+    [51 - GM_KIT_FIRST] = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride
     [52 - GM_KIT_FIRST] = {600, 600, 1, 600, 11, 1.0f, 0.75f, 3, 0.8f, 1.0f, 0.6f},     // China
-    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f},  // Ride bell
+    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f, 0.75f},  // Ride bell
     [54 - GM_KIT_FIRST] = {2000, 2000, 1, 40, 15, 0.8f, 0.2f, 11, 0.2f, 1.0f, 0.1f},    // Tambourine
     [55 - GM_KIT_FIRST] = {1000, 1000, 1, 250, 13, 0.9f, 0.5f, 7, 0.5f, 1.0f, 0.4f},    // Splash
-    [56 - GM_KIT_FIRST] = {560, 560, 1, 150, 5, 0.5f, 0.5f, 1, 0.6f, 0.0f, 0.5f},       // Cowbell
+    [56 - GM_KIT_FIRST] = {540, 540, 1, 100, 5, 0.5f, 0.3f, 1, 0.25f, 0.0f, 0.02f},       // Cowbell
     [57 - GM_KIT_FIRST] = {700, 700, 1, 700, 13, 0.9f, 0.8f, 7, 0.85f, 1.0f, 0.65f},    // Crash 2
     [58 - GM_KIT_FIRST] = {500, 500, 1, 400, 13, 0.9f, 0.7f, 3, 0.7f, 1.0f, 0.5f},      // Vibraslap
-    [59 - GM_KIT_FIRST] = {1150, 1150, 1, 280, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f},    // Ride 2
-    [60 - GM_KIT_FIRST] = {420, 360, 15, 40, 1, 0.3f, 0.2f, 1, 0.4f, 0.0f, 0.25f},      // High bongo
-    [61 - GM_KIT_FIRST] = {310, 270, 15, 50, 1, 0.3f, 0.2f, 1, 0.45f, 0.0f, 0.3f},      // Low bongo
-    [62 - GM_KIT_FIRST] = {340, 310, 10, 25, 1, 0.4f, 0.15f, 1, 0.3f, 0.0f, 0.15f},     // Muted conga
-    [63 - GM_KIT_FIRST] = {330, 300, 20, 80, 1, 0.3f, 0.25f, 1, 0.55f, 0.0f, 0.4f},     // Open conga
-    [64 - GM_KIT_FIRST] = {230, 210, 20, 90, 1, 0.3f, 0.25f, 1, 0.55f, 0.0f, 0.4f},     // Low conga
-    [65 - GM_KIT_FIRST] = {520, 480, 10, 60, 3, 0.5f, 0.3f, 1, 0.5f, 0.3f, 0.4f},       // High timbale
-    [66 - GM_KIT_FIRST] = {400, 370, 10, 70, 3, 0.5f, 0.3f, 1, 0.5f, 0.3f, 0.45f},      // Low timbale
+    [59 - GM_KIT_FIRST] = {1150, 1150, 1, 280, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride 2
+    [60 - GM_KIT_FIRST] = {500, 450, 12, 110, 1, 0.3f, 0.2f, 1, 0.3f, 0.0f, 0.02f},      // High bongo
+    [61 - GM_KIT_FIRST] = {390, 350, 12, 80, 1, 0.3f, 0.2f, 1, 0.22f, 0.0f, 0.02f},      // Low bongo
+    [62 - GM_KIT_FIRST] = {520, 380, 8, 60, 1, 0.5f, 0.15f, 1, 0.18f, 0.0f, 0.02f},     // Muted conga
+    [63 - GM_KIT_FIRST] = {330, 300, 20, 200, 1, 0.3f, 0.25f, 1, 0.32f, 0.0f, 0.02f},     // Open conga
+    [64 - GM_KIT_FIRST] = {230, 210, 20, 180, 1, 0.3f, 0.25f, 1, 0.3f, 0.0f, 0.02f},     // Low conga
+    [65 - GM_KIT_FIRST] = {430, 400, 10, 230, 3, 0.5f, 0.3f, 1, 0.35f, 0.3f, 0.02f},       // High timbale
+    [66 - GM_KIT_FIRST] = {330, 300, 10, 210, 3, 0.5f, 0.3f, 1, 0.34f, 0.3f, 0.02f},      // Low timbale
     [67 - GM_KIT_FIRST] = {900, 900, 1, 90, 3, 0.45f, 0.4f, 1, 0.55f, 0.0f, 0.4f},      // High agogo
     [68 - GM_KIT_FIRST] = {680, 680, 1, 90, 3, 0.45f, 0.4f, 1, 0.55f, 0.0f, 0.4f},      // Low agogo
     [69 - GM_KIT_FIRST] = {3000, 3000, 1, 35, 15, 0.9f, 0.15f, 13, 0.15f, 1.0f, 0.1f},  // Cabasa
@@ -1355,7 +1357,7 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [72 - GM_KIT_FIRST] = {2300, 2300, 1, 450, 1, 0.0f, 0.0f, 1, 0.9f, 0.0f, 0.2f},     // Long whistle
     [73 - GM_KIT_FIRST] = {800, 800, 1, 120, 15, 1.0f, 0.3f, 5, 0.3f, 1.0f, 0.15f},     // Short guiro
     [74 - GM_KIT_FIRST] = {700, 700, 1, 330, 15, 1.0f, 0.5f, 5, 0.5f, 1.0f, 0.2f},      // Long guiro
-    [75 - GM_KIT_FIRST] = {2500, 2500, 1, 15, 1, 0.0f, 0.0f, 1, 0.25f, 0.0f, 0.15f},    // Claves
+    [75 - GM_KIT_FIRST] = {2500, 2500, 1, 30, 1, 0.0f, 0.0f, 1, 0.28f, 0.0f, 0.05f},    // Claves
     [76 - GM_KIT_FIRST] = {1750, 1650, 8, 20, 3, 0.3f, 0.15f, 1, 0.25f, 0.0f, 0.15f},   // High wood block
     [77 - GM_KIT_FIRST] = {1250, 1180, 8, 20, 3, 0.3f, 0.15f, 1, 0.3f, 0.0f, 0.15f},    // Low wood block
     [78 - GM_KIT_FIRST] = {520, 700, 40, 50, 1, 0.4f, 0.3f, 1, 0.4f, 0.0f, 0.25f},      // Muted cuica
@@ -1385,7 +1387,8 @@ static void fm_drum_patch(const gf_chip* c, const fm_drum* d, gf_chip_fm_patch* 
     out->bright = 0.5f;
     out->bite = d->bite;
     const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
-    const gf_chip_fm_op car = {d->car_ratio, 1.0f, 0.0f, d->car_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
+    const float level = d->level > 0.0f ? d->level : 1.0f;
+    const gf_chip_fm_op car = {d->car_ratio, level, 0.0f, d->car_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
     out->op[0] = mod;
     out->op[1] = car;
 }

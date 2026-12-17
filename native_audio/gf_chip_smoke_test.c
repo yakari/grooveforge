@@ -960,6 +960,73 @@ static void test_fm_voices(void) {
     report("FM arpeggio steps through its chord a frame at a time", fabs(up1 - 400) < 5 && fabs(up2 - 700) < 5, d);
 }
 
+/// One kit drum alone on [model], polyphony on, machine filters as the
+/// player hears them: how long it rings (ms until its 10 ms level falls
+/// 30 dB under its peak) and its peak level in dB.
+static void drum_shape(int model, int key, double* ring_ms, double* peak_db) {
+    gf_chip_params p;
+    gf_chip_default_params(&p);
+    p.model = model;
+    p.channel = GF_CHIP_CH_KIT;
+    p.voices = GF_CHIP_VOICES;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, key, 100);
+    const int n = SR * 3 / 2, win = SR / 100;
+    float* x = render(c, n);
+    double env[150], top = 0;
+    int at = 0;
+    for (int w = 0; w < n / win; ++w) {
+        env[w] = rms(x + w * win, win);
+        if (env[w] > top) { top = env[w]; at = w; }
+    }
+    int end = n / win;
+    for (int w = at; w < n / win; ++w) {
+        if (env[w] < top * 0.0316) { end = w; break; }
+    }
+    *ring_ms = end * 10.0;
+    *peak_db = db(top);
+    free(x);
+    gf_chip_destroy(c);
+}
+
+/// The hand drums and bells of a salsa ring briefly, as played: a long
+/// ring smears a fast montuno. Measured against the General MIDI
+/// soundfont's (open conga 190 ms, bongos 70-100 ms, cowbell 90 ms,
+/// timbales 210-230 ms), with some room for each chip's volume steps. And
+/// the jazz ride sits well under the kick, where a drummer plays it.
+static void test_latin_and_ride(void) {
+    static const struct { int key; double max_ms; const char* name; } kKeys[] = {
+        {75, 120, "claves"}, {56, 160, "cowbell"}, {60, 200, "high bongo"},
+        {61, 160, "low bongo"}, {62, 140, "muted conga"}, {63, 320, "open conga"},
+        {64, 300, "low conga"}, {65, 400, "high timbale"}, {66, 400, "low timbale"},
+    };
+    char d[240];
+    int worst_key = 0, worst_model = 0;
+    double worst = 0;
+    for (int m = 0; m < GF_CHIP_MODEL_COUNT; ++m) {
+        for (size_t k = 0; k < sizeof kKeys / sizeof kKeys[0]; ++k) {
+            double ms, pk;
+            drum_shape(m, kKeys[k].key, &ms, &pk);
+            const double over = ms / kKeys[k].max_ms;
+            if (over > worst) { worst = over; worst_key = (int)k; worst_model = m; }
+        }
+    }
+    snprintf(d, sizeof d, "longest against its bar: %s on chip %d, %.0f %% of its limit",
+             kKeys[worst_key].name, worst_model, worst * 100);
+    report("latin percussion rings briefly on every chip", worst <= 1.0, d);
+
+    double gap_min = 1e9;
+    int gap_model = 0;
+    for (int m = 0; m < GF_CHIP_MODEL_COUNT; ++m) {
+        double ms, kick, ride;
+        drum_shape(m, 36, &ms, &kick);
+        drum_shape(m, 51, &ms, &ride);
+        if (kick - ride < gap_min) { gap_min = kick - ride; gap_model = m; }
+    }
+    snprintf(d, sizeof d, "smallest gap: %.1f dB on chip %d", gap_min, gap_model);
+    report("the ride sits at least 10 dB under the kick", gap_min >= 10.0, d);
+}
+
 static void test_fm_kit(void) {
     char d[200];
     gf_chip_params p = plain(GF_CHIP_YM2612, GF_CHIP_CH_KIT);
@@ -1176,6 +1243,7 @@ int main(void) {
     test_fm_resampler();
     test_fm_voices();
     test_fm_kit();
+    test_latin_and_ride();
     test_fm_shaping();
     test_fm_cost();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED", g_failures, g_failures == 1 ? "" : "s");
