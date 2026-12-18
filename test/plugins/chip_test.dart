@@ -63,7 +63,7 @@ void main() {
       expect(descriptor.type, GFPluginType.instrument);
       // paramId values are stored in saved projects: never renumber these.
       final ids = {for (final p in descriptor.parameters) p.paramId: p.id};
-      expect(ids.length, 139);
+      expect(ids.length, 143);
       const front = [
         'chip', 'channel', 'duty', 'noise_mode', 'volume', 'vibrato',
         'glide', 'sweep', 'arp', 'arp_chord', 'tick_rate', 'env_loop',
@@ -100,6 +100,11 @@ void main() {
       // The 6581's voice, added after the FM chips.
       for (final (i, f) in _sidFields.indexed) {
         expect(ids[118 + i], 'sid_$f');
+      }
+      // The YM2612's sampled drums, added after the 6581.
+      const dac = ['dac', 'dac_kit', 'dac_rate', 'dac_mix'];
+      for (var i = 0; i < dac.length; i++) {
+        expect(ids[139 + i], dac[i]);
       }
     });
 

@@ -210,6 +210,7 @@ struct gf_chip {
     gf_chip_params p;
     voice_kind kind;
     gf_chip_fm* fm;       ///< The FM chips; voice i plays on its channel i.
+    gf_chip_dac_player dac; ///< The YM2612's sampled drums (see dac_active).
 
     voice v[GF_CHIP_VOICES];
     unsigned age;
@@ -251,6 +252,18 @@ static int is_fm_model(int model) { return model == GF_CHIP_YM2612 || model == G
 
 /// 1 when ymfm makes the sound: an FM chip, on its FM channel or its kit.
 static int fm_backed(const gf_chip* c) { return is_fm_model(c->p.model); }
+
+/// 1 when the YM2612's kit plays its drums as samples on the DAC.
+static int dac_active(const gf_chip* c) {
+    return c->p.model == GF_CHIP_YM2612 && c->p.channel == GF_CHIP_CH_KIT && c->p.dac;
+}
+
+/// DAC playback rates, Hz, for gf_chip_params.dac_rate.
+static const double k_dac_rates[4] = {8000.0, 13000.0, 17000.0, 26000.0};
+
+/// The DAC's level against the FM drums: a full-scale sample at one FM
+/// channel's peak would stand well above them.
+#define DAC_LEVEL 0.8f
 
 /// The ymfm chip [p] plays: the YM2612 with or without its DAC's grain (the
 /// clean one is its CMOS successor, the YM3438), or the YM3812.
@@ -584,6 +597,8 @@ static float poly_headroom(const gf_chip* c) {
 /// channel of an FM chip.
 static int voice_count(const gf_chip* c) {
     if (one_voice(c)) return 1;
+    // The DAC takes the YM2612's sixth channel away from FM.
+    if (dac_active(c)) return gf_chip_fm_channels(fm_kind(&c->p)) - 1;
     if (fm_backed(c)) return gf_chip_fm_channels(fm_kind(&c->p));
     return clampi(c->p.voices, 1, PSG_VOICES);
 }
@@ -610,6 +625,7 @@ static void voice_frame(gf_chip* c, voice* v);
 static int ay_env_on(const gf_chip* c);
 static void fm_start(gf_chip* c, voice* v, int legato);
 static void fm_voice_frame(gf_chip* c, voice* v);
+static void dac_stop(gf_chip* c);
 static const fm_drum* fm_drum_for(int key);
 static void fm_choke(gf_chip* c, voice* v, int ch);
 static void sid_frame(gf_chip* c, voice* v);
@@ -705,8 +721,23 @@ static voice* kit_lane(gf_chip* c, const drum* d) {
     return &c->v[d->tone_lvl > 0.0f ? 0 : 1];
 }
 
+/// Plays [note] as a sample on the YM2612's DAC. Returns 0 when the key has
+/// no sample (latin percussion, bells): it stays FM.
+static int dac_hit(gf_chip* c, int note, float velf) {
+    gf_chip_dac_hit h;
+    if (!dac_active(c) || !gf_chip_dac_key(note, &h)) return 0;
+    // The kit's pitch knob plays the samples faster or slower, as a sound
+    // driver did by changing its playback step.
+    const float speed = h.speed * (float)pow(2.0, c->p.kit_pitch / 12.0);
+    const gf_chip_dac_sample s = gf_chip_dac_sample_of(c->p.dac_kit, h.sound);
+    gf_chip_dac_play(&c->dac, s, speed, h.gain * velf * DAC_LEVEL, h.choke);
+    gf_chip_fm_wake(c->fm);
+    return 1;
+}
+
 /// Starts a kit drum. Hats choke each other.
 static void hit_drum(gf_chip* c, int note, float velf) {
+    if (dac_hit(c, note, velf)) return;
     const drum* d = drum_for(note, c->p.model);
     if (d->choke) {
         for (int i = 0; i < GF_CHIP_VOICES; ++i) {
@@ -1126,6 +1157,9 @@ gf_chip* gf_chip_create(float sample_rate) {
     build_tables(c);
     rate_changed(c);
     c->poly_target = c->poly_gain = poly_headroom(c);
+    // The DAC's kits are drawn once, for every Chip.
+    gf_chip_dac_build();
+    dac_stop(c);
     // The frame clock starts a whole frame away, so a first note keeps its
     // first envelope step for a full frame.
     c->frame_left = c->frame_len;
@@ -1176,6 +1210,9 @@ void gf_chip_default_params(gf_chip_params* p) {
     p->fm.vibrato = 0.0f;
     memcpy(p->fm.op, piano, sizeof(piano));
     p->fm_grain = 1;
+    p->dac = 1;
+    p->dac_rate = 1;
+    p->dac_mix = 1;
     // The 6581: a plain pulse, a short decay to a held level, no filter.
     p->sid.waves = GF_CHIP_SID_PULSE;
     p->sid.pw = 0.5f;
@@ -1210,6 +1247,19 @@ static int first_channel(int model) {
     return (model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910) ? GF_CHIP_CH_SQUARE : GF_CHIP_CH_PULSE;
 }
 
+/// Hands the DAC to the player, with the rate and mix asked, or gives
+/// channel 6 back to FM.
+static void dac_apply(gf_chip* c) {
+    gf_chip_dac_player_set(&c->dac, c->p.dac_mix ? GF_CHIP_DAC_VOICES : 1, k_dac_rates[clampi(c->p.dac_rate, 0, 3)]);
+    gf_chip_fm_set_dac(c->fm, dac_active(c) ? &c->dac : NULL);
+}
+
+/// Silences the DAC's samples at once.
+static void dac_stop(gf_chip* c) {
+    gf_chip_dac_player_reset(&c->dac);
+    dac_apply(c);
+}
+
 /// Silences every voice at once, with no fade: a switch to or from an FM
 /// chip, whose voices live in another engine.
 static void drop_voices(gf_chip* c) {
@@ -1221,12 +1271,14 @@ static void drop_voices(gf_chip* c) {
         v->fdrum = NULL;
     }
     gf_chip_fm_reset(c->fm);
+    dac_stop(c);
 }
 
 void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     const int old_model = c->p.model, old_kind = c->kind;
     const int old_fm = is_fm_model(old_model);
     const int old_fmk = old_fm ? fm_kind(&c->p) : -1;
+    const int old_dac = dac_active(c);
     c->p = *p;
     c->p.model = clampi(c->p.model, 0, GF_CHIP_MODEL_COUNT - 1);
     if (!gf_chip_has_channel(c->p.model, c->p.channel)) c->p.channel = first_channel(c->p.model);
@@ -1238,7 +1290,8 @@ void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
     c->p.fm.vibrato = c->p.vibrato;
     const int new_fmk = fm_backed(c) ? fm_kind(&c->p) : -1;
     // Another chip or channel is another instrument: stop what plays.
-    if (c->p.model != old_model || (int)c->kind != old_kind || new_fmk != old_fmk) {
+    // The DAC turned on or off moves channel 6 between FM and the samples.
+    if (c->p.model != old_model || (int)c->kind != old_kind || new_fmk != old_fmk || dac_active(c) != old_dac) {
         if (old_fm || new_fmk >= 0) {
             drop_voices(c);
         } else {
@@ -1258,6 +1311,7 @@ void gf_chip_set_params(gf_chip* c, const gf_chip_params* p) {
             }
         }
     }
+    dac_apply(c);
     build_tables(c);
     rate_changed(c);
     c->poly_target = poly_headroom(c);
@@ -1287,6 +1341,7 @@ void gf_chip_reset(gf_chip* c) {
         gf_chip_sid_voice_reset(&v->sv);
     }
     gf_chip_fm_reset(c->fm);
+    dac_stop(c);
     c->held_n = 0;
     c->hp1_x = c->hp1_y = c->hp2_x = c->hp2_y = c->lp_y = c->dc_x = c->dc_y = 0.0f;
 }
@@ -1521,6 +1576,8 @@ static void fm_voice_frame(gf_chip* c, voice* v) {
     }
     v->hz = gf_chip_fm_set_hz(c->fm, ch, hz);
 }
+
+int gf_chip_debug_dac_playing(const gf_chip* c) { return gf_chip_dac_debug_playing(&c->dac); }
 
 int gf_chip_debug_active_voices(const gf_chip* c) {
     int n = 0;

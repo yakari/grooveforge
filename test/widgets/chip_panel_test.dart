@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
@@ -186,6 +187,39 @@ void main() {
     await set(tester, 'channel', ChipChannel.kit.index);
     expect(find.text('Grosse caisse'), findsOneWidget);
     expect(find.text('JEU'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('the YM2612 kit switches its drums between FM and samples',
+      (tester) async {
+    await pump(tester, 1280);
+    await set(tester, 'chip', ChipModel.ym2612.index);
+    await set(tester, 'channel', ChipChannel.kit.index);
+    // Samples by default: kit, DAC rate, and the mix instead of polyphony.
+    expect(find.text('YM2612 · BATTERIE · DAC'), findsOneWidget);
+    await tester.tap(find.text('Électro'));
+    await tester.pump();
+    expect(saved('dac_kit'), 1);
+    await tester.tap(find.text('8 kHz'));
+    await tester.pump();
+    expect(saved('dac_rate'), 0);
+    await tester.tap(find.text('Réglages fins'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1, comme les premiers jeux'));
+    await tester.pump();
+    expect(saved('dac_mix'), 0);
+    expect(find.text('Polyphonie'), findsNothing);
+    // FM: the sample settings go, the polyphony comes back.
+    // The channel list has an FM too: the one under "Sons".
+    await tester.tap(find.descendant(
+      of: find.widgetWithText(GFSegmentedChoice, 'Sons'),
+      matching: find.text('FM'),
+    ));
+    await tester.pump();
+    expect(saved('dac'), 0);
+    expect(find.text('Fréquence du DAC'), findsNothing);
+    expect(find.text('Polyphonie'), findsOneWidget);
+    expect(find.text('YM2612 · BATTERIE'), findsOneWidget);
     await finish(tester);
   });
 

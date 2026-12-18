@@ -94,6 +94,7 @@ set(VstSources
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_chip.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_chip_fm.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_chip_sid.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_chip_dac.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_riff_samples.c
   ${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_audio/gf_limiter.c
 )

@@ -246,7 +246,7 @@ Next:
 - [x] Preset bank: 21-23 presets per chip under menu headings (Leads, Basses, Keys, Brass, Pads, Effects, Drums), original sounds only (no ripped patches, no game names); a few kept for the chip that can play them (drawn-wave flute and organ on the LR35902, buzz bass on the AY-3-8910); YM3812 versions of its own where the 4-to-2 operator mapping falls short. Listen to the bank.
 - [ ] Salsa and jazz kit sounds: hand drums, bells, claves and timbales recalibrated on the GM soundfont (ring times), ride and ride bell brought down under the kick (2026-12-17). Yann to listen.
 - [x] YM2612 release matched to the YM3812's (it lasted twice as long at the same knob, measured through ymfm); smoke-tested. Yann to listen.
-- [ ] Optional: sampled drums on the YM2612's DAC channel.
+- [x] Sampled drums on the YM2612's DAC channel: `gf_chip_dac.c`, three synthesised kits (Rock, Electro, Heavy), 8/13/17/26 kHz, one or three samples at once; latin percussion stays FM on five channels. Smoke-tested; Yann to listen.
 - [x] An in-house 6581 core (reSID is GPL): `gf_chip_sid.c`, voice channel with combinable waves, PWM, sync, ring, ADSR, per-note filter, 6581/8580 model; Sound, Envelope, Filter and Fidelity cards; 20 presets. Listen on desktop and phone.
 - [ ] Amiga Paula and SNES S-DSP colour (sample-based channels).
 - [ ] Per-slot Stiletto engines.

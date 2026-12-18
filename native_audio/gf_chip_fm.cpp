@@ -99,6 +99,11 @@ struct gf_chip_fm {
     int anyPending = 0;
     int running = 0;     ///< 0 = idle: not clocked.
 
+    /// The sampled drums that play on the YM2612's DAC, in place of channel
+    /// 6; NULL when the channel plays FM. Owned by the caller.
+    gf_chip_dac_player* dac = nullptr;
+    int dacLast = 0;     ///< The last value written to the DAC, -128..127.
+
     // Resampler: chip samples to device samples.
     double chipRate = 0.0;
     double outRate = 48000.0;
@@ -238,8 +243,25 @@ void initChip(gf_chip_fm* f, int kind) {
     else f->opn->reset();
     opnWrite(f, 0, 0x22, 0x00);
     opnWrite(f, 0, 0x27, 0x00);
-    opnWrite(f, 0, 0x2B, 0x00);
+    // Register 0x2B bit 7 hands channel 6 to the DAC; 0x2A is its value,
+    // offset binary (0x80 = silence).
+    opnWrite(f, 0, 0x2B, f->dac ? 0x80 : 0x00);
+    opnWrite(f, 0, 0x2A, 0x80);
+    f->dacLast = 0;
     for (int ch = 0; ch < 6; ++ch) opnChannelWrite(f, ch, 0xB4, 0xC0);
+}
+
+/// 1 when the sampled drums play: a player is set and the chip is a YM2612.
+int dacOn(const gf_chip_fm* f) { return f->dac && f->kind != GF_CHIP_FM_YM3812; }
+
+/// Moves the DAC to the player's value for this chip sample. The register
+/// is written only when the value changes: the player holds it between
+/// its own ticks, as a sound driver's timer did.
+void clockDac(gf_chip_fm* f) {
+    const int v = gf_chip_dac_next(f->dac, f->chipRate);
+    if (v == f->dacLast) return;
+    opnWrite(f, 0, 0x2A, (v + 128) & 0xFF);
+    f->dacLast = v;
 }
 
 /// Builds the resampler's table for the current rates. Its cut-off sits
@@ -343,6 +365,7 @@ template <typename Engine> int engineChannelSilent(Engine& e, int ch) {
 
 /// 1 when no key is down and every channel has decayed: the chip can stop.
 int allSilent(gf_chip_fm* f) {
+    if (dacOn(f) && gf_chip_dac_busy(f->dac)) return 0;
     const int n = gf_chip_fm_channels(f->kind);
     for (int ch = 0; ch < n; ++ch) {
         if (f->keyed[ch] || !gf_chip_fm_channel_silent(f, ch)) return 0;
@@ -497,6 +520,7 @@ void gf_chip_fm_render(gf_chip_fm* f, float* out, int n) {
         // newest samples, then interpolate.
         f->frac += f->step;
         while (f->frac >= 1.0) {
+            if (dacOn(f)) clockDac(f);
             pushSample(f, chipSample(f));
             if (f->anyPending) flushPending(f);
             f->frac -= 1.0;
@@ -511,5 +535,16 @@ void gf_chip_fm_render(gf_chip_fm* f, float* out, int n) {
 }
 
 int gf_chip_fm_debug_running(const gf_chip_fm* f) { return f->running; }
+
+void gf_chip_fm_set_dac(gf_chip_fm* f, gf_chip_dac_player* p) {
+    if (f->dac == p) return;
+    f->dac = p;
+    if (f->kind == GF_CHIP_FM_YM3812) return;
+    opnWrite(f, 0, 0x2B, p ? 0x80 : 0x00);
+    opnWrite(f, 0, 0x2A, 0x80);
+    f->dacLast = 0;
+}
+
+void gf_chip_fm_wake(gf_chip_fm* f) { f->running = 1; }
 
 } // extern "C"

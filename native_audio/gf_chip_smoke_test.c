@@ -101,6 +101,7 @@ static gf_chip_params plain(int model, int channel) {
     memset(p.env, 15, sizeof(p.env));
     p.authentic_pitch = 0;
     p.output_filter = 0;
+    p.dac = 0;  // the YM2612's kit measured as FM; section 14 turns the DAC on
     return p;
 }
 
@@ -1606,6 +1607,173 @@ static void test_sid(void) {
     report("6581 eight voices, every feature on, stay cheap", secs / used > 40.0, d);
 }
 
+// ─── 14. The YM2612's sampled drums ─────────────────────────────────────────
+
+/// The YM2612's kit with its drums on the DAC: kit [kit], rate [rate]
+/// (0-3), [mix] 0 = one sample at a time, 1 = three.
+static gf_chip_params dac_kit(int kit, int rate, int mix) {
+    gf_chip_params p = plain(GF_CHIP_YM2612, GF_CHIP_CH_KIT);
+    p.voices = GF_CHIP_VOICES;
+    p.dac = 1;
+    p.dac_kit = kit;
+    p.dac_rate = rate;
+    p.dac_mix = mix;
+    return p;
+}
+
+/// The first [n] samples after [key] on [p].
+static float* dac_take(const gf_chip_params* p, int key, int n) {
+    gf_chip* c = make(SR, p);
+    gf_chip_note_on(c, key, 127);
+    float* x = render(c, n);
+    gf_chip_destroy(c);
+    return x;
+}
+
+/// RMS of the difference of [a] and [b], against [a]'s RMS, dB.
+static double diff_db(const float* a, const float* b, int n) {
+    double s = 0;
+    for (int i = 0; i < n; ++i) s += ((double)a[i] - b[i]) * ((double)a[i] - b[i]);
+    return db(sqrt(s / n)) - db(rms(a, n));
+}
+
+/// Milliseconds until the DAC has no sample playing after [key].
+static double dac_length_ms(const gf_chip_params* p, int key) {
+    gf_chip* c = make(SR, p);
+    gf_chip_note_on(c, key, 127);
+    int n = 0;
+    while (gf_chip_debug_dac_playing(c) > 0 && n < SR * 4) {
+        skip(c, 256);
+        n += 256;
+    }
+    gf_chip_destroy(c);
+    return n * 1000.0 / SR;
+}
+
+static void test_dac(void) {
+    printf("\n14. YM2612 sampled drums (DAC)\n");
+    char d[220];
+    gf_chip_params p = dac_kit(0, 1, 1);
+
+    // A kick goes to the DAC, not to an FM channel, and ends by itself.
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 36, 127);
+    const int on_dac = gf_chip_debug_dac_playing(c), on_fm = gf_chip_debug_active_voices(c);
+    skip(c, SR / 50);
+    float* x = render(c, SR / 10);
+    const double body = rms(x, SR / 10);
+    free(x);
+    skip(c, SR);
+    snprintf(d, sizeof d, "DAC %d, FM voices %d; body %.1f dB; samples after 1 s: %d",
+             on_dac, on_fm, db(body), gf_chip_debug_dac_playing(c));
+    report("kick plays on the DAC and ends by itself", on_dac == 1 && on_fm == 0 && body > 0.01 && gf_chip_debug_dac_playing(c) == 0, d);
+    gf_chip_destroy(c);
+
+    // At the FM kit's level: the same kick, sampled or FM, within 6 dB.
+    gf_chip_params fm = plain(GF_CHIP_YM2612, GF_CHIP_CH_KIT);
+    fm.voices = GF_CHIP_VOICES;
+    const int keys[3] = {36, 38, 42};
+    const char* names[3] = {"kick", "snare", "closed hat"};
+    for (int k = 0; k < 3; ++k) {
+        const int n = SR / 10;
+        float* a = dac_take(&p, keys[k], n);
+        float* b = dac_take(&fm, keys[k], n);
+        const double gap = db(rms(a, n)) - db(rms(b, n));
+        free(a);
+        free(b);
+        char name[80];
+        snprintf(name, sizeof name, "sampled %s within 6 dB of the FM one", names[k]);
+        snprintf(d, sizeof d, "%+.1f dB over the first 100 ms", gap);
+        report(name, fabs(gap) <= 6.0, d);
+    }
+
+    // The three kits are three sounds.
+    {
+        const int n = SR / 4;
+        gf_chip_params q[3] = {dac_kit(0, 3, 1), dac_kit(1, 3, 1), dac_kit(2, 3, 1)};
+        float* k0 = dac_take(&q[0], 36, n);
+        float* k1 = dac_take(&q[1], 36, n);
+        float* k2 = dac_take(&q[2], 36, n);
+        const double d01 = diff_db(k0, k1, n), d02 = diff_db(k0, k2, n), d12 = diff_db(k1, k2, n);
+        free(k0); free(k1); free(k2);
+        snprintf(d, sizeof d, "kick differences: Rock/Electro %.1f dB, Rock/Heavy %.1f dB, Electro/Heavy %.1f dB", d01, d02, d12);
+        report("the three kits sound different", d01 > -6.0 && d02 > -6.0 && d12 > -6.0, d);
+    }
+
+    // A lower DAC rate: the same length (same pitch), another sound.
+    {
+        const gf_chip_params lo = dac_kit(0, 0, 1), hi = dac_kit(0, 3, 1);
+        const double l_lo = dac_length_ms(&lo, 38), l_hi = dac_length_ms(&hi, 38);
+        const int n = SR / 10;
+        float* a = dac_take(&lo, 38, n);
+        float* b = dac_take(&hi, 38, n);
+        const double diff = diff_db(b, a, n);
+        free(a);
+        free(b);
+        snprintf(d, sizeof d, "snare lasts %.0f ms at 8 kHz, %.0f ms at 26 kHz; difference %.1f dB", l_lo, l_hi, diff);
+        report("DAC rate changes the grain, not the pitch", fabs(l_lo - l_hi) < 0.05 * l_hi + 12.0 && diff > -20.0, d);
+    }
+
+    // One sample at a time: a hat cuts the kick. Mixed: both play.
+    for (int mix = 0; mix < 2; ++mix) {
+        gf_chip_params q = dac_kit(0, 1, mix);
+        c = make(SR, &q);
+        gf_chip_note_on(c, 36, 127);
+        skip(c, SR / 50);
+        gf_chip_note_on(c, 42, 127);
+        const int playing = gf_chip_debug_dac_playing(c);
+        gf_chip_destroy(c);
+        snprintf(d, sizeof d, "samples playing after kick + hat: %d", playing);
+        report(mix ? "three mixed: the hat plays over the kick" : "one at a time: the hat cuts the kick", playing == (mix ? 2 : 1), d);
+    }
+
+    // The closed hat chokes the open one.
+    c = make(SR, &p);
+    gf_chip_note_on(c, 46, 127);
+    skip(c, SR / 50);
+    gf_chip_note_on(c, 42, 127);
+    skip(c, SR / 5);
+    snprintf(d, sizeof d, "samples 200 ms after the closed hat: %d", gf_chip_debug_dac_playing(c));
+    report("closed hat chokes the open hat on the DAC", gf_chip_debug_dac_playing(c) == 0, d);
+    gf_chip_destroy(c);
+
+    // Latin percussion stays FM, on five channels at most: the sixth is the
+    // DAC's.
+    c = make(SR, &p);
+    gf_chip_note_on(c, 63, 127);  // high conga
+    const int conga_dac = gf_chip_debug_dac_playing(c), conga_fm = gf_chip_debug_active_voices(c);
+    const int latin[8] = {60, 61, 62, 64, 65, 66, 75, 76};
+    for (int k = 0; k < 8; ++k) gf_chip_note_on(c, latin[k], 127);
+    const int fm_max = gf_chip_debug_active_voices(c);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "conga: DAC %d, FM %d; nine latin hits use %d FM channels", conga_dac, conga_fm, fm_max);
+    report("latin percussion stays FM, on five channels", conga_dac == 0 && conga_fm == 1 && fm_max == 5, d);
+
+    // The YM3812 has no DAC: its kit stays FM whatever the setting.
+    gf_chip_params opl = dac_kit(0, 1, 1);
+    opl.model = GF_CHIP_YM3812;
+    c = make(SR, &opl);
+    gf_chip_note_on(c, 36, 127);
+    snprintf(d, sizeof d, "DAC %d, FM voices %d", gf_chip_debug_dac_playing(c), gf_chip_debug_active_voices(c));
+    report("YM3812 kit ignores the DAC setting", gf_chip_debug_dac_playing(c) == 0 && gf_chip_debug_active_voices(c) == 1, d);
+    gf_chip_destroy(c);
+
+    // Cheap: a busy groove of samples over FM percussion.
+    c = make(SR, &p);
+    const int secs = 10;
+    float buf[256];
+    const int groove[8] = {36, 42, 38, 42, 36, 46, 38, 63};
+    const clock_t t0 = clock();
+    for (int b = 0; b < secs * SR / 256; ++b) {
+        if (b % 23 == 0) gf_chip_note_on(c, groove[(b / 23) % 8], 120);
+        gf_chip_process(c, buf, 256);
+    }
+    const double used = (double)(clock() - t0) / CLOCKS_PER_SEC;
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "%.0fx real time", secs / used);
+    report("sampled groove costs under 2.5 % of a core", secs / used > 40.0, d);
+}
+
 int main(void) {
     printf("Chip smoke test\n");
     test_tuning();
@@ -1626,6 +1794,7 @@ int main(void) {
     test_fm_shaping();
     test_fm_cost();
     test_sid();
+    test_dac();
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED", g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;
 }

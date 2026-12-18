@@ -6913,6 +6913,54 @@ class AppLocalizationsEn extends AppLocalizations {
       'The faint grit of the chip\'s 9-bit converter, heard on soft notes.';
 
   @override
+  String get chipDacSounds => 'Sounds';
+
+  @override
+  String get chipDacSoundsFm => 'FM';
+
+  @override
+  String get chipDacSoundsSamples => 'Samples (DAC)';
+
+  @override
+  String get chipDacCaption =>
+      'Kick, snares, clap, toms, hats and cymbals play as 8-bit samples on the chip\'s DAC, as the console\'s games did; the rest of the kit stays FM. The DAC takes the chip\'s sixth channel.';
+
+  @override
+  String get chipDacKit => 'Kit';
+
+  @override
+  String get chipDacKitRock => 'Rock';
+
+  @override
+  String get chipDacKitElectro => 'Electro';
+
+  @override
+  String get chipDacKitHeavy => 'Heavy';
+
+  @override
+  String get chipDacRate => 'DAC rate';
+
+  @override
+  String get chipDacRateCaption =>
+      'Lower is grittier: the sound driver fed the DAC fewer points a second.';
+
+  @override
+  String get chipDacMix => 'Samples at once';
+
+  @override
+  String get chipDacMixOne => '1, like the early games';
+
+  @override
+  String get chipDacMixThree => '3, mixed';
+
+  @override
+  String get chipDacMixCaption =>
+      'With 1, a new sample cuts the last one, as early sound drivers did: a hat stops the kick.';
+
+  @override
+  String get chipDacTitle => 'DAC';
+
+  @override
   String get chipPresetEPiano => 'Electric piano';
 
   @override
@@ -7046,7 +7094,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning.';
+      'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning. On the YM2612, the drum kit can play 8-bit samples on the chip\'s DAC: switch Sounds to Samples, then pick the kit and the rate.';
 
   @override
   String get drumPlaysOnLabel => 'Plays on';

@@ -136,6 +136,23 @@ static void check_notes_and_settings(GfpaDspHandle a, RenderFn fa) {
     gfpa_riff_note_off(a, 57);
     gfpa_dsp_set_param(a, "sid_pulse", 1.0);
     gfpa_dsp_set_param(a, "sid_sustain", 10.0);
+
+    // The YM2612's sampled drums: the kit chosen by id changes the kick's
+    // tail (Electro's boom lasts longer than Rock's).
+    gfpa_dsp_set_param(a, "chip", 4.0);      // YM2612
+    gfpa_dsp_set_param(a, "channel", 6.0);   // Drums
+    gfpa_dsp_set_param(a, "dac", 1.0);
+    double tails[2];
+    for (int kit = 0; kit < 2; ++kit) {
+        gfpa_dsp_set_param(a, "dac_kit", (double)kit);
+        gfpa_riff_note_on(a, 36, 120);
+        render_rms(fa, 40);
+        tails[kit] = render_rms(fa, 40);
+        render_rms(fa, 200);
+    }
+    snprintf(d, sizeof d, "kick tail rms: Rock %.4f, Electro %.4f", tails[0], tails[1]);
+    report("the YM2612's sampled kits are picked by id", tails[0] > 0.0005 && tails[1] > tails[0] * 1.5, d);
+    gfpa_dsp_set_param(a, "dac_kit", 0.0);
     gfpa_dsp_set_param(a, "channel", 0.0);   // back to a pulse
     gfpa_dsp_set_param(a, "chip", 0.0);
 }

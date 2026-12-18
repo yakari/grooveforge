@@ -78,6 +78,8 @@ struct ChipSlot {
     std::atomic<int>   env[GF_CHIP_ENV_LEN] = {};
     // FM chips: the patch, operator by operator (gf_chip_fm_patch).
     std::atomic<int>   fmAlg{4}, fmGrain{1}, fmLfo{3};
+    /// YM2612 kit: sampled drums on the DAC, their kit, rate and mix.
+    std::atomic<int>   dac{1}, dacKit{0}, dacRate{1}, dacMix{1};
     std::atomic<float> fmBright{0.5f}, fmBite{0.0f}, fmTrem{0.4f};
     std::atomic<int>   opDetune[GF_CHIP_FM_OPS] = {}, opKeys[GF_CHIP_FM_OPS] = {};
     std::atomic<int>   opTrem[GF_CHIP_FM_OPS] = {};
@@ -173,6 +175,10 @@ void readFm(const ChipSlot& s, gf_chip_params& p) {
     p.fm.bright = s.fmBright.load(std::memory_order_relaxed);
     p.fm.bite = s.fmBite.load(std::memory_order_relaxed);
     p.fm_grain = s.fmGrain.load(std::memory_order_relaxed);
+    p.dac = s.dac.load(std::memory_order_relaxed);
+    p.dac_kit = s.dacKit.load(std::memory_order_relaxed);
+    p.dac_rate = s.dacRate.load(std::memory_order_relaxed);
+    p.dac_mix = s.dacMix.load(std::memory_order_relaxed);
     p.fm.lfo_rate = s.fmLfo.load(std::memory_order_relaxed);
     p.fm.tremolo = s.fmTrem.load(std::memory_order_relaxed);
     for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
@@ -343,6 +349,10 @@ void resetKnobs(ChipSlot& s) {
     s.fmBright.store(p.fm.bright);
     s.fmBite.store(p.fm.bite);
     s.fmGrain.store(p.fm_grain);
+    s.dac.store(p.dac);
+    s.dacKit.store(p.dac_kit);
+    s.dacRate.store(p.dac_rate);
+    s.dacMix.store(p.dac_mix);
     s.fmLfo.store(p.fm.lfo_rate);
     s.fmTrem.store(p.fm.tremolo);
     for (int k = 0; k < GF_CHIP_FM_OPS; ++k) {
@@ -476,6 +486,10 @@ bool setChoice(ChipSlot& s, const char* id, float v) {
     else if (std::strcmp(id, "out_filter") == 0) s.outFilter.store(toInt(v, 0, 1));
     else if (std::strcmp(id, "fm_alg") == 0)     s.fmAlg.store(toInt(v, 0, 7));
     else if (std::strcmp(id, "fm_grain") == 0)   s.fmGrain.store(toInt(v, 0, 1));
+    else if (std::strcmp(id, "dac") == 0)        s.dac.store(toInt(v, 0, 1));
+    else if (std::strcmp(id, "dac_kit") == 0)    s.dacKit.store(toInt(v, 0, 2));
+    else if (std::strcmp(id, "dac_rate") == 0)   s.dacRate.store(toInt(v, 0, 3));
+    else if (std::strcmp(id, "dac_mix") == 0)    s.dacMix.store(toInt(v, 0, 1));
     else if (std::strcmp(id, "fm_lfo") == 0)     s.fmLfo.store(toInt(v, 0, 7));
     else return false;
     return true;

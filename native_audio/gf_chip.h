@@ -151,6 +151,13 @@ typedef struct {
     gf_chip_fm_patch fm; ///< FM channel: the patch.
     int   fm_grain;     ///< YM2612: 1 = its DAC's ladder effect (the YM2612),
                         ///< 0 = clean (the YM3438).
+    int   dac;          ///< YM2612 kit: 1 = drums, hats and cymbals play
+                        ///< 8-bit samples on the chip's DAC (channel 6),
+                        ///< the other percussion stays FM; 0 = all FM.
+    int   dac_kit;      ///< YM2612 DAC: 0 = Rock, 1 = Electro, 2 = Heavy.
+    int   dac_rate;     ///< YM2612 DAC: 0-3 = 8, 13, 17, 26 kHz playback.
+    int   dac_mix;      ///< YM2612 DAC: 0 = one sample at a time (a new one
+                        ///< cuts the last), 1 = three mixed.
     gf_chip_sid_patch sid; ///< 6581 Voice channel: waves, envelope, filter.
 } gf_chip_params;
 
@@ -200,6 +207,9 @@ void gf_chip_process(gf_chip* c, float* out, int n);
 
 /// Voices sounding, release included. For tests.
 int gf_chip_debug_active_voices(const gf_chip* c);
+
+/// Samples the YM2612's DAC is playing. For tests.
+int gf_chip_debug_dac_playing(const gf_chip* c);
 
 /// Frequency voice [i] plays at, after the period register, or 0. For tests.
 double gf_chip_debug_voice_hz(const gf_chip* c, int i);

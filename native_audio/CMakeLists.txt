@@ -155,7 +155,7 @@ if (NOT ANDROID AND NOT IOS)
     # gf_chip_fm.cpp (the FM chips, through ymfm) is C++.
     enable_language(CXX)
     add_executable(gf_chip_smoke_test EXCLUDE_FROM_ALL
-        gf_chip_smoke_test.c gf_chip.c gf_chip_fm.cpp gf_chip_sid.c gf_fft.c)
+        gf_chip_smoke_test.c gf_chip.c gf_chip_fm.cpp gf_chip_sid.c gf_chip_dac.c gf_fft.c)
     set_target_properties(gf_chip_smoke_test PROPERTIES LINKER_LANGUAGE CXX)
     if (UNIX)
         target_link_libraries(gf_chip_smoke_test PRIVATE m)
@@ -259,6 +259,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -287,6 +288,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -316,6 +318,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -345,6 +348,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -374,6 +378,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c
@@ -404,6 +409,7 @@ if (NOT ANDROID AND NOT IOS)
             gf_chip.c
             gf_chip_fm.cpp
             gf_chip_sid.c
+            gf_chip_dac.c
             gf_riff_samples.c
             gf_phase_vocoder.c
             gf_fft.c

@@ -113,6 +113,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
   bool get _ayEnvOn => _model == ChipModel.ay8910 && _on('ay_env');
   bool get _isFm => _channel == ChipChannel.fm;
 
+  /// True when the YM2612's kit plays its drums as samples on the DAC.
+  bool get _dacOn => _model == ChipModel.ym2612 && _isKit && _on('dac');
+
   /// The FM algorithm in use: the YM2612's 0-7, or the YM3812's link,
   /// read as the native chip reads it (1 is additive, anything else FM).
   int get _alg {
@@ -254,7 +257,9 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     final extra = _isSid ? _sidTitle(l10n) : '';
     final algo = _isSid
         ? (extra.isEmpty ? '' : ' · $extra'.toUpperCase())
-        : !_isFm
+        : _dacOn
+            ? ' · ${l10n.chipDacTitle}'.toUpperCase()
+            : !_isFm
             ? ''
             : ' · ${_model.operators == 2 ? _linkName(l10n, _alg) : l10n.chipFmAlgoShort(_alg + 1)}'
                 .toUpperCase();
@@ -720,8 +725,45 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
           origin: 0.5,
         ),
       ),
+      if (_model == ChipModel.ym2612) ..._dacParts(l10n, m),
     ];
   }
+
+  /// The YM2612's sampled drums: FM or samples, then the samples' kit and
+  /// the rate the DAC plays them at.
+  List<Widget> _dacParts(AppLocalizations l10n, GFPanelMetrics m) => [
+        GFSegmentedChoice(
+          label: l10n.chipDacSounds,
+          options: [l10n.chipDacSoundsFm, l10n.chipDacSoundsSamples],
+          selectedIndex: _on('dac') ? 1 : 0,
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _set('dac', i),
+        ),
+        if (_dacOn) ...[
+          GFHelpText(l10n.chipDacCaption, fontSize: m.labelFont),
+          GFSegmentedChoice(
+            label: l10n.chipDacKit,
+            options: [
+              l10n.chipDacKitRock,
+              l10n.chipDacKitElectro,
+              l10n.chipDacKitHeavy,
+            ],
+            selectedIndex: _int('dac_kit').clamp(0, 2),
+            segmentHeight: m.segmentHeight,
+            onChanged: (i) => _set('dac_kit', i),
+          ),
+          GFSegmentedChoice(
+            label: l10n.chipDacRate,
+            options: [
+              for (final k in const [8.0, 13.0, 17.0, 26.0]) l10n.chipKhz(k),
+            ],
+            selectedIndex: _int('dac_rate').clamp(0, 3),
+            segmentHeight: m.segmentHeight,
+            onChanged: (i) => _set('dac_rate', i),
+          ),
+          GFHelpText(l10n.chipDacRateCaption, fontSize: m.labelFont),
+        ],
+      ];
 
   /// A drum pad: plays [note] on this Chip while pressed.
   Widget _kitPad(String name, int note, GFPanelMetrics m) {
@@ -1226,6 +1268,18 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     final voices = _model.maxVoices;
     return [
       if (_model.isSid) ..._sidFidelityParts(l10n, m),
+      // With the DAC on, the kit's polyphony is the sound driver's: how
+      // many samples it mixes.
+      if (_dacOn) ...[
+        GFSegmentedChoice(
+          label: l10n.chipDacMix,
+          options: [l10n.chipDacMixOne, l10n.chipDacMixThree],
+          selectedIndex: _int('dac_mix').clamp(0, 1),
+          segmentHeight: m.segmentHeight,
+          onChanged: (i) => _set('dac_mix', i),
+        ),
+        GFHelpText(l10n.chipDacMixCaption, fontSize: m.labelFont),
+      ] else
       GFSegmentedChoice(
         label: l10n.chipPolyphony,
         options: fmChip
@@ -1235,7 +1289,7 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
         segmentHeight: m.segmentHeight,
         onChanged: (i) => _set('voices', i),
       ),
-      if (fmChip)
+      if (fmChip && !_dacOn)
         GFHelpText(l10n.chipFmVoicesCaption(voices), fontSize: m.labelFont),
       if (_model == ChipModel.ym2612)
         GFPadToggle(

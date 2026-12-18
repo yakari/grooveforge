@@ -1058,3 +1058,41 @@ parameters:
     default: 0.0
     type: selector
     options: ["6581", "8580"]
+
+  # YM2612 kit: kick, snares, clap, toms, hats and cymbals as 8-bit samples
+  # on the chip's DAC (channel 6), as the console's sound drivers did; the
+  # rest of the kit stays FM. Off: the whole kit is FM.
+  - id: dac
+    paramId: 139
+    name: "Sampled drums"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+  - id: dac_kit
+    paramId: 140
+    name: "Kit"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["Rock", "Electro", "Heavy"]
+  # The rate the sound driver fed the DAC at: lower is grittier.
+  - id: dac_rate
+    paramId: 141
+    name: "DAC rate"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["8 kHz", "13 kHz", "17 kHz", "26 kHz"]
+  # One sample at a time (a new one cuts the last, as early drivers did) or
+  # three mixed in software.
+  - id: dac_mix
+    paramId: 142
+    name: "Samples at once"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: selector
+    options: ["1", "3"]

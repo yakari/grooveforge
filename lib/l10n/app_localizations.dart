@@ -12248,6 +12248,96 @@ abstract class AppLocalizations {
   /// **'The faint grit of the chip\'s 9-bit converter, heard on soft notes.'**
   String get chipFmGrainCaption;
 
+  /// No description provided for @chipDacSounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get chipDacSounds;
+
+  /// No description provided for @chipDacSoundsFm.
+  ///
+  /// In en, this message translates to:
+  /// **'FM'**
+  String get chipDacSoundsFm;
+
+  /// No description provided for @chipDacSoundsSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Samples (DAC)'**
+  String get chipDacSoundsSamples;
+
+  /// No description provided for @chipDacCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick, snares, clap, toms, hats and cymbals play as 8-bit samples on the chip\'s DAC, as the console\'s games did; the rest of the kit stays FM. The DAC takes the chip\'s sixth channel.'**
+  String get chipDacCaption;
+
+  /// No description provided for @chipDacKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Kit'**
+  String get chipDacKit;
+
+  /// No description provided for @chipDacKitRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock'**
+  String get chipDacKitRock;
+
+  /// No description provided for @chipDacKitElectro.
+  ///
+  /// In en, this message translates to:
+  /// **'Electro'**
+  String get chipDacKitElectro;
+
+  /// No description provided for @chipDacKitHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy'**
+  String get chipDacKitHeavy;
+
+  /// No description provided for @chipDacRate.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC rate'**
+  String get chipDacRate;
+
+  /// No description provided for @chipDacRateCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower is grittier: the sound driver fed the DAC fewer points a second.'**
+  String get chipDacRateCaption;
+
+  /// No description provided for @chipDacMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Samples at once'**
+  String get chipDacMix;
+
+  /// No description provided for @chipDacMixOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1, like the early games'**
+  String get chipDacMixOne;
+
+  /// No description provided for @chipDacMixThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3, mixed'**
+  String get chipDacMixThree;
+
+  /// No description provided for @chipDacMixCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'With 1, a new sample cuts the last one, as early sound drivers did: a hat stops the kick.'**
+  String get chipDacMixCaption;
+
+  /// No description provided for @chipDacTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC'**
+  String get chipDacTitle;
+
   /// No description provided for @chipPresetEPiano.
   ///
   /// In en, this message translates to:
@@ -12515,7 +12605,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideChipBody.
   ///
   /// In en, this message translates to:
-  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning.'**
+  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning. On the YM2612, the drum kit can play 8-bit samples on the chip\'s DAC: switch Sounds to Samples, then pick the kit and the rate.'**
   String get guideChipBody;
 
   /// No description provided for @drumPlaysOnLabel.

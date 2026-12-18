@@ -39,6 +39,8 @@
 #ifndef GF_CHIP_FM_H
 #define GF_CHIP_FM_H
 
+#include "gf_chip_dac.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -142,6 +144,14 @@ void gf_chip_fm_render(gf_chip_fm* f, float* out, int n);
 
 /// 1 while the chip is being clocked. For tests.
 int gf_chip_fm_debug_running(const gf_chip_fm* f);
+
+/// Hands the YM2612's channel 6 to the sampled drums of [p] (NULL gives it
+/// back to FM). The player is clocked at the chip's rate from then on; it
+/// stays the caller's. Ignored on the YM3812, which has no DAC.
+void gf_chip_fm_set_dac(gf_chip_fm* f, gf_chip_dac_player* p);
+
+/// Starts clocking the chip, for a sample just handed to the DAC player.
+void gf_chip_fm_wake(gf_chip_fm* f);
 
 #ifdef __cplusplus
 }

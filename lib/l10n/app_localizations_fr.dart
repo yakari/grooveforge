@@ -6945,6 +6945,54 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le léger grésillement du convertisseur 9 bits de la puce, audible sur les notes douces.';
 
   @override
+  String get chipDacSounds => 'Sons';
+
+  @override
+  String get chipDacSoundsFm => 'FM';
+
+  @override
+  String get chipDacSoundsSamples => 'Échantillons (DAC)';
+
+  @override
+  String get chipDacCaption =>
+      'Grosse caisse, caisses claires, clap, toms, charleys et cymbales jouent des échantillons 8 bits sur le convertisseur de la puce, comme dans les jeux de la console ; le reste du kit reste en FM. Le convertisseur prend le sixième canal de la puce.';
+
+  @override
+  String get chipDacKit => 'Kit';
+
+  @override
+  String get chipDacKitRock => 'Rock';
+
+  @override
+  String get chipDacKitElectro => 'Électro';
+
+  @override
+  String get chipDacKitHeavy => 'Lourd';
+
+  @override
+  String get chipDacRate => 'Fréquence du DAC';
+
+  @override
+  String get chipDacRateCaption =>
+      'Plus elle est basse, plus le son est granuleux : le pilote envoyait moins de points par seconde au convertisseur.';
+
+  @override
+  String get chipDacMix => 'Échantillons en même temps';
+
+  @override
+  String get chipDacMixOne => '1, comme les premiers jeux';
+
+  @override
+  String get chipDacMixThree => '3, mélangés';
+
+  @override
+  String get chipDacMixCaption =>
+      'Avec 1, un nouvel échantillon coupe le précédent, comme les premiers pilotes : un charley arrête la grosse caisse.';
+
+  @override
+  String get chipDacTitle => 'DAC';
+
+  @override
   String get chipPresetEPiano => 'Piano électrique';
 
   @override
@@ -7078,7 +7126,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideChipBody =>
-      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, les puces FM YM2612 et YM3812, ou le 6581), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets, rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins. Sur le 6581, allume une onde ou plusieurs, ajoute la synchro ou la modulation en anneau, et façonne le son avec son ADSR et son filtre résonant dans Réglages fins.';
+      'Chip joue un canal d\'une puce sonore d\'époque, comme un instrument de tracker : choisis la puce (2A03, LR35902, SN76489 ou AY-3-8910, les puces FM YM2612 et YM3812, ou le 6581), puis son canal. Ajoute un Chip par canal pour monter une console entière : deux pulses pour la mélodie et les accords, le triangle ou l\'onde dessinée pour la basse, le bruit et la batterie pour le rythme. Le Bass Generator peut jouer sur un Chip, et le Drum Generator sur un Chip réglé sur Batterie. Les presets, rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), règlent tout d\'un coup ; l\'arpège joue les accords à la façon des musiques chiptune, une note par image ; l\'enveloppe se dessine pas à pas dans Réglages fins. Sur une puce FM, les schémas d\'algorithme choisissent quels opérateurs en modulent d\'autres, et le rapport et l\'enveloppe de chaque opérateur sont dans Réglages fins. Sur le 6581, allume une onde ou plusieurs, ajoute la synchro ou la modulation en anneau, et façonne le son avec son ADSR et son filtre résonant dans Réglages fins. Sur le YM2612, la batterie peut jouer des échantillons 8 bits sur le convertisseur de la puce : passe Sons sur Échantillons, puis choisis le kit et la fréquence.';
 
   @override
   String get drumPlaysOnLabel => 'Joue sur';
