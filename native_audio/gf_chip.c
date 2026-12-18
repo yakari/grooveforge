@@ -136,6 +136,10 @@ typedef struct {
                          ///< rasp of a guiro, the flutter of a clap.
 } drum;
 
+/// How much longer an FM drum's modulator releases than its carrier, in
+/// gf_chip_fm_op's 0-1 units (see fm_drum_patch).
+#define MOD_RELEASE_LAG 0.4f
+
 /// One drum of the FM kit: a modulator into a carrier, the carrier's pitch
 /// falling from hz0 to hz1. Feedback on the modulator turns it to noise, for
 /// snares and cymbals; high ratios give the metal of the hats. Levels and
@@ -238,6 +242,10 @@ struct gf_chip {
     float hp1_x, hp1_y, hp2_x, hp2_y, lp_y, dc_x, dc_y;
     int use_hp1, use_hp2, use_lp;
 
+    // The FM kit's tone filter: a two-pole low-pass (see KIT_LP_HZ).
+    float klp_b0, klp_b1, klp_b2, klp_a1, klp_a2;
+    float klp_x1, klp_x2, klp_y1, klp_y2;
+
     // Polyphony headroom: the level and where it glides to.
     float poly_gain, poly_target, poly_k;
 };
@@ -264,6 +272,10 @@ static const double k_dac_rates[4] = {8000.0, 13000.0, 17000.0, 26000.0};
 /// The DAC's level against the FM drums: a full-scale sample at one FM
 /// channel's peak would stand well above them.
 #define DAC_LEVEL 0.8f
+
+/// The FM kit's algorithm: a modulator into a carrier (the YM2612's
+/// algorithm 4 uses operators 1 and 2 that way; the YM3812's FM link).
+static int fm_kit_alg(const gf_chip* c) { return c->p.model == GF_CHIP_YM3812 ? 0 : 4; }
 
 /// The ymfm chip [p] plays: the YM2612 with or without its DAC's grain (the
 /// clean one is its CMOS successor, the YM3438), or the YM3812.
@@ -1106,11 +1118,44 @@ static float output_stage(gf_chip* c, float x) {
     return y;
 }
 
+/// The FM kit's cymbals and hats come from a modulator fed back into
+/// noise: noise up to the chip's own Nyquist, 26 kHz, that pierces the ears
+/// above 10 kHz. A two-pole low-pass at this frequency, on the all-FM kit,
+/// keeps their sizzle and takes that edge off (the sampled kit's sounds stop
+/// at 13 kHz by nature).
+#define KIT_LP_HZ 7000.0
+
+/// Sets the FM kit's low-pass for the current rate (RBJ cookbook,
+/// Butterworth Q).
+static void set_kit_lp(gf_chip* c) {
+    const double hz = KIT_LP_HZ < c->sr * 0.45 ? KIT_LP_HZ : c->sr * 0.45;
+    const double w = 2.0 * M_PI * hz / c->sr, al = sin(w) / (2.0 * 0.7071), cw = cos(w);
+    const double a0 = 1.0 + al;
+    c->klp_b0 = c->klp_b2 = (float)((1.0 - cw) / 2.0 / a0);
+    c->klp_b1 = (float)((1.0 - cw) / a0);
+    c->klp_a1 = (float)(-2.0 * cw / a0);
+    c->klp_a2 = (float)((1.0 - al) / a0);
+}
+
+/// Runs [n] samples of [out] through the FM kit's low-pass.
+static void kit_lp(gf_chip* c, float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        const float x = out[i];
+        const float y = c->klp_b0 * x + c->klp_b1 * c->klp_x1 + c->klp_b2 * c->klp_x2
+                      - c->klp_a1 * c->klp_y1 - c->klp_a2 * c->klp_y2;
+        c->klp_x2 = c->klp_x1; c->klp_x1 = x;
+        c->klp_y2 = c->klp_y1; c->klp_y1 = settle(y);
+        out[i] = c->klp_y1;
+    }
+}
+
 /// Renders up to the next frame boundary.
 static void render_span(gf_chip* c, float* out, int n) {
     memset(out, 0, sizeof(float) * (size_t)n);
     if (fm_backed(c)) {
         gf_chip_fm_render(c->fm, out, n);
+        // The sampled kit keeps its own treble, as approved by ear.
+        if (c->kind == KIND_KIT && !dac_active(c)) kit_lp(c, out, n);
     } else {
         for (int i = 0; i < GF_CHIP_VOICES; ++i) {
             if (c->v[i].active) render_voice(c, &c->v[i], out, n);
@@ -1128,6 +1173,7 @@ static void rate_changed(gf_chip* c) {
     // Gains glide over about half a millisecond: the chip's level steps stay
     // steps, without clicking.
     c->smooth_k = 1.0f - expf(-1.0f / (0.0005f * c->sr));
+    set_kit_lp(c);
     // The polyphony headroom glides over 30 ms, so switching polyphony
     // while notes ring does not click.
     c->poly_k = 1.0f - expf(-1.0f / (0.03f * c->sr));
@@ -1344,6 +1390,7 @@ void gf_chip_reset(gf_chip* c) {
     dac_stop(c);
     c->held_n = 0;
     c->hp1_x = c->hp1_y = c->hp2_x = c->hp2_y = c->lp_y = c->dc_x = c->dc_y = 0.0f;
+    c->klp_x1 = c->klp_x2 = c->klp_y1 = c->klp_y2 = 0.0f;
 }
 
 void gf_chip_note_on(gf_chip* c, int note, int velocity) {
@@ -1446,15 +1493,15 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [46 - GM_KIT_FIRST] = {1100, 1100, 1, 220, 15, 1.0f, 0.5f, 9, 0.5f, 1.0f, 0.3f},    // Open hat
     [47 - GM_KIT_FIRST] = {175, 105, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // Low-mid tom
     [48 - GM_KIT_FIRST] = {200, 120, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High-mid tom
-    [49 - GM_KIT_FIRST] = {800, 800, 1, 600, 13, 0.9f, 0.75f, 7, 0.8f, 1.0f, 0.6f},     // Crash
+    [49 - GM_KIT_FIRST] = {800, 800, 1, 600, 13, 0.9f, 0.85f, 7, 0.8f, 1.0f, 0.6f, 0.8f},     // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High tom
     [51 - GM_KIT_FIRST] = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride
-    [52 - GM_KIT_FIRST] = {600, 600, 1, 600, 11, 1.0f, 0.75f, 3, 0.8f, 1.0f, 0.6f},     // China
+    [52 - GM_KIT_FIRST] = {600, 600, 1, 600, 11, 1.0f, 0.85f, 3, 0.8f, 1.0f, 0.6f, 0.8f},     // China
     [53 - GM_KIT_FIRST] = {1250, 1250, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f, 0.75f},  // Ride bell
     [54 - GM_KIT_FIRST] = {2000, 2000, 1, 40, 15, 0.8f, 0.2f, 11, 0.2f, 1.0f, 0.1f},    // Tambourine
-    [55 - GM_KIT_FIRST] = {1000, 1000, 1, 250, 13, 0.9f, 0.5f, 7, 0.5f, 1.0f, 0.4f},    // Splash
+    [55 - GM_KIT_FIRST] = {1000, 1000, 1, 250, 13, 0.9f, 0.5f, 7, 0.5f, 1.0f, 0.4f, 0.8f},    // Splash
     [56 - GM_KIT_FIRST] = {540, 540, 1, 100, 5, 0.5f, 0.3f, 1, 0.25f, 0.0f, 0.02f},       // Cowbell
-    [57 - GM_KIT_FIRST] = {700, 700, 1, 700, 13, 0.9f, 0.8f, 7, 0.85f, 1.0f, 0.65f},    // Crash 2
+    [57 - GM_KIT_FIRST] = {700, 700, 1, 700, 13, 0.9f, 0.9f, 7, 0.85f, 1.0f, 0.65f, 0.8f},    // Crash 2
     [58 - GM_KIT_FIRST] = {500, 500, 1, 400, 13, 0.9f, 0.7f, 3, 0.7f, 1.0f, 0.5f},      // Vibraslap
     [59 - GM_KIT_FIRST] = {1150, 1150, 1, 280, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride 2
     [60 - GM_KIT_FIRST] = {500, 450, 12, 110, 1, 0.3f, 0.2f, 1, 0.3f, 0.0f, 0.02f},      // High bongo
@@ -1498,10 +1545,14 @@ static const fm_drum* fm_drum_for(int key) {
 /// and 4 at zero; on the YM3812, its FM connection.
 static void fm_drum_patch(const gf_chip* c, const fm_drum* d, gf_chip_fm_patch* out) {
     memset(out, 0, sizeof(*out));
-    out->alg = c->p.model == GF_CHIP_YM3812 ? 0 : 4;
+    out->alg = fm_kit_alg(c);
     out->bright = 0.5f;
     out->bite = d->bite;
-    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
+    // The modulator lets go more slowly than the carrier: a modulator fed
+    // back into noise turns back into a sine as it fades, and the carrier
+    // left with a quiet one whistles a pure high note (a cymbal's tail).
+    const float mod_release = d->release + MOD_RELEASE_LAG < 1.0f ? d->release + MOD_RELEASE_LAG : 1.0f;
+    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, mod_release, 0, 0, 0.0f, 0, 0};
     const float level = d->level > 0.0f ? d->level : 1.0f;
     const gf_chip_fm_op car = {d->car_ratio, level, 0.0f, d->car_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
     out->op[0] = mod;
@@ -1554,7 +1605,11 @@ static void fm_kit_frame(gf_chip* c, voice* v, int ch) {
 /// channel once the chip has let it fall silent.
 static void fm_voice_frame(gf_chip* c, voice* v) {
     const int ch = voice_index(c, v);
-    if (v->releasing && gf_chip_fm_channel_silent(c->fm, ch)) {
+    // A drum is over once its carriers are: its modulator, slower on
+    // purpose (see MOD_RELEASE_LAG), is no longer heard.
+    const int over = v->fdrum ? gf_chip_fm_carriers_silent(c->fm, ch, fm_kit_alg(c))
+                              : gf_chip_fm_channel_silent(c->fm, ch);
+    if (v->releasing && over) {
         v->active = 0;
         v->releasing = 0;
         v->drum = NULL;

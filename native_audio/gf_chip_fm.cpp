@@ -363,6 +363,21 @@ template <typename Engine> int engineChannelSilent(Engine& e, int ch) {
     return 1;
 }
 
+/// 1 when the operators of channel [ch] heard in algorithm [alg] have all
+/// decayed. ymfm keeps a channel's operators in algorithm order (1-4, or
+/// modulator then carrier on the YM3812), the order gf_chip_fm_is_carrier
+/// counts in.
+template <typename Engine> int engineCarriersSilent(Engine& e, int kind, int ch, int alg) {
+    auto* chan = e.debug_channel((uint32_t)ch);
+    if (!chan) return 1;
+    for (uint32_t i = 0; i < 4; ++i) {
+        if (!gf_chip_fm_is_carrier(kind, alg, (int)i)) continue;
+        auto* op = chan->debug_operator(i);
+        if (op && op->debug_eg_attenuation() < kSilentAttenuation) return 0;
+    }
+    return 1;
+}
+
 /// 1 when no key is down and every channel has decayed: the chip can stop.
 int allSilent(gf_chip_fm* f) {
     if (dacOn(f) && gf_chip_dac_busy(f->dac)) return 0;
@@ -511,6 +526,12 @@ int gf_chip_fm_channel_silent(gf_chip_fm* f, int ch) {
 
     if (ch < 0 || ch >= gf_chip_fm_channels(f->kind)) return 1;
     return withEngine(f, [ch](auto& e) { return engineChannelSilent(e, ch); });
+}
+
+int gf_chip_fm_carriers_silent(gf_chip_fm* f, int ch, int alg) {
+    if (ch < 0 || ch >= gf_chip_fm_channels(f->kind)) return 1;
+    const int kind = f->kind;
+    return withEngine(f, [kind, ch, alg](auto& e) { return engineCarriersSilent(e, kind, ch, alg); });
 }
 
 void gf_chip_fm_render(gf_chip_fm* f, float* out, int n) {

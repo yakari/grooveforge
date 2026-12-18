@@ -1052,6 +1052,23 @@ static void test_latin_and_ride(void) {
     }
     snprintf(d, sizeof d, "smallest gap: %.1f dB on chip %d", gap_min, gap_model);
     report("the ride sits at least 10 dB under the kick", gap_min >= 10.0, d);
+
+    // The FM crashes once rang louder than the kick, a harsh metal over the
+    // groove: they stay under it, as a drummer plays them.
+    gap_min = 1e9;
+    int gap_key = 0;
+    const int fm_models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    const int cymbals[4] = {49, 52, 55, 57};
+    for (int m = 0; m < 2; ++m) {
+        double ms, kick, cym;
+        drum_shape(fm_models[m], 36, &ms, &kick);
+        for (int k = 0; k < 4; ++k) {
+            drum_shape(fm_models[m], cymbals[k], &ms, &cym);
+            if (kick - cym < gap_min) { gap_min = kick - cym; gap_model = fm_models[m]; gap_key = cymbals[k]; }
+        }
+    }
+    snprintf(d, sizeof d, "smallest gap: %.1f dB, key %d on chip %d", gap_min, gap_key, gap_model);
+    report("FM cymbals sit at least 8 dB under the kick", gap_min >= 8.0, d);
 }
 
 static void test_fm_kit(void) {
@@ -1099,6 +1116,106 @@ static void test_fm_kit(void) {
     }
     snprintf(d, sizeof d, "quietest: key %d at %.1f dB over its first 50 ms", worst_key, db(worst));
     report("every FM drum sounds on both chips", quiet == 0, d);
+}
+
+/// Share of [x]'s power above [hz], dB (the first 16384 samples).
+static double share_above(const float* x, double hz) {
+    const int n = 16384;
+    gf_fft f;
+    gf_fft_init(&f, n);
+    float* buf = calloc((size_t)n * 2, sizeof(float));
+    for (int i = 0; i < n; ++i) buf[2 * i] = (float)(x[i] * (0.5 - 0.5 * cos(2 * M_PI * i / (n - 1))));
+    gf_fft_execute(&f, buf, 0);
+    double all = 0, above = 0;
+    for (int k = 1; k < n / 2; ++k) {
+        const double pw = (double)buf[2 * k] * buf[2 * k] + (double)buf[2 * k + 1] * buf[2 * k + 1];
+        all += pw;
+        if (k * (double)SR / n > hz) above += pw;
+    }
+    free(buf);
+    gf_fft_free(&f);
+    return 10.0 * log10(above / (all + 1e-30) + 1e-30);
+}
+
+/// The FM kit's hats and cymbals once had a quarter of their power above
+/// 10 kHz, noise that pierced the ears: the kit's low-pass keeps it near
+/// the sampled kit's share.
+static void test_fm_kit_treble(void) {
+    char d[200];
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    const int keys[6] = {42, 46, 49, 52, 55, 57};
+    double worst = -1e9;
+    int worst_key = 0, worst_model = 0;
+    for (int m = 0; m < 2; ++m) {
+        for (int k = 0; k < 6; ++k) {
+            gf_chip_params p = plain(models[m], GF_CHIP_CH_KIT);
+            p.voices = GF_CHIP_VOICES;
+            gf_chip* c = make(SR, &p);
+            gf_chip_note_on(c, keys[k], 110);
+            float* x = render(c, 16384);
+            const double share = share_above(x, 10000.0);
+            free(x);
+            gf_chip_destroy(c);
+            if (share > worst) { worst = share; worst_key = keys[k]; worst_model = models[m]; }
+        }
+    }
+    snprintf(d, sizeof d, "most treble: key %d on chip %d, %.1f dB of its power above 10 kHz", worst_key, worst_model, worst);
+    report("FM hats and cymbals keep their treble tame", worst <= -12.0, d);
+}
+
+/// Share of [x]'s power within 60 Hz of its strongest frequency, from
+/// [a] to [b] seconds: near 1 for a pure tone, small for noise.
+static double tone_share(const float* x, double a, double b) {
+    const int n = 65536;
+    const int from = (int)(a * SR), len = (int)((b - a) * SR) < n ? (int)((b - a) * SR) : n;
+    gf_fft f;
+    gf_fft_init(&f, n);
+    float* buf = calloc((size_t)n * 2, sizeof(float));
+    for (int i = 0; i < len; ++i) buf[2 * i] = (float)(x[from + i] * (0.5 - 0.5 * cos(2 * M_PI * i / (len - 1))));
+    gf_fft_execute(&f, buf, 0);
+    const double bin = (double)SR / n;
+    double all = 0, top = 0;
+    int k_top = 1;
+    for (int k = 1; k < n / 2; ++k) {
+        const double pw = (double)buf[2 * k] * buf[2 * k] + (double)buf[2 * k + 1] * buf[2 * k + 1];
+        all += pw;
+        if (pw > top) { top = pw; k_top = k; }
+    }
+    const int span = (int)(60.0 / bin);
+    double near = 0;
+    for (int k = k_top - span; k <= k_top + span; ++k) {
+        if (k < 1 || k >= n / 2) continue;
+        near += (double)buf[2 * k] * buf[2 * k] + (double)buf[2 * k + 1] * buf[2 * k + 1];
+    }
+    free(buf);
+    gf_fft_free(&f);
+    return near / (all + 1e-30);
+}
+
+/// A cymbal's tail once turned into one pure high note for two seconds, a
+/// whistle: its modulator, fading into a sine, left the carrier clean. The
+/// modulator now lets go after the carrier, and the tail stays noise.
+static void test_fm_cymbal_tail(void) {
+    char d[200];
+    const int models[2] = {GF_CHIP_YM2612, GF_CHIP_YM3812};
+    const int keys[3] = {49, 52, 57};
+    double worst = 0;
+    int worst_key = 0, worst_model = 0;
+    for (int m = 0; m < 2; ++m) {
+        for (int k = 0; k < 3; ++k) {
+            gf_chip_params p = plain(models[m], GF_CHIP_CH_KIT);
+            p.voices = GF_CHIP_VOICES;
+            gf_chip* c = make(SR, &p);
+            gf_chip_note_on(c, keys[k], 110);
+            float* x = render(c, SR * 3);
+            const double share = tone_share(x, 0.8, 2.5);
+            free(x);
+            gf_chip_destroy(c);
+            if (share > worst) { worst = share; worst_key = keys[k]; worst_model = models[m]; }
+        }
+    }
+    snprintf(d, sizeof d, "most tonal tail: key %d on chip %d, %.0f %% in one tone", worst_key, worst_model, worst * 100);
+    report("FM cymbal tails stay noise, not a whistle", worst <= 0.3, d);
 }
 
 // ─── 11. FM shaping: extinction, key scaling, detune, LFO ──────────────────
@@ -1790,6 +1907,8 @@ int main(void) {
     test_fm_resampler();
     test_fm_voices();
     test_fm_kit();
+    test_fm_kit_treble();
+    test_fm_cymbal_tail();
     test_latin_and_ride();
     test_fm_shaping();
     test_fm_cost();

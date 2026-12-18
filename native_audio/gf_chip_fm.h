@@ -139,6 +139,12 @@ void gf_chip_fm_key(gf_chip_fm* f, int ch, int on);
 /// 1 when every operator of channel [ch] has decayed to silence.
 int gf_chip_fm_channel_silent(gf_chip_fm* f, int ch);
 
+/// 1 when the operators heard in algorithm [alg] (its carriers) of channel
+/// [ch] have decayed: the channel is silent, whatever its modulators still
+/// do. A drum's modulator outlasts its carrier, and must not hold the
+/// channel.
+int gf_chip_fm_carriers_silent(gf_chip_fm* f, int ch, int alg);
+
 /// Adds [n] samples of the chip's mono output to [out].
 void gf_chip_fm_render(gf_chip_fm* f, float* out, int n);
 
