@@ -1,0 +1,58 @@
+# Lines shown in the support row of Preferences, next to the Liberapay button
+# (F-Droid, GitHub and desktop builds) or the Google Play tip button (Play
+# Store build). A new one is drawn each time Preferences opens.
+#
+# Each language has its own file, written in that language: jokes don't
+# translate. Add, remove or reorder lines freely; nothing else refers to them.
+#
+# - phrases: complete lines, shown as they are.
+# - templates × items: a template has one {item}, replaced by an item drawn
+#   from the list. EVERY template must read well with EVERY item: an item
+#   that only fits some templates belongs in phrases instead.
+#
+# One draw in three is a phrase, the others a combination.
+#
+# Keep it friendly, for a young audience: no guilt trip, nothing offensive,
+# no real person or brand. No emojis.
+
+phrases:
+  - Donating won't make you play in tune. But it will make the developer very happy.
+  - The metronome is free. The developer's coffee is not.
+  - No ads, no account, no tracking. Just a hat passed around after the gig.
+  - Written by a bad musician. Your donation won't fix that, but it will fix bugs.
+  - Your donation will not be spent on a fourth guitar. Probably.
+  - Somewhere, a bug is waiting to be fixed. It runs on coffee.
+  - The latency is low. The budget is lower.
+  - Like the drummer, the developer works for snacks.
+  - Nobody ever regretted paying the bass player.
+  - Five minutes of scales a day, one coffee a month for the developer.
+  - Tip the band. The band is one person.
+  - Every donation is quantized to the nearest beat.
+
+templates:
+  - Your donation pays for {item}.
+  - "Next on the shopping list: {item}."
+  - "Today's fundraising goal: {item}."
+  - With your help, the developer can finally afford {item}.
+  - The tip jar is saving up for {item}.
+  - Help fund {item}.
+
+items:
+  - a B string that doesn't snap
+  - a test phone with less latency than a carrier pigeon
+  - a metronome that actually keeps time
+  - a cable that doesn't crackle
+  - earplugs for the neighbours
+  - a pair of drumsticks
+  - one more coffee before the next bug hunt
+  - soundproofing for the garage
+  - a tuner the bass player agrees with
+  - a USB hub that doesn't make the phone panic
+  - fresh batteries for the keytar
+  - more cowbell
+  - a chair for the drummer
+  - snacks for the drummer
+  - a very, very long MIDI cable
+  - a second pair of hands
+  - an amp that goes up to eleven
+  - a song structure the singer finally remembers
