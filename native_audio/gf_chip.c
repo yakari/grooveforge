@@ -1609,6 +1609,9 @@ static void fm_voice_frame(gf_chip* c, voice* v) {
     // purpose (see MOD_RELEASE_LAG), is no longer heard.
     const int over = v->fdrum ? gf_chip_fm_carriers_silent(c->fm, ch, fm_kit_alg(c))
                               : gf_chip_fm_channel_silent(c->fm, ch);
+    // On the YM2612 with its grain, a fading note or cymbal turns into the
+    // DAC ladder's buzz, at its carrier's pitch: cut it once it does.
+    if (v->releasing) gf_chip_fm_end_tail(c->fm, ch, v->fdrum ? fm_kit_alg(c) : c->p.fm.alg);
     if (v->releasing && over) {
         v->active = 0;
         v->releasing = 0;

@@ -145,6 +145,13 @@ int gf_chip_fm_channel_silent(gf_chip_fm* f, int ch);
 /// channel.
 int gf_chip_fm_carriers_silent(gf_chip_fm* f, int ch, int alg);
 
+/// Ends the tail of released channel [ch] (algorithm [alg]) on the YM2612
+/// with its DAC grain, once its carriers have faded to where the grain's
+/// ladder step drowns them: past that point the chip only buzzes, a nasal
+/// drone that held on up to 1.5 s. Does nothing on the other chips, on a
+/// key still down, or before that point.
+void gf_chip_fm_end_tail(gf_chip_fm* f, int ch, int alg);
+
 /// Adds [n] samples of the chip's mono output to [out].
 void gf_chip_fm_render(gf_chip_fm* f, float* out, int n);
 

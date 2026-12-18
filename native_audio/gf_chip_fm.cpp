@@ -378,6 +378,30 @@ template <typename Engine> int engineCarriersSilent(Engine& e, int kind, int ch,
     return 1;
 }
 
+/// The quietest a carrier of channel [ch] (algorithm [alg]) can be before
+/// the YM2612's DAC ladder takes over: in ymfm's attenuation units
+/// (0.09375 dB; 1023 = silence), envelope plus total level. The ladder adds
+/// a fixed step of 4 to each channel's 9-bit output (peak 255), whatever its
+/// sign: a fading note at -36 dB and below turns into a square buzz at that
+/// step's level, held until the envelope is fully closed.
+constexpr uint32_t kLadderTakesOver = 416;  // about -39 dB
+
+/// The least attenuated carrier of channel [ch] in algorithm [alg], ymfm
+/// units (envelope plus total level).
+template <typename Engine> uint32_t engineCarrierAttenuation(Engine& e, int kind, int ch, int alg) {
+    auto* chan = e.debug_channel((uint32_t)ch);
+    if (!chan) return 0x3FF;
+    uint32_t least = 0x3FF;
+    for (uint32_t i = 0; i < 4; ++i) {
+        if (!gf_chip_fm_is_carrier(kind, alg, (int)i)) continue;
+        auto* op = chan->debug_operator(i);
+        if (!op) continue;
+        const uint32_t att = op->debug_eg_attenuation() + op->debug_cache().total_level;
+        if (att < least) least = att;
+    }
+    return least;
+}
+
 /// 1 when no key is down and every channel has decayed: the chip can stop.
 int allSilent(gf_chip_fm* f) {
     if (dacOn(f) && gf_chip_dac_busy(f->dac)) return 0;
@@ -532,6 +556,16 @@ int gf_chip_fm_carriers_silent(gf_chip_fm* f, int ch, int alg) {
     if (ch < 0 || ch >= gf_chip_fm_channels(f->kind)) return 1;
     const int kind = f->kind;
     return withEngine(f, [kind, ch, alg](auto& e) { return engineCarriersSilent(e, kind, ch, alg); });
+}
+
+void gf_chip_fm_end_tail(gf_chip_fm* f, int ch, int alg) {
+    if (f->kind != GF_CHIP_FM_YM2612 || ch < 0 || ch >= 6 || f->keyed[ch]) return;
+    const int kind = f->kind;
+    const uint32_t least = withEngine(f, [kind, ch, alg](auto& e) { return engineCarrierAttenuation(e, kind, ch, alg); });
+    if (least < kLadderTakesOver) return;
+    // The fastest release on every operator: the buzz stops within a few
+    // milliseconds. The next note's patch writes the release back.
+    for (int i = 0; i < 4; ++i) opnChannelWrite(f, ch, 0x80 + kOpnOpOffset[i], 0xFF);
 }
 
 void gf_chip_fm_render(gf_chip_fm* f, float* out, int n) {

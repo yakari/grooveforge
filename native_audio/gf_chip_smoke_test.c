@@ -1205,6 +1205,10 @@ static void test_fm_cymbal_tail(void) {
         for (int k = 0; k < 3; ++k) {
             gf_chip_params p = plain(models[m], GF_CHIP_CH_KIT);
             p.voices = GF_CHIP_VOICES;
+            // Without the grain: the YM2612's grain cuts the tail short once
+            // its ladder takes over (test_fm_grain_tail), which would leave
+            // too little tail to measure here.
+            p.fm_grain = 0;
             gf_chip* c = make(SR, &p);
             gf_chip_note_on(c, keys[k], 110);
             float* x = render(c, SR * 3);
@@ -1216,6 +1220,58 @@ static void test_fm_cymbal_tail(void) {
     }
     snprintf(d, sizeof d, "most tonal tail: key %d on chip %d, %.0f %% in one tone", worst_key, worst_model, worst * 100);
     report("FM cymbal tails stay noise, not a whistle", worst <= 0.3, d);
+}
+
+/// Milliseconds from the release of a chord to silence, on the YM2612 with
+/// ([grain] 1) or without its DAC grain, with the default piano patch.
+static double tail_ms(int grain) {
+    gf_chip_params p;
+    gf_chip_default_params(&p);
+    p.model = GF_CHIP_YM2612;
+    p.channel = GF_CHIP_CH_FM;
+    p.voices = GF_CHIP_VOICES;
+    p.fm_grain = grain;
+    gf_chip* c = make(SR, &p);
+    const int notes[3] = {60, 64, 67};
+    for (int k = 0; k < 3; ++k) gf_chip_note_on(c, notes[k], 100);
+    skip(c, SR);
+    for (int k = 0; k < 3; ++k) gf_chip_note_off(c, notes[k]);
+    float buf[256];
+    int n = 0, last_loud = 0;
+    while (n < SR * 4) {
+        gf_chip_process(c, buf, 256);
+        if (rms(buf, 256) > 1e-4) last_loud = n;  // -80 dB
+        n += 256;
+    }
+    gf_chip_destroy(c);
+    return last_loud * 1000.0 / SR;
+}
+
+/// The YM2612's DAC ladder turned every fading tail into a nasal buzz, held
+/// at about -50 dB for up to 1.5 s, like a sustain pedal: the tail is cut
+/// once the buzz takes over, so it ends about when the clean chip's does.
+static void test_fm_grain_tail(void) {
+    char d[200];
+    const double clean = tail_ms(0), grain = tail_ms(1);
+    snprintf(d, sizeof d, "silence %.0f ms after the release with the grain, %.0f ms without", grain, clean);
+    report("YM2612 grain: no buzzing tail after the release", grain <= clean + 150.0, d);
+    // The crash: its quiet end (2 to 2.5 s) sat on the ladder's buzz at
+    // about -56 dB; the clean chip is near -75 dB there.
+    gf_chip_params p;
+    gf_chip_default_params(&p);
+    p.model = GF_CHIP_YM2612;
+    p.channel = GF_CHIP_CH_KIT;
+    p.dac = 0;
+    p.voices = GF_CHIP_VOICES;
+    p.fm_grain = 1;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 49, 110);
+    float* x = render(c, SR * 5 / 2);
+    const double end = db(rms(x + SR * 2, SR / 2));
+    free(x);
+    gf_chip_destroy(c);
+    snprintf(d, sizeof d, "crash from 2 to 2.5 s: %.0f dB", end);
+    report("YM2612 grain: no buzzing crash tail", end < -65.0, d);
 }
 
 // ─── 11. FM shaping: extinction, key scaling, detune, LFO ──────────────────
@@ -1909,6 +1965,7 @@ int main(void) {
     test_fm_kit();
     test_fm_kit_treble();
     test_fm_cymbal_tail();
+    test_fm_grain_tail();
     test_latin_and_ride();
     test_fm_shaping();
     test_fm_cost();
