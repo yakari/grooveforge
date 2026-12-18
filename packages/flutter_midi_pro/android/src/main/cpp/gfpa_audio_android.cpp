@@ -54,10 +54,11 @@ static constexpr int kMaxFrames = 4096;
 /// g_sfChains is indexed 0..kMaxBusSlot; index 0 is unused (slot IDs start at 1).
 /// Slots 1–N: GF Keyboard (FluidSynth sfId, dynamically assigned).
 /// Slots 100–103: Theremin, Stylophone, Vocoder, Live Input; 104–107: the
-/// four Riff guitars (see OBOE_BUS_SLOT_* in oboe_stream_android.h).
+/// four Riff guitars; 108–115: the eight Chips (see OBOE_BUS_SLOT_* in
+/// oboe_stream_android.h).
 ///
-/// Array size: (kMaxBusSlot + 1) * sizeof(SfInsertChain) ≈ 108 * 140 bytes ≈ 15 KB.
-static constexpr int kMaxBusSlot = 107;
+/// Array size: (kMaxBusSlot + 1) * sizeof(SfInsertChain) ≈ 116 * 140 bytes ≈ 16 KB.
+static constexpr int kMaxBusSlot = 115;
 
 // ── Per-keyboard insert chain storage ─────────────────────────────────────────
 

@@ -1,0 +1,1098 @@
+spec: "1.0"
+id: "com.grooveforge.chip"
+name: "Chip"
+version: "1.0.0"
+type: instrument
+
+# Chip: one channel of a vintage sound chip (native_audio/gf_chip.h), the way
+# one instrument of a tracker is. The chip is picked by name (2A03, LR35902,
+# SN76489, AY-3-8910, the FM chips YM2612 and YM3812, and the 6581), then
+# one of its channels: a pulse, a square, the triangle, the drawn wave, the
+# noise, an FM patch, a 6581 voice, or a drum kit built from them.
+#
+# The chip is native only (gfpa_chip.cpp behind the GFPA DSP handle): the
+# settings below travel the same path as an effect's knobs, so they are saved
+# with the project and can be put on CC. Chip has a hand-written panel
+# (lib/widgets/rack/chip_slot_ui.dart), so this file has no `ui:` section.
+
+# ─── Parameters ────────────────────────────────────────────────────────────
+# Physical units throughout; the host converts from the normalised position
+# before sending them to the native DSP, which matches them by id
+# (gfpa_chip_slot_set_param), so do not rename them.
+parameters:
+  # Which chip. Order matches gf_chip_model in native_audio/gf_chip.h.
+  - id: chip
+    paramId: 0
+    name: "Chip"
+    min: 0.0
+    max: 6.0
+    default: 0.0
+    type: selector
+    options: ["2A03", "LR35902", "SN76489", "AY-3-8910", "YM2612", "YM3812", "6581"]
+
+  # Which channel of the chip. Order matches gf_chip_channel; a channel the
+  # chip lacks plays the chip's first one. The panel only offers the
+  # chip's own.
+  - id: channel
+    paramId: 1
+    name: "Channel"
+    min: 0.0
+    max: 8.0
+    default: 0.0
+    type: selector
+    options: ["Pulse", "Square", "Triangle", "Wave", "Noise", "Square + noise", "Drums", "FM", "Voice"]
+
+  # Pulse channels: the share of each cycle the wave spends high. The four
+  # steps of the real chips.
+  - id: duty
+    paramId: 2
+    name: "Duty cycle"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["12.5 %", "25 %", "50 %", "75 %"]
+
+  # Noise channels: long (a hiss) or short (a metallic buzz); on the SN76489,
+  # white or periodic.
+  - id: noise_mode
+    paramId: 3
+    name: "Noise"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["Hiss", "Metallic"]
+
+  - id: volume
+    paramId: 4
+    name: "Volume"
+    min: 0.0
+    max: 100.0
+    default: 80.0
+    unit: "%"
+
+  # Up to three quarters of a semitone, six times a second.
+  - id: vibrato
+    paramId: 5
+    name: "Vibrato"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # Time to slide from one note to the next: 0 to 300 ms.
+  - id: glide
+    paramId: 6
+    name: "Glide"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # The pitch runs down (below 0) or up (above 0) while the note plays:
+  # lasers, jumps, falling bombs.
+  - id: sweep
+    paramId: 7
+    name: "Sweep"
+    min: -100.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # The fast arpeggio: one note of the chord per frame, the trackers' chord.
+  - id: arp
+    paramId: 8
+    name: "Arpeggio"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # The arpeggio's chord. Order matches kChordTable in gfpa_chip.cpp; the
+  # last one plays the notes held on the keyboard.
+  - id: arp_chord
+    paramId: 9
+    name: "Arpeggio chord"
+    min: 0.0
+    max: 8.0
+    default: 0.0
+    type: selector
+    options: ["Major", "Minor", "Diminished", "Maj 7", "Min 7", "7th", "Octave", "Fifth", "Held notes"]
+
+  # Frames per second, which pace the envelope and the arpeggio: the 50 Hz
+  # of European televisions or the 60 Hz of American and Japanese ones.
+  - id: tick_rate
+    paramId: 10
+    name: "Cadence"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: selector
+    options: ["50 Hz", "60 Hz"]
+
+  # Whether the drawn envelope repeats while the key is held.
+  - id: env_loop
+    paramId: 11
+    name: "Loop"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # AY-3-8910: its hardware envelope sets the volume instead of the drawn
+  # one.
+  - id: ay_env
+    paramId: 12
+    name: "Hardware envelope"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # Order matches gf_chip_ay_shape.
+  - id: ay_shape
+    paramId: 13
+    name: "Shape"
+    min: 0.0
+    max: 3.0
+    default: 2.0
+    type: selector
+    options: ["Fall", "Rise", "Saw", "Triangle"]
+
+  # A repeated shape runs at the note's pitch: the AY's buzzing bass.
+  - id: ay_follow
+    paramId: 14
+    name: "Follow the note"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # One note at a time, as on the chip, or several: eight on the PSG chips,
+  # every channel of an FM chip (six or nine).
+  - id: voices
+    paramId: 15
+    name: "Polyphony"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["1 voice", "Several voices"]
+
+  # Pitches go through the chip's period register, slightly out of tune up
+  # high, as on the real thing. Off while a Xen retunes the module.
+  - id: authentic
+    paramId: 16
+    name: "Original detuning"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # The machine's own output filters.
+  - id: out_filter
+    paramId: 17
+    name: "Original output filter"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # Drums: the whole kit up or down, in semitones.
+  - id: kit_pitch
+    paramId: 18
+    name: "Pitch"
+    min: -12.0
+    max: 12.0
+    default: 0.0
+    unit: "st"
+
+  # Semitones a full pitch-bend reaches.
+  - id: bend_range
+    paramId: 19
+    name: "Bend range"
+    min: 1.0
+    max: 12.0
+    default: 2.0
+    unit: "st"
+
+  # The Wave channel's 32 points, 0-15 each, drawn on the panel. A sine by
+  # default.
+  - id: wave_0
+    paramId: 20
+    name: "Wave 1"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: wave_1
+    paramId: 21
+    name: "Wave 2"
+    min: 0.0
+    max: 15.0
+    default: 9.0
+  - id: wave_2
+    paramId: 22
+    name: "Wave 3"
+    min: 0.0
+    max: 15.0
+    default: 10.0
+  - id: wave_3
+    paramId: 23
+    name: "Wave 4"
+    min: 0.0
+    max: 15.0
+    default: 12.0
+  - id: wave_4
+    paramId: 24
+    name: "Wave 5"
+    min: 0.0
+    max: 15.0
+    default: 13.0
+  - id: wave_5
+    paramId: 25
+    name: "Wave 6"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: wave_6
+    paramId: 26
+    name: "Wave 7"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: wave_7
+    paramId: 27
+    name: "Wave 8"
+    min: 0.0
+    max: 15.0
+    default: 15.0
+  - id: wave_8
+    paramId: 28
+    name: "Wave 9"
+    min: 0.0
+    max: 15.0
+    default: 15.0
+  - id: wave_9
+    paramId: 29
+    name: "Wave 10"
+    min: 0.0
+    max: 15.0
+    default: 15.0
+  - id: wave_10
+    paramId: 30
+    name: "Wave 11"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: wave_11
+    paramId: 31
+    name: "Wave 12"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: wave_12
+    paramId: 32
+    name: "Wave 13"
+    min: 0.0
+    max: 15.0
+    default: 13.0
+  - id: wave_13
+    paramId: 33
+    name: "Wave 14"
+    min: 0.0
+    max: 15.0
+    default: 12.0
+  - id: wave_14
+    paramId: 34
+    name: "Wave 15"
+    min: 0.0
+    max: 15.0
+    default: 10.0
+  - id: wave_15
+    paramId: 35
+    name: "Wave 16"
+    min: 0.0
+    max: 15.0
+    default: 9.0
+  - id: wave_16
+    paramId: 36
+    name: "Wave 17"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: wave_17
+    paramId: 37
+    name: "Wave 18"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: wave_18
+    paramId: 38
+    name: "Wave 19"
+    min: 0.0
+    max: 15.0
+    default: 5.0
+  - id: wave_19
+    paramId: 39
+    name: "Wave 20"
+    min: 0.0
+    max: 15.0
+    default: 3.0
+  - id: wave_20
+    paramId: 40
+    name: "Wave 21"
+    min: 0.0
+    max: 15.0
+    default: 2.0
+  - id: wave_21
+    paramId: 41
+    name: "Wave 22"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: wave_22
+    paramId: 42
+    name: "Wave 23"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: wave_23
+    paramId: 43
+    name: "Wave 24"
+    min: 0.0
+    max: 15.0
+    default: 0.0
+  - id: wave_24
+    paramId: 44
+    name: "Wave 25"
+    min: 0.0
+    max: 15.0
+    default: 0.0
+  - id: wave_25
+    paramId: 45
+    name: "Wave 26"
+    min: 0.0
+    max: 15.0
+    default: 0.0
+  - id: wave_26
+    paramId: 46
+    name: "Wave 27"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: wave_27
+    paramId: 47
+    name: "Wave 28"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: wave_28
+    paramId: 48
+    name: "Wave 29"
+    min: 0.0
+    max: 15.0
+    default: 2.0
+  - id: wave_29
+    paramId: 49
+    name: "Wave 30"
+    min: 0.0
+    max: 15.0
+    default: 3.0
+  - id: wave_30
+    paramId: 50
+    name: "Wave 31"
+    min: 0.0
+    max: 15.0
+    default: 5.0
+  - id: wave_31
+    paramId: 51
+    name: "Wave 32"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+
+  # The volume envelope: one step per frame, 0-15, drawn on the panel. A
+  # plucked note by default.
+  - id: env_0
+    paramId: 52
+    name: "Envelope 1"
+    min: 0.0
+    max: 15.0
+    default: 15.0
+  - id: env_1
+    paramId: 53
+    name: "Envelope 2"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: env_2
+    paramId: 54
+    name: "Envelope 3"
+    min: 0.0
+    max: 15.0
+    default: 12.0
+  - id: env_3
+    paramId: 55
+    name: "Envelope 4"
+    min: 0.0
+    max: 15.0
+    default: 11.0
+  - id: env_4
+    paramId: 56
+    name: "Envelope 5"
+    min: 0.0
+    max: 15.0
+    default: 10.0
+  - id: env_5
+    paramId: 57
+    name: "Envelope 6"
+    min: 0.0
+    max: 15.0
+    default: 9.0
+  - id: env_6
+    paramId: 58
+    name: "Envelope 7"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: env_7
+    paramId: 59
+    name: "Envelope 8"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: env_8
+    paramId: 60
+    name: "Envelope 9"
+    min: 0.0
+    max: 15.0
+    default: 7.0
+  - id: env_9
+    paramId: 61
+    name: "Envelope 10"
+    min: 0.0
+    max: 15.0
+    default: 7.0
+  - id: env_10
+    paramId: 62
+    name: "Envelope 11"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: env_11
+    paramId: 63
+    name: "Envelope 12"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: env_12
+    paramId: 64
+    name: "Envelope 13"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: env_13
+    paramId: 65
+    name: "Envelope 14"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: env_14
+    paramId: 66
+    name: "Envelope 15"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+  - id: env_15
+    paramId: 67
+    name: "Envelope 16"
+    min: 0.0
+    max: 15.0
+    default: 6.0
+
+  # ─── FM chips (YM2612, YM3812) ─────────────────────────────────────────
+  # The FM channel's patch: gf_chip_fm_patch in native_audio/gf_chip_fm.h.
+  # Defaults: an electric piano.
+
+  # How the operators are wired. YM2612: its eight algorithms. YM3812: 0 =
+  # FM (1 modulates 2), 1 = additive (1 and 2 both heard).
+  - id: fm_alg
+    paramId: 68
+    name: "Algorithm"
+    min: 0.0
+    max: 7.0
+    default: 4.0
+    type: selector
+    options: ["1", "2", "3", "4", "5", "6", "7", "8"]
+
+  # Brillance: every modulator up or down at once, so the sound brightens
+  # or dulls.
+  - id: fm_bright
+    paramId: 69
+    name: "Brightness"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+
+  # Mordant: operator 1 modulates itself, from a sine to a rasp.
+  - id: fm_bite
+    paramId: 70
+    name: "Bite"
+    min: 0.0
+    max: 100.0
+    default: 10.0
+    unit: "%"
+
+  # YM2612: the faint grit of its 9-bit DAC (off: the clean YM3438).
+  - id: fm_grain
+    paramId: 71
+    name: "DAC grain"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+
+  # Operator 1. Ratio: its frequency as a multiple of the note's (0 =
+  # half). Times: 0 = instant. The YM3812 uses operators 1 and 2.
+  - id: op1_ratio
+    paramId: 72
+    name: "Operator 1 ratio"
+    min: 0.0
+    max: 15.0
+    default: 14.0
+  - id: op1_level
+    paramId: 73
+    name: "Operator 1 level"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op1_attack
+    paramId: 74
+    name: "Operator 1 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_decay
+    paramId: 75
+    name: "Operator 1 decay"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op1_sustain
+    paramId: 76
+    name: "Operator 1 sustain"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_release
+    paramId: 77
+    name: "Operator 1 release"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+  - id: op1_wave
+    paramId: 78
+    name: "Operator 1 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 2.
+  - id: op2_ratio
+    paramId: 79
+    name: "Operator 2 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op2_level
+    paramId: 80
+    name: "Operator 2 level"
+    min: 0.0
+    max: 100.0
+    default: 100.0
+    unit: "%"
+  - id: op2_attack
+    paramId: 81
+    name: "Operator 2 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op2_decay
+    paramId: 82
+    name: "Operator 2 decay"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op2_sustain
+    paramId: 83
+    name: "Operator 2 sustain"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op2_release
+    paramId: 84
+    name: "Operator 2 release"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+  - id: op2_wave
+    paramId: 85
+    name: "Operator 2 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 3.
+  - id: op3_ratio
+    paramId: 86
+    name: "Operator 3 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op3_level
+    paramId: 87
+    name: "Operator 3 level"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op3_attack
+    paramId: 88
+    name: "Operator 3 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op3_decay
+    paramId: 89
+    name: "Operator 3 decay"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+  - id: op3_sustain
+    paramId: 90
+    name: "Operator 3 sustain"
+    min: 0.0
+    max: 100.0
+    default: 20.0
+    unit: "%"
+  - id: op3_release
+    paramId: 91
+    name: "Operator 3 release"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+  - id: op3_wave
+    paramId: 92
+    name: "Operator 3 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator 4.
+  - id: op4_ratio
+    paramId: 93
+    name: "Operator 4 ratio"
+    min: 0.0
+    max: 15.0
+    default: 1.0
+  - id: op4_level
+    paramId: 94
+    name: "Operator 4 level"
+    min: 0.0
+    max: 100.0
+    default: 90.0
+    unit: "%"
+  - id: op4_attack
+    paramId: 95
+    name: "Operator 4 attack"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op4_decay
+    paramId: 96
+    name: "Operator 4 decay"
+    min: 0.0
+    max: 100.0
+    default: 55.0
+    unit: "%"
+  - id: op4_sustain
+    paramId: 97
+    name: "Operator 4 sustain"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op4_release
+    paramId: 98
+    name: "Operator 4 release"
+    min: 0.0
+    max: 100.0
+    default: 45.0
+    unit: "%"
+  - id: op4_wave
+    paramId: 99
+    name: "Operator 4 wave"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["Sine", "Half sine", "Absolute sine", "Quarter sine"]
+
+  # Operator shaping, operator by operator (added after the first 100
+  # parameters, so their ids stay put). Detune (YM2612): a hair off the note,
+  # -3..3. Extinction: the held note keeps fading (YM2612: how fast; YM3812:
+  # on above 0). Key tracking 0-3: higher notes run their envelope faster.
+  # Tremolo: the chip's LFO rocks this operator's level.
+  - id: op1_detune
+    paramId: 100
+    name: "Operator 1 detune"
+    min: -3.0
+    max: 3.0
+    default: 0.0
+  - id: op1_fade
+    paramId: 101
+    name: "Operator 1 extinction"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op1_keys
+    paramId: 102
+    name: "Operator 1 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op1_trem
+    paramId: 103
+    name: "Operator 1 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op2_detune
+    paramId: 104
+    name: "Operator 2 detune"
+    min: -3.0
+    max: 3.0
+    default: 1.0
+  - id: op2_fade
+    paramId: 105
+    name: "Operator 2 extinction"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op2_keys
+    paramId: 106
+    name: "Operator 2 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op2_trem
+    paramId: 107
+    name: "Operator 2 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op3_detune
+    paramId: 108
+    name: "Operator 3 detune"
+    min: -3.0
+    max: 3.0
+    default: -1.0
+  - id: op3_fade
+    paramId: 109
+    name: "Operator 3 extinction"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: op3_keys
+    paramId: 110
+    name: "Operator 3 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 0.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op3_trem
+    paramId: 111
+    name: "Operator 3 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: op4_detune
+    paramId: 112
+    name: "Operator 4 detune"
+    min: -3.0
+    max: 3.0
+    default: -1.0
+  - id: op4_fade
+    paramId: 113
+    name: "Operator 4 extinction"
+    min: 0.0
+    max: 100.0
+    default: 35.0
+    unit: "%"
+  - id: op4_keys
+    paramId: 114
+    name: "Operator 4 key tracking"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["None", "Light", "Medium", "Strong"]
+  - id: op4_trem
+    paramId: 115
+    name: "Operator 4 tremolo"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # The chip's LFO (YM2612: its speed, 3.98 to 72.2 Hz; the YM3812's is
+  # fixed) and the tremolo's depth (YM3812: light below 50 %, deep above).
+  # The Vibrato knob drives its pitch depth on the FM chips.
+  - id: fm_lfo
+    paramId: 116
+    name: "LFO speed"
+    min: 0.0
+    max: 7.0
+    default: 3.0
+    type: selector
+    options: ["3.98 Hz", "5.56 Hz", "6.02 Hz", "6.37 Hz", "6.88 Hz", "9.63 Hz", "48.1 Hz", "72.2 Hz"]
+  - id: fm_trem
+    paramId: 117
+    name: "Tremolo depth"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+
+  # ─── 6581 Voice channel (gf_chip_sid_patch) ──────────────────────────────
+  # Its four waves, each on or off: several on at once are combined the
+  # chip's way, all off is silence.
+  - id: sid_tri
+    paramId: 118
+    name: "Triangle"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_saw
+    paramId: 119
+    name: "Saw"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_pulse
+    paramId: 120
+    name: "Pulse"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+  - id: sid_noise
+    paramId: 121
+    name: "Noise"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+
+  # The pulse's width, and its swing (PWM): how far and how fast (0.1 to
+  # 8 Hz).
+  - id: sid_pw
+    paramId: 122
+    name: "Pulse width"
+    min: 3.0
+    max: 97.0
+    default: 50.0
+    unit: "%"
+  - id: sid_pwm_depth
+    paramId: 123
+    name: "Pulse swing"
+    min: 0.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+  - id: sid_pwm_rate
+    paramId: 124
+    name: "Swing speed"
+    min: 0.0
+    max: 100.0
+    default: 40.0
+    unit: "%"
+
+  # Sync and ring modulation, and the distance of the second oscillator
+  # they use, in semitones above the note.
+  - id: sid_sync
+    paramId: 125
+    name: "Sync"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_ring
+    paramId: 126
+    name: "Ring modulation"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_semis
+    paramId: 127
+    name: "Distance"
+    min: 0.0
+    max: 24.0
+    default: 12.0
+    unit: "st"
+
+  # The ADSR, in the chip's sixteen steps: attack 2 ms to 8 s, decay and
+  # release 6 ms to 24 s, sustain in sixteenths.
+  - id: sid_attack
+    paramId: 128
+    name: "Attack"
+    min: 0.0
+    max: 15.0
+    default: 0.0
+  - id: sid_decay
+    paramId: 129
+    name: "Decay"
+    min: 0.0
+    max: 15.0
+    default: 8.0
+  - id: sid_sustain
+    paramId: 130
+    name: "Sustain"
+    min: 0.0
+    max: 15.0
+    default: 10.0
+  - id: sid_release
+    paramId: 131
+    name: "Release"
+    min: 0.0
+    max: 15.0
+    default: 7.0
+
+  # The filter: its types, which add up, its cutoff (30 Hz to 12 kHz on a
+  # log scale), its resonance, and how far the envelope opens (above 0) or
+  # closes (below 0) it.
+  - id: sid_lp
+    paramId: 132
+    name: "Low pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_bp
+    paramId: 133
+    name: "Band pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_hp
+    paramId: 134
+    name: "High pass"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: toggle
+  - id: sid_cutoff
+    paramId: 135
+    name: "Cutoff"
+    min: 0.0
+    max: 100.0
+    default: 60.0
+    unit: "%"
+  - id: sid_res
+    paramId: 136
+    name: "Resonance"
+    min: 0.0
+    max: 100.0
+    default: 30.0
+    unit: "%"
+  - id: sid_fenv
+    paramId: 137
+    name: "Filter envelope"
+    min: -100.0
+    max: 100.0
+    default: 0.0
+    unit: "%"
+
+  # Which chip: the 6581, whose filter growls, or the cleaner 8580.
+  - id: sid_model
+    paramId: 138
+    name: "Model"
+    min: 0.0
+    max: 1.0
+    default: 0.0
+    type: selector
+    options: ["6581", "8580"]
+
+  # YM2612 kit: kick, snares, clap, toms, hats and cymbals as 8-bit samples
+  # on the chip's DAC (channel 6), as the console's sound drivers did; the
+  # rest of the kit stays FM. Off: the whole kit is FM.
+  - id: dac
+    paramId: 139
+    name: "Sampled drums"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: toggle
+  - id: dac_kit
+    paramId: 140
+    name: "Kit"
+    min: 0.0
+    max: 2.0
+    default: 0.0
+    type: selector
+    options: ["Rock", "Electro", "Heavy"]
+  # The rate the sound driver fed the DAC at: lower is grittier.
+  - id: dac_rate
+    paramId: 141
+    name: "DAC rate"
+    min: 0.0
+    max: 3.0
+    default: 1.0
+    type: selector
+    options: ["8 kHz", "13 kHz", "17 kHz", "26 kHz"]
+  # One sample at a time (a new one cuts the last, as early drivers did) or
+  # three mixed in software.
+  - id: dac_mix
+    paramId: 142
+    name: "Samples at once"
+    min: 0.0
+    max: 1.0
+    default: 1.0
+    type: selector
+    options: ["1", "3"]

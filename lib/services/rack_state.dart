@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/engine_toast.dart';
 import '../models/cabinet_ir.dart';
+import '../models/chip_model.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/harmonizer_voicing.dart';
@@ -176,8 +177,9 @@ class RackState extends ChangeNotifier {
     // nothing heard them, so the chord jack did nothing on any real project
     // while working perfectly on a fresh rack.
     _engine.activeNotesRevision.addListener(_onChordChanged);
-    // A Vocoder plays in the tuning of the keyboard cabled into it.
-    _engine.channelTuningRevision.addListener(_refreshVocoderTunings);
+    // A Vocoder, a Riff or a Chip plays in the tuning of the keyboard cabled
+    // into it.
+    _engine.channelTuningRevision.addListener(_refreshCabledTunings);
 
     // Drive arpeggiators with an independent 10 ms tick so they advance even
     // when the user is holding notes and no fresh MIDI events are arriving.
@@ -321,7 +323,7 @@ class RackState extends ChangeNotifier {
     _syncBypassStatesToNative();
     // A cable into a Vocoder decides where its voice and its tuning come from.
     _syncVocoderInputs();
-    _refreshVocoderTunings();
+    _refreshCabledTunings();
   }
 
   void _onTransportChanged() {
@@ -426,7 +428,7 @@ class RackState extends ChangeNotifier {
     }
     _engine.channelSynthsRevision.removeListener(_onChannelSynthsChanged);
     _engine.activeNotesRevision.removeListener(_onChordChanged);
-    _engine.channelTuningRevision.removeListener(_refreshVocoderTunings);
+    _engine.channelTuningRevision.removeListener(_refreshCabledTunings);
     for (final channel in _engine.channels) {
       channel.validPitchClasses.removeListener(_onScaleChanged);
     }
@@ -900,7 +902,7 @@ class RackState extends ChangeNotifier {
                 oldPath == stylophoneMode) ||
             (plugin.pluginId == 'com.grooveforge.theremin' &&
                 oldPath == thereminMode) ||
-            (plugin.pluginId == kRiffPluginId && oldPath == riffMode);
+            (isPoolInstrumentId(plugin.pluginId) && oldPath == riffMode);
         if (shouldClear) {
           _engine.channels[oldIdx].soundfontPath = null;
         }
@@ -909,6 +911,9 @@ class RackState extends ChangeNotifier {
     }
     _syncJamFollowerMapToEngine();
     _syncXenInstances();
+    // On its new channel, a Riff or Chip may now differ from the keyboard
+    // cabled into it, or no longer.
+    _refreshPoolInstrumentTunings();
     notifyListeners();
     _notifyChanged();
   }
@@ -1541,7 +1546,7 @@ class RackState extends ChangeNotifier {
 
   void _applyGfpaPluginToEngine(GFpaPluginInstance plugin) {
     switch (plugin.pluginId) {
-      case kRiffPluginId:
+      case kRiffPluginId || kChipPluginId:
         if (plugin.midiChannel > 0) {
           _engine.assignSoundfontToChannel(plugin.midiChannel - 1, riffMode);
         }
@@ -2415,7 +2420,15 @@ class RackState extends ChangeNotifier {
       0,
       count - 1,
     );
-    final nextIndex = (currentIndex + 1) % count;
+    var nextIndex = (currentIndex + 1) % count;
+    // A Chip's channel steps through the channels its chip has only.
+    if (plugin.pluginId == kChipPluginId && descParam.id == 'channel') {
+      nextIndex = _nextChipChannel(plugin, currentIndex);
+    }
+    // The YM3812 has two operator links, not eight algorithms.
+    if (plugin.pluginId == kChipPluginId && descParam.id == 'fm_alg') {
+      nextIndex = _nextChipAlgorithm(plugin, currentIndex);
+    }
     final maxIdx = (count - 1).clamp(1, count);
     final nextNorm = nextIndex / maxIdx;
     _applyGfpaParamFromCc(slotId, plugin, descParam, nextNorm);
@@ -2556,21 +2569,23 @@ class RackState extends ChangeNotifier {
         VstHostService.instance.setGfpaDspBypass(instance.id, true);
       }
       _pushCabinetIrToNative(instance);
-      // A Riff guitar is a source, and its render function only exists from
-      // now on: the routing sync that ran when the slot was added could not
-      // resolve it, so this one puts it in the mix.
-      if (instance.pluginId == kRiffPluginId) {
+      // A Riff guitar or a Chip is a source, and its render function only
+      // exists from now on: the routing sync that ran when the slot was
+      // added could not resolve it, so this one puts it in the mix.
+      if (isPoolInstrumentId(instance.pluginId)) {
         VstHostService.instance.syncAudioRouting(
           _audioGraph,
           _plugins,
           keyboardSfIds: _buildKeyboardSfIds(),
         );
-        _loadRiffNoiseBank();
+        if (instance.pluginId == kRiffPluginId) _loadRiffNoiseBank();
         // The guitar starts in equal temperament: a Xen scale applied to its
         // channel before it existed (project load) must be sent again.
         if (instance.midiChannel > 0) {
           _engine.reapplyChannelTuning(instance.midiChannel - 1);
         }
+        // Or the one of the keyboard that plays it by cable.
+        _refreshPoolInstrumentTunings();
       }
     } catch (e) {
       _markSilentEffect(instance, silent: true);
@@ -2598,6 +2613,7 @@ class RackState extends ChangeNotifier {
     if (plugin == null) return;
     final instance = _findById(slotId);
     if (instance is! GFpaPluginInstance) return;
+    if (instance.pluginId == kChipPluginId) _keepChipChannelValid(plugin);
 
     // Snapshot meta-keys that live outside the declared parameter space
     // (`__bypass`, the Amp's `__cabIr`…): the double underscore marks slot
@@ -2616,6 +2632,49 @@ class RackState extends ChangeNotifier {
     // nothing would bring them back until the next chord.
     if (!_wantsSingleNoteMute(plugin)) _setVoicesMuted(slotId, false);
     markDirty();
+  }
+
+  // ─── Chip ───────────────────────────────────────────────────────────────
+
+  /// The `channel` index after [current] among the channels the Chip in
+  /// [plugin]'s chip has, wrapping round.
+  int _nextChipChannel(GFpaPluginInstance plugin, int current) {
+    final chipNorm = (plugin.state['chip'] as num?)?.toDouble() ?? 0.0;
+    final model = ChipModel.at((chipNorm * (ChipModel.values.length - 1)).round());
+    final list = model.channels;
+    final at = list.indexOf(ChipChannel.at(current));
+    return list[(at + 1) % list.length].index;
+  }
+
+  /// The `fm_alg` index after [current] among the algorithms the Chip in
+  /// [plugin]'s chip has (eight on the YM2612, two links on the YM3812),
+  /// wrapping round.
+  int _nextChipAlgorithm(GFpaPluginInstance plugin, int current) {
+    final chipNorm = (plugin.state['chip'] as num?)?.toDouble() ?? 0.0;
+    final model = ChipModel.at((chipNorm * (ChipModel.values.length - 1)).round());
+    final count = model.operators == 2 ? 2 : 8;
+    return (current + 1) % count;
+  }
+
+  /// Moves the Chip in [plugin] to a channel its chip has, when a change of
+  /// chip (from the panel or a CC) left it on one the chip lacks: the
+  /// closest one, so a bass stays a bass. The native chip would fall back
+  /// to its first channel on its own; doing it here keeps the saved state
+  /// and the panel truthful.
+  void _keepChipChannelValid(GFAbstractDescriptorPlugin plugin) {
+    final model = ChipModel.at(_chipParamIndex(plugin, 'chip'));
+    final channel = ChipChannel.at(_chipParamIndex(plugin, 'channel'));
+    final valid = model.closest(channel);
+    if (valid != channel) {
+      _setGfpaParamById(plugin, 'channel', valid.index.toDouble());
+    }
+  }
+
+  /// The integer value of the selector [id] of a Chip.
+  int _chipParamIndex(GFAbstractDescriptorPlugin plugin, String id) {
+    final param = plugin.descriptor.parameters.firstWhere((p) => p.id == id);
+    final norm = plugin.getParameter(param.paramId);
+    return (param.min + norm * (param.max - param.min)).round();
   }
 
   // ─── Amp cabinet impulse response ───────────────────────────────────────
@@ -3786,7 +3845,10 @@ class RackState extends ChangeNotifier {
 
   /// The keyboard whose notes the Vocoder [slotId] plays: the first one
   /// cabled into its MIDI IN, or null.
-  PluginInstance? vocoderKeyboard(String slotId) {
+  PluginInstance? vocoderKeyboard(String slotId) => _keyboardCabledInto(slotId);
+
+  /// The first keyboard cabled into [slotId]'s MIDI IN, or null.
+  PluginInstance? _keyboardCabledInto(String slotId) {
     for (final c in _audioGraph.connections) {
       if (c.toSlotId != slotId || c.toPort != AudioPortId.midiIn) continue;
       final from = _findById(c.fromSlotId);
@@ -3805,6 +3867,41 @@ class RackState extends ChangeNotifier {
       final table = (ch >= 0 && ch < 16) ? _engine.channelTuning(ch) : null;
       VstHostService.instance.vocoderSetTuning(v.id, table);
     }
+  }
+
+  /// Gives every instrument played by cable the tuning of the keyboard that
+  /// plays it: the Vocoders, and the Riffs and Chips on another channel.
+  void _refreshCabledTunings() {
+    _refreshVocoderTunings();
+    _refreshPoolInstrumentTunings();
+  }
+
+  /// Retunes each Riff and Chip with [poolInstrumentTuning].
+  void _refreshPoolInstrumentTunings() {
+    for (final p in _plugins) {
+      if (p is! GFpaPluginInstance || !isPoolInstrumentId(p.pluginId)) continue;
+      VstHostService.instance.riffSetTuning(p.id, poolInstrumentTuning(p.id));
+    }
+  }
+
+  /// The tuning table the Riff or Chip [slotId] plays in: its own channel's,
+  /// or else the one of the keyboard cabled into it; null for equal
+  /// temperament.
+  ///
+  /// A controller such as the Vortex sends on one channel only, so a Chip is
+  /// usually played through a cable from the keyboard on that channel, and
+  /// Xen retunes the keyboard. The engine only retunes the instrument on the
+  /// retuned channel itself; without the keyboard's table, the notes Xen
+  /// snaps would reach the Chip in equal temperament.
+  Float64List? poolInstrumentTuning(String slotId) {
+    final slot = _findById(slotId);
+    if (slot == null) return null;
+    final own = slot.midiChannel - 1;
+    final ownTable = (own >= 0 && own < 16) ? _engine.channelTuning(own) : null;
+    if (ownTable != null) return ownTable;
+    final keyboard = _keyboardCabledInto(slotId);
+    final ch = keyboard == null ? -1 : keyboard.midiChannel - 1;
+    return (ch >= 0 && ch < 16) ? _engine.channelTuning(ch) : null;
   }
 
   /// Whether [p] takes its notes by slot rather than through an engine
@@ -4071,10 +4168,10 @@ class RackState extends ChangeNotifier {
   }
 }
 
-/// Delivers the MIDI the engine routes to [riffMode] channels to the Riff
-/// guitar(s) on that channel.
+/// Delivers the MIDI the engine routes to [riffMode] channels to the pool
+/// instruments (Riff guitars and Chips) on that channel.
 ///
-/// Riff is per slot — two guitars on two channels are two native engines —
+/// Both are per slot — two guitars on two channels are two native engines —
 /// so each event is matched to its slot by MIDI channel. The rack holds a
 /// handful of slots, so a scan per event costs nothing next to the FFI call.
 class _RiffRouter implements RiffMidiSink {
@@ -4082,11 +4179,12 @@ class _RiffRouter implements RiffMidiSink {
 
   final RackState _rack;
 
-  /// Calls [send] with the slot id of every Riff on 0-based [channel].
+  /// Calls [send] with the slot id of every Riff or Chip on 0-based
+  /// [channel].
   void _forEachOn(int channel, void Function(String slotId) send) {
     for (final p in _rack._plugins) {
       if (p is GFpaPluginInstance &&
-          p.pluginId == kRiffPluginId &&
+          isPoolInstrumentId(p.pluginId) &&
           p.midiChannel == channel + 1) {
         send(p.id);
       }

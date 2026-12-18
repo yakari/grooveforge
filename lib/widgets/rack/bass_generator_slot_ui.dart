@@ -167,7 +167,7 @@ class _TopRow extends StatelessWidget {
 
 /// "Plays on: `instrument`" — the instrument the bass plays on, from the
 /// instruments of the rack (Riff guitars first: a Riff on its low octave
-/// is a natural bass).
+/// is a natural bass; then the Chips).
 class _TargetDropdown extends StatelessWidget {
   final BassGeneratorPluginInstance plugin;
 
@@ -212,13 +212,16 @@ class _TargetDropdown extends StatelessWidget {
     );
   }
 
-  /// [instruments] with the Riff guitars first, rack order otherwise.
+  /// [instruments] with the Riff guitars first, then the Chips (a
+  /// triangle or a drawn wave makes a console bass), rack order otherwise.
   static List<PluginInstance> _ordered(List<PluginInstance> instruments) {
-    bool isRiff(PluginInstance p) =>
-        p is GFpaPluginInstance && p.pluginId == kRiffPluginId;
+    bool isA(PluginInstance p, String id) =>
+        p is GFpaPluginInstance && p.pluginId == id;
     return [
-      ...instruments.where(isRiff),
-      ...instruments.where((p) => !isRiff(p)),
+      ...instruments.where((p) => isA(p, kRiffPluginId)),
+      ...instruments.where((p) => isA(p, kChipPluginId)),
+      ...instruments.where(
+          (p) => !isA(p, kRiffPluginId) && !isA(p, kChipPluginId)),
     ];
   }
 }

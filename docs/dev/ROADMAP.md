@@ -1,11 +1,11 @@
 # GrooveForge Roadmap
 
-> **Current released version:** 2.12.7
-> **Next milestone:** 🔜 v2.13.0 — Live Audio Input Source
-> **Previous:** ✅ Phase Vocoder + Audio Harmonizer (2.12.7)
-> **Last updated:** 2026-12-01
+> **Current released version:** 4.1.3
+> **Next release:** 🔜 Chip module (branch `chip_module`, changelog block `[X.x.x]`)
+> **Next big project:** 🔜 Sequencer (piano roll, drum grid, tracker view, MIDI and MOD import)
+> **Last updated:** 2026-12-18
 >
-> Historical design notes and shipped-milestone details have been moved to [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md) to keep this document focused on pending work.
+> Historical design notes and shipped-milestone details live in [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md), the per-version [CHANGELOG.md](../../CHANGELOG.md) and `git log`, to keep this document focused on pending work. Related plans: [AUDIO_ROUTING_REDESIGN.md](AUDIO_ROUTING_REDESIGN.md) (routing phases), [REHEARSALS.md](REHEARSALS.md) (the Rehearsals tab).
 
 ---
 
@@ -13,19 +13,20 @@
 
 | Version | Phase | Status | Description |
 |---|---|---|---|
-| 2.0.0 – 2.8.0 | Phases 1–8 Tier 1 + MIDI FX | ✅ Complete | See Completed Phases table below |
-| 2.9.0 | Drum Generator | ✅ Complete | `.gfdrum` pattern format, 10 bundled grooves, humanization, time-signature sync |
-| 2.10.0 | MIDI Looper rework + PipeWire/JACK (Linux) | ✅ Complete | Simplified engine, bar-sync recording, per-track volume; JACK audio backend with inter-app routing |
-| 2.11.0 | Multi-USB audio + per-project CC mappings | ✅ Complete | USB device routing (Android), per-project CC storage, channel-swap macro, Linux packaging |
-| 2.12.0 | Audio Looper (PCM) | ✅ Complete | C++ RT core, cabled input routing, sidecar WAV persistence, waveform UI |
-| 2.12.1 – 2.12.6 | Audio Looper polish + Android MIDI latency | ✅ Complete | CC assign, Android cabled inputs, bar-sync stop padding, Android note-on latency fix |
-| 2.12.7 | Phase Vocoder + Audio Harmonizer + NATURAL rewrite | ✅ Complete | Shared FFT time-stretch/pitch-shift library; audio looper tempo sync; 4-voice harmonizer GFPA effect; NATURAL vocoder mode loop-resample rewrite |
-| 2.13.0 | Live Audio Input Source | **🔜 Next** | New rack source module that exposes a chosen hardware input (mic / line-in) as an audio output jack, cable-able into any GFPA effect |
-| TBD | Phase 8 Full | 🔜 | pub.dev publishing of `grooveforge_plugin_api`, in-app plugin store browser |
+| 2.0.0 – 2.12.7 | Rack, VST3, GFPA, looper, audio looper, phase vocoder | ✅ Complete | See the Completed Phases table below |
+| 2.13.0 – 2.13.1 | Live Input + Windows | ✅ Complete | Live Input source slot; Windows support (WASAPI, VST3); unified routing plan (routing phases A–C, H) |
+| 2.14.0 – 2.15.1 | Stylophone chiptune + Microtone | ✅ Complete | MIDI FX for Stylophone and Theremin; chiptune mode; Microtone MIDI FX |
+| 2.16.0 – 2.18.0 | Xen + harmonizers | ✅ Complete | Xen microtonal scale lock and retuning; FluidSynth built from source on Android; 4-voice MIDI Harmonizer; Audio Harmonizer Scale Lock; vocoder Harmony mode |
+| 3.0.0 – 3.3.0 | Rehearsals, Autotune, Direct USB | ✅ Complete | Rehearsals tab (Sessions merged in); Autotune; Android Direct USB output; speaker-bleed removal (`gf_aec`) |
+| 3.5.0 – 3.6.1 | Amp, Riff, native user effects | ✅ Complete | Amp module and Riff guitar; user `.gfpd` effects run natively; Drum Generator song form |
+| 3.9.0 – 3.9.3 | Song form + Bass Generator | ✅ Complete | Riff acoustic and HD samples; BLE MIDI; cable-less per-section MIDI Looper; project song form with chord grid; Bass Generator |
+| 4.0.2 – 4.1.3 | Module UI rework | ✅ Complete | Every panel redesigned; Stiletto rename; compact mode; Undo / History |
+| Next | Chip module | **🔜 Next** | Vintage sound chips as tracker instruments (see the Chip section) |
+| TBD | Sequencer | 🔜 | Multitrack piano roll / drum grid / tracker, MIDI and MOD import, Amiga and SNES sample colours |
+| TBD | Sample-Accurate Note Scheduling | 🔜 | Generators plan notes ~100 ms ahead with a frame stamp; the native callback plays them at the exact sample |
+| TBD | Phase 8 Full | ⏸ TBD | pub.dev publishing of `grooveforge_plugin_api`, in-app plugin store browser |
 | TBD | Phase 8b | ⏸ TBD | AudioUnit v3 bridge (macOS + iOS) |
-| TBD | Phase 8c | ⏸ TBD | AAP bridge (Android) — pending AAP v1.0 |
-| TBD | Chord Progression Module | ⏸ TBD | Bar-indexed chord grid synced with transport and Jam Mode |
-| TBD | Sample-Accurate Note Scheduling | 🔜 | Generators plan notes ~100 ms ahead with a frame stamp; the native callback plays them at the exact sample, immune to UI stalls |
+| TBD | Phase 8c | ⏸ Deferred | AAP bridge (Android), pending AAP v1.0 |
 
 ---
 
@@ -55,12 +56,14 @@ graph TD
 
     subgraph Looper["MIDI Looper"]
         LE[LooperEngine\nPPQ-ticked playback]
-        LT[LoopTrack\nbase + overdub layers]
+        LT[LoopTrack\nper-section loops]
         LE --> LT
     end
 
-    subgraph Transport["TransportEngine"]
+    subgraph Transport["TransportEngine + SongStructure"]
         TE[BPM · Play/Stop\nTap Tempo · Beat Ticks]
+        SS[SongStructure\nsong form + chord grid]
+        TE --> SS
     end
 
     subgraph AudioGraph["Audio Graph"]
@@ -81,6 +84,7 @@ graph TD
     PI_LP --> LE
     TE -->|ProcessContext| PI_V3
     TE -->|beat ticks| LE
+    SS -->|sections| LE
     RS --> AG
     RS -->|serialize| PS
     PS -->|restore| RS
@@ -150,19 +154,20 @@ When this file is opened on Android or iOS, `ProjectService` detects the `"platf
 | Feature | Linux | macOS | Windows | Android | iOS | Web |
 |---|---|---|---|---|---|---|
 | GF Keyboard plugin | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Vocoder plugin | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Vocoder plugin | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Jam Mode plugin | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | External VST3 hosting | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | MIDI Looper | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | Drum Generator | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | Audio Looper (PCM) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Audio Looper tempo-sync (phase vocoder) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Audio Harmonizer effect | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Audio Looper tempo-sync (phase vocoder) | ✅ | ✅ | ❔ | ✅ | ❌ | ❌ |
+| Audio Harmonizer effect | ✅ | ✅ | ❔ | ✅ | ❌ | ❌ |
+| Live Input source | ✅ | ✅ | ❔ | ✅ | ❔ | ❌ |
 | AUv3 hosting | ❌ | 🔜 | ❌ | ❌ | 🔜 | ❌ |
 | AAP hosting | ❌ | ❌ | ❌ | 🔜 | ❌ | ❌ |
 | Web MIDI | ❌ | ❌ | ❌ | ❌ | ❌ | 🔜 |
 
-> ⚠️ = partially works (web has MIDI plugin limitations); 🔜 = planned but not yet shipped.
+> ⚠️ = partially works (web has MIDI plugin limitations); ❔ = compiled in but not checked at runtime (the phase vocoder, harmonizer and audio looper sources are in the Windows `dart_vst_host` build); 🔜 = planned. On the web, native audio modules show an "Apps only" badge. The modules added since 2.13 (Riff, Amp, Autotune, Xen, Bass Generator, Stiletto, Chip, Rehearsals) are not in this table yet.
 
 ---
 
@@ -173,9 +178,136 @@ When this file is opened on Android or iOS, `ProjectService` detects the `"platf
 | VST3 SDK (MIT since v3.8) | https://github.com/steinbergmedia/vst3sdk | Core VST3 standard library |
 | VST3 Developer Portal | https://steinbergmedia.github.io/vst3_dev_portal/ | API docs |
 | flutter_vst3 toolkit | https://github.com/MelbourneDeveloper/flutter_vst3 | VST3 plugins & host from Dart |
-| flutter_midi_engine (future) | https://pub.dev/packages/flutter_midi_engine | SF3 support + web MIDI |
-| MuseScore General SF3 | ftp://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf3 | MIT-licensed default soundfont |
+| ymfm (BSD-3) | https://github.com/aaronsgiles/ymfm | YM2612 / YM3812 cores used by Chip |
 | AAP repository | https://github.com/atsushieno/aap-core | Android Audio Plugins (monitor) |
+
+---
+
+## 🎮 Next release — Chip module (branch `chip_module`)
+
+The chiptune console presets once planned for the Stylophone became a module of their own: **Chip**, one channel of one sound chip per rack slot, the way one instrument of a tracker is. Not part of GrooveForge Sessions, so only GrooveForge's MIT licence constrains its sources (reSID, GPL, stays out). Declared finished by Yann on 2026-12-18; the release itself is pending.
+
+Shipped on the branch: the PSG chips (2A03, LR35902, SN76489, AY-3-8910) in `gf_chip.c`, the FM chips (YM2612, YM3812) through ymfm in `gf_chip_fm.cpp`, an in-house 6581 in `gf_chip_sid.c`, the YM2612's sampled drums in `gf_chip_dac.c`, a pool of eight Chips in `gfpa_chip.cpp`, 20+ presets per chip, the drum kit, Xen tuning, Bass Generator and Drum Generator "Plays on". Details in the `[X.x.x]` changelog block.
+
+- [ ] **YM2612 grain tail cut** (`gf_chip_fm_end_tail`, 2026-12-18): the DAC ladder turned fading notes and FM cymbal tails into a nasal buzz for up to 1.5 s; tails are now cut once the buzz takes over. Smoke-tested; Yann to listen, then commit.
+- [ ] **Salsa and jazz kit sounds**: hand drums, bells, claves and timbales recalibrated on the GM soundfont (ring times), ride under the kick (2026-12-17). Yann to listen.
+- [ ] **Aliasing of the thinnest pulse up high**: −34 dB today; switch to a longer BLEP only if it is heard.
+
+### 🧪 Before release
+
+- [ ] Android build and play test on the Fold 6 of the final branch state (pool slots 108–115, FM and DAC drums).
+- [ ] `flutter analyze` clean, `flutter test`, `./scripts/run_smoke_tests.sh chip`.
+
+---
+
+## 🎹 Sequencer (next big project)
+
+Chip plays one channel of a sound chip, like one instrument of a tracker, but nothing in GrooveForge writes a song for it: it is played live or by the Bass and Drum Generators. The MIDI Looper records what is played; it is not an editor. The Sequencer is a multitrack module where each track plays one rack instrument (Chip, Riff, keyboard, VST3...) or a sample of its own, edited in a vertical piano roll, a drum grid or a tracker view in the style of ProTracker / OctaMED. It opens MIDI files (with a screen that swaps the General MIDI instruments for Chips: "turn a MIDI file into a chiptune") and Amiga MOD files, whose samples play through a new Amiga colour (Paula), and later a Super Nintendo one (S-DSP).
+
+> Design note: the full spec draft is kept locally (`docs/local/SEQUENCER_SPEC.md`, git-ignored) until its open questions are settled: the module's name, patterns per song block vs one timeline, one sequencer per project or several, its relation to the MIDI Looper, tempo changes in imported files.
+
+```mermaid
+graph TD
+    MID[MIDI file\nSMF 0 / 1] --> IMP[Importers]
+    MOD[MOD file\nProTracker] --> IMP
+    IMP --> SEQ[Sequencer\ntracks · patterns · notes]
+    TE[TransportEngine] -->|ticks| SEQ
+    SS[SongStructure] -->|blocks · chords| SEQ
+    SEQ -->|Plays on| RACK[Rack instruments\nChip · Riff · Keyboard · VST3]
+    SEQ --> SMP[Sampler voice\nclean · Amiga · SNES]
+    ED[Piano roll · Drum grid · Tracker view] --> SEQ
+```
+
+### Step 1 — Model, playback, piano roll
+
+- [ ] Track / pattern / note model, played on `TransportEngine` like `LooperEngine`, routed through the "Plays on" path of the Bass Generator.
+- [ ] Piano roll editor, responsive from the start (mockup on the shared canvas first).
+- [ ] MIDI import (types 0 and 1, single tempo + warning) with the "Chip-ify" mapping screen.
+
+### Step 2 — Drum grid and song blocks
+
+- [ ] Drum grid on the same notes; copy a Drum Generator pattern into a track.
+- [ ] Patterns attached to song blocks (shared by block kind, as the looper's loops are).
+
+### Step 3 — Tracker view
+
+- [ ] Rows × tracks view with note / instrument / volume / effect columns; a subset of ProTracker effects (0xy, 1xx–4xy, Axy, Cxx, E9x/ECx/EDx) mapped onto Chip's arpeggio and glide or onto pitch bend and CC.
+
+### Step 4 — Samples and colours
+
+- [ ] Native sampler voice (allocation-free), sample import through `platform_media_decoder`, sidecar storage.
+- [ ] Amiga colour (Paula): 8-bit, period pitch, no interpolation, A500 and LED filters; MOD import.
+- [ ] Super Nintendo colour (S-DSP): BRR, Gaussian interpolation, 8-tap echo. No SPC import (SPC files are programs, not songs).
+
+### 🧪 Smoke test
+
+- [ ] Import a General MIDI file, map its parts to Chips, play it in time with the metronome for its whole length.
+- [ ] Import a freely licensed 4-channel MOD: its patterns, order list, samples and main effects play as in a reference player (spot-check by ear and by onset timing).
+- [ ] Edit a note in the piano roll; the tracker view shows the same note; save / reload restores both.
+
+---
+
+## 🎛️ TBD — Sample-Accurate Note Scheduling
+
+Every generated note in GrooveForge leaves from Dart, at the moment it is due: the Drum Generator, the Bass Generator, the MIDI Looper and the metronome fire their notes from 10 ms `Timer.periodic` ticks (the transport's shared tick, `TransportEngine.addTickListener`, for the drums, the bass and the metronome; a timer of its own for the looper), on the same isolate that builds the UI. The native synth then plays each note at the start of the next audio block. Whenever the Dart thread is busy (a widget rebuild, the planning of the next bar, a garbage collection), every note due in the meantime leaves late, by as much as the stall lasts.
+
+Measured on 2026-12-01 (Linux, 120 BPM, drums + bass, `[TRANSPORT]` log with `maxTick`): the tick waited up to **100 ms** in debug, and **20–33 ms right after each downbeat** in profile (12–17 ms elsewhere). The beat itself stayed on time, but the off-beat hits just after it dragged, which sounds like a swing that is not in the pattern. The 2026-12-01 quick fix (one shared tick, notes before planning, planning at mid-bar, no full transport bar rebuild per beat) shrinks the stalls; it cannot remove them, since the timing still depends on the UI thread. The Sequencer will rely on this too.
+
+The fix is the one every DAW and drum machine uses: **plan ahead, play at the sample**. Dart writes the notes of the coming ~100 ms into a lock-free queue, each stamped with the audio frame it must sound on; the audio callback splits its block at those frames and starts each note at its exact sample. A UI stall shorter than the lookahead then has no audible effect at all, in debug as in release.
+
+### Data flow
+
+```mermaid
+sequenceDiagram
+    participant UI as Dart UI isolate
+    participant GEN as Drum / Bass / Looper / Metronome
+    participant Q as Lock-free event queue (SPSC)
+    participant CB as Audio callback (native)
+    participant SY as Instrument (FluidSynth / GFPA / VST3)
+
+    UI->>GEN: transport tick (every 10 ms, may be late)
+    GEN->>GEN: notes due in [now, now + 100 ms]
+    GEN->>Q: push {frame, slot, status, key, velocity}
+    CB->>CB: block [F, F + 256)
+    CB->>Q: pop events with frame < F + 256
+    CB->>SY: render F → event frame, send event, render on
+    CB-->>UI: atomic frame counter (clock for the next plan)
+```
+
+### Platform support
+
+| Platform | Audio callback | Instruments to cover | Status |
+|---|---|---|---|
+| Linux / macOS / Windows (miniaudio) | `dart_vst_host_audio_desktop.cpp` | FluidSynth (`native_audio/keyboard_synth.c`), GFPA (`gfpa_riff.cpp`, `gfpa_chip.cpp`…), VST3 | 🔜 |
+| Linux (JACK) | `dart_vst_host_jack.cpp` | same as above | 🔜 |
+| Android (Oboe) | `oboe_stream_android.cpp` | FluidSynth via `native-lib.cpp` `gf_native_*`, GFPA (`gfpa_audio_android.cpp`) | 🔜 |
+| Web | — | — | ⏸ keeps the Dart tick |
+
+### Step 1 — Native clock and queue
+
+- [ ] Expose an atomic **frame counter** advanced by each audio callback (`dvh_audio_frame_position()` on desktop, `gf_native_frame_position()` on Android), plus the stream's sample rate and block size, so Dart can map transport beats to frames.
+- [ ] Add a pre-allocated SPSC ring of `{int64 frame, int32 slot, uint8 status, data1, data2}` events (Dart writes, the callback reads), with no allocation or lock on the callback side (Rule 2).
+- [ ] In each callback, pop the events due before the end of the block and **split the render** at each event's offset: `fluid_synth_write_float` in sub-blocks for FluidSynth slots; sample offset in the event list for VST3 `process()`; a per-block event list with offsets for GFPA instruments such as Riff and Chip.
+- [ ] Late events (frame already past) play at offset 0 and bump a `late events` counter for diagnostics.
+
+### Step 2 — Dart scheduling
+
+- [ ] `TransportEngine` anchors beat 1 to a frame at Play and converts beats ↔ frames (tempo changes re-anchor), replacing the stopwatch clock for scheduling.
+- [ ] `DrumGeneratorEngine`, `BassGeneratorEngine` and `LooperEngine` push the notes of the next ~100 ms (lookahead constant, tuned on Android) instead of firing what is due now; Stop and edits flush the queue for that slot and send note-offs at the current frame.
+- [ ] Metronome clicks scheduled the same way, with their note-off counted in samples (replaces the `Future.delayed` note-off in `AudioEngine.playMetronomeClick`).
+- [ ] Route through one entry point beside `RackState.replayLoopNote` (`scheduleNote(slotId, frame, …)`), so the MIDI Looper still records nothing it replays.
+
+### Step 3 — Testing
+
+- [ ] C unit test: events pushed at frames F+10, F+100 of one block start at exactly those samples in the rendered buffer.
+- [ ] Dart test: with a fake frame clock, a 50 ms stall of the tick still delivers every note with its original frame.
+
+### 🧪 Smoke test
+
+- [ ] Linux debug build, drums + bass at 120 BPM, song form panel open and scrolled during play: a recording of the output shows kick/bass onsets within ±1 ms of the grid (fold the onsets modulo one sixteenth, as in the take-alignment technique).
+- [ ] Same on the Fold 6 over USB audio.
+- [ ] Metronome clicks equally long, and on the grid, for 5 minutes.
+- [ ] `flutter analyze` → "No issues found" (Rule 6).
 
 ---
 
@@ -185,173 +317,64 @@ Tasks that are confirmed desirable but not yet assigned to a version.
 
 ### 🖥️ Platform — Web
 
-Web is a first-class target for GrooveForge's reach, enabling users to play and compose without installation. Both items below are blockers before any meaningful web experience can ship.
+The web build is a demo of the app: it plays again since 3.2.0, and native-only modules show an "Apps only" badge. Live MIDI input is the missing piece for playing it with a real keyboard.
 
-- [ ] **Web MIDI**: `flutter_midi_command` throws `MissingPluginException` on web. Integrate a web-compatible MIDI library (Web MIDI API).
-- [ ] **Web platform checks**: refactor all `Platform.isLinux` / `Platform.isAndroid` calls to use `kIsWeb` from `flutter/foundation.dart` to avoid `Unsupported operation: Platform._operatingSystem` errors on web.
+- [ ] **Web MIDI**: `flutter_midi_command` throws `MissingPluginException` on web. Integrate a web-compatible MIDI library (Web MIDI API, `requestMIDIAccess`).
 
 ### 🎛️ Audio Engine
 
-The current SF2 stack (`flutter_midi_pro`) lacks SF3 support, web compatibility, and standard MIDI CC handling. Migrating to `flutter_midi_engine` unblocks higher-quality default sounds and the web platform target simultaneously.
+Robustness and cost items in the native layer, found in reviews. None is audible today; each is a latent risk.
 
-- [ ] **Migrate to `flutter_midi_engine`**: replace `flutter_midi_pro` to gain SF3 support, built-in reverb/chorus, 16-channel support, pitch bend, standard CC messages.
-- [ ] **MuseScore General SF3**: switch to `MuseScore_General.sf3` (MIT) as the default soundfont once SF3 support lands on all platforms.
-- [ ] **Vocoder NATURAL mode — choppy audio**: the current PSOLA implementation in `audio_input.c` produces audible chopping artifacts on the Natural waveform. Migrate to the shared phase vocoder library (`gf_phase_vocoder`) once it is built — see the Phase Vocoder DSP Library milestone.
-- [x] **Android note-on latency**: fixed in v2.12.6. Dropped the two pre-emptive pitchBend / CC resets in `playNote` (Dart-side change — commented with a restore recipe) and rewired `playNote / stopNote / _sendControlChange / _sendPitchBend` to reach new `gf_native_*` FFI exports in `native-lib.cpp` instead of going through the `flutter_midi_pro` method-channel → Kotlin audioExecutor → JNI chain. Per-note latency dropped from ~9 ms to ~0.3 ms, matching the Linux/macOS direct-FFI path through `libaudio_input.so`.
-- [x] **Android chord stagger**: fixed by the same v2.12.6 change — every note now reaches `fluid_synth_noteon` synchronously inside the same Dart microtask, so a multi-note chord dispatched across a handful of microseconds of Dart execution is effectively simultaneous. No batching primitive was needed; removing the three-calls-per-note serialisation was enough.
-- [ ] **Native transport beat tracking** and **metronome note-off via `Future.delayed`**: folded into [Sample-Accurate Note Scheduling](#️-tbd--sample-accurate-note-scheduling).
-- [ ] **`volatile` on ARM (Android)**: `g_pitchBendFactor`, `g_vocoderCaptureMode`, callback timestamps use `volatile` instead of C11 `_Atomic` — potential torn reads of 64-bit values on 32-bit ARM.
-- [ ] **Audio looper source array data race**: `renderSources[]` modified under mutex by Dart thread, read without mutex by JACK callback. Use atomic count or triple-buffer.
-- [ ] **Duplicated vocoder DSP**: `data_callback` and `_vocoder_render_block_impl` in `audio_input.c` share ~80 lines of identical code. Factor into a shared function.
-- [ ] **ACF pitch detection O(n×m)**: ~400K multiply-adds every 21ms on the audio thread. Consider YIN or downsampled autocorrelation.
-- [ ] **VST3 → GFPA effect cable silently dropped (Linux, macOS, Android)**. Cabling `VST3 instrument → com.grooveforge.reverb / harmonizer / wah / …` produces no audio on any platform — the native host has two parallel audio paths (VST3 processing order and `DvhRenderFn` master-render list) and GFPA insert chains are keyed by render function, with no equivalent entry point for a VST3 plugin output bus. The fix requires a new native concept (`addVst3InsertChain`), a mirror on Android, and the shared post-chain capture helper from Phase C of the routing redesign. Tracked as Phase F in [AUDIO_ROUTING_REDESIGN.md](AUDIO_ROUTING_REDESIGN.md) — deliberately deferred until after A.4 + C land so it can reuse the shared capture helper.
-- [ ] **Chain-shared effect corrupts audio on divergent topologies (Linux, macOS, Android)**. Cabling `kb1 → reverb`, `kb2 → harmonizer → reverb`, `theremin → harmonizer → reverb` produces crackling on every source and fills logcat with `VERY LATE 98 ms` callback overruns. Root cause is the greedy merge heuristic in `dvh_add_master_insert` (`dart_vst_host_jack.cpp:731–774`): Stage 1 merges the new source into the first existing chain that contains the target effect, producing wrong semantics (bypassed effects) and a double-call of every source render function per audio block (which desynchronises the FluidSynth / miniaudio sample cursor and causes the crackling). Fix requires a new atomic native entry point `dvh_set_master_insert_chain(sources[], effects[])` that commits one chain without merge logic. Tracked as Phase H in [AUDIO_ROUTING_REDESIGN.md](AUDIO_ROUTING_REDESIGN.md), scheduled alongside Phase F. **User workaround**: avoid sharing the same effect across divergent chains — duplicate the effect slot, or make the shared effect a terminal stage that no other source branches around.
+- [ ] **`volatile` on ARM (Android)**: `audio_input.c` still uses `volatile int64_t` for `g_lastCallbackStartNs` / `g_lastCallbackPeriodNs` and `volatile` for `g_micWriteCursor` and `g_liveInputPeak` instead of C11 `_Atomic` — potential torn reads of 64-bit values on 32-bit ARM.
+- [ ] **Audio looper source array data race**: in `audio_looper.cpp`, `renderSourceCount` is a plain `int32_t` written under `g_looperMtx` by the Dart thread and read without it by the audio callback. Use an atomic count or a triple buffer.
+- [ ] **Vocoder Harmony mode pitch detection O(n×m)**: `gf_vocoder.c` still runs a 1024-window autocorrelation on the audio thread; switch it to the YIN detector `gf_pitch` that the Audio Harmonizer's Scale Lock already uses.
+- [ ] **VST3 → GFPA effect cable silently dropped (Linux, macOS, Windows, Android)**: cabling a VST3 instrument into a GFPA effect produces no audio; `_applyChainDesktop` skips any source that is not a render function. Needs a native `addVst3InsertChain` reusing the shared capture helper (`gf_insert_chain.h`). Tracked as Phase F in [AUDIO_ROUTING_REDESIGN.md](AUDIO_ROUTING_REDESIGN.md).
 
 ### 🎛️ Phase Vocoder — Polish
 
-The phase vocoder DSP library and its first two consumers (audio looper tempo sync, audio harmonizer) shipped in v2.12.7. Detailed history lives in [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md). Remaining work:
+The phase vocoder library shipped in v2.12.7; the offline time-stretch built on it (`gf_ts_render`) already has Dart bindings for Rehearsals.
 
-- [ ] **First-block ring-in latency compensation**. The first audio block after entering PLAYING on a stretched looper clip — and the first block of each note played through the harmonizer — has a ~46 ms ring-in fade (Hann+4×-overlap warm-up). Options: pre-feed input samples before the state transition, offset the head start by the ring-in length, or accept as-is. Audible as a very soft fade-in over the first two beats of sustained playback; more noticeable on staccato harmonizer attacks.
-- [ ] **Dart FFI bindings for the phase vocoder library** so future consumers (tests, offline rendering tools) can use it without going through an existing effect.
-
-### 🎵 Audio Harmonizer — Polish
-
-The harmonizer GFPA effect shipped in v2.12.7. Detailed history in [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md). Remaining work:
-
-- [ ] **Jam Mode scale snap**: when the rack has Jam Mode active and scale-locked, the harmonizer's voice intervals should be snapped to the active scale instead of being treated as raw chromatic offsets. Pure Dart wrapper, no DSP changes.
+- [ ] **First-block ring-in latency compensation**: the first audio block after entering PLAYING on a stretched looper clip has a ~46 ms ring-in fade (Hann + 4× overlap warm-up), still noted as a known limitation in `audio_looper.cpp`. Options: pre-feed input samples before the state transition, offset the head start by the ring-in length, or accept as-is.
+- [ ] **Raw phase vocoder Dart bindings**, for tests and offline tools that need more than `gf_ts_render`.
 
 ### 🎸 Instruments
 
-These instrument-level enhancements extend the live-performance capability of the rack. MIDI FX support and MIDI OUT for the Theremin and Stylophone are now shipped — the chiptune roadmap below builds on that foundation.
+- [ ] **Per-slot Stiletto engines**: `com.grooveforge.stylophone` is still single-instance (`RackState`, "single native synth until it gets one per slot"); give each slot its own native engine, as Riff and Chip have with their pools.
 
-- [x] **MIDI out for Theremin + Stylophone**: MIDI OUT jack, "mute own sound" toggle — shipped in v2.13.1.
-- [x] **MIDI FX support for Theremin + Stylophone**: both instruments respond to all 6 MIDI FX modules (arpeggiator, harmonizer, transposer, chord expand, velocity curve, gate) via the `stylophoneMode` / `thereminMode` channel routing pattern — shipped in v2.14.0 (pending release).
-- [x] **Stylophone chiptune synthesis**: duty cycle (PWM), noise blend, bit crusher (2–16 bit), sub-oscillator (-1/-2 octaves) — shipped in v2.14.0 (pending release).
+### 🎙️ Live Input — Polish
 
-### 🎮 Chiptune Console Presets (Stylophone)
+Live Input shipped in 2.13.0 (`live_input_source_plugin_instance.dart`, `live_input_source_engine.dart`, `live_input_source_slot_ui.dart`), with a simpler surface than planned. Leftovers:
 
-Multiple generations of gamers and musicians have deep emotional connections to the sound chips of their childhood consoles and home computers. Each chip had distinctive constraints — limited voices, specific waveform shapes, characteristic noise generators, fixed bit depths — that gave it an instantly recognisable timbre. The goal is to let users select a console/computer preset on the Stylophone and immediately get a sound that evokes that era, without needing to understand the underlying synthesis parameters.
-
-The Stylophone already has the building blocks (duty cycle, noise blend, bit crusher, sub-oscillator) shipped in v2.14.0. Console presets would configure these parameters to approximate each chip's character, and future DSP additions (ring modulation, wavetable lookup, resonant filter) would close the remaining gaps for chips that can't be faithfully approximated with the current parameter set.
-
-#### Target chips and their synthesis signatures
-
-| Console / Computer | Sound chip | Key characteristics | Current coverage |
-|---|---|---|---|
-| NES | Ricoh 2A03 | 2 pulse (12.5/25/50/75% duty), 1 triangle, 1 noise (short/long), 1 DPCM | ✅ duty cycle, ✅ noise, partial |
-| Game Boy | Sharp LR35902 | 2 pulse (12.5/25/50/75%), 1 programmable wave, 1 noise (7/15-bit LFSR) | ✅ duty cycle, ✅ noise, partial |
-| SNES | Sony SPC700 | 8 BRR-compressed sample voices, Gaussian interpolation, hardware echo/reverb | ❌ needs wavetable + filter |
-| C64 | MOS SID 6581 | 3 voices (pulse/saw/tri/noise), ring mod, hard sync, resonant multimode filter | ❌ needs ring mod + filter |
-| Amiga | Paula 8364 | 4 channels × 8-bit PCM, 3.5 MHz DMA playback, no hardware filter | ✅ bit crusher (8-bit), partial |
-| Amstrad CPC | AY-3-8910 | 3 square waves (no duty cycle), 1 noise, hardware envelope generator | ✅ square, ✅ noise, partial |
-| Sega Master System | TI SN76489 | 3 square + 1 noise (white/periodic), 4-bit volume attenuation | ✅ square, ✅ noise, ✅ 4-bit crush |
-| Sega Genesis | Yamaha YM2612 | 6-voice 4-operator FM synthesis, 1 DAC channel, 9-bit output | ❌ needs FM synthesis |
-| Atari 2600 | TIA | 2 channels, ~32 distortion waveforms, 4-bit pitch divider, extremely lo-fi | ✅ noise, ✅ 2-bit crush, partial |
-
-#### Component interaction
-
-```mermaid
-graph TD
-    PRESET[Console Preset Selector\nUI dropdown / chip grid] -->|configure| DC[Duty Cycle]
-    PRESET --> NM[Noise Mix + LFSR Mode]
-    PRESET --> BC[Bit Crusher Depth]
-    PRESET --> SO[Sub-Oscillator]
-    PRESET -->|future| RM[Ring Modulation]
-    PRESET -->|future| WT[Wavetable Lookup]
-    PRESET -->|future| FLT[Resonant Filter]
-    PRESET -->|future| FM[FM Operator Stack]
-
-    DC --> DSP[_stylophone_dsp_tick]
-    NM --> DSP
-    BC --> DSP
-    SO --> DSP
-    RM --> DSP
-    WT --> DSP
-    FLT --> DSP
-    FM --> DSP
-```
-
-#### Step 1 — Preset data model + UI
-
-- [ ] Add `chiptunePreset` field to `GFStyloPhonePlugin` state: an enum/string identifying the active preset (e.g. `nes`, `gameboy`, `c64`, `amiga`, `sms`, `custom`). `custom` means manual parameter tweaking.
-- [ ] Add a preset selector row to `GFpaStyloPhoneSlotUI` — a row of compact chip-icon buttons or a dropdown. Selecting a preset writes the appropriate duty cycle, noise mix, bit depth, sub-osc, and (future) filter values to state and native FFI in one atomic batch.
-- [ ] Presets that require unimplemented DSP (C64, Genesis, SNES) should be greyed out with a "Coming soon" tooltip until the required DSP ships.
-- [ ] l10n: EN/FR strings for each preset name and any tooltip text.
-
-#### Step 2 — DSP extensions for fuller chip coverage
-
-These native C additions to `audio_input.c` would close the gap for chips that can't be approximated with the current parameter set:
-
-- [ ] **LFSR noise mode**: replace the current LCG white noise with a configurable Linear Feedback Shift Register (7-bit or 15-bit tap configuration). The NES and Game Boy noise channels use specific LFSR polynomials that produce a distinctive metallic/periodic noise; the current LCG white noise doesn't capture this.
-- [ ] **Ring modulation**: multiply the main oscillator output by a secondary modulator oscillator. Essential for the C64 SID's metallic / bell-like timbres. Expose `stylophone_set_ring_mod(float freq, float mix)`.
-- [ ] **Resonant low-pass filter**: a simple one-pole or two-pole resonant LPF applied post-oscillator. The SID 6581's multimode filter is its most recognisable feature. Expose `stylophone_set_filter(float cutoff_hz, float resonance, int mode)` where mode = off/LP/HP/BP.
-- [ ] **Hardware envelope generator**: the AY-3-8910 and SID both have built-in ADSR or AD envelope shapes that modulate amplitude automatically. Add a simple ADSR envelope mode selectable per-preset that replaces the current linear attack / exponential release.
-- [ ] **Wavetable lookup** (stretch goal): a small table of 32 or 64 samples that the oscillator reads cyclically instead of computing a waveform mathematically. Required for SNES BRR approximation and Game Boy's programmable wave channel.
-
-#### Step 3 — Arpeggiator chiptune mode
-
-Classic chiptune trackers use rapid-fire arpeggio (cycling 3+ notes within a single "instrument" at tick speed) to simulate chords on chips with only 1–3 voices. This is faster than the standard musical arpeggiator — more like a timbral effect than a rhythmic one.
-
-- [ ] Add a "Tracker" arp pattern to `ArpeggiateNode` that cycles through held notes at 1/128 or 1/256 speed with 100% gate — producing the characteristic buzzy chord effect of SID and NES music.
-- [ ] Consider a dedicated "chip arp" mode that takes a chord quality (maj/min/dom7) and automatically adds intervals rather than requiring the user to hold multiple keys.
-
-#### 🧪 Smoke test
-
-- [ ] Select "NES" preset on Stylophone → duty cycle snaps to 25%, bit depth to 4, noise off → play chromatic scale → sounds like an NES pulse channel.
-- [ ] Select "Game Boy" preset → same as NES but 4-bit output quantisation more prominent.
-- [ ] Select "Sega SMS" preset → 50% square, 4-bit crush, no sub → clean retro square tone.
-- [ ] Select "Amiga" preset → 8-bit crusher, no duty cycle effect (saw or sine waveform).
-- [ ] Switch between presets mid-performance → parameters update immediately, no click or dropout.
-- [ ] Connect arpeggiator in "Tracker" mode → hold a C major chord → hear rapid NES-style buzzy chord.
-- [ ] Save/load project → preset selection and all parameters restored.
-
-### 🎼 Jam / Chord Progression
-
-See the dedicated [Chord Progression](#-chord-progression-module) section below for the full design, motivation, and step-by-step breakdown.
-
-- [ ] **Chord progression module**: grid of bars where each bar can hold one or more chords (one per beat, to support jazz/blues grids); synced with the transport (current beat advances the active chord); integrated with the Jam module so the active chord automatically locks the scale.
+- [ ] **Channel pair picker**: `channelPair` is saved in the `.gf` but no UI chooses it (multi-input cards always use their first pair).
+- [ ] **Clipping LED and RMS meter** next to the peak meter.
+- [ ] **Windows**: check Live Input on a real Windows machine.
 
 ### 🎹 MIDI Looper — Enhancements
 
-Deferred from Phase 6 and reassessed after the looper rework (Step 4). These build on the simplified engine and bar-strip UI.
+The looper is now single, pinned at the top of the rack, cable-less and per song section; per-track volume, confirm-to-clear and global CC actions have shipped. Remaining ideas:
 
-- [ ] **Volume slider per track**: multiply velocity by a 0–100 % scale factor in `_fireEventsInRange`; add a `volumeScale` field to `LoopTrack` (persisted in `.gf`); expose via a compact slider in `_TrackRow`.
-- [ ] **Long-press STOP → confirm-clear dialog**: replace the current one-tap CLEAR button with a long-press gesture on STOP that shows a confirmation `AlertDialog`, preventing accidental loop erasure during performance.
-- [ ] **Humanize jitter**: add an optional random offset (0–50 ms, configurable per track) applied after quantize in `_applyQuantization`; stored as `humanizeMs` on `LoopTrack`.
-- [ ] **`looperJumpToBar` CC action**: add a `jumpToBar` variant to `LooperAction` that maps CC value 0–127 to bar index; reset `recordingStartBeat` phase so playback jumps to the target bar on the next tick.
-- [ ] **CC Mapping integration**: surface per-slot `LooperSession.ccAssignments` in the global `cc_preferences.dart` screen so users can manage looper CC bindings alongside other mappings.
-- [ ] **Two looper slots simultaneously — no timing drift**: verify that two looper slots sharing the same `TransportEngine` clock stay phase-locked over 5+ minutes of continuous playback; add a regression test if drift is found.
+- [ ] **Humanize jitter**: an optional random offset (0–50 ms, per track) applied after quantize; stored as `humanizeMs` on `LoopTrack`.
+- [ ] **`looperJumpToBar` CC action**: map CC value 0–127 to a bar index. Song-form block jumps (4.0.2) already cover part of the need; check whether it is still wanted.
 
 ### 📊 Project Overview Panel
 
-A read-only dashboard showing the current project's structure at a glance: every loaded module with its MIDI channel, audio/MIDI connections to other modules (and link type — audio cable, Jam follower, CC mapping), and a compact routing diagram. Useful for complex racks where scrolling through individual slot cards is tedious.
+A read-only dashboard showing the current project's structure at a glance: every loaded module with its MIDI channel, audio/MIDI connections to other modules (and link type — audio cable, Jam follower, CC mapping), and a compact routing diagram. Useful for complex racks where scrolling through individual slot cards is tedious. The patch view's "tap a name to highlight its cables" (3.9.0) covers part of it.
 
-- [ ] **Project overview panel**: modal or side-panel showing all loaded modules, their MIDI channels, inter-module links (audio cables, Jam follower relationships, CC mappings per slot), and a compact routing summary.
+- [ ] **Project overview panel**: modal or side panel listing all loaded modules, their MIDI channels, inter-module links and CC mappings per slot.
 
-### 🔊 Audio Looper — Remaining Polish + Multi-platform
+### 🔊 Audio Looper — Remaining Polish
 
-Shipped in v2.12.0 (Linux, cabled input routing, WAV persistence). These tasks extend coverage to Android/macOS and add polish features deferred from the initial release.
+The audio looper runs on every native platform (Linux, macOS, Windows, Android) with WAV sidecars and cabled sources. Remaining work:
 
-- [x] **Source bus selector** (partial): `AudioLooperSlotUI` now ships a compact `_SourceSelector` dropdown that lets the user pick any audio-producing slot in the rack and rewrites the audio cables into the looper in one atomic operation (clear existing cables → connect `audioOutL/R → audioInL/R` of the selected source). The current source is derived from the `AudioGraph` every rebuild so there is no duplicated state. **Master mix capture is still deferred** — it requires a new native routing kind (the audio looper clip would need to read the final master mix buffer instead of a per-slot dry buffer), and every backend callback would need a new source-list branch. Tracked separately.
-- [ ] **Source bus selector — Master mix**: extend the `_SourceSelector` dropdown with a "Master mix" entry that captures the full post-master-mix buffer. Requires a new `dvh_alooper_set_capture_master` C API, a new clip state field, and matching fill-loop branches in `dart_vst_host_jack.cpp` / `dart_vst_host_audio_mac.cpp` / `oboe_stream_android.cpp`.
-- [ ] **Save `.wav` sidecars with every named project save**: the fix in v2.12.5 covers `saveProjectAs` when the picker returns a POSIX-style filesystem path (desktop + some Android vendors), but Android SAF `content://` URIs still can't receive sidecar files. Needs a dedicated in-app project picker rooted under `getApplicationDocumentsDirectory()` so every named save has a real filesystem path and the `loop_{slotId}.wav` export can run unconditionally. Track the follow-up `saveProject(path)` call site in [project_service.dart](lib/services/project_service.dart) too — it already writes sidecars via `_writeGfFile`, but verify named saves on all three desktop backends.
-- [ ] **Latency compensation**: measure round-trip latency via `jack_port_get_latency_range()` (Linux) / equivalent on Android/macOS and shift `writeHead` back by that amount so what the user hears during recording matches what gets written into the clip. Needs real-device measurement on each platform.
-- [ ] **Transport-synced playback start must actually sync to bars**: when bar-sync is enabled on an audio looper clip, pressing Play on a stopped clip currently starts playback immediately — there is no wait-for-next-bar like recording arm has. Two sub-cases to fix: (a) **transport stopped** → pressing play should *also* start the transport in the same call, so they are phase-locked from frame zero; (b) **transport running** → pressing play should transition the clip through a new `ALOOPER_ARMED_PLAYING` (or reuse `ARMED` with a play-target flag) and defer the head-reset + state store to the next bar boundary detected in `dvh_alooper_process`. Currently the loop starts mid-bar and is completely out of sync. Touches `audio_looper.h` (new state or flag), `audio_looper.cpp` (bar-detect branch in the process loop), and `AudioLooperEngine.play/looperButtonPress` in Dart to pick the right transition. Check whether `recordingStartBeat` / the existing bar-sync arm path can be reused with a play-intent flag instead of duplicating the state machine.
-- [x] **Memory cap**: `AudioLooperEngine` now tracks total pool memory against a configurable soft cap (default 256 MB, exposed as `memoryCapBytes`). A toast fires once per session the first time the cap is crossed, and the per-clip memory label in the volume row tints amber at ≥ 75% and red at ≥ 90%. Not a hard cap — recording continues past the threshold on purpose. "Configurable in preferences" is deferred — the field is mutable on the engine but no UI exists yet to edit it at runtime.
-- [x] **l10n**: EN/FR ARB keys for all audio looper UI strings — waveform placeholders, transport tooltips, status chip labels all flow through `AppLocalizations` in `audio_looper_slot_ui.dart`.
-- [x] **Android**: create Oboe audio stream that calls `dvh_alooper_process()` each buffer callback — shipped in v2.12.0 as part of the initial Android looper work.
-- [x] **Android**: wire `AudioLooperEngine` to the Oboe-based looper (replace null `host` path) — also shipped in v2.12.0 via the `AudioInputFFI.alooper*` path.
-- [x] **Android**: per-clip source routing via Oboe bus IDs. New `dvh_alooper_add_bus_source` C API + `_syncAudioLooperSourcesAndroid` in `VstHostService` walk each looper's audio cables and push the upstream bus slot IDs (keyboard sfId / drum channel sfId / `kBusSlotTheremin`). The Android audio callback fills each clip's source buffer by matching bus IDs against its snapshot of `g_sources[]`, summing the **dry** pre-FX signal from `g_srcDryL/R[s]` so the looper captures the instrument, not its insert effects.
-- [x] **Android**: stylophone → audio looper — migrated onto the shared Oboe bus in `NativeInstrumentController.onStylophoneAdded/Removed` with a new `stylophone_bus_render` trampoline + `stylophoneBusRenderFnAddr` FFI shim. Capture-mode toggling silences the private miniaudio device so there's no double playback. Can now be cabled to the audio looper and into GFPA insert chains exactly like the theremin.
-- [x] **Android**: vocoder → audio looper — same migration. New `NativeInstrumentController.onVocoderAdded/Removed` methods flip capture mode + register/unregister `vocoder_bus_render` on Oboe slot 102. The vocoder's mic capture device stays on its existing miniaudio path; only playback moves to the bus.
-- [x] **macOS**: integrate `dvh_alooper_process()` into `dart_vst_host_audio_mac.cpp` `dataCallback` — shipped earlier; the render-source path matches Linux.
-- [x] **macOS**: VST3 plugin-source routing for audio looper — the macOS fill loop now resolves each clip's plugin-source ordinal to a `void*` handle via `ordered[plugIdx]`, looks it up in the per-callback `bufs` map that `_processPlugins` already fills, and sums the stereo output into the clip's source buffer. Cabling a VST3 plugin to an audio looper now records audio on macOS exactly like on Linux.
-- [ ] **macOS**: pre-allocate per-plugin output buffers (separate TODO, tracked at `dart_vst_host_audio_mac.cpp:168`) — the `bufs` map is still allocated fresh every callback. Non-critical for correctness (the looper plugin-source path works) but is a heap-churn hot spot under rapid plugin add/remove and should mirror the Linux triple-buffer snapshot refactor.
-- [x] **All platforms**: WAV sidecar persistence. Android now reaches the same `dvh_alooper_*` symbols through `AudioInputFFI` (the `libnative-lib.so` build of `audio_looper.cpp`) that desktop reaches through `libdart_vst_host.so`, and `ProjectService._exportAudioLooperWavs` / `VstHostService.importAudioLooperWavs` branch on `Platform.isAndroid` to pick the right path. macOS uses the desktop path directly — verified.
+- [ ] **Source bus selector — Master mix**: a "Master mix" entry in `_SourceSelector` that captures the full post-master-mix buffer. Requires a new `dvh_alooper_set_capture_master` C API, a new clip state field, and matching fill-loop branches in `dart_vst_host_jack.cpp` / `dart_vst_host_audio_desktop.cpp` / `oboe_stream_android.cpp`.
+- [ ] **`.wav` sidecars on Android SAF saves**: a `content://` document URI gives no directory for the `loop_{slotId}.wav` sidecars (`project_service.dart`). Needs an in-app project picker rooted under `getApplicationDocumentsDirectory()`.
+- [ ] **Latency compensation**: shift `writeHead` back by the measured round-trip latency so what is heard while recording matches what lands in the clip (JACK `jack_port_get_latency_range()`, equivalents elsewhere; real-device measurement on each platform).
+- [ ] **Bar-synced playback start**: with bar-sync on, Play on a stopped clip starts at once (`AudioLooperEngine.play()` sets PLAYING immediately). (a) transport stopped → start the transport in the same call; (b) transport running → arm and start the head at the next bar boundary in `dvh_alooper_process` (new `ARMED_PLAYING` state in `audio_looper.h`, or `ARMED` with a play-intent flag).
+- [ ] **Pre-allocate per-plugin output buffers** in `dart_vst_host_audio_desktop.cpp` (macOS and Windows): the `bufs` map is still allocated every callback (TODO in the file); mirror the Linux snapshot refactor.
 
 ### 📦 VST3 Bundles (Phase 3b — incomplete items)
 
-These tasks complete the distributable `.vst3` bundle story started in Phase 3b. They are prerequisites for listing GrooveForge plugins in DAW plugin managers on macOS and Windows.
+These tasks complete the distributable `.vst3` bundle story started in Phase 3b (`packages/flutter_vst3/Makefile` has only `keyboard-vst` and `vocoder-vst`). They are prerequisites for listing GrooveForge plugins in DAW plugin managers on macOS and Windows.
 
 - [ ] Bundle default soundfont in `Resources/` of the keyboard `.vst3` bundle.
 - [ ] `make vst-macos` → universal binary build.
@@ -361,84 +384,20 @@ These tasks complete the distributable `.vst3` bundle story started in Phase 3b.
 - [ ] Load vocoder in Reaper (Linux) — sidechain audio input, carrier oscillator modes.
 - [ ] Save/restore plugin state in DAW project.
 
-## 🎙️ v2.13.0 — Live Audio Input Source
+### 🧪 VST3 hosting checks (never recorded)
 
-Today, hardware audio inputs (microphone, line-in, instrument) can only reach effects **indirectly**: the Audio Looper owns the capture path, so wiring a mic into the Audio Harmonizer or Vocoder Mk2 means recording a loop first. Users want to sing or play live and hear the effect in real time — the same way a guitar pedalboard works.
+Manual checks from the early VST3 phases that were never ticked; still worth one pass, since VST3 hosting is desktop-only and easy to break unnoticed.
 
-This milestone introduces a dedicated **Live Input source slot** for the rack. It selects a hardware capture device (including a specific channel pair on multi-channel interfaces) and exposes its PCM stream as a standard audio output jack, cable-able into any GFPA effect via the existing `AudioGraph` cable system. No DSP, no recording — it's a pure source node.
-
-### Motivation
-
-- **Live vocal processing**: sing through `com.grooveforge.audio_harmonizer` or the vocoder without going through the looper.
-- **Live instrument effects**: guitar / bass / external synth → any effect chain.
-- **Multi-input cards**: users with audio interfaces that expose several inputs (line 1/2, XLR, Hi-Z) can pick which pair feeds the rack.
-- **Reuses existing plumbing**: capture devices, cabled routing, and GFPA effect slots already exist — this milestone is mostly glue and a new UI slot.
-
-### Data flow
-
-```mermaid
-graph LR
-    HW[Hardware Input\nmic / line / instrument] --> CAP[Capture Device\nminiaudio / Oboe / AAudio]
-    CAP --> LIS[LiveInputSource slot\nRackState node]
-    LIS -->|audio out jack| CABLE[AudioGraph cable]
-    CABLE --> FX1[GFEffectPlugin\ne.g. Audio Harmonizer]
-    FX1 --> CABLE2[AudioGraph cable]
-    CABLE2 --> OUT[Master Bus]
-```
-
-### Platform support
-
-| Platform | Capture backend | Multi-input device enumeration | Status |
-|---|---|---|---|
-| Linux (PipeWire/JACK) | miniaudio + JACK client | ✅ via `dvh_list_capture_devices` | 🔜 |
-| Linux (ALSA fallback) | miniaudio | ✅ | 🔜 |
-| macOS | miniaudio (CoreAudio) | ✅ | 🔜 |
-| Windows | miniaudio (WASAPI) | ✅ | 🔜 |
-| Android | Oboe / AAudio | Partial — USB class-compliant only | 🔜 |
-| iOS | AVAudioSession | Single input at a time | ⏸ Phase 8b |
-
-### Step 1 — Engine (Dart + C++)
-
-- [ ] Add `LiveInputSourceEngine` in `lib/services/live_input_source_engine.dart` — thin Dart wrapper around a new `dvh_liveinput_*` FFI surface that mirrors the `dvh_alooper_*` shape (open device, start/stop, push PCM into an audio-graph bus).
-- [ ] Add `live_input_source.cpp` in `native/` — allocation-free capture callback that writes interleaved float frames into a lock-free ring buffer, then drains that ring into the assigned `AudioGraph` bus on the render tick. Must respect Rule 2 (no allocation, no locks on the audio thread).
-- [ ] Expose `AudioInputFFI.liveInput*` bindings for Android, reusing the existing shared Oboe bus that `NativeInstrumentController` already owns — avoid opening a second capture stream.
-- [ ] Reuse `dvh_list_capture_devices` for device enumeration; extend it to report channel count and a per-device list of selectable channel pairs (e.g. `"Focusrite 2i2 — In 1+2"`, `"In 1 (mono)"`, `"In 2 (mono)"`).
-
-### Step 2 — Rack integration
-
-- [ ] New `LiveInputSourcePluginInstance` registered in `RackState` alongside `LooperPluginInstance` and `GFpaPluginInstance`. It has **zero MIDI I/O** and exactly **one stereo audio output jack**.
-- [ ] Add slot type `"live_input_source"` to `.gf` JSON schema — persisted fields: `deviceId` (string, matches miniaudio device name), `channelPair` ("1+2" | "1" | "2" | …), `gainDb` (−24…+24), `monitorMute` (bool — mute local monitor to avoid feedback when headphones are not used).
-- [ ] Migration: bump `.gf` version and add a no-op migration step for existing projects.
-- [ ] `ProjectService._serializePlugin` / `_deserializePlugin` branches for the new slot type.
-
-### Step 3 — UI
-
-- [ ] New `LiveInputSourceSlotUI` widget under `lib/widgets/rack/` — front panel shows: device dropdown, channel-pair dropdown, input level meter (peak + RMS), gain knob, monitor-mute toggle, and a clipping LED.
-- [ ] Back panel shows the single audio output jack, wired through the existing cable-drawing layer.
-- [ ] Add the slot to `AddPluginSheet` under a new "Sources" category (create the category — currently only Instruments / Effects / MIDI FX exist).
-- [ ] Responsive layout per Rule 1: desktop shows meter + knob side-by-side, phone portrait stacks them vertically.
-
-  > Design note: the VU meter reads from a small shared-memory snapshot updated by the capture callback (one atomic float per frame block). No FFI call per frame — the UI polls at 30 Hz via `Ticker`.
-
-### Step 4 — Localization (Rule 4)
-
-- [ ] Add EN keys to `app_en.arb`: `liveInputSource`, `liveInputDeviceLabel`, `liveInputChannelLabel`, `liveInputGainLabel`, `liveInputMonitorMute`, `liveInputNoDevice`, `liveInputClipping`, `sourcesCategory`.
-- [ ] Add FR translations to `app_fr.arb` (keep "Live Input" in English if the literal French is awkward — per memory rule).
-
-### 🧪 Smoke test
-
-- [ ] Linux + Focusrite 2i2: add Live Input slot → pick "In 1+2" → cable into Audio Harmonizer → sing → hear 4-voice harmonies in real time with < 20 ms round-trip latency.
-- [ ] Linux + built-in mic: add Live Input slot → cable into Vocoder Mk1 (carrier = keyboard slot) → talk while playing chords → hear vocoded output.
-- [ ] Save project → close app → reopen → verify device, channel pair, gain, and cable connection all restored.
-- [ ] Android + USB interface: Live Input slot picks the USB device; cable into Audio Harmonizer produces audible output without crashing Oboe.
-- [ ] Unplug device while slot is active → slot shows "No device" placeholder, no crash, audio thread keeps running.
-- [ ] `flutter analyze` → "No issues found" (Rule 6).
+- [ ] Save a project with a VST3 slot as `.gf`, reload — VST3 parameters restored.
+- [ ] Open the same `.gf` on Android — placeholder shown, no crash.
+- [ ] Load a compressor VST3 effect (e.g. LSP Compressor) — detected as an effect; insert after Surge XT — audio passes and the effect is audible.
+- [ ] Reorder effects in an insert chain — processing order follows; save/load restores slots and connections.
 
 ---
 
 ## 📦 TBD — Phase 8 Full (pub.dev + Plugin Store)
 
-Publishing `grooveforge_plugin_api` to pub.dev makes the GFPA an open ecosystem: any Dart developer can write and distribute GFPA instruments and effects as regular pub packages. The Plugin Store browser then closes the loop by letting users discover community plugins from inside the app.
+Publishing `grooveforge_plugin_api` to pub.dev makes the GFPA an open ecosystem: any Dart developer can write and distribute GFPA instruments and effects as regular pub packages. The Plugin Store browser then closes the loop by letting users discover community plugins from inside the app. User `.gfpd` effects already run natively (3.6.0), which covers part of the "third-party effects" need without pub.dev.
 
 ### 📦 8.1 — Publish `grooveforge_plugin_api` to pub.dev
 
@@ -468,28 +427,13 @@ Publishing `grooveforge_plugin_api` to pub.dev makes the GFPA an open ecosystem:
 
 ### 📦 8.4 — Localization
 
-- [ ] Add EN/FR keys: `gfpaPluginStore`, `gfpaPluginInstall`, `gfpaPluginNotInstalled`, `gfpaAnalyzer`.
+- [ ] Add EN/FR keys: `gfpaPluginStore`, `gfpaPluginInstall`, `gfpaAnalyzer`.
 
 ### 🧪 8.5 — Testing
 
 - [ ] `grooveforge_plugin_api` published to pub.dev — third-party dev can implement `GFEffectPlugin` against it.
 - [ ] Plugin Store browser lists pub.dev packages with keyword `grooveforge_plugin`.
-- [ ] Unknown `pluginId` in `.gf` file → "Plugin not installed" placeholder, no crash.
 - [ ] `GFAnalyzerPlugin` slot renders spectrum data without producing audio output.
-
-### 🧪 Smoke Tests (pending from earlier phases)
-
-- [ ] Manual smoke test Phase 1: Linux.
-- [ ] Manual smoke test Phase 1: Android.
-- [ ] Phase 2.6 — Save project as `.gf`, reload — verify VST3 parameters restored.
-- [ ] Phase 2.6 — Open same `.gf` on Android — verify placeholder shown, no crash.
-- [ ] Phase 7.5 — Load a compressor VST3 effect (e.g. LSP Compressor) — verify detected as effect.
-- [ ] Phase 7.5 — Insert compressor after Surge XT — audio passes through, effect audible.
-- [ ] Phase 7.5 — Reorder effects in insert chain — verify processing order reflected.
-- [ ] Phase 7.5 — Save/load project — effect slots and connections restored.
-- [ ] Phase 10.2 — Medium layout: `TabBar` + `TabBarView` per group (phone landscape).
-- [ ] Phase 10.3 — Validate layout at phone portrait (360×800), phone landscape (800×360), tablet portrait (768×1024), desktop (1280+).
-- [ ] Phase 10.4 — Verify `Vst3SlotUI` category chips + modal usable on phone portrait.
 
 ---
 
@@ -554,130 +498,6 @@ See [AAP repository](https://github.com/atsushieno/aap-core) for current status.
 
 ---
 
-## 🎼 Chord Progression Module
-
-A chord progression module lets users define a looping grid of bars, each bar holding one or more chords (one per beat — enabling jazz and blues ii-V-I grids, 12-bar blues, and similar patterns). The grid is synced to the transport: as playback advances beat by beat, the "active chord" changes. The Jam module reads the active chord to automatically derive and lock the scale — so all instruments snap to the right notes without manual intervention. This makes chord-locked live performance accessible without deep music theory knowledge.
-
-### Component interaction
-
-```mermaid
-sequenceDiagram
-    participant TE as TransportEngine
-    participant CG as ChordGridEngine
-    participant JM as GFpaJamModePlugin
-    participant UI as ChordGridUI
-
-    TE->>CG: beat tick (bar index, beat index)
-    CG->>CG: advance activeBarIndex / activeBeatIndex
-    CG-->>JM: activeChordNotifier changed
-    JM->>JM: derive scale from active chord\n(e.g. C dom7 → C Mixolydian)
-    JM-->>UI: repaint current bar/chord highlight
-    UI-->>CG: user taps beat cell → chord picker
-```
-
-### 🎼 Step 1 — Data model
-
-- [ ] **Chord progression module**: grid of bars where each bar can hold one or more chords (one per beat, to support jazz/blues grids); synced with the transport (current beat advances the active chord); integrated with the Jam module so the active chord automatically locks the scale.
-- [ ] `ChordGrid` — ordered `List<ChordBar>`, max bar count configurable, JSON `toJson`/`fromJson`.
-- [ ] `ChordBar` — ordered `List<ChordBeat>` (length = time signature numerator), `toJson`/`fromJson`.
-- [ ] `ChordBeat` — `int rootNote` (MIDI pitch class 0–11) + `ChordQuality quality` (maj / min / dom7 / min7 / maj7 / dim / aug).
-- [ ] JSON round-trip in `.gf` format: `"type": "chordGrid"` top-level key alongside `"plugins"`.
-- [ ] l10n keys for chord quality names: `chordQualityMaj`, `chordQualityMin`, `chordQualityDom7`, `chordQualityMin7`, `chordQualityMaj7`, `chordQualityDim`, `chordQualityAug` (EN + FR).
-
-### 🎼 Step 2 — Engine
-
-- [ ] `ChordGridEngine` (`ChangeNotifier`) — holds a `ChordGrid` and an `activeChordNotifier` (`ValueNotifier<ChordBeat?>`).
-- [ ] Subscribes to `TransportEngine` beat ticks; on each tick advances `activeBarIndex` / `activeBeatIndex` modulo grid length.
-- [ ] Exposes `ChordBeat? get activeChord` — null when transport is stopped or grid is empty.
-- [ ] Thread-safe write: beat ticks arrive from the audio thread; use atomic index updates, no lock on the hot path.
-
-### 🎼 Step 3 — Jam integration
-
-- [ ] `GFpaJamModePlugin` gains an optional `ChordGridEngine? chordGrid` reference.
-- [ ] When `chordGrid` is set, derive the current scale from `activeChord` (e.g. C dom7 → C Mixolydian; A min → A Natural Minor) instead of using its manual scale setting.
-- [ ] Auto-updates via `activeChordNotifier.addListener` — propagated as an atomic write to the scale state, never via `async`/`await`.
-- [ ] When `chordGrid` is null or transport is stopped, fall back to the manually selected scale.
-
-### 🎼 Step 4 — UI
-
-- [ ] `ChordGridWidget` — horizontal scrollable bar grid; each bar displays its beats as cells.
-- [ ] Tapping a beat cell opens a chord picker: root note wheel (C → B) + quality selector (chips or dropdown).
-- [ ] Current beat cell highlighted in sync with transport (driven by `activeChordNotifier`).
-- [ ] Responsive: desktop shows full grid inline; phone portrait collapses to a compact horizontal strip with a "Edit grid" sheet.
-
-### 🧪 Step 5 — Smoke tests
-
-- [ ] Enter a 12-bar blues grid (I7 / IV7 / V7 pattern) → play → verify active chord advances bar by bar.
-- [ ] Verify Jam Mode scale updates on each chord change (e.g. C7 → C Mixolydian; F7 → F Mixolydian).
-- [ ] Verify keyboard notes snap to correct scale on each chord change.
-- [ ] Save/load project → grid restored exactly; no extra `ChordBeat` or missing bars.
-
----
-
-## 🎛️ TBD — Sample-Accurate Note Scheduling
-
-Every generated note in GrooveForge leaves from Dart, at the moment it is due: the Drum Generator, the Bass Generator, the MIDI Looper and the metronome fire their notes from 10 ms `Timer.periodic` ticks (the transport's shared tick, `TransportEngine.addTickListener`, for the drums, the bass and the metronome; a timer of its own for the looper), on the same isolate that builds the UI. The native synth then plays each note at the start of the next audio block. Whenever the Dart thread is busy (a widget rebuild, the planning of the next bar, a garbage collection), every note due in the meantime leaves late, by as much as the stall lasts.
-
-Measured on 2026-12-01 (Linux, 120 BPM, drums + bass, `[TRANSPORT]` log with `maxTick`): the tick waited up to **100 ms** in debug, and **20–33 ms right after each downbeat** in profile (12–17 ms elsewhere). The beat itself stayed on time, but the off-beat hits just after it dragged, which sounds like a swing that is not in the pattern. The 2026-12-01 quick fix (one shared tick, notes before planning, planning at mid-bar, no full transport bar rebuild per beat) shrinks the stalls; it cannot remove them, since the timing still depends on the UI thread.
-
-The fix is the one every DAW and drum machine uses: **plan ahead, play at the sample**. Dart writes the notes of the coming ~100 ms into a lock-free queue, each stamped with the audio frame it must sound on; the audio callback splits its block at those frames and starts each note at its exact sample. A UI stall shorter than the lookahead then has no audible effect at all, in debug as in release.
-
-### Data flow
-
-```mermaid
-sequenceDiagram
-    participant UI as Dart UI isolate
-    participant GEN as Drum / Bass / Looper / Metronome
-    participant Q as Lock-free event queue (SPSC)
-    participant CB as Audio callback (native)
-    participant SY as Instrument (FluidSynth / GFPA / VST3)
-
-    UI->>GEN: transport tick (every 10 ms, may be late)
-    GEN->>GEN: notes due in [now, now + 100 ms]
-    GEN->>Q: push {frame, slot, status, key, velocity}
-    CB->>CB: block [F, F + 256)
-    CB->>Q: pop events with frame < F + 256
-    CB->>SY: render F → event frame, send event, render on
-    CB-->>UI: atomic frame counter (clock for the next plan)
-```
-
-### Platform support
-
-| Platform | Audio callback | Instruments to cover | Status |
-|---|---|---|---|
-| Linux / macOS / Windows (miniaudio) | `dart_vst_host_audio_desktop.cpp` | FluidSynth (`native_audio/keyboard_synth.c`), GFPA (`gfpa_riff.cpp`…), VST3 | 🔜 |
-| Linux (JACK) | `dart_vst_host_jack.cpp` | same as above | 🔜 |
-| Android (Oboe) | `oboe_stream_android.cpp` | FluidSynth via `native-lib.cpp` `gf_native_*`, GFPA (`gfpa_audio_android.cpp`) | 🔜 |
-| Web | — | — | ⏸ keeps the Dart tick |
-
-### Step 1 — Native clock and queue
-
-- [ ] Expose an atomic **frame counter** advanced by each audio callback (`dvh_audio_frame_position()` on desktop, `gf_native_frame_position()` on Android), plus the stream's sample rate and block size, so Dart can map transport beats to frames.
-- [ ] Add a pre-allocated SPSC ring of `{int64 frame, int32 slot, uint8 status, data1, data2}` events (Dart writes, the callback reads), with no allocation or lock on the callback side (Rule 2).
-- [ ] In each callback, pop the events due before the end of the block and **split the render** at each event's offset: `fluid_synth_write_float` in sub-blocks for FluidSynth slots; sample offset in the event list for VST3 `process()`; a per-block event list with offsets for GFPA instruments such as Riff.
-- [ ] Late events (frame already past) play at offset 0 and bump a `late events` counter for diagnostics.
-
-### Step 2 — Dart scheduling
-
-- [ ] `TransportEngine` anchors beat 1 to a frame at Play and converts beats ↔ frames (tempo changes re-anchor), replacing the stopwatch clock for scheduling.
-- [ ] `DrumGeneratorEngine`, `BassGeneratorEngine` and `LooperEngine` push the notes of the next ~100 ms (lookahead constant, tuned on Android) instead of firing what is due now; Stop and edits flush the queue for that slot and send note-offs at the current frame.
-- [ ] Metronome clicks scheduled the same way, with their note-off counted in samples (replaces the `Future.delayed` note-off in `AudioEngine.playMetronomeClick`).
-- [ ] Route through one entry point beside `RackState.replayLoopNote` (`scheduleNote(slotId, frame, …)`), so the MIDI Looper still records nothing it replays.
-
-### Step 3 — Testing
-
-- [ ] C unit test: events pushed at frames F+10, F+100 of one block start at exactly those samples in the rendered buffer.
-- [ ] Dart test: with a fake frame clock, a 50 ms stall of the tick still delivers every note with its original frame.
-
-### 🧪 Smoke test
-
-- [ ] Linux debug build, drums + bass at 120 BPM, song form panel open and scrolled during play: a recording of the output shows kick/bass onsets within ±1 ms of the grid (fold the onsets modulo one sixteenth, as in the take-alignment technique).
-- [ ] Same on the Fold 6 over USB audio.
-- [ ] Metronome clicks equally long, and on the grid, for 5 minutes.
-- [ ] `flutter analyze` → "No issues found" (Rule 6).
-
----
-
 ## ✅ Completed Phases (for reference)
 
 | Phase | Version | Summary |
@@ -699,5 +519,15 @@ sequenceDiagram
 | Audio Looper (PCM) | 2.12.0 | C++ RT core, Dart engine, cabled input routing, sidecar WAV persistence, waveform UI, CC bindings, vocoder JACK integration |
 | Audio Looper polish | 2.12.1 – 2.12.6 | CC assign, Android cabled inputs, bar-sync stop padding, memory cap warning, looper/vocoder fixes, Android MIDI note-on latency fix |
 | Phase Vocoder + Audio Harmonizer | 2.12.7 | Shared FFT time-stretch/pitch-shift DSP library, audio looper tempo sync (Linux/macOS/Android), 4-voice Audio Harmonizer GFPA effect, NATURAL vocoder mode loop-resample rewrite |
+| Live Input + Windows | 2.13.0 – 2.13.1 | Live Input source slot (Sources category, device, gain, monitor mute, peak meter); audio looper records post-effect; Windows support; routing plan phases A–C and H (no more crackle on shared effects) |
+| Stylophone chiptune + Microtone | 2.14.0 – 2.15.1 | MIDI FX and MIDI OUT for Stylophone and Theremin; chiptune mode (PWM, noise, bitcrusher, sub-oscillator); Microtone MIDI FX |
+| Xen | 2.16.0 – 2.17.4 | Microtonal scale lock and polyphonic retuning, 92 scales, Scala import/export; Xen keyboard as default rack; Android FluidSynth built from source |
+| Harmonizers | 2.18.0 | 4-voice MIDI Harmonizer, CHORD IN jack; Audio Harmonizer Scale Lock (YIN `gf_pitch`); vocoder Harmony mode (replaces NATURAL); 12 world drum styles |
+| Rehearsals | 3.0.0 – 3.0.1 | Rehearsals tab (Sessions merged in): parts over a shared click, latency-compensated overdubs, encrypted P2P sync, chord grid, scores |
+| Autotune, Direct USB, AEC | 3.1.0 – 3.3.0 | Autotune effect; Android Direct USB output; Live Input feedback guard; Wah pedal mode; speaker-bleed removal (`gf_aec`) |
+| Amp + Riff | 3.5.0 | Amp module (drive, tone stacks, cabinets, IR loader); Riff modelled electric guitar |
+| Native user effects | 3.6.0 – 3.6.1 | User `.gfpd` effects run natively; VST3 pitch bend and CCs; Drum Generator song form, breaks, swing |
+| Song form + Bass Generator | 3.9.0 – 3.9.3 | Riff folk/classical/HD (sound library); BLE MIDI; cable-less per-section MIDI Looper; project song form with chord grid and Jam "Song chord grid" master (supersedes the planned Chord Progression Module); Bass Generator |
+| Module UI rework | 4.0.2 – 4.1.3 | Every module panel redesigned; Stylophone shown as Stiletto; song-form strip; Duplicate; compact mode; Undo / History; Play tips |
 
 Full implementation notes for completed phases are preserved in `git log`, the per-version `CHANGELOG.md`, and [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md) for the most recent milestones.

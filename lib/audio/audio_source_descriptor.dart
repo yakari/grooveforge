@@ -78,6 +78,10 @@ enum AudioSourceKind {
   /// resolved through the slot's GFPA DSP handle.
   riff,
 
+  /// A Chip instrument (`com.grooveforge.chip`): per slot like [riff], and
+  /// resolved the same way, through the slot's GFPA DSP handle.
+  chip,
+
   /// A VST3 plugin instrument. Desktop only — Android resolvers
   /// return `null` for this kind, and the plan builder silently
   /// drops VST3 sources when running under the Oboe capability profile.

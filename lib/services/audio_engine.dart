@@ -43,17 +43,19 @@ const String stylophoneMode = 'stylophoneMode';
 const String thereminMode = 'thereminMode';
 
 /// Sentinel value for [ChannelState.soundfontPath] indicating that this MIDI
-/// channel plays a Riff guitar (`com.grooveforge.riff`), a modelled electric
-/// guitar with its own native engine, instead of a FluidSynth soundfont.
+/// channel plays a native pool instrument instead of a FluidSynth soundfont:
+/// a Riff guitar (`com.grooveforge.riff`), a modelled electric guitar, or a
+/// Chip (`com.grooveforge.chip`), one channel of a vintage sound chip. The
+/// name dates from Riff and is kept because projects save it.
 ///
-/// Riff is per rack slot rather than a global singleton, so the engine does
-/// not call it directly: it hands the events to [AudioEngine.riffSink],
-/// which finds the guitar playing on the channel.
+/// Both are per rack slot rather than global singletons, so the engine does
+/// not call them directly: it hands the events to [AudioEngine.riffSink],
+/// which finds the instrument playing on the channel.
 const String riffMode = 'riffMode';
 
 /// Receives the MIDI the engine routes to channels in [riffMode].
 ///
-/// Implemented by the rack, which knows which Riff slot sits on which
+/// Implemented by the rack, which knows which Riff or Chip slot sits on which
 /// channel. Called on the hot path: implementations must not block.
 abstract class RiffMidiSink {
   /// A note picked on 0-based [channel].

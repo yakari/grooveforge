@@ -61,6 +61,11 @@ extern "C" {
 /// them by the guitar's pool position.
 #define OBOE_BUS_SLOT_RIFF_FIRST 104
 
+/// First of the eight bus slots for Chip instruments (108-115), one per chip
+/// in the native pool (gfpa_chip_pool.h, kChipSlots). The Dart side assigns
+/// them the same way as the Riff ones.
+#define OBOE_BUS_SLOT_CHIP_FIRST 108
+
 // ── Generic audio source render callback ─────────────────────────────────────
 
 /// Render callback type for a generic audio source.

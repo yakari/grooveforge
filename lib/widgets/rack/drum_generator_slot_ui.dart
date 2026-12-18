@@ -8,14 +8,18 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/chip_model.dart';
 import '../../models/drum_generator_plugin_instance.dart';
+import '../../models/gfpa_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/drum_pattern_data.dart';
 import '../../services/audio_engine.dart';
 import '../../services/drum_generator_engine.dart';
 import '../../services/drum_pattern_registry.dart';
+import '../../services/rack_state.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_link.dart';
+import 'looper_labels.dart';
 import 'slot_cc_bindings.dart';
 
 // ── Main widget ───────────────────────────────────────────────────────────────
@@ -27,7 +31,8 @@ import 'slot_cc_bindings.dart';
 ///   at the foot of the card.
 /// - **Structure** (fine tuning): count-in, breaks, fills, crash after a
 ///   fill and the dynamic build.
-/// - **Sound** (fine tuning): the soundfont and a custom `.gfdrum` pattern.
+/// - **Sound** (fine tuning): "Plays on" (its own soundfont or a Chip's drum
+///   kit), the soundfont and a custom `.gfdrum` pattern.
 ///
 /// A wide screen shows the fine-tuning cards beside the front one when they
 /// fit; a phone shows one tab per card.
@@ -140,7 +145,8 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
         caption: l10n.ccCardCaption,
       );
 
-  /// Sound: the drum kit's soundfont and a pattern file of one's own.
+  /// Sound: what plays the hits (the slot's soundfont, or a Chip's drum
+  /// kit), the soundfont, and a pattern file of one's own.
   GFPanelCard _soundCard(AppLocalizations l10n) {
     return GFPanelCard(
       id: 'sound',
@@ -150,7 +156,8 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
         GFPanelBlock(
           minWidth: _textBlockWidth,
           builder: (context, _) => _parts(m, [
-            _SoundfontMenu(plugin: _plugin),
+            _PlaysOnMenu(plugin: _plugin),
+            if (_plugin.targetSlotId == null) _SoundfontMenu(plugin: _plugin),
             _caption(l10n.drumGeneratorCustomPatternCaption),
             Row(
               children: [
@@ -491,6 +498,68 @@ class _StyleMenu extends StatelessWidget {
       default:
         return family;
     }
+  }
+}
+
+// ── Plays on ──────────────────────────────────────────────────────────────────
+
+/// "Plays on": the slot's own soundfont, or a Chip of the rack, which then
+/// plays the hits on its drum kit. A Chip set to another channel, or one
+/// removed from the rack, gets a warning under the menu.
+class _PlaysOnMenu extends StatelessWidget {
+  final DrumGeneratorPluginInstance plugin;
+
+  const _PlaysOnMenu({required this.plugin});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final rack = context.watch<RackState>();
+    final chips = rack.plugins
+        .whereType<GFpaPluginInstance>()
+        .where((p) => p.pluginId == kChipPluginId)
+        .toList();
+    final target = plugin.targetSlotId;
+    final index = chips.indexWhere((p) => p.id == target);
+    final warning = _warning(l10n, chips, index);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GFDropdownSelector(
+          label: l10n.drumPlaysOnLabel,
+          options: [
+            l10n.drumPlaysOnOwnSound,
+            for (final c in chips) looperInstrumentLabel(l10n, c),
+          ],
+          selectedIndex: index + 1,
+          onChanged: (i) => context
+              .read<DrumGeneratorEngine>()
+              .setTarget(plugin.id, i == 0 ? null : chips[i - 1].id),
+        ),
+        if (warning != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            warning,
+            style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Why the hits will not sound as drums, or null when they will: the
+  /// Chip was removed, or it plays another channel than its drum kit.
+  String? _warning(
+    AppLocalizations l10n,
+    List<GFpaPluginInstance> chips,
+    int index,
+  ) {
+    if (plugin.targetSlotId == null) return null;
+    if (index < 0) return l10n.drumPlaysOnRemoved;
+    final norm = (chips[index].state['channel'] as num?)?.toDouble() ?? 0.0;
+    final channel = ChipChannel.at((norm * (ChipChannel.values.length - 1)).round());
+    return channel == ChipChannel.kit ? null : l10n.drumPlaysOnNotKit;
   }
 }
 

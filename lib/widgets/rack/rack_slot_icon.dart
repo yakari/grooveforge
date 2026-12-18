@@ -52,6 +52,7 @@ IconData rackSlotIconFor(PluginInstance p) {
       case 'com.grooveforge.autotune': return Icons.record_voice_over;
       case 'com.grooveforge.amp': return Icons.speaker;
       case kRiffPluginId: return Icons.electric_bolt;
+      case kChipPluginId: return Icons.videogame_asset;
     }
     // Generic icon for any other descriptor-backed plugin.
     if (GFPluginRegistry.instance.findById(p.pluginId) is GFDescriptorPlugin) {

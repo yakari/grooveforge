@@ -302,6 +302,32 @@ void main() {
       expect(kicks.toSet(), hasLength(kicks.length));
     });
 
+    test('with a "Plays on" target the hits go to that slot, not the channel',
+        () async {
+      final instance = start(
+          patternYaml(groove: '        kick: "X.......X......."'),
+          DrumIntroType.none);
+      final sent = <(String, int, int)>[];
+      engine.onNote = (slot, status, note, _) => sent.add((slot, status, note));
+      engine.setTarget('drums', 'chip-1');
+      expect(instance.targetSlotId, 'chip-1');
+      transport.play();
+      final end = DateTime.now().add(const Duration(seconds: 5));
+      bool kicked() => sent.any((e) => e == ('chip-1', 0x90, 36));
+      while (!kicked() && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      transport.stop();
+      expect(kicked(), isTrue, reason: 'the kick reaches the Chip');
+      expect(audio.notes, isEmpty, reason: 'nothing on the drum channel');
+
+      // Back to its own soundfont: the target's notes are ended first.
+      sent.clear();
+      engine.setTarget('drums', null);
+      expect(sent.every((e) => e.$1 == 'chip-1' && e.$2 == 0x80), isTrue);
+      expect(sent, isNotEmpty);
+    });
+
     test('the kicks of the coming bars are known ahead, for the bass',
         () async {
       start(patternYaml(groove: '        kick: "X.....X.X...g..."'),
@@ -429,6 +455,17 @@ void main() {
       };
       engine.loadBuiltinPattern('drums', 'grid_test');
       expect(audio.channels[channel].program, DrumKit.brush.program);
+    });
+  });
+
+  group('plays on', () {
+    test('the "Plays on" target is saved with the project', () {
+      final saved = DrumGeneratorPluginInstance(id: 'd', targetSlotId: 'chip-1')
+          .toJson();
+      expect(DrumGeneratorPluginInstance.fromJson(saved).targetSlotId, 'chip-1');
+      expect(DrumGeneratorPluginInstance.fromJson(
+              DrumGeneratorPluginInstance(id: 'd').toJson())
+          .targetSlotId, isNull);
     });
   });
 }

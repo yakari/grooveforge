@@ -87,6 +87,7 @@ add_library(${PROJECT_NAME} SHARED
   # GFPA built-in DSP effects (reverb, delay, wah, EQ, compressor, chorus)
   ${NATIVE_DIR}/src/gfpa_dsp.cpp
   ${NATIVE_DIR}/src/gfpa_riff.cpp
+  ${NATIVE_DIR}/src/gfpa_chip.cpp
   ${NATIVE_DIR}/src/gfpa_graph.cpp
   # Audio looper (PCM recording/playback — shared across all platforms)
   ${NATIVE_DIR}/src/audio_looper.cpp
@@ -100,6 +101,10 @@ add_library(${PROJECT_NAME} SHARED
   ${GF_NATIVE_AUDIO_DIR}/gf_amp.c
   ${GF_NATIVE_AUDIO_DIR}/gf_convolver.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff.c
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip.c
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip_fm.cpp
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip_sid.c
+  ${GF_NATIVE_AUDIO_DIR}/gf_chip_dac.c
   ${GF_NATIVE_AUDIO_DIR}/gf_riff_samples.c
   ${GF_NATIVE_AUDIO_DIR}/gf_limiter.c
   # macOS specific implementation

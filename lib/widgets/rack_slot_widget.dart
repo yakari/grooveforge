@@ -18,6 +18,7 @@ import '../models/audio_port_id.dart';
 import '../services/audio_engine.dart';
 import '../services/cc_mapping_service.dart';
 import '../services/cc_param_registry.dart';
+import 'rack/chip_slot_ui.dart';
 import 'rack/slot_cc_assign_dialog.dart';
 import '../services/audio_graph.dart';
 import '../services/looper_engine.dart';
@@ -299,6 +300,7 @@ class RackSlotWidget extends StatelessWidget {
         case 'com.grooveforge.stylophone':
         case 'com.grooveforge.theremin':
         case kRiffPluginId:
+        case kChipPluginId:
           return true;
         default:
           return false;
@@ -362,6 +364,8 @@ class RackSlotWidget extends StatelessWidget {
           return GFpaStyloPhoneSlotUI(plugin: gfpa);
         case 'com.grooveforge.theremin':
           return GFpaThereminSlotUI(plugin: gfpa);
+        case kChipPluginId:
+          return ChipSlotUI(instance: gfpa);
         default:
           // Check if this pluginId is a descriptor-backed (.gfpd) plugin.
           final registeredPlugin =

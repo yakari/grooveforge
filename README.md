@@ -269,6 +269,9 @@ Other parts and their licenses:
   later.
 - [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) by Steinberg: MIT
   (version 3.8 and later).
+- [ymfm](https://github.com/aaronsgiles/ymfm) by Aaron Giles, the YM2612 and
+  YM3812 cores of the Chip module, vendored in `native_audio/third_party/ymfm`:
+  BSD-3-Clause. Its notice is shown on the app's licence page.
 - `packages/flutter_midi_pro`, a modified copy of
   [flutter_midi_pro](https://pub.dev/packages/flutter_midi_pro) by Melih Hakan
   Pektas: MIT. It adds 16-channel playback and native backends.

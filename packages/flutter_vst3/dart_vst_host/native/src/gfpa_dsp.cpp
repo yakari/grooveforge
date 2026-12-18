@@ -25,6 +25,7 @@
 #include "gf_pitch.h"
 #include "gf_phase_vocoder.h"
 #include "gfpa_riff_pool.h"
+#include "gfpa_chip_pool.h"
 #include "../include/gfpa_graph.h"
 
 #include <algorithm>
@@ -1616,6 +1617,9 @@ enum class GfpaEffectType {
     /// Not an effect: the Riff guitar, an instrument that only borrows the
     /// handle for its knobs. Its sound comes from gfpa_riff_render_fn.
     Riff,
+    /// Not an effect either: a Chip instrument (native_audio/gf_chip.h), one
+    /// channel of a sound chip. Same pool pattern as Riff (gfpa_chip.cpp).
+    Chip,
     /// The graph of a user `.gfpd`, built by gfpa_graph.cpp.
     Graph
 };
@@ -1654,6 +1658,7 @@ struct GfpaDspInstance {
             case GfpaEffectType::Amp:        amp->setSampleRate(live);        break;
             case GfpaEffectType::Vocoder:    vocoder->setSampleRate(live);    break;
             case GfpaEffectType::Riff:       break;   // the pool follows it
+            case GfpaEffectType::Chip:       break;   // the pool follows it
             case GfpaEffectType::Graph:      break;   // its nodes follow it
         }
     }
@@ -1671,6 +1676,7 @@ struct GfpaDspInstance {
         AmpEffect*        amp;
         VocoderEffect*    vocoder;
         int               riffSlot;   ///< Index in the Riff pool.
+        int               chipSlot;   ///< Index in the Chip pool.
         GfpaGraph*        graph;      ///< A user `.gfpd` graph.
     };
 
@@ -1715,6 +1721,7 @@ struct GfpaDspInstance {
             case GfpaEffectType::Vocoder:
                 inst->vocoder->process(inL, inR, outL, outR, frames); break;
             case GfpaEffectType::Riff:
+            case GfpaEffectType::Chip:
                 // An instrument is never inserted on another source's path;
                 // pass through rather than silence it if one ever is.
                 std::memcpy(outL, inL, sizeof(float) * static_cast<size_t>(frames));
@@ -1794,6 +1801,13 @@ GfpaDspHandle gfpa_dsp_create(const char* pluginId, int32_t sr, int32_t block) {
             delete inst;
             return nullptr;
         }
+    } else if (id == "com.grooveforge.chip") {
+        inst->type = GfpaEffectType::Chip;
+        inst->chipSlot = gfpa_chip_acquire((float)sr);
+        if (inst->chipSlot < 0) {   // every chip in the pool is taken
+            delete inst;
+            return nullptr;
+        }
     } else {
         delete inst;
         return nullptr;
@@ -1817,6 +1831,7 @@ void gfpa_dsp_set_param(GfpaDspHandle handle, const char* paramId, double v) {
         case GfpaEffectType::Amp:        inst->amp->setParam(paramId, fv);        break;
         case GfpaEffectType::Vocoder:    inst->vocoder->setParam(paramId, fv);    break;
         case GfpaEffectType::Riff:       gfpa_riff_slot_set_param(inst->riffSlot, paramId, fv); break;
+        case GfpaEffectType::Chip:       gfpa_chip_slot_set_param(inst->chipSlot, paramId, fv); break;
         case GfpaEffectType::Graph:      gfpa_graph_param(inst->graph, paramId, fv); break;
     }
 }
@@ -1858,6 +1873,7 @@ void gfpa_dsp_set_bypass(GfpaDspHandle handle, bool bypassed) {
     inst->bypassed.store(bypassed, std::memory_order_relaxed);
     // An instrument has no input to pass through: bypassed, it goes quiet.
     if (inst->type == GfpaEffectType::Riff) gfpa_riff_slot_set_muted(inst->riffSlot, bypassed);
+    if (inst->type == GfpaEffectType::Chip) gfpa_chip_slot_set_muted(inst->chipSlot, bypassed);
 }
 
 /// Return the static insert callback (shared by all instances — dispatch via userdata).
@@ -1885,6 +1901,7 @@ void gfpa_dsp_destroy(GfpaDspHandle handle) {
         case GfpaEffectType::Amp:        delete inst->amp;        break;
         case GfpaEffectType::Vocoder:    delete inst->vocoder;    break;
         case GfpaEffectType::Riff:       gfpa_riff_release(inst->riffSlot); break;
+        case GfpaEffectType::Chip:       gfpa_chip_release(inst->chipSlot); break;
         case GfpaEffectType::Graph:      gfpa_graph_free(inst->graph); break;
     }
     delete inst;
@@ -1941,40 +1958,59 @@ float gfpa_vocoder_take_output_peak(GfpaDspHandle handle) {
     return v ? v->outPeak.exchange(0.0f) : 0.0f;
 }
 
-// ── Riff guitar ──────────────────────────────────────────────────────────────
+// ── Pool instruments: Riff guitar and Chip ───────────────────────────────────
+//
+// The gfpa_riff_* MIDI and render calls serve both pool instruments: each
+// dispatches on the handle's type, so the host drives a Chip exactly as it
+// drives a Riff.
 
-/// The pool slot behind [handle], or -1 when it is not a Riff.
+/// The Riff pool slot behind [handle], or -1 when it is not a Riff.
 static int riffSlotOf(GfpaDspHandle handle) {
     auto* inst = static_cast<GfpaDspInstance*>(handle);
     return (inst && inst->type == GfpaEffectType::Riff) ? inst->riffSlot : -1;
 }
 
+/// The Chip pool slot behind [handle], or -1 when it is not a Chip.
+static int chipSlotOf(GfpaDspHandle handle) {
+    auto* inst = static_cast<GfpaDspInstance*>(handle);
+    return (inst && inst->type == GfpaEffectType::Chip) ? inst->chipSlot : -1;
+}
+
 void gfpa_riff_note_on(GfpaDspHandle handle, int32_t note, int32_t velocity) {
     gfpa_riff_slot_note_on(riffSlotOf(handle), note, velocity);
+    gfpa_chip_slot_note_on(chipSlotOf(handle), note, velocity);
 }
 
 void gfpa_riff_note_off(GfpaDspHandle handle, int32_t note) {
     gfpa_riff_slot_note_off(riffSlotOf(handle), note);
+    gfpa_chip_slot_note_off(chipSlotOf(handle), note);
 }
 
 void gfpa_riff_pitch_bend(GfpaDspHandle handle, double bend) {
     gfpa_riff_slot_pitch_bend(riffSlotOf(handle), static_cast<float>(bend));
+    gfpa_chip_slot_pitch_bend(chipSlotOf(handle), static_cast<float>(bend));
 }
 
 void gfpa_riff_set_tuning(GfpaDspHandle handle, const double* cents) {
     gfpa_riff_slot_set_tuning(riffSlotOf(handle), cents);
+    gfpa_chip_slot_set_tuning(chipSlotOf(handle), cents);
 }
 
 void gfpa_riff_control_change(GfpaDspHandle handle, int32_t cc, int32_t value) {
     gfpa_riff_slot_control_change(riffSlotOf(handle), cc, value);
+    gfpa_chip_slot_control_change(chipSlotOf(handle), cc, value);
 }
 
 intptr_t gfpa_riff_render_fn(GfpaDspHandle handle) {
-    return reinterpret_cast<intptr_t>(gfpa_riff_slot_render_fn(riffSlotOf(handle)));
+    void* fn = gfpa_riff_slot_render_fn(riffSlotOf(handle));
+    if (!fn) fn = gfpa_chip_slot_render_fn(chipSlotOf(handle));
+    return reinterpret_cast<intptr_t>(fn);
 }
 
 intptr_t gfpa_riff_bus_render_fn(GfpaDspHandle handle) {
-    return reinterpret_cast<intptr_t>(gfpa_riff_slot_bus_render_fn(riffSlotOf(handle)));
+    void* fn = gfpa_riff_slot_bus_render_fn(riffSlotOf(handle));
+    if (!fn) fn = gfpa_chip_slot_bus_render_fn(chipSlotOf(handle));
+    return reinterpret_cast<intptr_t>(fn);
 }
 
 int32_t gfpa_riff_load_noise_bank(const char* sf2Path) {

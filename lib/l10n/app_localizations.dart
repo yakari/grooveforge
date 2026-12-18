@@ -11419,6 +11419,1692 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other change'**
   String get historyOther;
+
+  /// No description provided for @rackAddChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip'**
+  String get rackAddChip;
+
+  /// No description provided for @rackAddChipSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One channel of a vintage sound chip, like a tracker instrument'**
+  String get rackAddChipSubtitle;
+
+  /// No description provided for @chipChipCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip'**
+  String get chipChipCard;
+
+  /// No description provided for @chipChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get chipChannel;
+
+  /// No description provided for @chipSoundCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get chipSoundCard;
+
+  /// No description provided for @chipPlayCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get chipPlayCard;
+
+  /// No description provided for @chipEnvelopeCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Envelope'**
+  String get chipEnvelopeCard;
+
+  /// No description provided for @chipFidelityCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Fidelity'**
+  String get chipFidelityCard;
+
+  /// No description provided for @chipSub2a03.
+  ///
+  /// In en, this message translates to:
+  /// **'4 channels · 8-bit home console'**
+  String get chipSub2a03;
+
+  /// No description provided for @chipSubLr35902.
+  ///
+  /// In en, this message translates to:
+  /// **'4 channels · handheld console'**
+  String get chipSubLr35902;
+
+  /// No description provided for @chipSubSn76489.
+  ///
+  /// In en, this message translates to:
+  /// **'4 channels · consoles and computers'**
+  String get chipSubSn76489;
+
+  /// No description provided for @chipSubAy8910.
+  ///
+  /// In en, this message translates to:
+  /// **'3 channels · home computers'**
+  String get chipSubAy8910;
+
+  /// No description provided for @chipCaption2a03.
+  ///
+  /// In en, this message translates to:
+  /// **'Two pulses, a stepped triangle and a noise: the sound of 8-bit home consoles.'**
+  String get chipCaption2a03;
+
+  /// No description provided for @chipCaptionLr35902.
+  ///
+  /// In en, this message translates to:
+  /// **'Like the 2A03, with a wave you draw yourself: the sound of handheld consoles.'**
+  String get chipCaptionLr35902;
+
+  /// No description provided for @chipCaptionSn76489.
+  ///
+  /// In en, this message translates to:
+  /// **'Three pure squares and a noise, with the volume in 16 steps.'**
+  String get chipCaptionSn76489;
+
+  /// No description provided for @chipCaptionAy8910.
+  ///
+  /// In en, this message translates to:
+  /// **'Three squares, a noise, and a hardware envelope that makes basses buzz: the sound of European home computers.'**
+  String get chipCaptionAy8910;
+
+  /// No description provided for @chipChPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get chipChPulse;
+
+  /// No description provided for @chipChSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get chipChSquare;
+
+  /// No description provided for @chipChTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get chipChTriangle;
+
+  /// No description provided for @chipChWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get chipChWave;
+
+  /// No description provided for @chipChNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get chipChNoise;
+
+  /// No description provided for @chipChToneNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Square + noise'**
+  String get chipChToneNoise;
+
+  /// No description provided for @chipChKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get chipChKit;
+
+  /// No description provided for @chipChPulseCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The lead of 8-bit tunes: thin and nasal at 12.5 %, round at 50 %.'**
+  String get chipChPulseCaption;
+
+  /// No description provided for @chipChSquareCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A pure square: hollow, steady, made for melodies and chords.'**
+  String get chipChSquareCaption;
+
+  /// No description provided for @chipChTriangleCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The consoles\' bass: soft, in 32 steps, and always at full volume.'**
+  String get chipChTriangleCaption;
+
+  /// No description provided for @chipChWaveCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'32 points of 16 levels: draw any tone, from a flute to a growling bass.'**
+  String get chipChWaveCaption;
+
+  /// No description provided for @chipChNoiseCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Hiss for cymbals and explosions, metallic for hats and engines.'**
+  String get chipChNoiseCaption;
+
+  /// No description provided for @chipChToneNoiseCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'A square with the noise over it: gritty leads and sound effects.'**
+  String get chipChToneNoiseCaption;
+
+  /// No description provided for @chipChKitCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'General MIDI drum notes play sounds made of the chip\'s own channels.'**
+  String get chipChKitCaption;
+
+  /// No description provided for @chipDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Duty cycle'**
+  String get chipDuty;
+
+  /// No description provided for @chipNoiseMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get chipNoiseMode;
+
+  /// No description provided for @chipNoiseLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Hiss'**
+  String get chipNoiseLong;
+
+  /// No description provided for @chipNoiseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Metallic'**
+  String get chipNoiseShort;
+
+  /// No description provided for @chipNoiseWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get chipNoiseWhite;
+
+  /// No description provided for @chipNoisePeriodic.
+  ///
+  /// In en, this message translates to:
+  /// **'Periodic'**
+  String get chipNoisePeriodic;
+
+  /// No description provided for @chipNoiseKeyCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The key you play sets the noise\'s pitch.'**
+  String get chipNoiseKeyCaption;
+
+  /// No description provided for @chipWaveDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave: draw it'**
+  String get chipWaveDraw;
+
+  /// No description provided for @chipStartFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from'**
+  String get chipStartFrom;
+
+  /// No description provided for @chipWaveSine.
+  ///
+  /// In en, this message translates to:
+  /// **'Sine'**
+  String get chipWaveSine;
+
+  /// No description provided for @chipWaveSaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Sawtooth'**
+  String get chipWaveSaw;
+
+  /// No description provided for @chipWaveSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get chipWaveSquare;
+
+  /// No description provided for @chipWaveOrgan.
+  ///
+  /// In en, this message translates to:
+  /// **'Organ'**
+  String get chipWaveOrgan;
+
+  /// No description provided for @chipAyEnv.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware envelope'**
+  String get chipAyEnv;
+
+  /// No description provided for @chipAyEnvCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The AY\'s own envelope sets the volume instead of the drawn one.'**
+  String get chipAyEnvCaption;
+
+  /// No description provided for @chipAyShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get chipAyShape;
+
+  /// No description provided for @chipAyFall.
+  ///
+  /// In en, this message translates to:
+  /// **'Fall'**
+  String get chipAyFall;
+
+  /// No description provided for @chipAyRise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rise'**
+  String get chipAyRise;
+
+  /// No description provided for @chipAySaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Saw'**
+  String get chipAySaw;
+
+  /// No description provided for @chipAyTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get chipAyTriangle;
+
+  /// No description provided for @chipAyFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the note'**
+  String get chipAyFollow;
+
+  /// No description provided for @chipAyFollowCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The shape repeats at the note\'s pitch: the buzzing bass of home computers.'**
+  String get chipAyFollowCaption;
+
+  /// No description provided for @chipKitKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick'**
+  String get chipKitKick;
+
+  /// No description provided for @chipKitSnare.
+  ///
+  /// In en, this message translates to:
+  /// **'Snare'**
+  String get chipKitSnare;
+
+  /// No description provided for @chipKitClosedHat.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed hat'**
+  String get chipKitClosedHat;
+
+  /// No description provided for @chipKitOpenHat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open hat'**
+  String get chipKitOpenHat;
+
+  /// No description provided for @chipKitTom.
+  ///
+  /// In en, this message translates to:
+  /// **'Tom'**
+  String get chipKitTom;
+
+  /// No description provided for @chipKitCrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Crash'**
+  String get chipKitCrash;
+
+  /// No description provided for @chipKitPitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pitch'**
+  String get chipKitPitch;
+
+  /// No description provided for @chipVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get chipVolume;
+
+  /// No description provided for @chipVibrato.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrato'**
+  String get chipVibrato;
+
+  /// No description provided for @chipGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide'**
+  String get chipGlide;
+
+  /// No description provided for @chipSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sweep'**
+  String get chipSweep;
+
+  /// No description provided for @chipSweepDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {pct}'**
+  String chipSweepDown(String pct);
+
+  /// No description provided for @chipSweepUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {pct}'**
+  String chipSweepUp(String pct);
+
+  /// No description provided for @chipMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String chipMs(int ms);
+
+  /// No description provided for @chipSemitones.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} st'**
+  String chipSemitones(String value);
+
+  /// No description provided for @chipArp.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio'**
+  String get chipArp;
+
+  /// No description provided for @chipArpCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays the chord note by note, very fast.'**
+  String get chipArpCaption;
+
+  /// No description provided for @chipArpChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio chord'**
+  String get chipArpChord;
+
+  /// No description provided for @chipArpHeldCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chord comes from the notes held on the keyboard cabled into MIDI IN.'**
+  String get chipArpHeldCaption;
+
+  /// No description provided for @chipEnvDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume, frame by frame'**
+  String get chipEnvDraw;
+
+  /// No description provided for @chipEnvHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get chipEnvHeld;
+
+  /// No description provided for @chipEnvPluck.
+  ///
+  /// In en, this message translates to:
+  /// **'Plucked'**
+  String get chipEnvPluck;
+
+  /// No description provided for @chipEnvEcho.
+  ///
+  /// In en, this message translates to:
+  /// **'Echo'**
+  String get chipEnvEcho;
+
+  /// No description provided for @chipEnvSwell.
+  ///
+  /// In en, this message translates to:
+  /// **'Swell'**
+  String get chipEnvSwell;
+
+  /// No description provided for @chipEnvLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get chipEnvLoop;
+
+  /// No description provided for @chipEnvLoopCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats the envelope while the key is held.'**
+  String get chipEnvLoopCaption;
+
+  /// No description provided for @chipEnvAyCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The hardware envelope sets the volume: switch it off in Sound to use this one.'**
+  String get chipEnvAyCaption;
+
+  /// No description provided for @chipPolyphony.
+  ///
+  /// In en, this message translates to:
+  /// **'Polyphony'**
+  String get chipPolyphony;
+
+  /// No description provided for @chipOneVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'1 voice, like the chip'**
+  String get chipOneVoice;
+
+  /// No description provided for @chipEightVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'8 voices'**
+  String get chipEightVoices;
+
+  /// No description provided for @chipAuthentic.
+  ///
+  /// In en, this message translates to:
+  /// **'Original detuning'**
+  String get chipAuthentic;
+
+  /// No description provided for @chipAuthenticCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'High notes come out slightly off, as on the real chip.'**
+  String get chipAuthenticCaption;
+
+  /// No description provided for @chipOutFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Original output filter'**
+  String get chipOutFilter;
+
+  /// No description provided for @chipOutFilterCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The machine\'s own filters: a softer top and a lighter bottom.'**
+  String get chipOutFilterCaption;
+
+  /// No description provided for @chipXenCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabled to Xen, Chip takes its microtonal tuning; the original detuning then goes away.'**
+  String get chipXenCaption;
+
+  /// No description provided for @chipBendRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Bend range'**
+  String get chipBendRange;
+
+  /// No description provided for @chipPresetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset'**
+  String get chipPresetLabel;
+
+  /// No description provided for @chipPresetNone.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get chipPresetNone;
+
+  /// No description provided for @chipPresetLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Lead'**
+  String get chipPresetLead;
+
+  /// No description provided for @chipPresetBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass'**
+  String get chipPresetBass;
+
+  /// No description provided for @chipPresetChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast chord'**
+  String get chipPresetChord;
+
+  /// No description provided for @chipPresetEcho.
+  ///
+  /// In en, this message translates to:
+  /// **'Echo'**
+  String get chipPresetEcho;
+
+  /// No description provided for @chipPresetLaser.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser'**
+  String get chipPresetLaser;
+
+  /// No description provided for @chipPresetDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get chipPresetDrums;
+
+  /// No description provided for @chipTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try'**
+  String get chipTry;
+
+  /// No description provided for @chipCcChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip (next)'**
+  String get chipCcChip;
+
+  /// No description provided for @chipCcChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel (next)'**
+  String get chipCcChannel;
+
+  /// No description provided for @chipCcDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Duty cycle (next)'**
+  String get chipCcDuty;
+
+  /// No description provided for @chipCcArp.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio (on/off)'**
+  String get chipCcArp;
+
+  /// No description provided for @chipCcChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio chord (next)'**
+  String get chipCcChord;
+
+  /// No description provided for @chipSubYm2612.
+  ///
+  /// In en, this message translates to:
+  /// **'6 channels · 4-operator FM · 16-bit console'**
+  String get chipSubYm2612;
+
+  /// No description provided for @chipSubYm3812.
+  ///
+  /// In en, this message translates to:
+  /// **'9 channels · 2-operator FM · PC sound card'**
+  String get chipSubYm3812;
+
+  /// No description provided for @chipCaptionYm2612.
+  ///
+  /// In en, this message translates to:
+  /// **'Four operators per voice: the brass, slap basses and electric pianos of 16-bit consoles.'**
+  String get chipCaptionYm2612;
+
+  /// No description provided for @chipCaptionYm3812.
+  ///
+  /// In en, this message translates to:
+  /// **'Two operators per voice: the organs, bells and soft leads of early PC sound cards.'**
+  String get chipCaptionYm3812;
+
+  /// No description provided for @chipChFm.
+  ///
+  /// In en, this message translates to:
+  /// **'FM'**
+  String get chipChFm;
+
+  /// No description provided for @chipChFmCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Operators are sines that bend each other\'s pitch: the deeper they modulate, the brighter and richer the sound.'**
+  String get chipChFmCaption;
+
+  /// No description provided for @chipFmAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Algorithm: who modulates whom'**
+  String get chipFmAlgorithm;
+
+  /// No description provided for @chipFmLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator link'**
+  String get chipFmLink;
+
+  /// No description provided for @chipFmAlgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Algorithm {n}'**
+  String chipFmAlgo(int n);
+
+  /// No description provided for @chipFmAlgoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'ALGO {n}'**
+  String chipFmAlgoShort(int n);
+
+  /// No description provided for @chipFmModulates.
+  ///
+  /// In en, this message translates to:
+  /// **'FM'**
+  String get chipFmModulates;
+
+  /// No description provided for @chipFmAdditive.
+  ///
+  /// In en, this message translates to:
+  /// **'Additive'**
+  String get chipFmAdditive;
+
+  /// No description provided for @chipFmBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get chipFmBright;
+
+  /// No description provided for @chipFmBite.
+  ///
+  /// In en, this message translates to:
+  /// **'Bite'**
+  String get chipFmBite;
+
+  /// No description provided for @chipFmSoundCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled boxes are carriers: you hear them. The others, the modulators, give them their colour.\nBrightness: how hard the modulators push. Bite: operator 1 modulates itself and the sound turns raspy.'**
+  String get chipFmSoundCaption;
+
+  /// No description provided for @chipOperatorsCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Operators'**
+  String get chipOperatorsCard;
+
+  /// No description provided for @chipOperatorCarrier.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator {n} · carrier, you hear it'**
+  String chipOperatorCarrier(int n);
+
+  /// No description provided for @chipOperatorModulator.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator {n} · modulator, it colours the sound'**
+  String chipOperatorModulator(int n);
+
+  /// No description provided for @chipOpRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio'**
+  String get chipOpRatio;
+
+  /// No description provided for @chipOpRatioHalf.
+  ///
+  /// In en, this message translates to:
+  /// **'× 0.5'**
+  String get chipOpRatioHalf;
+
+  /// No description provided for @chipOpLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get chipOpLevel;
+
+  /// No description provided for @chipOpAttack.
+  ///
+  /// In en, this message translates to:
+  /// **'Attack'**
+  String get chipOpAttack;
+
+  /// No description provided for @chipOpDecay.
+  ///
+  /// In en, this message translates to:
+  /// **'Decay'**
+  String get chipOpDecay;
+
+  /// No description provided for @chipOpSustain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sustain'**
+  String get chipOpSustain;
+
+  /// No description provided for @chipOpRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get chipOpRelease;
+
+  /// No description provided for @chipOpInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get chipOpInstant;
+
+  /// No description provided for @chipOpWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get chipOpWave;
+
+  /// No description provided for @chipOpWaveHalf.
+  ///
+  /// In en, this message translates to:
+  /// **'Half'**
+  String get chipOpWaveHalf;
+
+  /// No description provided for @chipOpWaveAbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Humps'**
+  String get chipOpWaveAbs;
+
+  /// No description provided for @chipOpWaveQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarters'**
+  String get chipOpWaveQuarter;
+
+  /// No description provided for @chipOneChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'1 voice, one channel'**
+  String get chipOneChannel;
+
+  /// No description provided for @chipWholeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} voices, the whole chip'**
+  String chipWholeChip(int n);
+
+  /// No description provided for @chipFmVoicesCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'With {n} voices, each note takes a free channel of the chip, with the same sound.'**
+  String chipFmVoicesCaption(int n);
+
+  /// No description provided for @chipFmXenCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabled to Xen, Chip takes its microtonal tuning.'**
+  String get chipFmXenCaption;
+
+  /// No description provided for @chipFmGrain.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC grain'**
+  String get chipFmGrain;
+
+  /// No description provided for @chipFmGrainCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The faint grit of the chip\'s 9-bit converter, heard on soft notes.'**
+  String get chipFmGrainCaption;
+
+  /// No description provided for @chipDacSounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get chipDacSounds;
+
+  /// No description provided for @chipDacSoundsFm.
+  ///
+  /// In en, this message translates to:
+  /// **'FM'**
+  String get chipDacSoundsFm;
+
+  /// No description provided for @chipDacSoundsSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Samples (DAC)'**
+  String get chipDacSoundsSamples;
+
+  /// No description provided for @chipDacCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick, snares, clap, toms, hats and cymbals play as 8-bit samples on the chip\'s DAC, as the console\'s games did; the rest of the kit stays FM. The DAC takes the chip\'s sixth channel.'**
+  String get chipDacCaption;
+
+  /// No description provided for @chipDacKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Kit'**
+  String get chipDacKit;
+
+  /// No description provided for @chipDacKitRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock'**
+  String get chipDacKitRock;
+
+  /// No description provided for @chipDacKitElectro.
+  ///
+  /// In en, this message translates to:
+  /// **'Electro'**
+  String get chipDacKitElectro;
+
+  /// No description provided for @chipDacKitHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy'**
+  String get chipDacKitHeavy;
+
+  /// No description provided for @chipDacRate.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC rate'**
+  String get chipDacRate;
+
+  /// No description provided for @chipDacRateCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower is grittier: the sound driver fed the DAC fewer points a second.'**
+  String get chipDacRateCaption;
+
+  /// No description provided for @chipDacMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Samples at once'**
+  String get chipDacMix;
+
+  /// No description provided for @chipDacMixOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1, like the early games'**
+  String get chipDacMixOne;
+
+  /// No description provided for @chipDacMixThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3, mixed'**
+  String get chipDacMixThree;
+
+  /// No description provided for @chipDacMixCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'With 1, a new sample cuts the last one, as early sound drivers did: a hat stops the kick.'**
+  String get chipDacMixCaption;
+
+  /// No description provided for @chipDacTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DAC'**
+  String get chipDacTitle;
+
+  /// No description provided for @chipPresetEPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Electric piano'**
+  String get chipPresetEPiano;
+
+  /// No description provided for @chipPresetBrass.
+  ///
+  /// In en, this message translates to:
+  /// **'Brass'**
+  String get chipPresetBrass;
+
+  /// No description provided for @chipPresetOrgan.
+  ///
+  /// In en, this message translates to:
+  /// **'Organ'**
+  String get chipPresetOrgan;
+
+  /// No description provided for @chipPresetBell.
+  ///
+  /// In en, this message translates to:
+  /// **'Bell'**
+  String get chipPresetBell;
+
+  /// No description provided for @chipCatLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Leads'**
+  String get chipCatLead;
+
+  /// No description provided for @chipCatBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Basses'**
+  String get chipCatBass;
+
+  /// No description provided for @chipCatKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get chipCatKeys;
+
+  /// No description provided for @chipCatBrass.
+  ///
+  /// In en, this message translates to:
+  /// **'Brass'**
+  String get chipCatBrass;
+
+  /// No description provided for @chipCatPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Pads'**
+  String get chipCatPad;
+
+  /// No description provided for @chipCatFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get chipCatFx;
+
+  /// No description provided for @chipCatDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get chipCatDrums;
+
+  /// No description provided for @chipPresetThinLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin lead'**
+  String get chipPresetThinLead;
+
+  /// No description provided for @chipPresetSoftLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft lead'**
+  String get chipPresetSoftLead;
+
+  /// No description provided for @chipPresetGlideLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide lead'**
+  String get chipPresetGlideLead;
+
+  /// No description provided for @chipPresetFlute.
+  ///
+  /// In en, this message translates to:
+  /// **'Flute'**
+  String get chipPresetFlute;
+
+  /// No description provided for @chipPresetPulseBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse bass'**
+  String get chipPresetPulseBass;
+
+  /// No description provided for @chipPresetPluckBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Plucked bass'**
+  String get chipPresetPluckBass;
+
+  /// No description provided for @chipPresetBuzzBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzz bass'**
+  String get chipPresetBuzzBass;
+
+  /// No description provided for @chipPresetMinorChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Minor chord'**
+  String get chipPresetMinorChord;
+
+  /// No description provided for @chipPresetHeldChord.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord from your keys'**
+  String get chipPresetHeldChord;
+
+  /// No description provided for @chipPresetChime.
+  ///
+  /// In en, this message translates to:
+  /// **'Chime'**
+  String get chipPresetChime;
+
+  /// No description provided for @chipPresetToyPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Toy piano'**
+  String get chipPresetToyPiano;
+
+  /// No description provided for @chipPresetPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Pad'**
+  String get chipPresetPad;
+
+  /// No description provided for @chipPresetTremoloPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo pad'**
+  String get chipPresetTremoloPad;
+
+  /// No description provided for @chipPresetJump.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump'**
+  String get chipPresetJump;
+
+  /// No description provided for @chipPresetCoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin'**
+  String get chipPresetCoin;
+
+  /// No description provided for @chipPresetSiren.
+  ///
+  /// In en, this message translates to:
+  /// **'Siren'**
+  String get chipPresetSiren;
+
+  /// No description provided for @chipPresetBlast.
+  ///
+  /// In en, this message translates to:
+  /// **'Explosion'**
+  String get chipPresetBlast;
+
+  /// No description provided for @chipPresetSquareLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Square lead'**
+  String get chipPresetSquareLead;
+
+  /// No description provided for @chipPresetBrightLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright lead'**
+  String get chipPresetBrightLead;
+
+  /// No description provided for @chipPresetGuitar.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdriven guitar'**
+  String get chipPresetGuitar;
+
+  /// No description provided for @chipPresetSlapBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Slap bass'**
+  String get chipPresetSlapBass;
+
+  /// No description provided for @chipPresetSynthBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Synth bass'**
+  String get chipPresetSynthBass;
+
+  /// No description provided for @chipPresetDeepBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Round bass'**
+  String get chipPresetDeepBass;
+
+  /// No description provided for @chipPresetPiano.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano'**
+  String get chipPresetPiano;
+
+  /// No description provided for @chipPresetMarimba.
+  ///
+  /// In en, this message translates to:
+  /// **'Marimba'**
+  String get chipPresetMarimba;
+
+  /// No description provided for @chipPresetVibraphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibraphone'**
+  String get chipPresetVibraphone;
+
+  /// No description provided for @chipPresetHarpsichord.
+  ///
+  /// In en, this message translates to:
+  /// **'Harpsichord'**
+  String get chipPresetHarpsichord;
+
+  /// No description provided for @chipPresetSynthBrass.
+  ///
+  /// In en, this message translates to:
+  /// **'Synth brass'**
+  String get chipPresetSynthBrass;
+
+  /// No description provided for @chipPresetOrchHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestra hit'**
+  String get chipPresetOrchHit;
+
+  /// No description provided for @chipPresetStrings.
+  ///
+  /// In en, this message translates to:
+  /// **'Strings'**
+  String get chipPresetStrings;
+
+  /// No description provided for @chipPresetMetal.
+  ///
+  /// In en, this message translates to:
+  /// **'Metal hit'**
+  String get chipPresetMetal;
+
+  /// No description provided for @chipCcAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Algorithm (next)'**
+  String get chipCcAlgorithm;
+
+  /// No description provided for @guideChipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip'**
+  String get guideChipTitle;
+
+  /// No description provided for @guideChipBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator\'s ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning. On the YM2612, the drum kit can play 8-bit samples on the chip\'s DAC: switch Sounds to Samples, then pick the kit and the rate.'**
+  String get guideChipBody;
+
+  /// No description provided for @drumPlaysOnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays on'**
+  String get drumPlaysOnLabel;
+
+  /// No description provided for @drumPlaysOnOwnSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Its soundfont'**
+  String get drumPlaysOnOwnSound;
+
+  /// No description provided for @drumPlaysOnRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'That Chip is no longer in the rack: the drums are silent.'**
+  String get drumPlaysOnRemoved;
+
+  /// No description provided for @drumPlaysOnNotKit.
+  ///
+  /// In en, this message translates to:
+  /// **'That Chip is not set to Drums: pick its Drums channel to hear a kit.'**
+  String get drumPlaysOnNotKit;
+
+  /// No description provided for @chipOpToEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator to edit'**
+  String get chipOpToEdit;
+
+  /// No description provided for @chipOpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Op {n}'**
+  String chipOpShort(int n);
+
+  /// No description provided for @chipOpGraphHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'key held'**
+  String get chipOpGraphHeld;
+
+  /// No description provided for @chipOpGraphReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'released'**
+  String get chipOpGraphReleased;
+
+  /// No description provided for @chipOpGraphCaption4.
+  ///
+  /// In en, this message translates to:
+  /// **'Detune: the operator drifts a hair off the note. Two operators detuned in opposite directions give a wide sound that choruses.\nFade: while the key is held, the sound keeps falling. Pianos, basses and guitars need it; organs and brass do not.'**
+  String get chipOpGraphCaption4;
+
+  /// No description provided for @chipOpGraphCaption2.
+  ///
+  /// In en, this message translates to:
+  /// **'Key tracking: the higher the note, the faster the envelope and the softer the operator, as on a real instrument.'**
+  String get chipOpGraphCaption2;
+
+  /// No description provided for @chipOpDetune.
+  ///
+  /// In en, this message translates to:
+  /// **'Detune'**
+  String get chipOpDetune;
+
+  /// No description provided for @chipOpFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get chipOpFade;
+
+  /// No description provided for @chipOpHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get chipOpHeld;
+
+  /// No description provided for @chipOpKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Key tracking'**
+  String get chipOpKeys;
+
+  /// No description provided for @chipOpKeysNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get chipOpKeysNone;
+
+  /// No description provided for @chipOpKeysLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get chipOpKeysLight;
+
+  /// No description provided for @chipOpKeysMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get chipOpKeysMedium;
+
+  /// No description provided for @chipOpKeysStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get chipOpKeysStrong;
+
+  /// No description provided for @chipOpFadesHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Fades while held'**
+  String get chipOpFadesHeld;
+
+  /// No description provided for @chipOpFadesHeldCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'After the decay, the sound keeps falling at the release speed, like a plucked string.'**
+  String get chipOpFadesHeldCaption;
+
+  /// No description provided for @chipOpTremolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo'**
+  String get chipOpTremolo;
+
+  /// No description provided for @chipOpTremoloCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chip\'s LFO makes this operator\'s volume wobble.'**
+  String get chipOpTremoloCaption;
+
+  /// No description provided for @chipLfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip LFO'**
+  String get chipLfoTitle;
+
+  /// No description provided for @chipLfoSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get chipLfoSpeed;
+
+  /// No description provided for @chipLfoHz.
+  ///
+  /// In en, this message translates to:
+  /// **'{hz} Hz'**
+  String chipLfoHz(double hz);
+
+  /// No description provided for @chipLfoTremolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremolo'**
+  String get chipLfoTremolo;
+
+  /// No description provided for @chipLfoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'One LFO for the whole chip. The Play card\'s Vibrato goes through it too, at this speed.\nAt 48 and 72 Hz it no longer wobbles: it buzzes, for metallic sounds.'**
+  String get chipLfoCaption;
+
+  /// No description provided for @chipLfoDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get chipLfoDepth;
+
+  /// No description provided for @chipLfoLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get chipLfoLight;
+
+  /// No description provided for @chipLfoDeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep'**
+  String get chipLfoDeep;
+
+  /// No description provided for @chipLfoFixedCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'This chip\'s LFO has a fixed speed: 6 Hz for vibrato, 3.7 Hz for tremolo. The Play card\'s Vibrato goes through it.'**
+  String get chipLfoFixedCaption;
+
+  /// No description provided for @chipFmVibratoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'On an FM chip, the Vibrato goes through the chip\'s LFO, set in Operators.'**
+  String get chipFmVibratoCaption;
+
+  /// No description provided for @chipSub6581.
+  ///
+  /// In en, this message translates to:
+  /// **'1 voice · filter · home computer'**
+  String get chipSub6581;
+
+  /// No description provided for @chipCaption6581.
+  ///
+  /// In en, this message translates to:
+  /// **'Three waves you can combine, sync and ring modulation, and a resonant filter: the growling basses and swinging leads of 8-bit home computers.'**
+  String get chipCaption6581;
+
+  /// No description provided for @chipChVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get chipChVoice;
+
+  /// No description provided for @chipChVoiceCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'One voice of the chip: its waves, an ADSR envelope and its filter, each note with its own.'**
+  String get chipChVoiceCaption;
+
+  /// No description provided for @chipSidWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Waves'**
+  String get chipSidWaves;
+
+  /// No description provided for @chipSidTri.
+  ///
+  /// In en, this message translates to:
+  /// **'Tri'**
+  String get chipSidTri;
+
+  /// No description provided for @chipSidSaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Saw'**
+  String get chipSidSaw;
+
+  /// No description provided for @chipSidPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get chipSidPulse;
+
+  /// No description provided for @chipSidNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Noise'**
+  String get chipSidNoise;
+
+  /// No description provided for @chipSidWavesOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One wave plays as it is. Switch on several to combine them the chip\'s way: thinner, more metallic.'**
+  String get chipSidWavesOne;
+
+  /// No description provided for @chipSidWavesSeveral.
+  ///
+  /// In en, this message translates to:
+  /// **'Several waves are combined bit by bit, as the chip does: a thin, metallic sound.'**
+  String get chipSidWavesSeveral;
+
+  /// No description provided for @chipSidWavesSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No wave on: the voice is silent, as on the chip.'**
+  String get chipSidWavesSilent;
+
+  /// No description provided for @chipSidPw.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get chipSidPw;
+
+  /// No description provided for @chipSidPwmDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Swing'**
+  String get chipSidPwmDepth;
+
+  /// No description provided for @chipSidPwmRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get chipSidPwmRate;
+
+  /// No description provided for @chipSidSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get chipSidSync;
+
+  /// No description provided for @chipSidSyncCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The note restarts a wave tuned higher: a biting, vocal sound.'**
+  String get chipSidSyncCaption;
+
+  /// No description provided for @chipSidRing.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring'**
+  String get chipSidRing;
+
+  /// No description provided for @chipSidRingCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The triangle is folded by a second wave: bells and metal.'**
+  String get chipSidRingCaption;
+
+  /// No description provided for @chipSidSemis.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get chipSidSemis;
+
+  /// No description provided for @chipSidModCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'How far above the note the second wave is. It takes no voice.'**
+  String get chipSidModCaption;
+
+  /// No description provided for @chipSidRingTriCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring modulation only acts on the triangle: switch it on to hear it.'**
+  String get chipSidRingTriCaption;
+
+  /// No description provided for @chipSidEnvGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume over time'**
+  String get chipSidEnvGraph;
+
+  /// No description provided for @chipSidEnvCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The chip\'s sixteen steps for each time; sustain is the level held while the key is down.'**
+  String get chipSidEnvCaption;
+
+  /// No description provided for @chipSidSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{s} s'**
+  String chipSidSeconds(double s);
+
+  /// No description provided for @chipSidFilterCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get chipSidFilterCard;
+
+  /// No description provided for @chipSidFilterTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Types (combine them)'**
+  String get chipSidFilterTypes;
+
+  /// No description provided for @chipSidLp.
+  ///
+  /// In en, this message translates to:
+  /// **'Low pass'**
+  String get chipSidLp;
+
+  /// No description provided for @chipSidBp.
+  ///
+  /// In en, this message translates to:
+  /// **'Band pass'**
+  String get chipSidBp;
+
+  /// No description provided for @chipSidHp.
+  ///
+  /// In en, this message translates to:
+  /// **'High pass'**
+  String get chipSidHp;
+
+  /// No description provided for @chipSidCutoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Cutoff'**
+  String get chipSidCutoff;
+
+  /// No description provided for @chipSidRes.
+  ///
+  /// In en, this message translates to:
+  /// **'Resonance'**
+  String get chipSidRes;
+
+  /// No description provided for @chipSidFenv.
+  ///
+  /// In en, this message translates to:
+  /// **'Envelope'**
+  String get chipSidFenv;
+
+  /// No description provided for @chipSidFenvOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {pct}'**
+  String chipSidFenvOpen(String pct);
+
+  /// No description provided for @chipSidFenvClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Closes {pct}'**
+  String chipSidFenvClose(String pct);
+
+  /// No description provided for @chipSidFilterGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'What the filter lets through'**
+  String get chipSidFilterGraph;
+
+  /// No description provided for @chipSidFilterBypass.
+  ///
+  /// In en, this message translates to:
+  /// **'No type on: the filter is out of the path'**
+  String get chipSidFilterBypass;
+
+  /// No description provided for @chipSidGraphLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get chipSidGraphLow;
+
+  /// No description provided for @chipSidGraphHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get chipSidGraphHigh;
+
+  /// No description provided for @chipSidFilterCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'On the chip the three voices share one filter; here each note has its own, so chords stay in tune.'**
+  String get chipSidFilterCaption;
+
+  /// No description provided for @chipHz.
+  ///
+  /// In en, this message translates to:
+  /// **'{hz} Hz'**
+  String chipHz(int hz);
+
+  /// No description provided for @chipKhz.
+  ///
+  /// In en, this message translates to:
+  /// **'{khz} kHz'**
+  String chipKhz(double khz);
+
+  /// No description provided for @chipSidModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get chipSidModel;
+
+  /// No description provided for @chipSidModel6581.
+  ///
+  /// In en, this message translates to:
+  /// **'6581'**
+  String get chipSidModel6581;
+
+  /// No description provided for @chipSidModel8580.
+  ///
+  /// In en, this message translates to:
+  /// **'8580'**
+  String get chipSidModel8580;
+
+  /// No description provided for @chipSidFidelityCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'The 6581 is the original: its filter growls as the resonance rises, its combined waves are faint. The 8580 is cleaner, with louder combined waves.'**
+  String get chipSidFidelityCaption;
+
+  /// No description provided for @chipPresetSyncLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync lead'**
+  String get chipPresetSyncLead;
+
+  /// No description provided for @chipPresetResoBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Resonant bass'**
+  String get chipPresetResoBass;
+
+  /// No description provided for @chipPresetFilteredPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered pad'**
+  String get chipPresetFilteredPad;
+
+  /// No description provided for @chipPresetPwmPad.
+  ///
+  /// In en, this message translates to:
+  /// **'PWM pad'**
+  String get chipPresetPwmPad;
+
+  /// No description provided for @chipPresetWind.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind'**
+  String get chipPresetWind;
 }
 
 class _AppLocalizationsDelegate
