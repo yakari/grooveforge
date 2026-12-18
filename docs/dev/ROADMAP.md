@@ -1,7 +1,7 @@
 # GrooveForge Roadmap
 
 > **Current released version:** 4.1.3
-> **Next release:** 🔜 Chip module (branch `chip_module`, changelog block `[X.x.x]`)
+> **Next release:** 🔜 Chip module (merged into `main` with PR #33, changelog block `[X.x.x]`)
 > **Next big project:** 🔜 Sequencer (piano roll, drum grid, tracker view, MIDI and MOD import)
 > **Last updated:** 2026-12-18
 >
@@ -195,8 +195,8 @@ Shipped on the branch: the PSG chips (2A03, LR35902, SN76489, AY-3-8910) in `gf_
 
 ### 🧪 Before release
 
-- [ ] Android build and play test on the Fold 6 of the final branch state (pool slots 108–115, FM and DAC drums).
-- [ ] `flutter analyze` clean, `flutter test`, `./scripts/run_smoke_tests.sh chip`.
+- [x] Android build and play test on the Fold 6 of the final branch state (pool slots 108–115, FM and DAC drums). Done by Yann on the Fold 6 and Linux after the merge (PR #33, 2026-12-18).
+- [x] `flutter analyze` clean, `flutter test`, `./scripts/run_smoke_tests.sh chip`. All passed before PR #33.
 
 ---
 
