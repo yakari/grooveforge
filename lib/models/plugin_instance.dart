@@ -6,7 +6,6 @@ import 'grooveforge_keyboard_plugin.dart';
 import 'gfpa_plugin_instance.dart';
 import 'keyboard_display_config.dart';
 import 'live_input_source_plugin_instance.dart';
-import 'looper_plugin_instance.dart';
 import 'vst3_plugin_instance.dart';
 
 /// Abstract base for every slot that can live in the GrooveForge rack.
@@ -15,7 +14,6 @@ import 'vst3_plugin_instance.dart';
 ///   - [GrooveForgeKeyboardPlugin] — built-in keyboard (FluidSynth and/or MIDI-only)
 ///   - [Vst3PluginInstance]        — external VST3 plugin (desktop only)
 ///   - [GFpaPluginInstance]        — GFPA plugin (all platforms, Phase 3+)
-///   - [LooperPluginInstance]      — multi-track MIDI looper rack slot
 abstract class PluginInstance {
   String get id;
 
@@ -50,8 +48,6 @@ abstract class PluginInstance {
         return GFpaPluginInstance.fromJson(json);
       case 'virtual_piano':
         return _keyboardPluginMigratedFromVirtualPiano(json);
-      case 'looper':
-        return LooperPluginInstance.fromJson(json);
       case 'drum_generator':
         return DrumGeneratorPluginInstance.fromJson(json);
       case 'bass_generator':

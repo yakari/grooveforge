@@ -7,7 +7,6 @@ import '../models/autotune_pitch.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/plugin_instance.dart';
-import '../models/looper_plugin_instance.dart';
 import '../services/generator_routing.dart';
 import '../services/rack_state.dart';
 
@@ -97,11 +96,9 @@ enum MidiCableKind {
 
 /// Whether [to] can play what a Drum or Bass Generator sends: an instrument.
 /// Not a MIDI FX (the generators' notes skip MIDI FX, as loops do), not an
-/// audio effect, Jam Mode or Xen, not the MIDI Looper or another generator.
+/// audio effect, Jam Mode or Xen, not another generator.
 bool takesGeneratorNotes(PluginInstance? to) {
-  if (to == null || to is LooperPluginInstance || isNoteGenerator(to)) {
-    return false;
-  }
+  if (to == null || isNoteGenerator(to)) return false;
   if (to is! GFpaPluginInstance) return true;
   if (isScaleSource(to)) return false;
   final registered = GFPluginRegistry.instance.findById(to.pluginId);

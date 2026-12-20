@@ -1084,6 +1084,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperSlotName => 'MIDI Looper';
 
   @override
+  String get looperShortLabel => 'Looper / Seq.';
+
+  @override
+  String get looperDrawerOpen => 'Open the looper';
+
+  @override
+  String get looperDrawerClose => 'Close the looper';
+
+  @override
+  String get looperDrawerResize => 'Drag to resize the looper';
+
+  @override
+  String get looperDrawerTabLoops => 'Loops';
+
+  @override
+  String get looperDrawerTabSettings => 'Settings';
+
+  @override
+  String get looperDrawerBackToRack => 'Back to the rack';
+
+  @override
   String get addLooper => 'MIDI Looper';
 
   @override
@@ -1229,10 +1250,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String audioLooperMemoryCapWarning(String usedMb, int capMb) {
     return 'Audio looper memory: $usedMb MB / $capMb MB cap — consider clearing unused clips';
   }
-
-  @override
-  String get addLooperAlreadyExists =>
-      'A MIDI Looper is already in the rack. Only one is allowed.';
 
   @override
   String get addJamModeAlreadyExists =>
@@ -5690,7 +5707,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String looperBackOrphan(int n) {
-    return 'Track $n: its instrument was removed. Pick another one on the front panel.';
+    return 'Track $n: its instrument was removed. Pick another one in the Loops tab.';
   }
 
   @override

@@ -10,7 +10,6 @@ import '../models/drum_generator_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
-import '../models/looper_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import '../models/vst3_plugin_instance.dart';
 import '../models/audio_graph_connection.dart';
@@ -21,7 +20,6 @@ import '../services/cc_param_registry.dart';
 import 'rack/chip_slot_ui.dart';
 import 'rack/slot_cc_assign_dialog.dart';
 import '../services/audio_graph.dart';
-import '../services/looper_engine.dart';
 import '../services/rack_state.dart';
 import '../services/transport_engine.dart';
 import '../services/vst_host_service.dart';
@@ -46,7 +44,6 @@ import 'rack/gfpa_vocoder_slot_ui.dart';
 import 'rack/grooveforge_keyboard_slot_ui.dart';
 import 'rack/audio_looper_slot_ui.dart';
 import 'rack/live_input_source_slot_ui.dart';
-import 'rack/looper_slot_ui.dart';
 import 'rack/slot_cc_bindings.dart';
 import 'rack/vst3_effect_slot_ui.dart';
 import 'rack/vst3_slot_ui.dart';
@@ -78,19 +75,6 @@ class RackSlotWidget extends StatelessWidget {
     final engine = context.read<AudioEngine>();
     // midiChannel == 0 for MIDI FX / effect GFPA slots — use ch 0 as fallback.
     final channelIndex = (plugin.midiChannel - 1).clamp(0, 15);
-
-    // ── Looper: glow when actively playing back to connected slots ──────────
-    if (plugin is LooperPluginInstance) {
-      return ListenableBuilder(
-        listenable: context.read<LooperEngine>(),
-        builder: (context, _) {
-          final session =
-              context.read<LooperEngine>().session(plugin.id);
-          final isFlashing = session?.isPlayingActive ?? false;
-          return _buildSlotContent(context, isFlashing, channelIndex);
-        },
-      );
-    }
 
     // ── Drum Generator: dedicated drum channel, never shows note-glow.
     // Bypass the ValueListenableBuilder entirely — drum notes fire and release
@@ -292,7 +276,6 @@ class RackSlotWidget extends StatelessWidget {
     if (plugin is LiveInputSourcePluginInstance) return false;
     if (plugin is DrumGeneratorPluginInstance) return false;
     if (plugin is BassGeneratorPluginInstance) return false;
-    if (plugin is LooperPluginInstance) return false;
     if (plugin is GFpaPluginInstance) {
       final gfpa = plugin as GFpaPluginInstance;
       // Instrument slots that produce notes should glow; MIDI FX slots should not.
@@ -329,9 +312,6 @@ class RackSlotWidget extends StatelessWidget {
       return GrooveForgeKeyboardSlotUI(
         plugin: plugin as GrooveForgeKeyboardPlugin,
       );
-    }
-    if (plugin is LooperPluginInstance) {
-      return LooperSlotUI(plugin: plugin as LooperPluginInstance);
     }
     if (plugin is AudioLooperPluginInstance) {
       return AudioLooperSlotUI(plugin: plugin as AudioLooperPluginInstance);
@@ -459,8 +439,6 @@ class _SlotHeader extends StatelessWidget {
               slotId: plugin.id,
               onTap: toggleFold,
               folded: collapsed,
-              // The MIDI Looper stays at the top of the rack.
-              movable: plugin is! LooperPluginInstance,
             ),
             const SizedBox(width: 2),
 
@@ -738,7 +716,6 @@ class _SlotHeader extends StatelessWidget {
   /// Maps a [PluginInstance] to the plugin ID used in [CcParamRegistry].
   String? _pluginIdForCcRegistry(PluginInstance p) {
     if (p is GrooveForgeKeyboardPlugin) return '_gf_keyboard';
-    if (p is LooperPluginInstance) return '_looper';
     if (p is AudioLooperPluginInstance) return '_audio_looper';
     if (p is DrumGeneratorPluginInstance) return '_drum_generator';
     if (p is GFpaPluginInstance) return p.pluginId;

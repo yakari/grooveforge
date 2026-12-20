@@ -1,5 +1,4 @@
 import '../models/loop_track.dart';
-import '../models/looper_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import 'looper_engine.dart';
 import 'rack_state.dart';
@@ -12,19 +11,16 @@ import 'rack_state.dart';
 /// - **Playback**: every note a loop track fires is played back on the
 ///   instrument the track belongs to ([RackState.replayLoopNote]), which never
 ///   reports it back to the looper — a loop cannot record itself.
-/// - **Removal**: deleting the looper slot drops its session; deleting an
-///   instrument clears a "record only this one" choice that named it.
+/// - **Removal**: deleting an instrument clears a "record only this one"
+///   choice that named it. The looper itself is not a slot: it belongs to
+///   the project and never leaves.
 ///
 /// Called once, where both services are created (the app's providers, or a
 /// test), so it works whether or not the rack screen is on screen.
 void connectLooperToRack(RackState rack, LooperEngine looper) {
   rack.onSlotNoteVoiced = looper.recordFromSource;
   rack.onPluginRemoved = (PluginInstance removed) {
-    if (removed is LooperPluginInstance) {
-      looper.removeSession(removed.id);
-    } else {
-      looper.forgetSource(removed.id);
-    }
+    looper.forgetSource(removed.id);
   };
   looper.onMidiPlayback = (LoopTrack track, int status, int key, int vel) {
     final slotId = track.sourceSlotId;

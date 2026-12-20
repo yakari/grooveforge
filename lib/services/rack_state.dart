@@ -14,7 +14,6 @@ import '../models/vocoder_settings.dart';
 import '../models/keyboard_display_config.dart';
 import '../models/audio_looper_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
-import '../models/looper_plugin_instance.dart';
 import '../models/plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../constants/soundfont_sentinels.dart';
@@ -22,6 +21,7 @@ import '../models/vst3_plugin_instance.dart';
 import '../plugins/gf_stylophone_plugin.dart';
 import '../plugins/gf_xen_plugin.dart';
 import 'audio_engine.dart';
+import 'looper_engine.dart' show kProjectLooperId;
 import 'audio_input_ffi.dart';
 import '../models/audio_port_id.dart';
 import 'audio_graph.dart';
@@ -481,7 +481,6 @@ class RackState extends ChangeNotifier {
         debugPrint('RackState: skipping unknown plugin entry — $e');
       }
     }
-    _keepLooperOnTop();
     // Fix keyboards with null soundfontPath — assign the default soundfont
     // so they aren't silent.  This handles corrupt/old .gf files.
     final defaultSf =
@@ -649,11 +648,7 @@ class RackState extends ChangeNotifier {
   /// Adds [plugin] at the end of the rack, or at [index] when given (a
   /// duplicate goes right under its original).
   void addPlugin(PluginInstance plugin, {int? index}) {
-    // The MIDI Looper always sits at the top of the rack: it listens to
-    // every instrument below it, and has no cables to follow.
-    if (plugin is LooperPluginInstance) {
-      _plugins.insert(0, plugin);
-    } else if (index != null) {
+    if (index != null) {
       _plugins.insert(index.clamp(0, _plugins.length), plugin);
     } else {
       _plugins.add(plugin);
@@ -795,11 +790,9 @@ class RackState extends ChangeNotifier {
 
   /// Whether [plugin] offers "Duplicate".
   ///
-  /// Not for the MIDI Looper (one, pinned at the top), the Live Input (one
-  /// capture device), the single-instance modules above, or VST3 plugins,
+  /// Not for the Live Input (one capture device), the single-instance modules above, or VST3 plugins,
   /// whose host keeps state the project file does not hold.
   static bool canDuplicate(PluginInstance plugin) {
-    if (plugin is LooperPluginInstance) return false;
     if (plugin is LiveInputSourcePluginInstance) return false;
     if (plugin is Vst3PluginInstance) return false;
     if (plugin is GFpaPluginInstance) {
@@ -853,15 +846,9 @@ class RackState extends ChangeNotifier {
 
   /// Called by the rack reorder view, in [ReorderableListView]'s
   /// convention: the new index still counts the item in its old place.
-  ///
-  /// The MIDI Looper is pinned to the top: it never moves, and nothing can
-  /// be dropped above it.
   void reorderPlugins(int oldIndex, int newIndex) {
     if (oldIndex < newIndex) newIndex--;
     final item = _plugins[oldIndex];
-    if (item is LooperPluginInstance) return;
-    final looperOnTop = _plugins.firstOrNull is LooperPluginInstance;
-    if (looperOnTop && newIndex < 1) newIndex = 1;
     _plugins.removeAt(oldIndex);
     _plugins.insert(newIndex.clamp(0, _plugins.length), item);
     notifyListeners();
@@ -1869,6 +1856,12 @@ class RackState extends ChangeNotifier {
       _ccDebounce[key] = now;
     }
 
+    // ── The project's MIDI Looper: not a rack slot, but bound by its id ─
+    if (slotId == kProjectLooperId) {
+      _handleLooperParamCc(paramKey);
+      return;
+    }
+
     // ── Bypass (shared by all effect and MIDI FX slots) ────────────────
     if (paramKey == 'bypass') {
       _handleBypassCcToggle(slotId);
@@ -1888,11 +1881,6 @@ class RackState extends ChangeNotifier {
       return;
     }
 
-    // ── Looper special params ──────────────────────────────────────────
-    if (plugin is LooperPluginInstance) {
-      _handleLooperParamCc(slotId, paramKey);
-      return;
-    }
 
     // ── Audio Looper special params ────────────────────────────────────
     if (plugin is AudioLooperPluginInstance) {
@@ -2057,11 +2045,12 @@ class RackState extends ChangeNotifier {
   /// [AudioLooperEngine.stop].
   void Function(String slotId, String paramKey)? onAudioLooperParamCc;
 
-  /// Handles CC for Looper slot-addressed params (loop button, stop).
+  /// Handles CC for the project looper's own buttons (loop button, stop),
+  /// bound under [kProjectLooperId].
   ///
   /// Routes through [AudioEngine.onLooperSystemAction] which is wired to
   /// [LooperEngine] by [RackScreen].
-  void _handleLooperParamCc(String slotId, String paramKey) {
+  void _handleLooperParamCc(String paramKey) {
     switch (paramKey) {
       case 'loop_button':
         _engine.onLooperSystemAction?.call(1009, 127);
@@ -3640,18 +3629,6 @@ class RackState extends ChangeNotifier {
   /// the MIDI Looper in [connectLooperToRack].
   void Function(PluginInstance removed)? onPluginRemoved;
 
-  /// The rack's MIDI Looper slot id, or null when there is none.
-  String? get looperSlotId =>
-      _plugins.whereType<LooperPluginInstance>().firstOrNull?.id;
-
-  /// Moves the MIDI Looper (if any) to the top of the rack, where it lives.
-  /// Old projects could have it anywhere.
-  void _keepLooperOnTop() {
-    final index = _plugins.indexWhere((p) => p is LooperPluginInstance);
-    if (index <= 0) return;
-    _plugins.insert(0, _plugins.removeAt(index));
-  }
-
   /// Turns a note voiced on engine [channel] (0-based) into a note of the
   /// instrument slot that owns that channel, for [onSlotNoteVoiced].
   void _onEngineNoteVoiced(int channel, bool isNoteOn, int key, int velocity) {
@@ -4041,9 +4018,8 @@ class RackState extends ChangeNotifier {
   /// Only modules with a MIDI channel play notes. MIDI FX and audio effects
   /// have channel 0: they take MIDI to transform or follow it, and playing
   /// the note "on their channel" sounded it a second time on channel 1.
-  /// Loopers record MIDI rather than play it, and are fed separately.
   bool playsMidiNotes(PluginInstance target) =>
-      (target.midiChannel > 0 && target is! LooperPluginInstance) ||
+      target.midiChannel > 0 ||
       (target is GFpaPluginInstance && target.pluginId == kVocoderPluginId);
 
   /// The instruments that play what [source] sends down its MIDI OUT cables

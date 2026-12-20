@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/autotune_pitch.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
@@ -247,10 +246,8 @@ void main() {
     test('is refused into what plays no notes', () {
       final jam = GFpaPluginInstance(
           id: 'jam', pluginId: kJamModePluginId, midiChannel: 0);
-      final looper = LooperPluginInstance(id: 'looper');
       expect(midiCableKind(drums, jam), MidiCableKind.none);
       expect(midiCableKind(drums, bass), MidiCableKind.none);
-      expect(midiCableKind(bass, looper), MidiCableKind.none);
     });
   });
 }

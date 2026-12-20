@@ -1088,6 +1088,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperSlotName => 'Looper MIDI';
 
   @override
+  String get looperShortLabel => 'Looper / Séq.';
+
+  @override
+  String get looperDrawerOpen => 'Ouvrir le looper';
+
+  @override
+  String get looperDrawerClose => 'Fermer le looper';
+
+  @override
+  String get looperDrawerResize =>
+      'Faites glisser pour redimensionner le looper';
+
+  @override
+  String get looperDrawerTabLoops => 'Boucles';
+
+  @override
+  String get looperDrawerTabSettings => 'Réglages';
+
+  @override
+  String get looperDrawerBackToRack => 'Revenir au rack';
+
+  @override
   String get addLooper => 'Looper MIDI';
 
   @override
@@ -1235,10 +1257,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String audioLooperMemoryCapWarning(String usedMb, int capMb) {
     return 'Mémoire du looper audio : $usedMb Mo / $capMb Mo — pensez à effacer les clips inutiles';
   }
-
-  @override
-  String get addLooperAlreadyExists =>
-      'Un Looper MIDI est déjà dans le rack. Un seul est autorisé.';
 
   @override
   String get addJamModeAlreadyExists =>
@@ -5717,7 +5735,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String looperBackOrphan(int n) {
-    return 'Piste $n : son instrument a été supprimé. Choisissez-en un autre sur la face avant.';
+    return 'Piste $n : son instrument a été supprimé. Choisissez-en un autre dans l\'onglet Boucles.';
   }
 
   @override

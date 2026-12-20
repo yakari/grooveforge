@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.7.0';
+  static const String currentVersion = '2.8.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -28,6 +28,7 @@ class ProjectMigrationService {
     if (isOlderThan(version, '2.5.0')) _migrateMidiHarmonizerIntervals(data);
     if (isOlderThan(version, '2.6.0')) _migrateStereoJacks(data);
     if (isOlderThan(version, '2.7.0')) _migrateGeneratorTargets(data);
+    if (isOlderThan(version, '2.8.0')) _migrateProjectLooper(data);
 
     data['version'] = currentVersion;
     return true;
@@ -45,6 +46,57 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.7.0 → 2.8.0: the MIDI Looper leaves the rack ──────────────────────
+
+  /// Id of the project's looper session; equal to the engine's
+  /// `kProjectLooperId`, written out so this file stays free of services.
+  static const _projectLooperId = 'looper';
+
+  /// Moves the MIDI Looper out of the rack, into the project.
+  ///
+  /// The looper used to be a rack slot (one at most, since 2.1.0). Every
+  /// project now has one, under the transport bar, so:
+  /// - the `looper` slot leaves `plugins`;
+  /// - its session in `looperSessions` takes the project's id; a project
+  ///   without a looper slot keeps no session (the engine makes an empty
+  ///   one);
+  /// - the CC mappings bound to the slot's own buttons (loop, stop) follow
+  ///   it to the project's id. The system actions 1009 and 1012 needed no
+  ///   change: they always drove "the" looper.
+  static void _migrateProjectLooper(Map<String, dynamic> data) {
+    final plugins = (data['plugins'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final looperIds = {
+      for (final p in plugins)
+        if (p['type'] == 'looper') p['id'] as String,
+    };
+    plugins.removeWhere((p) => p['type'] == 'looper');
+    data['plugins'] = plugins;
+
+    final sessions = data['looperSessions'] as Map<String, dynamic>? ?? {};
+    final kept = looperIds.map((id) => sessions[id]).nonNulls.firstOrNull;
+    data['looperSessions'] = {if (kept != null) _projectLooperId: kept};
+
+    for (final mapping in (data['ccMappings'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()) {
+      _retargetLooperMapping(mapping, looperIds);
+    }
+  }
+
+  /// Points a slot-parameter CC [mapping] that drove one of [looperIds]
+  /// at the project's looper instead.
+  static void _retargetLooperMapping(
+    Map<String, dynamic> mapping,
+    Set<String> looperIds,
+  ) {
+    final target = mapping['target'];
+    if (target is! Map<String, dynamic>) return;
+    if (target['type'] != 'slotParam') return;
+    if (!looperIds.contains(target['slotId'])) return;
+    target['slotId'] = _projectLooperId;
   }
 
   // ── 2.6.0 → 2.7.0: the generators' "Plays on" becomes a MIDI cable ─────

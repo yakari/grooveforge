@@ -8,8 +8,8 @@ import '../../models/loop_track.dart';
 import '../../models/plugin_instance.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
-import 'gfpa_label.dart';
-import 'looper_labels.dart';
+import '../rack/gfpa_label.dart';
+import '../rack/looper_labels.dart';
 
 // ── Design tokens (match the patch view's back panels) ───────────────────────
 

@@ -9,19 +9,16 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
-import '../../models/looper_plugin_instance.dart';
-import '../../models/plugin_instance.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/transport_engine.dart';
 import '../song_form_editor.dart' show blockColor;
 import '../song_form_link.dart';
-import 'looper_labels.dart';
-import 'slot_cc_bindings.dart';
+import '../rack/looper_labels.dart';
+import '../rack/slot_cc_bindings.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
-const _kBg = Color(0xFF15151F);
 const _kPanel = Color(0xFF1C1C2A);
 const _kBorder = Color(0xFF2A2A3F);
 const _kRecColor = Color(0xFFE53935);       // red — record
@@ -31,15 +28,14 @@ const _kArmedColor = Color(0xFFFFB300);     // yellow — armed
 const _kLcdBg = Color(0xFF0D1117);          // LCD background
 const _kLcdText = Color(0xFF56E39F);        // LCD green text
 
-/// Key of the transport strip on the looper's front panel. There is only one
-/// looper, so one key is enough: [PinnedLooperBar] uses it to tell whether
-/// those controls are on screen.
-final GlobalKey looperFrontStripKey = GlobalKey(debugLabel: 'looperFrontStrip');
+/// What [GFModulePanel] remembers the looper panel's open tab under. There
+/// is one looper per project, so one key is enough.
+const Object _kPanelMemoryKey = #projectLooperPanel;
 
 // ── Main widget ───────────────────────────────────────────────────────────────
 
-/// Front-panel UI body for a [LooperPluginInstance] rack slot, on the cards
-/// every module shares ([GFModulePanel]):
+/// The project MIDI Looper's panel, shown in its drawer under the transport
+/// bar ([LooperDock]), on the cards every module shares ([GFModulePanel]):
 ///
 /// - **Loop** (front): the display (state, sentence, bar and beats) and the
 ///   pedal (one button that says what it does next, Stop, Clear all). A
@@ -50,41 +46,21 @@ final GlobalKey looperFrontStripKey = GlobalKey(debugLabel: 'looperFrontStrip');
 ///   its instrument, bars, volume, mute, reverse and speed.
 /// - **MIDI pedal** (fine tuning): the controller buttons bound to the
 ///   looper, learnt in place.
-///
-/// The widget creates a looper session on first render (if one does not already
-/// exist) so that slots restored from project files are immediately usable.
-class LooperSlotUI extends StatefulWidget {
-  final LooperPluginInstance plugin;
-
-  const LooperSlotUI({super.key, required this.plugin});
-
-  @override
-  State<LooperSlotUI> createState() => _LooperSlotUIState();
-}
-
-class _LooperSlotUIState extends State<LooperSlotUI> {
-  @override
-  void initState() {
-    super.initState();
-    // Ensure a session exists for this slot (handles project-file restore).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<LooperEngine>().ensureSession(widget.plugin.id);
-      }
-    });
-  }
+class LooperPanel extends StatelessWidget {
+  /// Creates the panel of the project's looper.
+  const LooperPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final engine = context.watch<LooperEngine>();
-    final session = engine.session(widget.plugin.id);
-    final slotId = widget.plugin.id;
+    final LooperSession session = engine.projectSession;
+    const slotId = kProjectLooperId;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
       child: GFModulePanel(
-        memoryKey: widget.plugin,
+        memoryKey: _kPanelMemoryKey,
         fineTuningLabel: l10n.gfpaPanelFineTuning,
         narrowHeader: (_) => _LoopDeck(
           slotId: slotId,
@@ -98,7 +74,7 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
           // Tracks before Recording: a phone's first tab is what plays.
           // On a wide screen Tracks takes a row of its own, under the others.
           _tracksCard(slotId, session, engine, l10n),
-          if (session != null) _recordCard(slotId, session, engine, l10n),
+          _recordCard(slotId, session, engine, l10n),
           _pedalCard(l10n),
         ],
       ),
@@ -203,9 +179,9 @@ class _LooperSlotUIState extends State<LooperSlotUI> {
         GFPanelBlock(
           minWidth: _kPedalBlockWidth,
           builder: (context, width) => SlotCcBindings(
-            slotId: widget.plugin.id,
+            slotId: kProjectLooperId,
             registryId: '_looper',
-            slotName: widget.plugin.shownName,
+            slotName: l10n.looperSlotName,
             labels: {
               'loop_button': l10n.looperActionLoop,
               'stop': l10n.looperActionStop,
@@ -275,9 +251,6 @@ class _LoopDeck extends StatelessWidget {
         ),
         SizedBox(height: wide ? 10 : 8),
         _PedalRow(
-          // The pinned looper bar watches this row to know whether the
-          // looper's controls are on screen.
-          key: looperFrontStripKey,
           slotId: slotId,
           session: session,
           engine: engine,
@@ -547,7 +520,6 @@ class _PedalRow extends StatefulWidget {
   final bool wide;
 
   const _PedalRow({
-    super.key,
     required this.slotId,
     required this.session,
     required this.engine,
@@ -1862,6 +1834,10 @@ class _TransportStrip extends StatelessWidget {
   /// The section a section pass waits for or records, for the LCD.
   final DrumBlockKind? section;
 
+  /// Whether the quantize chip shows. A phone's bar leaves it out, to keep
+  /// room for Clear's question; the drawer's Recording card still has it.
+  final bool showQuantize;
+
   final LooperEngine engine;
   final AppLocalizations l10n;
 
@@ -1875,6 +1851,7 @@ class _TransportStrip extends StatelessWidget {
     required this.l10n,
     this.sectionMode = false,
     this.section,
+    this.showQuantize = true,
   });
 
   /// The strip of [slotId]'s looper, read from its [session].
@@ -1884,9 +1861,11 @@ class _TransportStrip extends StatelessWidget {
     LooperEngine engine,
     AppLocalizations l10n, {
     Key? key,
+    bool showQuantize = true,
   }) {
     return _TransportStrip(
       key: key,
+      showQuantize: showQuantize,
       slotId: slotId,
       state: session?.state ?? LooperState.idle,
       hasContent: session?.tracks
@@ -1905,7 +1884,11 @@ class _TransportStrip extends StatelessWidget {
     final (loopIcon, loopColor, loopActive, loopTooltip) = _loopButtonProps();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      // A phone's bar keeps every pixel for the buttons.
+      padding: EdgeInsets.symmetric(
+        horizontal: showQuantize ? 12 : 2,
+        vertical: 8,
+      ),
       child: Row(
         children: [
           // Single LOOP button — the only recording/playback control.
@@ -1931,26 +1914,37 @@ class _TransportStrip extends StatelessWidget {
           // CLEAR — erases all tracks and resets to idle, on a second tap
           // only: this strip sits right under the transport bar's Play, and
           // one stray tap used to wipe every loop.
-          _ConfirmClearButton(
-            slotId: slotId,
-            engine: engine,
-            l10n: l10n,
+          // Flexible so its question can never push the row off a narrow
+          // phone (it shrinks before it overflows).
+          Flexible(
+            flex: 4,
+            child: _ConfirmClearButton(
+              slotId: slotId,
+              engine: engine,
+              l10n: l10n,
+            ),
           ),
-          const SizedBox(width: 10),
 
           // Quantize chip — slot-level grid applied to every new recording pass.
-          _QuantizeChip(
-            slotId: slotId,
-            quantize: quantize,
-            engine: engine,
-            l10n: l10n,
+          if (showQuantize) ...[
+            const SizedBox(width: 10),
+            _QuantizeChip(
+              slotId: slotId,
+              quantize: quantize,
+              engine: engine,
+              l10n: l10n,
+            ),
+          ],
+          const SizedBox(width: 8),
+
+          // State LCD badge, on the right; on a narrow bar it gives way
+          // first (its words end in an ellipsis) so the buttons always fit.
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _StateLcd(state: state, section: section, l10n: l10n),
+            ),
           ),
-
-
-          const Spacer(),
-
-          // State LCD badge.
-          _StateLcd(state: state, section: section, l10n: l10n),
         ],
       ),
     );
@@ -2121,12 +2115,16 @@ class _ConfirmClearButtonState extends State<_ConfirmClearButton> {
             children: [
               const Icon(Icons.delete_outline, size: 18, color: _kRecColor),
               const SizedBox(width: 6),
-              Text(
-                widget.l10n.looperClearConfirm(count),
-                style: const TextStyle(
-                  color: Color(0xFFFECACA),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  widget.l10n.looperClearConfirm(count),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFFECACA),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -2213,6 +2211,9 @@ class _StateLcd extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: color,
           fontSize: 10,
@@ -2316,183 +2317,74 @@ class _QuantizeChip extends StatelessWidget {
 
 // ── Pinned looper bar ─────────────────────────────────────────────────────────
 
-/// A compact one-liner control strip rendered just below the transport bar.
+/// The looper's compact row, always on screen under the transport bar
+/// ([LooperDock]), drawer open or closed.
 ///
-/// It surfaces the looper's LOOP / STOP / CLEAR actions, the quantize chip
-/// and the state LCD on a single row, so the looper stays in reach anywhere
-/// in the rack. It shows up on its own whenever the looper's front-panel
-/// controls are not on screen: scrolled past (the looper sits at the top of
-/// the rack, so that is as soon as the rack scrolls down), or not built at
-/// all (patch view, module drag). There is nothing to switch on.
-///
-/// Place this widget between [TransportBar] and the rack list in the screen
-/// scaffold.
-class PinnedLooperBar extends StatefulWidget {
-  /// The rack's scroll controller: the bar re-checks on every scroll.
-  final ScrollController scrollController;
+/// Shows: name (or the section playing) · LOOP · STOP · CLEAR · Q chip ·
+/// state LCD, then [trailing] (the drawer's toggle). A phone leaves out the
+/// name and the quantize chip, which its drawer still has.
+class LooperBarRow extends StatelessWidget {
+  /// Shown at the end of the row: the button that opens the drawer.
+  final Widget trailing;
 
-  /// Fires when the rack flips between front and patch view, which builds
-  /// or removes the looper's front panel.
-  final Listenable viewChanges;
-
-  /// Creates the bar, following [scrollController] and [viewChanges].
-  const PinnedLooperBar({
-    super.key,
-    required this.scrollController,
-    required this.viewChanges,
-  });
-
-  @override
-  State<PinnedLooperBar> createState() => _PinnedLooperBarState();
-}
-
-class _PinnedLooperBarState extends State<PinnedLooperBar> {
-  /// Whether the looper's own front-panel controls are visible right now.
-  bool _frontStripVisible = true;
-
-  /// Scrolls and view flips, merged: both can hide or reveal the strip.
-  late Listenable _triggers;
-
-  @override
-  void initState() {
-    super.initState();
-    _listen();
-  }
-
-  @override
-  void didUpdateWidget(PinnedLooperBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.scrollController == widget.scrollController &&
-        oldWidget.viewChanges == widget.viewChanges) {
-      return;
-    }
-    _triggers.removeListener(_scheduleCheck);
-    _listen();
-  }
-
-  @override
-  void dispose() {
-    _triggers.removeListener(_scheduleCheck);
-    super.dispose();
-  }
-
-  /// Starts following scrolls and view flips.
-  void _listen() {
-    _triggers = Listenable.merge([widget.scrollController, widget.viewChanges])
-      ..addListener(_scheduleCheck);
-  }
-
-  /// Checks after the frame, once the rack has laid out its new position.
-  void _scheduleCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-  }
-
-  /// Updates [_frontStripVisible] from where the strip is drawn.
-  void _check() {
-    if (!mounted) return;
-    final visible = _isFrontStripOnScreen();
-    if (visible != _frontStripVisible) {
-      setState(() => _frontStripVisible = visible);
-    }
-  }
-
-  /// Whether the looper's front transport strip is built and at least partly
-  /// inside the rack's visible area.
-  ///
-  /// Measured against the scroll view itself, not the screen: showing this
-  /// bar pushes the rack down, and both move together, so the answer does
-  /// not flip back and forth when the bar appears.
-  bool _isFrontStripOnScreen() {
-    final stripContext = looperFrontStripKey.currentContext;
-    final strip = stripContext?.findRenderObject();
-    if (stripContext == null || strip is! RenderBox || !strip.attached) {
-      return false; // not built: patch view, drag, or scrolled far away
-    }
-    final viewport = Scrollable.maybeOf(stripContext)?.context.findRenderObject();
-    if (viewport is! RenderBox) return true;
-    final top = strip.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    final bottom = top + strip.size.height;
-    // Hidden once it is entirely above (or below) the visible area.
-    return bottom > 0 && top < viewport.size.height;
-  }
+  /// Creates the row, with [trailing] at its end.
+  const LooperBarRow({super.key, required this.trailing});
 
   @override
   Widget build(BuildContext context) {
-    final rack = context.watch<RackState>();
     final engine = context.watch<LooperEngine>();
     final l10n = AppLocalizations.of(context)!;
-    // A rack change (looper added, removed, panel resized) can move the
-    // strip without a scroll.
-    _scheduleCheck();
-
-    final looper = rack.plugins.whereType<LooperPluginInstance>().firstOrNull;
-    final show = looper != null && !_frontStripVisible;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
-      child: show
-          ? Container(
-              color: _kBg,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Divider(height: 1, color: _kBorder),
-                  _PinnedLooperRow(plugin: looper, engine: engine, l10n: l10n),
-                ],
-              ),
-            )
-          : const SizedBox(width: double.infinity),
-    );
-  }
-}
-
-/// One compact row inside [PinnedLooperBar] for a single looper slot.
-///
-/// Shows: slot name · LOOP · STOP · CLEAR · Q chip · state LCD.
-class _PinnedLooperRow extends StatelessWidget {
-  final LooperPluginInstance plugin;
-  final LooperEngine engine;
-  final AppLocalizations l10n;
-
-  const _PinnedLooperRow({
-    required this.plugin,
-    required this.engine,
-    required this.l10n,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final session = engine.session(plugin.id);
-
-    // Reuse the same button-property logic from _TransportStrip.
-    final strip = _TransportStrip.of(plugin.id, session, engine, l10n);
+    final session = engine.projectSession;
     // The section the song is in, so the looper reads like the song.
     final spot = engine.currentSpot;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          // Slot name label — or, with a song form, the section playing.
-          Text(
-            spot == null
-                ? plugin.shownName
-                : looperSectionName(l10n, spot.kind).toUpperCase(),
-            style: TextStyle(
-              color: spot == null ? _kLcdText : blockColor(spot.kind),
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const VerticalDivider(width: 1, color: _kBorder),
-          const SizedBox(width: 10),
+    return LayoutBuilder(builder: (context, constraints) {
+      // A phone has no room for the name or the quantize chip: the buttons
+      // come first.
+      final roomy = constraints.maxWidth >= _kBarLabelWidth;
+      // Reuse the same button-property logic from _TransportStrip.
+      final strip = _TransportStrip.of(
+        kProjectLooperId,
+        session,
+        engine,
+        l10n,
+        showQuantize: roomy,
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            if (roomy) ...[
+              _label(l10n, spot?.kind),
+              const SizedBox(width: 10),
+              const VerticalDivider(width: 1, color: _kBorder),
+              const SizedBox(width: 10),
+            ],
+            // Compact transport controls — the same as the panel's.
+            Expanded(child: strip),
+            trailing,
+          ],
+        ),
+      );
+    });
+  }
 
-          // Compact transport controls — identical behaviour to the full slot.
-          Expanded(child: strip),
-        ],
+  /// The looper's short name — or, with a song form, the section playing
+  /// ([section]), in its colour.
+  Widget _label(AppLocalizations l10n, DrumBlockKind? section) {
+    return Text(
+      section == null
+          ? l10n.looperShortLabel.toUpperCase()
+          : looperSectionName(l10n, section).toUpperCase(),
+      style: TextStyle(
+        color: section == null ? _kLcdText : blockColor(section),
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 0.8,
       ),
     );
   }
 }
+
+/// Width from which the looper's bar shows its name and quantize chip.
+const double _kBarLabelWidth = 560;

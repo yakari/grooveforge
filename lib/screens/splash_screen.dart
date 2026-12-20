@@ -7,7 +7,6 @@ import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/live_input_source_plugin_instance.dart';
-import '../models/looper_plugin_instance.dart';
 import '../models/vst3_plugin_instance.dart';
 import '../plugins/gf_keyboard_plugin.dart';
 import '../plugins/gf_jam_mode_plugin.dart';
@@ -125,8 +124,6 @@ class _SplashScreenState extends State<SplashScreen> {
         drumEngine.ensureSession(plugin.id, plugin);
       } else if (plugin is BassGeneratorPluginInstance) {
         bassEngine.ensureSession(plugin.id, plugin);
-      } else if (plugin is LooperPluginInstance) {
-        looperEngine.ensureSession(plugin.id);
       } else if (plugin is GFpaPluginInstance) {
         // Global-singleton monophonic instruments must exist on
         // the native side as soon as the project is loaded — the rack is

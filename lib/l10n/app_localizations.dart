@@ -1976,6 +1976,48 @@ abstract class AppLocalizations {
   /// **'MIDI Looper'**
   String get looperSlotName;
 
+  /// No description provided for @looperShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Looper / Seq.'**
+  String get looperShortLabel;
+
+  /// No description provided for @looperDrawerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the looper'**
+  String get looperDrawerOpen;
+
+  /// No description provided for @looperDrawerClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the looper'**
+  String get looperDrawerClose;
+
+  /// No description provided for @looperDrawerResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize the looper'**
+  String get looperDrawerResize;
+
+  /// No description provided for @looperDrawerTabLoops.
+  ///
+  /// In en, this message translates to:
+  /// **'Loops'**
+  String get looperDrawerTabLoops;
+
+  /// No description provided for @looperDrawerTabSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get looperDrawerTabSettings;
+
+  /// No description provided for @looperDrawerBackToRack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the rack'**
+  String get looperDrawerBackToRack;
+
   /// No description provided for @addLooper.
   ///
   /// In en, this message translates to:
@@ -2233,12 +2275,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Audio looper memory: {usedMb} MB / {capMb} MB cap — consider clearing unused clips'**
   String audioLooperMemoryCapWarning(String usedMb, int capMb);
-
-  /// No description provided for @addLooperAlreadyExists.
-  ///
-  /// In en, this message translates to:
-  /// **'A MIDI Looper is already in the rack. Only one is allowed.'**
-  String get addLooperAlreadyExists;
 
   /// No description provided for @addJamModeAlreadyExists.
   ///
@@ -10181,7 +10217,7 @@ abstract class AppLocalizations {
   /// No description provided for @looperBackOrphan.
   ///
   /// In en, this message translates to:
-  /// **'Track {n}: its instrument was removed. Pick another one on the front panel.'**
+  /// **'Track {n}: its instrument was removed. Pick another one in the Loops tab.'**
   String looperBackOrphan(int n);
 
   /// No description provided for @looperBackMuted.

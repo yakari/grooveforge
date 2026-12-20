@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/drum_song_form.dart';
 import '../services/looper_engine.dart';
-import '../services/rack_state.dart';
 import '../services/song_structure.dart';
 import '../services/transport_engine.dart';
 import 'song_form_editor.dart' show blockColor;
@@ -128,15 +127,13 @@ class SongFormStrip extends StatelessWidget {
 
   /// What the MIDI Looper records, or would record, in the song form: the
   /// block, its outline colour and the section whose blocks stay bright.
-  /// Null when the rack has no looper or it records free loops.
+  /// Null when the looper records free loops.
   static ({int block, Color color, DrumBlockKind? focusKind})? _looperPass(
     BuildContext context,
   ) {
-    final slotId = context.read<RackState>().looperSlotId;
-    if (slotId == null) return null;
     final looper = context.read<LooperEngine>();
-    final session = looper.session(slotId);
-    if (session == null || !looper.recordsSections(session)) return null;
+    final session = looper.projectSession;
+    if (!looper.recordsSections(session)) return null;
     final target = looper.sectionPassPreview(session);
     if (target == null) return null;
     return (

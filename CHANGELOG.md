@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [X.x.x]
+
+### Added
+- MIDI Looper: every project now has one, under the transport bar instead of in the rack. Its bar is always there; its chevron opens a drawer with the whole looper, resized from its handle, and a strip of rack always stays below it. Older projects open with their loops and pedal bindings in place.
+
+### Architecture
+- Project format 2.8.0: the `looper` rack slot is gone; its session is saved under the project id `looper`, and CC bindings to the old slot follow it.
+
 ## [4.2.0] - 2026-12-20
 
 ### Added

@@ -7,7 +7,6 @@ import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
-import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart';
 import '../../models/vocoder_settings.dart' show kVocoderPluginId;
@@ -46,7 +45,6 @@ const _kScaleToolIds = {'com.grooveforge.jammode', 'com.grooveforge.xen'};
 RackSlotFamily rackSlotFamilyFor(PluginInstance p) {
   if (p is DrumGeneratorPluginInstance ||
       p is BassGeneratorPluginInstance ||
-      p is LooperPluginInstance ||
       p is AudioLooperPluginInstance) {
     return RackSlotFamily.rhythm;
   }

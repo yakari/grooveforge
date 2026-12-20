@@ -10,6 +10,13 @@ import 'chord_extraction.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
 
+/// Id of the project's MIDI Looper session.
+///
+/// The looper is not a rack slot any more, but its session, its CC bindings
+/// (a slot-parameter CC mapping's slot id) and the project file (`looperSessions`) still
+/// name it by id. Rack slot ids are `slot-N`, so this one never clashes.
+const String kProjectLooperId = 'looper';
+
 // ── Looper state ──────────────────────────────────────────────────────────────
 
 /// The recording / playback state machine for one looper slot session.
@@ -56,11 +63,12 @@ enum LooperState {
 
 // ── Per-slot session ──────────────────────────────────────────────────────────
 
-/// Internal state for one looper rack slot.
+/// Internal state of the project's MIDI Looper.
 ///
 /// Holds all tracks, the current state-machine phase, timing references, and
-/// in-progress recording bookkeeping.  [LooperEngine] keeps one of these per
-/// [LooperPluginInstance] slot ID.
+/// in-progress recording bookkeeping. [LooperEngine] keeps the project's own
+/// session under [kProjectLooperId]; the map stays keyed so that tests (and
+/// the code paths written before the looper left the rack) can still name it.
 class LooperSession {
   /// Current state-machine phase for this slot.
   LooperState state;
@@ -222,8 +230,11 @@ const double _kBarBoundaryTolerance = 0.1;
 
 // ── Looper engine ─────────────────────────────────────────────────────────────
 
-/// Central service that manages MIDI looper sessions for every
-/// [LooperPluginInstance] slot in the rack.
+/// Central service behind the project's MIDI Looper.
+///
+/// Every project has exactly one looper: it lives under the transport bar,
+/// not in the rack, and its session is always there under
+/// [kProjectLooperId], whether anything was recorded or not.
 ///
 /// ### Timing model
 /// The engine runs a private 10 ms [Timer.periodic] whenever at least one
@@ -245,7 +256,8 @@ const double _kBarBoundaryTolerance = 0.1;
 class LooperEngine extends ChangeNotifier {
   final TransportEngine _transport;
 
-  /// Per-slot sessions, keyed by [LooperPluginInstance.id].
+  /// Sessions by id. The project's own one is [kProjectLooperId] and always
+  /// exists; other ids only come from tests.
   final Map<String, LooperSession> _sessions = {};
 
   /// Callback invoked when the looper wants to emit a MIDI event during
@@ -287,6 +299,7 @@ class LooperEngine extends ChangeNotifier {
   /// Creates the looper, clocked by [_transport]. With [song], loops can be
   /// recorded per section of the song form.
   LooperEngine(this._transport, {this.song}) {
+    ensureSession(kProjectLooperId);
     // The section choices and the state sentence depend on the form.
     song?.addListener(_onSongChanged);
     _seenJumps = song?.jumpCount ?? 0;
@@ -401,6 +414,9 @@ class LooperEngine extends ChangeNotifier {
   /// Returns the session for [slotId], or null if not yet initialised.
   LooperSession? session(String slotId) => _sessions[slotId];
 
+  /// The project's own looper session, which always exists.
+  LooperSession get projectSession => _sessions[kProjectLooperId]!;
+
   /// The current time signature numerator from the transport, exposed so the
   /// UI can compute bar counts from [LoopTrack.lengthInBeats].
   int get beatsPerBar => _transport.timeSigNumerator;
@@ -411,10 +427,14 @@ class LooperEngine extends ChangeNotifier {
   }
 
   /// Removes the session for [slotId] and its associated recordings.
+  ///
+  /// The project's own looper ([kProjectLooperId]) never goes away: it comes
+  /// back empty, which is how a new project clears it.
   void removeSession(String slotId) {
     final s = _sessions.remove(slotId);
     // Release held notes, otherwise they would ring with no way to stop them.
     if (s != null) _silenceAllTracks(s);
+    if (slotId == kProjectLooperId) ensureSession(kProjectLooperId);
     _updateTicker();
     notifyListeners();
   }
@@ -1313,6 +1333,8 @@ class LooperEngine extends ChangeNotifier {
       s.loadFromJson(entry.value as Map<String, dynamic>);
       _sessions[entry.key] = s;
     }
+    // A project saved without loops still has its looper.
+    ensureSession(kProjectLooperId);
     _updateTicker();
     notifyListeners();
   }

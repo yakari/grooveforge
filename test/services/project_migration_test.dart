@@ -1,5 +1,7 @@
-// Tests for opening projects saved before the MIDI Looper lost its cables
-// (format 2.0.0): each track must end up on the instrument it was heard on.
+// Tests for opening projects saved in older formats: before the MIDI Looper
+// lost its cables (2.0.0), each track must end up on the instrument it was
+// heard on; and so on for each later step, down to the looper leaving the
+// rack (2.8.0).
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,8 +52,10 @@ Map<String, dynamic> _project(
       },
     };
 
-List<dynamic> _tracks(Map<String, dynamic> data, String looperId) =>
-    (data['looperSessions'][looperId] as Map<String, dynamic>)['tracks']
+/// The tracks of the project's looper once migrated: since 2.8.0 it is not
+/// a rack slot, and its session is always under the project's id.
+List<dynamic> _tracks(Map<String, dynamic> data) =>
+    (data['looperSessions']['looper'] as Map<String, dynamic>)['tracks']
         as List<dynamic>;
 
 List<dynamic> _connections(Map<String, dynamic> data) =>
@@ -66,7 +70,7 @@ void main() {
     );
     expect(ProjectMigrationService.migrate(data), isTrue);
     expect(data['version'], ProjectMigrationService.currentVersion);
-    expect(_tracks(data, 'loop').single['sourceSlotId'], 'kb2');
+    expect(_tracks(data).single['sourceSlotId'], 'kb2');
     expect(_connections(data), isEmpty);
   });
 
@@ -77,7 +81,7 @@ void main() {
       {'loop': [_track('t1')]},
     );
     ProjectMigrationService.migrate(data);
-    final tracks = _tracks(data, 'loop');
+    final tracks = _tracks(data);
     expect(tracks.map((t) => t['sourceSlotId']), ['kb2', 'kb3']);
     expect(tracks.map((t) => t['id']).toSet(), hasLength(2));
   });
@@ -90,7 +94,7 @@ void main() {
       {'loop': [_track('t1')]},
     );
     ProjectMigrationService.migrate(data);
-    expect(_tracks(data, 'loop').single['sourceSlotId'], 'kb1');
+    expect(_tracks(data).single['sourceSlotId'], 'kb1');
   });
 
   test('with several inputs, the channel the notes carry picks the source',
@@ -101,7 +105,7 @@ void main() {
       {'loop': [_track('t1', channel: 2)]},
     );
     ProjectMigrationService.migrate(data);
-    expect(_tracks(data, 'loop').single['sourceSlotId'], 'kb2');
+    expect(_tracks(data).single['sourceSlotId'], 'kb2');
   });
 
   test('a looper cabled to no instrument keeps its tracks, silent', () {
@@ -111,7 +115,7 @@ void main() {
       {'loop': [_track('t1')]},
     );
     ProjectMigrationService.migrate(data);
-    final track = _tracks(data, 'loop').single as Map<String, dynamic>;
+    final track = _tracks(data).single as Map<String, dynamic>;
     expect(track.containsKey('sourceSlotId'), isFalse);
   });
 
@@ -126,7 +130,7 @@ void main() {
     expect(_connections(data).single['fromSlotId'], 'kb1');
   });
 
-  test('two loopers are merged into the first one', () {
+  test('two loopers are merged into the project\'s one', () {
     final data = _project(
       [_keyboard('kb1', 1), _looper('loopA'), _looper('loopB')],
       [_cable('loopA', 'kb1'), _cable('loopB', 'kb1')],
@@ -138,9 +142,9 @@ void main() {
     ProjectMigrationService.migrate(data);
     final loopers =
         (data['plugins'] as List).where((p) => p['type'] == 'looper');
-    expect(loopers.map((p) => p['id']), ['loopA']);
-    expect((data['looperSessions'] as Map).keys, ['loopA']);
-    expect(_tracks(data, 'loopA').map((t) => t['id']), ['a', 'b']);
+    expect(loopers, isEmpty);
+    expect((data['looperSessions'] as Map).keys, ['looper']);
+    expect(_tracks(data).map((t) => t['id']), ['a', 'b']);
   });
 
   test('a current project is left alone', () {
@@ -530,6 +534,66 @@ void main() {
       });
       ProjectMigrationService.migrate(data);
       expect(cables(data).where((c) => c.startsWith('drums:')), hasLength(1));
+    });
+  });
+
+  group('2.8.0: the MIDI Looper leaves the rack', () {
+    Map<String, dynamic> project() => <String, dynamic>{
+          'version': '2.7.0',
+          'plugins': [_keyboard('kb1', 1), _looper('slot-3')],
+          'audioGraph': {'connections': <dynamic>[]},
+          'looperSessions': {
+            'slot-3': {
+              'tracks': [_track('t1')],
+              'quantize': 'eighth',
+            },
+          },
+          'ccMappings': [
+            {
+              'cc': 20,
+              'target': {
+                'type': 'slotParam',
+                'slotId': 'slot-3',
+                'paramKey': 'loop_button',
+                'mode': 'toggle',
+              },
+            },
+            {
+              'cc': 21,
+              'target': {
+                'type': 'slotParam',
+                'slotId': 'kb1',
+                'paramKey': 'octave_up',
+                'mode': 'toggle',
+              },
+            },
+          ],
+        };
+
+    test('the slot goes, its loops stay, under the project', () {
+      final data = project();
+      expect(ProjectMigrationService.migrate(data), isTrue);
+      expect((data['plugins'] as List).map((p) => p['id']), ['kb1']);
+      expect((data['looperSessions'] as Map).keys, ['looper']);
+      expect(_tracks(data).single['id'], 't1');
+      expect(data['looperSessions']['looper']['quantize'], 'eighth');
+    });
+
+    test('the pedal bound to the slot drives the project\'s looper', () {
+      final data = project();
+      ProjectMigrationService.migrate(data);
+      final targets = [
+        for (final m in data['ccMappings'] as List) m['target']['slotId'],
+      ];
+      expect(targets, ['looper', 'kb1']);
+    });
+
+    test('a project without a looper gets no session from the file', () {
+      final data = project()
+        ..['plugins'] = [_keyboard('kb1', 1)]
+        ..['looperSessions'] = <String, dynamic>{};
+      ProjectMigrationService.migrate(data);
+      expect(data['looperSessions'], isEmpty);
     });
   });
 }

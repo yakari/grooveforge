@@ -7,7 +7,6 @@ import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
-import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart';
 
@@ -22,7 +21,6 @@ IconData rackSlotIconFor(PluginInstance p) {
         ? Icons.piano_outlined
         : Icons.piano;
   }
-  if (p is LooperPluginInstance) return Icons.loop;
   if (p is LiveInputSourcePluginInstance) return Icons.mic;
   if (p is Vst3PluginInstance) {
     // Effect and analyzer plugins use a wand icon to distinguish them from

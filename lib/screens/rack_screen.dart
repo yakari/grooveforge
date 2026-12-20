@@ -42,7 +42,7 @@ import '../widgets/patch_cable_edits.dart';
 import '../widgets/patch_cable_overlay.dart';
 import '../widgets/project_history_dialog.dart';
 import '../widgets/rack/gfpa_jam_mode_slot_ui.dart';
-import '../widgets/rack/looper_slot_ui.dart';
+import '../widgets/looper/looper_dock.dart';
 import '../widgets/rack/slot_back_panel_widget.dart';
 import '../widgets/rack_slot_widget.dart';
 import '../widgets/rack/rack_reorder.dart';
@@ -276,18 +276,15 @@ class _RackScreenState extends State<RackScreen> {
     // (connectLooperToRack): the looper has no cables to follow.
 
     // Wire global CC looper actions (1009, 1012) from AudioEngine to LooperEngine.
-    // There is at most one looper; target the one in the rack, never a
-    // leftover session.
+    // They drive the project's looper, which every project has.
     //   1009 = unified looper button (record/stop/play/overdub — same as on-screen)
     //   1012 = stop
     _engine.onLooperSystemAction = (int actionCode, int ccValue) {
-      final slotId = _rackState.looperSlotId;
-      if (slotId == null) return; // no looper slot in rack
       switch (actionCode) {
         case 1009:
-          _looperEngine.looperButtonPress(slotId);
+          _looperEngine.looperButtonPress(kProjectLooperId);
         case 1012:
-          _looperEngine.stopPressed(slotId);
+          _looperEngine.stopPressed(kProjectLooperId);
       }
     };
 
@@ -1815,13 +1812,6 @@ class _RackScreenState extends State<RackScreen> {
                                   // at least one Jam Mode slot has been
                                   // pinned below the transport bar.
                                   const PinnedJamModeBar(),
-                                  // Compact looper strip — shows up on its
-                                  // own once the looper's front controls are
-                                  // out of view.
-                                  PinnedLooperBar(
-                                    scrollController: _scrollController,
-                                    viewChanges: _isPatchView,
-                                  ),
                                 ],
                               ),
                       ),
@@ -1830,6 +1820,16 @@ class _RackScreenState extends State<RackScreen> {
                         // rebuild when the patch view is toggled, without
                         // rebuilding the whole Scaffold.
                         child: ValueListenableBuilder<bool>(
+                          // The project's MIDI Looper sits above the rack:
+                          // its bar, and its drawer when open. In compact
+                          // display the transport's fold button folds it
+                          // away with the other bars.
+                          valueListenable: _topFolded,
+                          builder: (ctx, folded, rack) => LooperDock(
+                            barHidden: dense && folded,
+                            child: rack!,
+                          ),
+                          child: ValueListenableBuilder<bool>(
                           valueListenable: _isPatchView,
                           builder:
                               (ctx, isPatch, _) => Listener(
@@ -1987,6 +1987,7 @@ class _RackScreenState extends State<RackScreen> {
                                   ),
                                 ),
                               ),
+                        ),
                         ),
                       ),
                     ],

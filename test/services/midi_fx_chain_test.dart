@@ -14,7 +14,6 @@ import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/rack_state.dart';
@@ -205,8 +204,6 @@ void main() {
     expect(rack.playsMidiNotes(GFpaPluginInstance(
         id: 'harm', pluginId: kLockedChordId, midiChannel: 0)),
         isFalse, reason: 'a MIDI FX has no channel to play on');
-    expect(rack.playsMidiNotes(LooperPluginInstance(id: 'loop', midiChannel: 1)),
-        isFalse, reason: 'a looper records the note instead');
     rack.dispose();
   });
 }

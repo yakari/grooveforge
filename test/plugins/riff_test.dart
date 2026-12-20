@@ -20,7 +20,6 @@ import 'package:grooveforge/constants/soundfont_sentinels.dart';
 import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/models/plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
@@ -541,17 +540,16 @@ void main() {
           GFpaPluginInstance(id: 'riff', pluginId: kRiffPluginId, midiChannel: 2);
       final twin = GrooveForgeKeyboardPlugin(
           id: 'twin', midiChannel: 1, soundfontPath: 'guitar.sf2');
-      final looper = LooperPluginInstance(id: 'loop');
-      for (final p in <PluginInstance>[keyboard, riff, twin, looper]) {
+      for (final p in <PluginInstance>[keyboard, riff, twin]) {
         rack.addPlugin(p);
       }
-      for (final to in ['riff', 'twin', 'loop']) {
+      for (final to in ['riff', 'twin']) {
         graph.connect('kb', AudioPortId.midiOut, to, AudioPortId.midiIn);
       }
       await Future<void>.delayed(Duration.zero);
 
-      // The looper is fed apart; the twin on the keyboard's own channel
-      // already plays what that channel plays.
+      // The twin on the keyboard's own channel already plays what that
+      // channel plays.
       expect(rack.cabledInstruments(keyboard).map((p) => p.id), ['riff', 'twin']);
       expect(
         rack.cabledInstruments(keyboard, otherChannelsOnly: true).map((p) => p.id),

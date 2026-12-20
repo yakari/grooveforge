@@ -13,8 +13,7 @@
 //   4. **The panel fits every form factor** (Rule 1): Loop, Recording and
 //      MIDI pedal on a row with the tracks under them on a desktop, the
 //      pedal under fine tuning when narrower, the display and pedal above
-//      the tabs on a phone — and the pinned looper bar's key always on the
-//      pedal row.
+//      the tabs on a phone.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +24,6 @@ import 'package:grooveforge/l10n/app_localizations.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/models/loop_track.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/cc_mapping_service.dart';
@@ -33,7 +31,7 @@ import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
-import 'package:grooveforge/widgets/rack/looper_slot_ui.dart';
+import 'package:grooveforge/widgets/looper/looper_panel.dart';
 import 'package:grooveforge/widgets/song_form_editor.dart' show blockKindLabel;
 import 'package:grooveforge/widgets/song_form_link.dart';
 import 'package:grooveforge/widgets/song_form_strip.dart';
@@ -63,10 +61,7 @@ Future<void> withLooperPanel(
   final looper = LooperEngine(transport, song: song);
   rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb1', midiChannel: 1));
   rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb2', midiChannel: 2));
-  final slot = LooperPluginInstance(id: 'looper');
-  rack.addPlugin(slot);
-  looper.ensureSession('looper');
-  final session = looper.session('looper')!;
+  final session = looper.projectSession;
   if (withTracks) {
     TimestampedMidiEvent note(double beat) =>
         TimestampedMidiEvent(beatOffset: beat, status: 0x90, data1: 60, data2: 100);
@@ -100,7 +95,7 @@ Future<void> withLooperPanel(
           body: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [const SongFormStrip(), LooperSlotUI(plugin: slot)],
+              children: const [SongFormStrip(), LooperPanel()],
             ),
           ),
         ),
@@ -248,7 +243,7 @@ void main() {
           expect(find.textContaining('Rec '), findsNothing);
 
           looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
-          looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
+          looper.setRecordTarget(kProjectLooperId, free: false, kind: DrumBlockKind.chorus);
           await tester.pump();
           expect(find.byTooltip('Play'), findsOneWidget);
           await tester.tap(find.text('Rec Chorus'));
@@ -281,7 +276,7 @@ void main() {
     ) async {
       await withLooperPanel(tester, width: 1280, body: (looper, s) async {
         looper.song!.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
-        looper.setRecordTarget('looper', free: false, kind: null);
+        looper.setRecordTarget(kProjectLooperId, free: false, kind: null);
         await tester.pump();
         // "Next block" names the block it will really record.
         final first = looper.sectionPassPreview(s)!;
@@ -289,7 +284,7 @@ void main() {
         expect(find.text('Rec next'), findsNothing);
 
         // A chorus further in the song: the wait is spelled out.
-        looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
+        looper.setRecordTarget(kProjectLooperId, free: false, kind: DrumBlockKind.chorus);
         await tester.pump();
         final wait = looper.sectionPassWait(s)!;
         expect(wait.bars, greaterThan(0));
@@ -306,7 +301,7 @@ void main() {
       await withLooperPanel(tester, width: 1280, body: (looper, s) async {
         final song = looper.song!;
         song.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.pop));
-        looper.setRecordTarget('looper', free: false, kind: DrumBlockKind.chorus);
+        looper.setRecordTarget(kProjectLooperId, free: false, kind: DrumBlockKind.chorus);
         await tester.pump();
         final chorus =
             song.form.blocks.indexWhere((b) => b.kind == DrumBlockKind.chorus);
@@ -423,9 +418,6 @@ void main() {
           withTracks: true,
           body: (looper, s) async {
             expect(tester.takeException(), isNull);
-            // The pinned looper bar watches this key to know whether the
-            // pedal is on screen.
-            expect(find.byKey(looperFrontStripKey), findsOneWidget);
           },
         );
       });

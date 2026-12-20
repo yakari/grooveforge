@@ -15,7 +15,6 @@ import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
-import '../../models/looper_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/vst3_plugin_instance.dart'; // Vst3PluginInstance, Vst3PluginType
 import '../../services/audio_graph.dart';
@@ -24,7 +23,6 @@ import '../../services/patch_drag_controller.dart';
 import '../patch_cable_overlay.dart';
 import '../patch_harmony_links.dart';
 import 'gfpa_label.dart';
-import 'looper_back_panel.dart';
 import 'rack_reorder.dart';
 import 'rack_slot_chrome.dart';
 import 'rack_slot_family.dart';
@@ -96,13 +94,6 @@ class SlotBackPanelWidget extends StatelessWidget {
       // MIDI OUT into instruments (a Chip's drum kit) plays the hits there;
       // cabled nowhere, they play the slot's own soundfont, on AUDIO OUT.
       return const [AudioPortId.midiOut, AudioPortId.audioOut];
-    }
-
-    if (plugin is LooperPluginInstance) {
-      // No jacks: the looper listens to every instrument by itself and
-      // replays each track on its own instrument. Its back shows a
-      // diagnostic panel instead ([LooperBackPanel]).
-      return const [];
     }
 
     if (plugin is GrooveForgeKeyboardPlugin) {
@@ -237,7 +228,6 @@ class SlotBackPanelWidget extends StatelessWidget {
           ),
       icon: rackSlotIconFor(plugin),
       family: family,
-      movable: plugin is! LooperPluginInstance,
       displayName: gfpaSlotHeaderName(l10n, plugin),
       onFlipToFront: onFlipToFront,
     );
@@ -254,12 +244,9 @@ class SlotBackPanelWidget extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          switch ((folded, _hasNoJacks)) {
-            // A folded looper has no jacks to keep: its name is enough.
-            (true, true) => _band(header, family),
-            (true, false) => _buildFolded(header, family, ports, l10n),
-            (false, _) => _buildFull(header, family, ports, l10n),
-          },
+          folded
+              ? _buildFolded(header, family, ports, l10n)
+              : _buildFull(header, family, ports, l10n),
           RackFamilyStripe(color: family),
         ],
       ),
@@ -272,10 +259,6 @@ class SlotBackPanelWidget extends StatelessWidget {
     decoration: rackHeaderBand(family),
     child: child,
   );
-
-  /// Whether this module has no jacks at all (the looper): folded, its name
-  /// is enough.
-  bool get _hasNoJacks => plugin is LooperPluginInstance;
 
   /// The unfolded panel: the header, then the jacks with their full labels,
   /// grouped by family.
@@ -290,23 +273,14 @@ class SlotBackPanelWidget extends StatelessWidget {
       children: [
         _band(header, family),
         // ── Jacks: inputs on the left, outputs on the right ──────────────
-        // (the looper has none: it shows what it listens to instead)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          child: _fullBody(ports, l10n),
+          child: _buildSides(ports, plugin, l10n),
         ),
       ],
     );
   }
 
-  /// What the unfolded back shows under its header: the jacks, or for the
-  /// looper, which has none, what it listens to.
-  Widget _fullBody(List<AudioPortId> ports, AppLocalizations l10n) {
-    if (plugin is LooperPluginInstance) {
-      return LooperBackPanel(slotId: plugin.id);
-    }
-    return _buildSides(ports, plugin, l10n);
-  }
 
   /// The folded panel: every jack still there, so every cable still works,
   /// but small, with short labels and no family titles (the colours tell

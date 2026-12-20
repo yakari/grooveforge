@@ -13,7 +13,6 @@ import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/constants/soundfont_sentinels.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
@@ -101,30 +100,28 @@ void main() {
     return riff;
   }
 
-  test('the looper always sits at the top of the rack and stays there', () {
-    addRiff('riff', 2);
-    rack.addPlugin(LooperPluginInstance(id: 'loop'));
-    expect(rack.plugins.first.id, 'loop');
-
-    rack.reorderPlugins(0, 2); // try to move the looper down
-    expect(rack.plugins.first.id, 'loop');
-    rack.reorderPlugins(1, 0); // try to drop the guitar above it
-    expect(rack.plugins.first.id, 'loop');
+  test('every project has its looper, outside the rack', () {
+    expect(looper.session(kProjectLooperId), isNotNull);
+    expect(rack.plugins, isEmpty);
+    // A new project clears it, but never removes it.
+    looper.removeSession(kProjectLooperId);
+    expect(looper.projectSession.tracks, isEmpty);
+    // A project file without loops still has one.
+    looper.loadFromJson(const {});
+    expect(looper.session(kProjectLooperId), isNotNull);
   });
 
   test('a note played on an instrument is recorded under that instrument', () {
     addRiff('riff', 2);
-    rack.addPlugin(LooperPluginInstance(id: 'loop'));
-    looper.ensureSession('loop');
-    looper.startRecording('loop');
+    looper.startRecording(kProjectLooperId);
 
     engine.playNote(channel: 1, key: 52, velocity: 90);
     transport.position = 1.5;
     engine.stopNote(channel: 1, key: 52);
     transport.position = 5.0;
-    looper.stopRecording('loop');
+    looper.stopRecording(kProjectLooperId);
 
-    final track = looper.session('loop')!.tracks.single;
+    final track = looper.session(kProjectLooperId)!.tracks.single;
     expect(track.sourceSlotId, 'riff');
     expect(track.events.map((e) => '${e.status} ${e.data1}'),
         ['${0x91} 52', '${0x81} 52']);
@@ -133,22 +130,20 @@ void main() {
   test('a replayed loop plays on its instrument and is not recorded again',
       () {
     addRiff('riff', 2);
-    rack.addPlugin(LooperPluginInstance(id: 'loop'));
-    looper.ensureSession('loop');
-    looper.startRecording('loop');
+    looper.startRecording(kProjectLooperId);
     engine.playNote(channel: 1, key: 52, velocity: 90);
     transport.position = 5.0;
-    looper.stopRecording('loop');
+    looper.stopRecording(kProjectLooperId);
     sink.events.clear();
 
     // Overdub while the loop's note replays: the replay must not come back.
-    looper.startRecording('loop');
+    looper.startRecording(kProjectLooperId);
     looper.onMidiPlayback!(
-        looper.session('loop')!.tracks.single, 0x90, 52, 90);
+        looper.session(kProjectLooperId)!.tracks.single, 0x90, 52, 90);
     expect(sink.events, ['on 1 52 90']);
     transport.position = 9.0;
-    looper.stopRecording('loop');
-    expect(looper.session('loop')!.tracks, hasLength(1));
+    looper.stopRecording(kProjectLooperId);
+    expect(looper.session(kProjectLooperId)!.tracks, hasLength(1));
   });
 
   test('a loop moved to another instrument replays there', () {
@@ -186,24 +181,20 @@ void main() {
       soundfontPath: kMidiControllerOnlySoundfont,
     ));
     graph.connect('ctl', AudioPortId.midiOut, 'riff', AudioPortId.midiIn);
-    rack.addPlugin(LooperPluginInstance(id: 'loop'));
-    looper.ensureSession('loop');
-    looper.startRecording('loop');
+    looper.startRecording(kProjectLooperId);
 
     // The keyboard's own channel stays silent; the guitar sounds.
     engine.playNote(channel: 0, key: 60, velocity: 80);
     engine.playNote(channel: 1, key: 60, velocity: 80);
     transport.position = 5.0;
-    looper.stopRecording('loop');
+    looper.stopRecording(kProjectLooperId);
 
-    expect(looper.session('loop')!.tracks.map((t) => t.sourceSlotId), ['riff']);
+    expect(looper.session(kProjectLooperId)!.tracks.map((t) => t.sourceSlotId), ['riff']);
   });
 
-  test('removing the looper drops its session', () {
-    rack.addPlugin(LooperPluginInstance(id: 'loop'));
-    looper.ensureSession('loop');
-    rack.removePlugin('loop');
-    expect(looper.session('loop'), isNull);
-    expect(rack.looperSlotId, isNull);
+  test('removing an instrument keeps the looper', () {
+    addRiff('riff', 2);
+    rack.removePlugin('riff');
+    expect(looper.session(kProjectLooperId), isNotNull);
   });
 }

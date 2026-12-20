@@ -5,7 +5,6 @@ import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/models/keyboard_display_config.dart';
-import 'package:grooveforge/models/looper_plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/rack_state.dart';
@@ -126,7 +125,6 @@ void main() {
   });
 
   test('single modules do not offer it', () {
-    expect(RackState.canDuplicate(LooperPluginInstance(id: 'l')), isFalse);
     for (final id in [
       'com.grooveforge.jammode',
       'com.grooveforge.stylophone',

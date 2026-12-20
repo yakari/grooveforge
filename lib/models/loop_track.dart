@@ -122,11 +122,11 @@ double speedMultiplier(LoopTrackSpeed speed) => switch (speed) {
 
 // ── Loop track ────────────────────────────────────────────────────────────────
 
-/// A single MIDI recording layer within a [LooperPluginInstance] slot: what
-/// one instrument played during one recording pass.
+/// A single MIDI recording layer of the project's MIDI Looper: what one
+/// instrument played during one recording pass.
 ///
-/// Multiple [LoopTrack]s can coexist and play in parallel inside one looper
-/// slot, enabling multi-layer overdubbing.  Each track is independent: it has
+/// Multiple [LoopTrack]s can coexist and play in parallel inside the
+/// looper, enabling multi-layer overdubbing.  Each track is independent: it has
 /// its own length, speed modifier, mute state, reverse flag, and quantize
 /// setting.
 ///
