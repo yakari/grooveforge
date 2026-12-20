@@ -127,13 +127,18 @@ typedef struct {
                          ///< (an open hat closed by the closed hat).
     int   metal;         ///< 1 = the noise register's short loop (2A03,
                          ///< LR35902) or periodic mode (SN76489): a pitched,
-                         ///< metallic ring for cymbals and bells.
+                         ///< metallic ring for cymbals and bells. Heard as
+                         ///< a bare beep on the ride, its bell and the
+                         ///< tambourine: those keep the white noise.
     int   pulse;         ///< 1 = the tone on a narrow pulse instead of the
                          ///< chip's bass wave: brighter, for bells and whistles.
     float trill;         ///< Semitones the tone jumps up every other frame
                          ///< (a whistle's warble); 0 = steady.
     int   gate;          ///< 1 = the noise on every other frame only: the
-                         ///< rasp of a guiro, the flutter of a clap.
+                         ///< flutter of a clap.
+    float rasp_hz;       ///< Teeth per second: the noise cut on and off at
+                         ///< this rate, between frames (the scrape of a
+                         ///< guiro, too quick for every other frame); 0 = off.
 } drum;
 
 /// How much longer an FM drum's modulator releases than its carrier, in
@@ -156,6 +161,12 @@ typedef struct {
     float release;
     float level;        ///< The carrier's level, 0-1; 0 (left out) = full.
                         ///< A ride under the kick, as a drummer plays it.
+    float rasp_hz;      ///< Teeth per second, as in [drum]: the carrier
+                        ///< muted and unmuted between frames; 0 = off.
+    int   opn_as_is;    ///< 1 = played on the YM2612 as tuned on the YM3812,
+                        ///< without FM_KIT_OPN_DECAY / FM_KIT_OPN_MOD:
+                        ///< preferred by ear for these (snares, toms, congas,
+                        ///< agogos, guiro, muted cuica).
 } fm_drum;
 
 /// The mini band-limited oscillator: a phase counted in table steps, and the
@@ -202,6 +213,11 @@ typedef struct {
     const drum* drum; ///< Kit only.
     const fm_drum* fdrum; ///< Kit on an FM chip: the FM drum it plays.
     double kit_ms;    ///< Kit: milliseconds since the hit.
+    double rasp_left; ///< Kit, rasping drum: samples until the noise (or
+                      ///< the FM carrier) next turns on or off.
+    int rasp_open;    ///< Kit, rasping drum: 1 while the tooth sounds.
+    float rasp_gain;  ///< Kit, rasping drum: the frame's noise gain, given
+                      ///< back when the next tooth opens.
 
     osc o;
     noise n;
@@ -445,11 +461,11 @@ static uint32_t lfsr_seed(int model) {
 /// each built from a tone and a noise, the way trackers draw drums.
 /// Columns: tone from hz0 to hz1, its fall (ms), its fade (ms), its level;
 /// the noise's key, fade (ms) and level; choke group, metal, pulse, trill,
-/// gate (see [drum]).
+/// gate, rasp (see [drum]).
 #define GM_KIT_FIRST 35
 #define GM_KIT_LAST 87
 static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
-    //                          hz0   hz1  fall  fade  lvl  nkey nfade  nlvl ch mt pu trill g
+    //                          hz0   hz1  fall  fade  lvl  nkey nfade  nlvl ch mt pu trill g rasp
     [35 - GM_KIT_FIRST] = {130, 40, 30, 140, 1.0f, 50, 8, 0.30f},           // Bass drum 2
     [36 - GM_KIT_FIRST] = {150, 45, 25, 120, 1.0f, 50, 8, 0.35f},           // Kick
     [37 - GM_KIT_FIRST] = {420, 380, 10, 12, 0.5f, 74, 10, 0.80f},          // Side stick
@@ -461,20 +477,20 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [43 - GM_KIT_FIRST] = {130, 78, 90, 190, 1.0f, 55, 12, 0.25f},          // High floor tom
     [44 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 76, 18, 0.50f, 1},             // Pedal hat
     [45 - GM_KIT_FIRST] = {150, 90, 90, 180, 1.0f, 55, 12, 0.25f},          // Low tom
-    [46 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 76, 240, 0.70f, 1},            // Open hat
+    [46 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 76, 240, 0.55f, 1},            // Open hat
     [47 - GM_KIT_FIRST] = {175, 105, 90, 170, 1.0f, 55, 12, 0.25f},         // Low-mid tom
     [48 - GM_KIT_FIRST] = {200, 120, 90, 160, 1.0f, 55, 12, 0.25f},         // High-mid tom
-    [49 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 68, 700, 0.80f},               // Crash
+    [49 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 68, 700, 0.55f},               // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 150, 1.0f, 55, 12, 0.25f},         // High tom
-    [51 - GM_KIT_FIRST] = {2600, 2600, 1, 60, 0.09f, 63, 450, 0.16f, 0, 1, 1},   // Ride
+    [51 - GM_KIT_FIRST] = {2600, 2600, 1, 60, 0.12f, 58, 380, 0.09f, 0, 0, 1},   // Ride
     [52 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 61, 600, 0.80f, 0, 1},              // China
-    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 300, 0.15f, 63, 80, 0.08f, 0, 1, 1},   // Ride bell
-    [54 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 78, 60, 0.60f, 0, 1},               // Tambourine
+    [53 - GM_KIT_FIRST] = {900, 900, 1, 150, 0.30f, 60, 80, 0.12f, 0, 0, 1},      // Ride bell
+    [54 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 78, 60, 0.60f},                     // Tambourine
     [55 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 300, 0.70f},                    // Splash
-    [56 - GM_KIT_FIRST] = {540, 540, 1, 30, 0.8f, 0, 1, 0.0f, 0, 0, 1},          // Cowbell
-    [57 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 800, 0.80f},                    // Crash 2
+    [56 - GM_KIT_FIRST] = {420, 420, 1, 30, 0.8f, 0, 1, 0.0f, 0, 0, 1},          // Cowbell
+    [57 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 800, 0.55f},                    // Crash 2
     [58 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 62, 450, 0.70f, 0, 1, 0, 0, 1},     // Vibraslap
-    [59 - GM_KIT_FIRST] = {2300, 2300, 1, 50, 0.07f, 62, 400, 0.16f, 0, 1, 1},   // Ride 2
+    [59 - GM_KIT_FIRST] = {2300, 2300, 1, 50, 0.07f, 57, 350, 0.12f, 0, 0, 1},   // Ride 2
     [60 - GM_KIT_FIRST] = {500, 450, 12, 31, 1.0f, 60, 8, 0.25f},                // High bongo
     [61 - GM_KIT_FIRST] = {390, 350, 12, 23, 1.0f, 58, 8, 0.25f},                // Low bongo
     [62 - GM_KIT_FIRST] = {520, 380, 8, 19, 1.0f, 62, 10, 0.45f},                // Muted conga
@@ -488,9 +504,9 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [70 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 79, 22, 0.50f},                     // Maracas
     [71 - GM_KIT_FIRST] = {2300, 2300, 1, 150, 0.8f, 0, 1, 0.0f, 0, 0, 1, 0.6f}, // Short whistle
     [72 - GM_KIT_FIRST] = {2300, 2300, 1, 600, 0.8f, 0, 1, 0.0f, 0, 0, 1, 0.6f}, // Long whistle
-    [73 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 110, 0.80f, 0, 0, 0, 0, 1},     // Short guiro
-    [74 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 64, 320, 0.80f, 0, 0, 0, 0, 1},     // Long guiro
-    [75 - GM_KIT_FIRST] = {2500, 2500, 1, 16, 1.0f, 0, 1, 0.0f},                 // Claves
+    [73 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 45, 0.80f, 0, 0, 0, 0, 0, 90},  // Short guiro
+    [74 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 250, 0.80f, 0, 0, 0, 0, 0, 70}, // Long guiro
+    [75 - GM_KIT_FIRST] = {2200, 2200, 1, 16, 1.0f, 0, 1, 0.0f},                 // Claves
     [76 - GM_KIT_FIRST] = {1750, 1650, 8, 45, 1.0f, 0, 1, 0.0f},                 // High wood block
     [77 - GM_KIT_FIRST] = {1250, 1180, 8, 55, 1.0f, 0, 1, 0.0f},                 // Low wood block
     [78 - GM_KIT_FIRST] = {520, 700, 40, 70, 0.9f, 0, 1, 0.0f},                  // Muted cuica
@@ -498,7 +514,7 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [80 - GM_KIT_FIRST] = {3500, 3500, 1, 70, 0.6f, 63, 40, 0.15f, 2, 1},        // Muted triangle
     [81 - GM_KIT_FIRST] = {3500, 3500, 1, 500, 0.6f, 63, 300, 0.12f, 2, 1},      // Open triangle
     [82 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 78, 35, 0.50f},                     // Shaker
-    [83 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 79, 220, 0.55f, 0, 1, 0, 0, 1},     // Jingle bell
+    [83 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 79, 220, 0.55f, 0, 0, 0, 0, 1},     // Jingle bell
     [84 - GM_KIT_FIRST] = {3200, 1700, 160, 400, 0.5f, 0, 1, 0.0f, 0, 0, 1},     // Bell tree
     [85 - GM_KIT_FIRST] = {1500, 1450, 5, 22, 0.8f, 70, 12, 0.50f},              // Castanets
     [86 - GM_KIT_FIRST] = {95, 75, 40, 90, 1.0f, 48, 10, 0.20f},                 // Muted surdo
@@ -508,11 +524,10 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
 /// The drum a General MIDI key plays on [model]. Keys outside the kit play
 /// a tom tuned by key.
 static const drum* drum_for(int key, int model) {
-    // The 2A03's output filters (high-passes at 90 and 440 Hz) take 18 dB
-    // off a 45-150 Hz kick and leave a click. Its kick starts higher and
-    // falls further, the way NES music does it: the fall itself is the
-    // thump, with a longer, lower burst of noise on top.
-    static const drum kick_nes = {450, 80, 30, 90, 1.0f, 48, 14, 0.55f, 0, 0, 0, 0.0f, 0};
+    // The 2A03's kick: a quick fall from 220 to 55 Hz on the triangle, with
+    // a low burst of noise. A longer fall from higher up sounds like a
+    // laser; the kit skips the 440 Hz output stage, so the low body stays.
+    static const drum kick_nes = {220, 55, 18, 110, 1.0f, 46, 8, 0.45f, 0, 0, 0, 0.0f, 0};
     if ((key == 35 || key == 36) && model == GF_CHIP_2A03) return &kick_nes;
     if (key >= GM_KIT_FIRST && key <= GM_KIT_LAST) return &k_gm_kit[key - GM_KIT_FIRST];
     // The six toms, low to high: below the kit the lowest, above it the
@@ -640,6 +655,7 @@ static void fm_voice_frame(gf_chip* c, voice* v);
 static void dac_stop(gf_chip* c);
 static const fm_drum* fm_drum_for(int key);
 static void fm_choke(gf_chip* c, voice* v, int ch);
+static void fm_rasp(gf_chip* c, voice* v);
 static void sid_frame(gf_chip* c, voice* v);
 
 /// Channel of the FM chip that voice [v] plays on.
@@ -688,6 +704,8 @@ static void start_voice(gf_chip* c, voice* v, int note, float velf, int legato) 
         v->sweep_off = 0.0;
         v->ay_t = 0.0;
         v->kit_ms = 0.0;
+        v->rasp_open = 1;
+        v->rasp_left = 0.0;  // set by rasp_arm once the drum is known
         // A note on an idle channel starts its wave from the top, as writing
         // the chip's period register does; a busy one keeps its phase.
         if (!was_active) v->o.phase = 0.0;
@@ -747,6 +765,24 @@ static int dac_hit(gf_chip* c, int note, float velf) {
     return 1;
 }
 
+/// Share of each tooth of a rasping drum that sounds: a short scrape, then
+/// a gap.
+#define RASP_OPEN 0.4
+
+/// Teeth per second of [v]'s drum (see drum.rasp_hz); 0 for any other note.
+static float voice_rasp_hz(const gf_chip* c, const voice* v) {
+    if (c->kind != KIND_KIT) return 0.0f;
+    if (v->fdrum) return v->fdrum->rasp_hz;
+    return v->drum ? v->drum->rasp_hz : 0.0f;
+}
+
+/// Samples [v]'s current rasp phase lasts: the sounding part of a tooth
+/// while it is open, the gap otherwise.
+static double rasp_span(const gf_chip* c, const voice* v) {
+    const double tooth = c->sr / voice_rasp_hz(c, v);
+    return tooth * (v->rasp_open ? RASP_OPEN : 1.0 - RASP_OPEN);
+}
+
 /// Starts a kit drum. Hats choke each other.
 static void hit_drum(gf_chip* c, int note, float velf) {
     if (dac_hit(c, note, velf)) return;
@@ -761,6 +797,7 @@ static void hit_drum(gf_chip* c, int note, float velf) {
     v->drum = d;
     v->fdrum = fm_backed(c) ? fm_drum_for(note) : NULL;
     start_voice(c, v, note, velf, 0);
+    if (voice_rasp_hz(c, v) > 0.0f) v->rasp_left = rasp_span(c, v);
 }
 
 /// Begins the release of [v]: the envelope runs down from where it is (on
@@ -896,6 +933,22 @@ static int kit_noise_key(int model, int key) {
     return model == GF_CHIP_AY8910 && key > 74 ? 74 : key;
 }
 
+/// The noise level of kit drum [d] on [model]. The SN76489's and the AY's
+/// steps of 2 dB leave their open hat and crashes louder than on the other
+/// chips, by ear: those play about 5 dB lower there. The ride plays
+/// softer on the 2A03 and the LR35902.
+static float kit_noise_lvl(int model, const drum* d) {
+    const int db_steps = model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910;
+    const int loud = d == &k_gm_kit[46 - GM_KIT_FIRST] || d == &k_gm_kit[49 - GM_KIT_FIRST]
+                  || d == &k_gm_kit[57 - GM_KIT_FIRST];
+    if (db_steps && loud) return d->noise_lvl * 0.55f;
+    // The 2A03's and LR35902's noise is harsher than the other chips': their
+    // ride's hiss drowns its ping unless it is pulled back.
+    const int harsh = model == GF_CHIP_2A03 || model == GF_CHIP_LR35902;
+    if (harsh && d == &k_gm_kit[51 - GM_KIT_FIRST]) return d->noise_lvl * 0.65f;
+    return d->noise_lvl;
+}
+
 /// A kit drum's frame: its tone falls (or rises) in pitch, both parts fade
 /// by steps; a trill or a gate flips every other frame.
 static void kit_frame(gf_chip* c, voice* v) {
@@ -904,7 +957,7 @@ static void kit_frame(gf_chip* c, voice* v) {
     const double ratio = pow(2.0, c->p.kit_pitch / 12.0);
     const float* curve = c->vol_curve[c->p.model];
     const float tl = (float)kit_step(curve, d->tone_lvl * v->velf * exp(-t / d->tone_ms));
-    float nl = (float)kit_step(curve, d->noise_lvl * v->velf * exp(-t / d->noise_ms));
+    float nl = (float)kit_step(curve, kit_noise_lvl(c->p.model, d) * v->velf * exp(-t / d->noise_ms));
     // Which frame of the drum this is: trills and gates flip on odd ones.
     const int odd = (int)floor(t * c->p.tick_hz / 1000.0 + 0.5) & 1;
 
@@ -922,6 +975,11 @@ static void kit_frame(gf_chip* c, voice* v) {
     v->noise_sps = d->noise_lvl > 0 ? noise_rate(c->p.model, kit_noise_key(c->p.model, d->noise_note)) * ratio / c->sr : 0.0;
     v->g_tone_target = curve[(int)tl] * VOICE_GAIN;
     v->g_noise_target = curve[(int)nl] * VOICE_GAIN;
+    // A rasping drum keeps the frame's noise for its next tooth.
+    if (d->rasp_hz > 0.0f) {
+        v->rasp_gain = v->g_noise_target;
+        if (!v->rasp_open) v->g_noise_target = 0.0f;
+    }
 }
 
 /// Everything a voice does once per frame.
@@ -1070,7 +1128,11 @@ static void set_filters(gf_chip* c) {
     const float nyq = c->sr * 0.45f;
     float hp1 = 0, hp2 = 0, lp = 0;
     switch (c->p.model) {
-    case GF_CHIP_2A03: hp1 = 90; hp2 = 440; lp = 14000; break;
+    case GF_CHIP_2A03:
+        // The 440 Hz stage takes 14 dB off the kit's kicks and toms and
+        // leaves only the triangle's stair-step buzz: the kit skips it.
+        hp1 = 90; hp2 = c->kind == KIND_KIT ? 0 : 440; lp = 14000;
+        break;
     case GF_CHIP_LR35902: hp1 = 30; lp = 0; break;
     case GF_CHIP_SN76489: hp1 = 30; lp = 15000; break;
     case GF_CHIP_YM2612: hp1 = 20; lp = 8000; break;
@@ -1453,15 +1515,51 @@ void gf_chip_set_tuning(gf_chip* c, const float* cents) {
     }
 }
 
+/// Opens or closes the tooth of rasping drum [v], and times the next one.
+static void rasp_flip(gf_chip* c, voice* v) {
+    v->rasp_open = !v->rasp_open;
+    v->rasp_left += rasp_span(c, v);
+    if (v->fdrum) {
+        fm_rasp(c, v);
+        return;
+    }
+    v->g_noise_target = v->rasp_open ? v->rasp_gain : 0.0f;
+}
+
+/// Samples until the next tooth of any rasping drum opens or closes; [cap]
+/// if none comes sooner.
+static int next_rasp(const gf_chip* c, int cap) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        const voice* v = &c->v[i];
+        if (!v->active || v->fading || voice_rasp_hz(c, v) <= 0.0f) continue;
+        const int left = (int)ceil(v->rasp_left);
+        if (left < cap) cap = left;
+    }
+    return cap;
+}
+
+/// Moves every rasping drum's clock on by [run] samples, flipping the teeth
+/// that are due.
+static void advance_rasp(gf_chip* c, int run) {
+    for (int i = 0; i < GF_CHIP_VOICES; ++i) {
+        voice* v = &c->v[i];
+        if (!v->active || v->fading || voice_rasp_hz(c, v) <= 0.0f) continue;
+        v->rasp_left -= run;
+        while (v->rasp_left <= 0.0) rasp_flip(c, v);
+    }
+}
+
 void gf_chip_process(gf_chip* c, float* out, int n) {
     int done = 0;
     while (done < n) {
-        // Render up to the next frame, then run the frame on the exact
-        // sample it falls on.
+        // Render up to the next frame (or the next guiro tooth), then run
+        // it on the exact sample it falls on.
         int run = (int)ceil(c->frame_left);
         if (run > n - done) run = n - done;
+        if (c->kind == KIND_KIT) run = next_rasp(c, run);
         if (run < 1) run = 1;
         render_span(c, out + done, run);
+        if (c->kind == KIND_KIT) advance_rasp(c, run);
         c->frame_left -= run;
         done += run;
         if (c->frame_left <= 0.0) {
@@ -1476,39 +1574,40 @@ void gf_chip_process(gf_chip* c, float* out, int n) {
 /// The FM kit, keys 35 to 87 like [k_gm_kit]: a modulator into a carrier.
 /// Columns: carrier from hz0 to hz1, its fall (ms), how long the key is
 /// held (ms); modulator ratio, level, decay; carrier ratio, decay; feedback
-/// (bite) and release, in gf_chip_fm_op's 0-1 units.
+/// (bite) and release, in gf_chip_fm_op's 0-1 units; then level, rasp and
+/// opn_as_is (see [fm_drum]).
 static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     //                          hz0   hz1  fall  len  mod: r  lvl   dec  car: r  dec  bite  rel
     [35 - GM_KIT_FIRST] = {130, 40, 35, 70, 1, 0.5f, 0.25f, 1, 0.55f, 0.0f, 0.35f},     // Bass drum 2
     [36 - GM_KIT_FIRST] = {150, 45, 30, 60, 1, 0.5f, 0.25f, 1, 0.5f, 0.0f, 0.3f},       // Kick
     [37 - GM_KIT_FIRST] = {420, 380, 10, 20, 3, 0.6f, 0.15f, 1, 0.2f, 0.3f, 0.1f},      // Side stick
-    [38 - GM_KIT_FIRST] = {220, 170, 30, 60, 1, 0.9f, 0.35f, 1, 0.35f, 1.0f, 0.25f},    // Snare
+    [38 - GM_KIT_FIRST] = {220, 170, 30, 60, 1, 0.9f, 0.35f, 1, 0.35f, 1.0f, 0.25f, 0.0f, 0.0f, 1},    // Snare
     [39 - GM_KIT_FIRST] = {300, 300, 1, 40, 7, 0.95f, 0.3f, 1, 0.3f, 1.0f, 0.2f},       // Clap
-    [40 - GM_KIT_FIRST] = {250, 190, 25, 50, 1, 0.9f, 0.3f, 1, 0.3f, 1.0f, 0.2f},       // Electric snare
-    [41 - GM_KIT_FIRST] = {110, 66, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},    // Low floor tom
+    [40 - GM_KIT_FIRST] = {250, 190, 25, 50, 1, 0.9f, 0.3f, 1, 0.3f, 1.0f, 0.2f, 0.0f, 0.0f, 1},       // Electric snare
+    [41 - GM_KIT_FIRST] = {110, 66, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},    // Low floor tom
     [42 - GM_KIT_FIRST] = {1100, 1100, 1, 25, 15, 1.0f, 0.12f, 9, 0.12f, 1.0f, 0.08f},  // Closed hat
-    [43 - GM_KIT_FIRST] = {130, 78, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},    // High floor tom
+    [43 - GM_KIT_FIRST] = {130, 78, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},    // High floor tom
     [44 - GM_KIT_FIRST] = {1100, 1100, 1, 30, 15, 1.0f, 0.1f, 9, 0.1f, 1.0f, 0.08f},    // Pedal hat
-    [45 - GM_KIT_FIRST] = {150, 90, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},    // Low tom
-    [46 - GM_KIT_FIRST] = {1100, 1100, 1, 220, 15, 1.0f, 0.5f, 9, 0.5f, 1.0f, 0.3f},    // Open hat
-    [47 - GM_KIT_FIRST] = {175, 105, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // Low-mid tom
-    [48 - GM_KIT_FIRST] = {200, 120, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High-mid tom
-    [49 - GM_KIT_FIRST] = {800, 800, 1, 600, 13, 0.9f, 0.85f, 7, 0.8f, 1.0f, 0.6f, 0.8f},     // Crash
-    [50 - GM_KIT_FIRST] = {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f},   // High tom
+    [45 - GM_KIT_FIRST] = {150, 90, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},    // Low tom
+    [46 - GM_KIT_FIRST] = {1100, 1100, 1, 220, 15, 1.0f, 0.5f, 9, 0.5f, 1.0f, 0.3f, 0.75f},  // Open hat
+    [47 - GM_KIT_FIRST] = {175, 105, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},   // Low-mid tom
+    [48 - GM_KIT_FIRST] = {200, 120, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},   // High-mid tom
+    [49 - GM_KIT_FIRST] = {800, 800, 1, 450, 13, 0.9f, 0.85f, 7, 0.8f, 1.0f, 0.6f, 0.6f},     // Crash
+    [50 - GM_KIT_FIRST] = {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},   // High tom
     [51 - GM_KIT_FIRST] = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride
     [52 - GM_KIT_FIRST] = {600, 600, 1, 600, 11, 1.0f, 0.85f, 3, 0.8f, 1.0f, 0.6f, 0.8f},     // China
-    [53 - GM_KIT_FIRST] = {1250, 1250, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f, 0.75f},  // Ride bell
+    [53 - GM_KIT_FIRST] = {1050, 1050, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f, 0.75f},  // Ride bell
     [54 - GM_KIT_FIRST] = {2000, 2000, 1, 40, 15, 0.8f, 0.2f, 11, 0.2f, 1.0f, 0.1f},    // Tambourine
     [55 - GM_KIT_FIRST] = {1000, 1000, 1, 250, 13, 0.9f, 0.5f, 7, 0.5f, 1.0f, 0.4f, 0.8f},    // Splash
     [56 - GM_KIT_FIRST] = {540, 540, 1, 100, 5, 0.5f, 0.3f, 1, 0.25f, 0.0f, 0.02f},       // Cowbell
-    [57 - GM_KIT_FIRST] = {700, 700, 1, 700, 13, 0.9f, 0.9f, 7, 0.85f, 1.0f, 0.65f, 0.8f},    // Crash 2
+    [57 - GM_KIT_FIRST] = {700, 700, 1, 550, 13, 0.9f, 0.9f, 7, 0.85f, 1.0f, 0.65f, 0.6f},    // Crash 2
     [58 - GM_KIT_FIRST] = {500, 500, 1, 400, 13, 0.9f, 0.7f, 3, 0.7f, 1.0f, 0.5f},      // Vibraslap
     [59 - GM_KIT_FIRST] = {1150, 1150, 1, 280, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride 2
     [60 - GM_KIT_FIRST] = {500, 450, 12, 110, 1, 0.3f, 0.2f, 1, 0.3f, 0.0f, 0.02f},      // High bongo
     [61 - GM_KIT_FIRST] = {390, 350, 12, 80, 1, 0.3f, 0.2f, 1, 0.22f, 0.0f, 0.02f},      // Low bongo
     [62 - GM_KIT_FIRST] = {520, 380, 8, 60, 1, 0.5f, 0.15f, 1, 0.18f, 0.0f, 0.02f},     // Muted conga
-    [63 - GM_KIT_FIRST] = {330, 300, 20, 200, 1, 0.3f, 0.25f, 1, 0.32f, 0.0f, 0.02f},     // Open conga
-    [64 - GM_KIT_FIRST] = {230, 210, 20, 180, 1, 0.3f, 0.25f, 1, 0.3f, 0.0f, 0.02f},     // Low conga
+    [63 - GM_KIT_FIRST] = {330, 300, 20, 200, 1, 0.3f, 0.25f, 1, 0.32f, 0.0f, 0.02f, 0.0f, 0.0f, 1},     // Open conga
+    [64 - GM_KIT_FIRST] = {230, 210, 20, 180, 1, 0.3f, 0.25f, 1, 0.3f, 0.0f, 0.02f, 0.0f, 0.0f, 1},     // Low conga
     [65 - GM_KIT_FIRST] = {430, 400, 10, 230, 3, 0.5f, 0.3f, 1, 0.35f, 0.3f, 0.02f},       // High timbale
     [66 - GM_KIT_FIRST] = {330, 300, 10, 210, 3, 0.5f, 0.3f, 1, 0.34f, 0.3f, 0.02f},      // Low timbale
     [67 - GM_KIT_FIRST] = {900, 900, 1, 90, 3, 0.45f, 0.4f, 1, 0.55f, 0.0f, 0.4f},      // High agogo
@@ -1517,13 +1616,13 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [70 - GM_KIT_FIRST] = {3500, 3500, 1, 20, 15, 0.9f, 0.1f, 13, 0.1f, 1.0f, 0.08f},   // Maracas
     [71 - GM_KIT_FIRST] = {2300, 2300, 1, 100, 1, 0.0f, 0.0f, 1, 0.9f, 0.0f, 0.2f},     // Short whistle
     [72 - GM_KIT_FIRST] = {2300, 2300, 1, 450, 1, 0.0f, 0.0f, 1, 0.9f, 0.0f, 0.2f},     // Long whistle
-    [73 - GM_KIT_FIRST] = {800, 800, 1, 120, 15, 1.0f, 0.3f, 5, 0.3f, 1.0f, 0.15f},     // Short guiro
-    [74 - GM_KIT_FIRST] = {700, 700, 1, 330, 15, 1.0f, 0.5f, 5, 0.5f, 1.0f, 0.2f},      // Long guiro
+    [73 - GM_KIT_FIRST] = {800, 800, 1, 120, 15, 1.0f, 0.3f, 5, 0.3f, 1.0f, 0.15f, 0.0f, 0.0f, 1},     // Short guiro
+    [74 - GM_KIT_FIRST] = {1300, 1300, 1, 330, 15, 1.0f, 0.5f, 5, 0.5f, 1.0f, 0.2f, 0.0f, 70},  // Long guiro
     [75 - GM_KIT_FIRST] = {2500, 2500, 1, 30, 1, 0.0f, 0.0f, 1, 0.28f, 0.0f, 0.05f},    // Claves
     [76 - GM_KIT_FIRST] = {1750, 1650, 8, 20, 3, 0.3f, 0.15f, 1, 0.25f, 0.0f, 0.15f},   // High wood block
     [77 - GM_KIT_FIRST] = {1250, 1180, 8, 20, 3, 0.3f, 0.15f, 1, 0.3f, 0.0f, 0.15f},    // Low wood block
-    [78 - GM_KIT_FIRST] = {520, 700, 40, 50, 1, 0.4f, 0.3f, 1, 0.4f, 0.0f, 0.25f},      // Muted cuica
-    [79 - GM_KIT_FIRST] = {420, 880, 90, 140, 1, 0.4f, 0.4f, 1, 0.6f, 0.0f, 0.4f},      // Open cuica
+    [78 - GM_KIT_FIRST] = {520, 700, 40, 50, 1, 0.4f, 0.3f, 1, 0.4f, 0.0f, 0.25f, 0.0f, 0.0f, 1},      // Muted cuica
+    [79 - GM_KIT_FIRST] = {260, 400, 90, 140, 1, 0.4f, 0.4f, 1, 0.6f, 0.0f, 0.4f},      // Open cuica
     [80 - GM_KIT_FIRST] = {3500, 3500, 1, 40, 1, 0.1f, 0.3f, 1, 0.4f, 0.0f, 0.2f},      // Muted triangle
     [81 - GM_KIT_FIRST] = {3500, 3500, 1, 400, 1, 0.1f, 0.6f, 1, 0.8f, 0.0f, 0.6f},     // Open triangle
     [82 - GM_KIT_FIRST] = {3000, 3000, 1, 30, 15, 0.9f, 0.15f, 13, 0.15f, 1.0f, 0.1f},  // Shaker
@@ -1531,7 +1630,7 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [84 - GM_KIT_FIRST] = {3200, 1700, 160, 350, 3, 0.4f, 0.6f, 1, 0.7f, 0.0f, 0.6f},   // Bell tree
     [85 - GM_KIT_FIRST] = {1500, 1450, 5, 12, 5, 0.6f, 0.1f, 1, 0.15f, 0.4f, 0.1f},     // Castanets
     [86 - GM_KIT_FIRST] = {95, 75, 40, 50, 1, 0.35f, 0.25f, 1, 0.5f, 0.0f, 0.25f},      // Muted surdo
-    [87 - GM_KIT_FIRST] = {95, 70, 50, 200, 1, 0.35f, 0.35f, 1, 0.7f, 0.0f, 0.6f},      // Open surdo
+    [87 - GM_KIT_FIRST] = {80, 50, 40, 110, 1, 0.35f, 0.3f, 1, 0.5f, 0.0f, 0.3f},      // Open surdo
 };
 
 /// The FM drum a General MIDI key plays, keyed like drum_for.
@@ -1539,6 +1638,12 @@ static const fm_drum* fm_drum_for(int key) {
     if (key >= GM_KIT_FIRST && key <= GM_KIT_LAST) return &k_fm_kit[key - GM_KIT_FIRST];
     return &k_fm_kit[(key < GM_KIT_FIRST ? 41 : 50) - GM_KIT_FIRST];
 }
+
+/// The YM2612 kit's decay knobs, as a share of the table's (see
+/// fm_drum_patch).
+#define FM_KIT_OPN_DECAY 0.75f
+/// What the YM2612 kit adds to each modulator's level.
+#define FM_KIT_OPN_MOD 0.2f
 
 /// The patch of FM drum [d]: operator 1 modulating operator 2, the others
 /// silent. On the YM2612 that is algorithm 4 (1 into 2, 3 into 4) with 3
@@ -1552,9 +1657,21 @@ static void fm_drum_patch(const gf_chip* c, const fm_drum* d, gf_chip_fm_patch* 
     // back into noise turns back into a sine as it fades, and the carrier
     // left with a quiet one whistles a pure high note (a cymbal's tail).
     const float mod_release = d->release + MOD_RELEASE_LAG < 1.0f ? d->release + MOD_RELEASE_LAG : 1.0f;
-    const gf_chip_fm_op mod = {d->mod_ratio, d->mod_level, 0.0f, d->mod_decay, 0.0f, mod_release, 0, 0, 0.0f, 0, 0};
+    // The kit was tuned on the YM3812. With the same knobs, the YM2612's
+    // decays ring about twice as long and its modulator is weaker, which
+    // leaves its percussion without a strike: a shorter decay and a
+    // stronger modulator bring it to the YM3812's measured envelope and
+    // brightness.
+    // Kept off the drums that sounded better without it, and off the whole
+    // kit under the sampled drums, which plays its FM sounds unfiltered
+    // (see render_span): there the stronger modulator only added treble.
+    const int opn = c->p.model == GF_CHIP_YM2612 && !d->opn_as_is && !dac_active(c);
+    const float decay_k = opn ? FM_KIT_OPN_DECAY : 1.0f;
+    float mod_level = d->mod_level + (opn ? FM_KIT_OPN_MOD : 0.0f);
+    if (mod_level > 1.0f) mod_level = 1.0f;
+    const gf_chip_fm_op mod = {d->mod_ratio, mod_level, 0.0f, d->mod_decay * decay_k, 0.0f, mod_release, 0, 0, 0.0f, 0, 0};
     const float level = d->level > 0.0f ? d->level : 1.0f;
-    const gf_chip_fm_op car = {d->car_ratio, level, 0.0f, d->car_decay, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
+    const gf_chip_fm_op car = {d->car_ratio, level, 0.0f, d->car_decay * decay_k, 0.0f, d->release, 0, 0, 0.0f, 0, 0};
     out->op[0] = mod;
     out->op[1] = car;
 }
@@ -1566,6 +1683,15 @@ static void fm_choke(gf_chip* c, voice* v, int ch) {
     fm_drum_patch(c, v->fdrum, &cut);
     for (int k = 0; k < GF_CHIP_FM_OPS; ++k) cut.op[k].release = 0.0f;
     gf_chip_fm_set_patch(c->fm, ch, &cut, v->velf);
+}
+
+/// Mutes or unmutes rasping FM drum [v]'s carrier, at its tooth's edge: a
+/// level of zero silences the operator at once, its envelope running on.
+static void fm_rasp(gf_chip* c, voice* v) {
+    gf_chip_fm_patch p;
+    fm_drum_patch(c, v->fdrum, &p);
+    if (!v->rasp_open) p.op[1].level = 0.0f;
+    gf_chip_fm_set_patch(c->fm, voice_index(c, v), &p, v->velf);
 }
 
 /// Starts [v] on its FM channel: the patch (the drum's on the kit), the

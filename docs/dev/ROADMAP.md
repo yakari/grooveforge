@@ -190,7 +190,7 @@ The chiptune console presets once planned for the Stylophone became a module of 
 Shipped on the branch: the PSG chips (2A03, LR35902, SN76489, AY-3-8910) in `gf_chip.c`, the FM chips (YM2612, YM3812) through ymfm in `gf_chip_fm.cpp`, an in-house 6581 in `gf_chip_sid.c`, the YM2612's sampled drums in `gf_chip_dac.c`, a pool of eight Chips in `gfpa_chip.cpp`, 20+ presets per chip, the drum kit, Xen tuning, Bass Generator and Drum Generator "Plays on". Details in the `[X.x.x]` changelog block.
 
 - [ ] **YM2612 grain tail cut** (`gf_chip_fm_end_tail`, 2026-12-18): the DAC ladder turned fading notes and FM cymbal tails into a nasal buzz for up to 1.5 s; tails are now cut once the buzz takes over. Smoke-tested; Yann to listen, then commit.
-- [ ] **Salsa and jazz kit sounds**: hand drums, bells, claves and timbales recalibrated on the GM soundfont (ring times), ride under the kick (2026-12-17). Yann to listen.
+- [x] **Salsa and jazz kit sounds**: retuned over four listening rounds on every chip against the GM soundfont (2026-12-17 to 2026-12-20): guiro rasp, YM2612 per-drum decay compensation (off in DAC mode), quieter AY/SN cymbals, softer 2A03/LR35902 ride. Approved by Yann.
 - [ ] **Aliasing of the thinnest pulse up high**: −34 dB today; switch to a longer BLEP only if it is heard.
 
 ### 🧪 Before release

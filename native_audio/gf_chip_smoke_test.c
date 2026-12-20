@@ -1016,6 +1016,53 @@ static void drum_shape(int model, int key, double* ring_ms, double* peak_db) {
     gf_chip_destroy(c);
 }
 
+/// Teeth of the long guiro on [model] in its first 200 ms: rises of its
+/// 1 ms level through half the loudest around it, while it still sounds.
+static int guiro_teeth(int model) {
+    gf_chip_params p;
+    gf_chip_default_params(&p);
+    p.model = model;
+    p.channel = GF_CHIP_CH_KIT;
+    p.voices = GF_CHIP_VOICES;
+    gf_chip* c = make(SR, &p);
+    gf_chip_note_on(c, 74, 110);
+    const int win = SR / 1000, wins = 200;
+    float* x = render(c, win * wins);
+    double env[200], top = 0;
+    for (int w = 0; w < wins; ++w) {
+        env[w] = rms(x + w * win, win);
+        if (env[w] > top) top = env[w];
+    }
+    // Against the loudest of the 20 ms around: the scrape fades as it goes.
+    int teeth = 0;
+    for (int w = 1; w < wins; ++w) {
+        double local = 0;
+        for (int k = w - 10; k <= w + 10; ++k) {
+            if (k >= 0 && k < wins && env[k] > local) local = env[k];
+        }
+        if (local < top * 0.03) continue;
+        if (env[w - 1] < local * 0.5 && env[w] >= local * 0.5) ++teeth;
+    }
+    free(x);
+    gf_chip_destroy(c);
+    return teeth;
+}
+
+/// A guiro is a scrape over ridges: its noise (or FM carrier) cut on and
+/// off at 70 teeth a second, quicker than every other frame (30 a second),
+/// which sounded too sparse.
+static void test_guiro_rasp(void) {
+    char d[200];
+    int lo = 1000, hi = 0, lo_model = 0;
+    for (int m = 0; m < GF_CHIP_MODEL_COUNT; ++m) {
+        const int t = guiro_teeth(m);
+        if (t < lo) { lo = t; lo_model = m; }
+        if (t > hi) hi = t;
+    }
+    snprintf(d, sizeof d, "%d to %d teeth in 200 ms (fewest on chip %d), 14 expected", lo, hi, lo_model);
+    report("the long guiro rasps at about 70 teeth a second", lo >= 11 && hi <= 16, d);
+}
+
 /// The hand drums and bells of a salsa ring briefly, as played: a long
 /// ring smears a fast montuno. Measured against the General MIDI
 /// soundfont's (open conga 190 ms, bongos 70-100 ms, cowbell 90 ms,
@@ -1967,6 +2014,7 @@ int main(void) {
     test_fm_cymbal_tail();
     test_fm_grain_tail();
     test_latin_and_ride();
+    test_guiro_rasp();
     test_fm_shaping();
     test_fm_cost();
     test_sid();

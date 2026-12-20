@@ -166,11 +166,11 @@ static void ride(double* out, int n, const kit_shape* k, rng* r) {
 static const kit_shape k_kits[GF_CHIP_DAC_KITS] = {
     // kick: hz0 hz1 sweep ms click drive | snare: hz tone noise noise_hz mix drive
     // clap: hz ms | tom: hz0 hz1 ms drive | hat: hz closed open metal | crash ride
-    {160, 55, 30, 170, 0.35, 1.3, 190, 70, 150, 3600, 0.6, 1.4, 1300, 110, 160, 95, 210, 1.2,
+    {160, 55, 30, 170, 0.35, 1.3, 190, 70, 150, 3600, 0.6, 1.4, 1300, 110, 160, 95, 150, 1.2,
      7500, 32, 230, 1.0, 520, 600},
-    {120, 46, 45, 330, 0.08, 1.0, 180, 45, 190, 5000, 0.7, 1.0, 1150, 160, 190, 145, 230, 1.0,
+    {120, 46, 45, 330, 0.08, 1.0, 180, 45, 190, 5000, 0.7, 1.0, 1150, 160, 190, 145, 165, 1.0,
      8800, 26, 260, 1.35, 600, 560},
-    {210, 48, 28, 210, 0.55, 3.2, 160, 85, 230, 2600, 0.65, 2.6, 950, 150, 130, 70, 290, 2.0,
+    {210, 48, 28, 210, 0.55, 3.2, 160, 85, 230, 2600, 0.65, 2.6, 950, 150, 130, 70, 205, 2.0,
      6200, 40, 300, 0.85, 700, 700},
 };
 
@@ -182,7 +182,7 @@ static const int k_len_ms[GF_CHIP_DAC_SOUND_COUNT] = {
 /// Each sound's peak, of full scale: hats and cymbals sit under the kick and
 /// snare, as a drummer plays them.
 static const double k_peak[GF_CHIP_DAC_SOUND_COUNT] = {
-    1.0, 0.95, 0.9, 0.6, 0.85, 0.95, 0.5, 0.5, 0.55, 0.42,
+    1.0, 0.95, 0.9, 0.6, 0.85, 0.95, 0.5, 0.5, 0.45, 0.42,
 };
 
 /// Points in one kit.
@@ -209,7 +209,9 @@ static void draw(int kit, int s, double* out, int n) {
     case GF_CHIP_DAC_SIDE: side_stick(out, n, &r); break;
     case GF_CHIP_DAC_CLAP: clap(out, n, k, &r); break;
     case GF_CHIP_DAC_TOM:
-        drum_tone(out, n, k->tom_hz0, k->tom_hz1, 60.0, k->tom_ms, 0.12, k->tom_drive, &r);
+        // A firm click and extra drive: the low toms play slowed down,
+        // which softens their attack.
+        drum_tone(out, n, k->tom_hz0, k->tom_hz1, 60.0, k->tom_ms, 0.4, k->tom_drive * 1.6, &r);
         break;
     case GF_CHIP_DAC_HAT_CLOSED: metal(out, n, k->hat_hz, k->metal_scale, 0.35, k->hat_closed_ms, 0.0, &r); break;
     case GF_CHIP_DAC_HAT_OPEN: metal(out, n, k->hat_hz, k->metal_scale, 0.35, k->hat_open_ms, 0.0, &r); break;
