@@ -1,0 +1,158 @@
+spec: "1.0"
+id: "com.grooveforge.autotune"
+name: "Autotune"
+version: "0.1.0"
+type: effect
+
+# ─── Parameters ────────────────────────────────────────────────────────────
+# Physical units throughout; the host converts from the normalised knob
+# position before sending them to the native DSP (gfpa_dsp.cpp,
+# AutotuneEffect).
+#
+# Defaults are the full-on robot: every note, instantly, all the way. That is
+# the sound people put an autotune on for; the knobs are there to back it off.
+parameters:
+  # The key and scale notes are pulled towards. A scale patched into the
+  # SCALE IN jack (Xen, Jam Mode) overrides both. The scale itself arrives
+  # from the host as `scale_mask`, which is deliberately not a parameter: it
+  # is not the user's setting and must not be saved with the project.
+  - id: key
+    paramId: 0
+    name: "Key"
+    min: 0
+    max: 11
+    default: 0
+    type: selector
+    options: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+  # Order matches gf_autotune_scale in native_audio/gf_autotune.h.
+  - id: scale
+    paramId: 1
+    name: "Scale"
+    min: 0
+    max: 6
+    default: 0
+    type: selector
+    options: ["Chromatic", "Major", "Minor", "Harmonic Minor", "Major Penta", "Minor Penta", "Blues"]
+
+  # How much of the distance to the target note is corrected.
+  - id: strength
+    paramId: 2
+    name: "Strength"
+    min: 0
+    max: 100
+    default: 100
+    unit: "%"
+    display: value
+
+  # How fast the correction reaches the note. 0 ms is the hard, stepped,
+  # robotic sound; 50 ms and up starts to sound like a singer who is simply
+  # in tune.
+  - id: retune
+    paramId: 3
+    name: "Retune"
+    min: 0
+    max: 400
+    default: 0
+    unit: "ms"
+    display: value
+
+  # Slows the correction on held notes only, so their vibrato survives while
+  # short notes still snap.
+  - id: humanize
+    paramId: 4
+    name: "Humanize"
+    min: 0
+    max: 100
+    default: 0
+    unit: "%"
+    display: value
+    # 0 leaves every note alone: the knob says so.
+    zeroLabel: { en: "Off", fr: "Off" }
+
+  # Only corrects notes that are already near a scale note. Slides, scoops
+  # and deliberate blue notes further away pass through untouched.
+  - id: flex_tune
+    paramId: 5
+    name: "Flex-Tune"
+    min: 0
+    max: 100
+    default: 0
+    unit: "%"
+    display: value
+    # 0 corrects every note, near or far: Flex-Tune is off.
+    zeroLabel: { en: "Off", fr: "Off" }
+
+  # Fixed shift after correction. An octave down is the monster, an octave up
+  # the chipmunk.
+  - id: transpose
+    paramId: 6
+    name: "Transpose"
+    min: -12
+    max: 12
+    default: 0
+    unit: "st"
+    display: interval
+
+  - id: mix
+    paramId: 7
+    name: "Mix"
+    min: 0
+    max: 100
+    default: 100
+    unit: "%"
+    display: value
+
+# ─── Signal graph ──────────────────────────────────────────────────────────
+# Pass-through. The correction runs natively (AutotuneEffect in gfpa_dsp.cpp)
+# on every platform that has a native audio engine; this graph only exists so
+# the descriptor validates and a host without one leaves the signal untouched.
+graph:
+  nodes:
+    - id: in
+      type: audio_in
+    - id: out
+      type: audio_out
+  connections:
+    - from: in.out
+      to: out.in
+
+# ─── UI ────────────────────────────────────────────────────────────────────
+ui:
+  # The notes and the correction up front: what is set for a song and
+  # backed off by ear. The voice (transpose and mix) under fine tuning.
+  # Wide screens show the cards side by side when they fit; phones show
+  # one card per tab. See GFUiLayout.panel. While a scale cable sets the
+  # notes, the host locks Key and Scale (GFDescriptorPluginUI.laneEnabled),
+  # and the pitch display above the panel says why.
+  layout: panel
+  groups:
+    - label: "Notes"
+      controls:
+        - param: key
+          label: "Key"
+        - param: scale
+          label: "Scale"
+
+    - label: "Tune"
+      captions:
+        - text: "Retune at 0 ms is the robot, from 50 ms a singer simply in tune; Humanize spares the vibrato of held notes, Flex the slides far from the scale."
+      controls:
+        - param: strength
+          label: "Strength"
+        - param: retune
+          label: "Retune"
+        - param: humanize
+          label: "Humanize"
+        - param: flex_tune
+          label: "Flex"
+
+    - label: "Voice"
+      zone: fine
+      controls:
+        # A semitone ruler naming the interval, the Mix knob on its right.
+        - type: interval
+          param: transpose
+          label: "Transpose"
+        - param: mix
+          label: "Mix"

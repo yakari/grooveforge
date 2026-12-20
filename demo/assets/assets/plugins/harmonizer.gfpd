@@ -1,0 +1,110 @@
+spec: "1.0"
+id: "com.grooveforge.harmonizer"
+name: "Harmonizer"
+version: "1.2.0"
+type: midi_fx
+
+# ─── Parameters ────────────────────────────────────────────────────────────
+# Parameters are listed in paramId order, which is the order a saved `.gf`
+# project stores them in. interval1/interval2 keep the ids they shipped
+# with in 1.0.0 so older projects still load with the same harmony;
+# voice_count and the two extra voices are appended after them. paramId 2
+# was the Scale Lock up to 1.1.0: never reuse it, or an old project's
+# saved value and CC mapping would land on another control.
+#
+# No Scale Lock: the voices go back to the keyboard that played the note,
+# which already keeps every note it plays in its scale (Jam Mode, Xen or
+# its own lock). The button changed nothing but could lock to the wrong
+# keyboard's scale.
+#
+# Voice count: integer 1..4 — how many of the intervals below are played.
+#              Defaults to 2, which is exactly what version 1.0.0 did.
+# Intervals:   -24..+24 semitones from the played note: negative values add
+#              a voice below it, like the Audio Harmonizer. 0 means unison,
+#              which the node skips (a duplicate of the note adds nothing).
+#              Up to 1.1.0 the range was 0..24; a project saved then stores
+#              the knob position for that range, and the 2.5.0 project
+#              migration converts it.
+parameters:
+  - id: interval1
+    paramId: 0
+    name: "Harmony 1"
+    min: -24
+    max: 24
+    default: 4
+    unit: "st"
+    display: interval
+  - id: interval2
+    paramId: 1
+    name: "Harmony 2"
+    min: -24
+    max: 24
+    default: 7
+    unit: "st"
+    display: interval
+
+  - id: voice_count
+    paramId: 3
+    name: "Voices"
+    min: 1
+    max: 4
+    default: 2
+    unit: ""
+    display: integer
+  - id: interval3
+    paramId: 4
+    name: "Harmony 3"
+    min: -24
+    max: 24
+    default: 12
+    unit: "st"
+    display: interval
+  - id: interval4
+    paramId: 5
+    name: "Harmony 4"
+    min: -24
+    max: 24
+    default: 16
+    unit: "st"
+    display: interval
+
+midi_nodes:
+  - id: harm
+    type: harmonize
+    params:
+      voiceCount:  { param: voice_count }
+      interval1:   { param: interval1 }
+      interval2:   { param: interval2 }
+      interval3:   { param: interval3 }
+      interval4:   { param: interval4 }
+
+# One card: how many voices, then the voices, one
+# semitone ruler each. The rulers share one scale, so the handles stacked
+# read as the shape of the chord; voices past the count are hidden. The
+# host ends the card with the keyboard to take chords from (ChordSourceRow).
+# See GFUiLayout.panel.
+ui:
+  layout: panel
+  groups:
+    - label: "Harmonizer"
+      blocks:
+        - controls:
+            - type: selector
+              param: voice_count
+              label: "Voices"
+        - controls:
+            - type: interval
+              param: interval1
+              label: "V1"
+            - type: interval
+              param: interval2
+              label: "V2"
+              visibleWhen: { param: voice_count, atLeast: 2 }
+            - type: interval
+              param: interval3
+              label: "V3"
+              visibleWhen: { param: voice_count, atLeast: 3 }
+            - type: interval
+              param: interval4
+              label: "V4"
+              visibleWhen: { param: voice_count, atLeast: 4 }
