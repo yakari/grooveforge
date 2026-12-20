@@ -532,14 +532,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideDrumGeneratorBody =>
-      'Joue un pattern de batterie au tempo du transport, de la bossa nova au metal. Swing retarde les contretemps. Feeling humain va d\'une grille stricte à un batteur qui respire. Le décompte joue quelques coups avant le pattern, et Fill tous les ajoute un fill toutes les quelques mesures.\nLa grille du morceau (bouton des blocs dans la barre de transport, ou Grille du morceau sur cette carte) découpe un morceau entier en blocs (intro, couplet, refrain, pont, break, fin). Touchez + pour en ajouter un, touchez un bloc pour le modifier, gardez le doigt appuyé pour le déplacer. Sans bloc Fin, la grille tourne en boucle ; avec, la batterie termine le morceau et arrête le transport.\nLes patterns sont des fichiers .gfdrum : vous pouvez ajouter les vôtres.';
+      'Joue un pattern de batterie au tempo du transport, de la bossa nova au metal. Swing retarde les contretemps. Feeling humain va d\'une grille stricte à un batteur qui respire. Le décompte joue quelques coups avant le pattern, et Fill tous les ajoute un fill toutes les quelques mesures.\nLa grille du morceau (bouton des blocs dans la barre de transport, ou Grille du morceau sur cette carte) découpe un morceau entier en blocs (intro, couplet, refrain, pont, break, fin). Touchez + pour en ajouter un, touchez un bloc pour le modifier, gardez le doigt appuyé pour le déplacer. Sans bloc Fin, la grille tourne en boucle ; avec, la batterie termine le morceau et arrête le transport.\nJoue sur envoie les coups à un autre instrument, la batterie d\'un Chip par exemple : il pose un câble depuis la sortie MIDI du module, que vous pouvez aussi brancher à la main, sur plusieurs instruments. Sans câble, la batterie joue sur sa propre soundfont.\nLes patterns sont des fichiers .gfdrum : vous pouvez ajouter les vôtres.';
 
   @override
   String get guideBassGeneratorTitle => 'Générateur de basse';
 
   @override
   String get guideBassGeneratorBody =>
-      'Joue tout seul une ligne de basse sur les accords écrits dans la grille du morceau (touchez un bloc de la grille pour les écrire). Choisissez l\'instrument sur lequel il joue dans Joue sur, un Riff sur son octave grave par exemple, puis un style : fondamentale, fondamentale et quinte, octaves, walking (une ligne jazz qui mène à chaque accord, jamais tout à fait la même) ou arpège (quatre motifs). Suivre la grosse caisse le fait jouer avec la grosse caisse du générateur de batterie. Il se tait là où aucun accord n\'est écrit, et ses notes ne sont pas enregistrées par le Looper MIDI.';
+      'Joue tout seul une ligne de basse sur les accords écrits dans la grille du morceau (touchez un bloc de la grille pour les écrire). Choisissez l\'instrument sur lequel il joue dans Joue sur, un Riff sur son octave grave par exemple (le menu pose un câble depuis sa sortie MIDI, que vous pouvez aussi brancher à la main, sur plusieurs instruments), puis un style : fondamentale, fondamentale et quinte, octaves, walking (une ligne jazz qui mène à chaque accord, jamais tout à fait la même) ou arpège (quatre motifs). Suivre la grosse caisse le fait jouer avec la grosse caisse du générateur de batterie. Il se tait là où aucun accord n\'est écrit, et ses notes ne sont pas enregistrées par le Looper MIDI.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -2739,11 +2739,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bassWarnNoInstrument =>
-      'Choisissez l\'instrument sur lequel la basse joue.';
-
-  @override
-  String get bassWarnInstrumentRemoved =>
-      'Son instrument a été supprimé : choisissez-en un autre.';
+      'Choisissez l\'instrument sur lequel la basse joue, ou branchez sa sortie MIDI sur un instrument.';
 
   @override
   String get bassWarnNoSongForm =>
@@ -7135,12 +7131,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get drumPlaysOnOwnSound => 'Sa soundfont';
 
   @override
-  String get drumPlaysOnRemoved =>
-      'Ce Chip n\'est plus dans le rack : la batterie est muette.';
-
-  @override
   String get drumPlaysOnNotKit =>
       'Ce Chip n\'est pas réglé sur Batterie : choisis son canal Batterie pour entendre une batterie.';
+
+  @override
+  String generatorPlaysOnSeveral(int count) {
+    return 'Joue sur $count instruments, par câble';
+  }
 
   @override
   String get chipOpToEdit => 'Opérateur à régler';

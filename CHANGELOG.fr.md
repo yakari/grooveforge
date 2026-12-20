@@ -9,7 +9,10 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ### Ajouté
 - Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910, les puces FM YM2612 et YM3812, et le 6581 avec ses ondes combinables, sa synchro, sa modulation en anneau, son ADSR et son filtre résonant) comme un instrument de tracker, avec une vingtaine de presets par puce rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), une onde et une enveloppe à dessiner, les algorithmes et opérateurs FM (désaccord, extinction, suivi du clavier, LFO de la puce), l'arpège rapide et une batterie avec toutes les percussions General MIDI ; sur le YM2612, la batterie peut jouer des échantillons 8 bits sur le convertisseur de la puce (trois kits, quatre fréquences).
-- Drum Generator : « Joue sur » envoie la batterie vers la batterie d'un Chip au lieu de la soundfont.
+- Drum Generator : une sortie MIDI ; branchée sur un instrument (la batterie d'un Chip, par exemple), les coups y jouent au lieu de la soundfont. Le menu « Joue sur » pose ce câble.
+
+### Modifié
+- Bass Generator : il joue sur les instruments branchés à sa nouvelle sortie MIDI, plusieurs à la fois si on veut ; le menu « Joue sur » pose ce câble, et les projets enregistrés gardent leur instrument.
 
 ### Corrigé
 - Xen : Riff joué par câble depuis un clavier sur un autre canal suit maintenant la gamme de ce clavier, au lieu de rester en tempérament égal.
@@ -21,6 +24,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - `gfpa_chip.cpp` : un pool de huit Chips derrière le handle GFPA, piloté par les mêmes appels de note, d'accord et de rendu que Riff ; slots du bus Android 108-115. `gf_chip_pool_smoke_test`.
 - `gf_chip_fm.cpp`/`.h` : les YM2612 et YM3812 via les cœurs ymfm intégrés au dépôt (BSD-3, `native_audio/third_party/ymfm`, notice sur la page des licences), rééchantillonnés à la fréquence du flux par un filtre sinc fenêtré, et non cadencés quand ils se taisent ; le registre de relâche du YM2612 avance d'un cran pour qu'un même réglage de Relâche dure autant sur les deux puces.
 - `gf_chip_sid.c`/`.h` : une voix de 6581 maison (reSID est sous GPL) : ondes combinables à bande limitée avec synchro et modulation en anneau, registre de bruit 23 bits, table des durées ADSR de la puce, et un filtre à variables d'état par note, avec la saturation du 6581 ou le 8580 plus net.
+- Drum et Bass Generators : leur trajet est le câble de leur sortie MIDI (`generator_routing.dart`) au lieu d'un champ `targetSlotId` ; le format de projet 2.7.0 transforme ce champ en câble.
 - `gf_chip_dac.c`/`.h` : la batterie échantillonnée du YM2612, synthétisée au démarrage dans un pool statique 8 bits (aucun fichier d'échantillons), mixée en logiciel et envoyée au registre DAC d'ymfm à la fréquence choisie.
 
 ## [4.1.3] - 2026-12-16

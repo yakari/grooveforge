@@ -280,9 +280,9 @@
   "guideThereminTitle": "Theremin and Stiletto",
   "guideThereminBody": "The Theremin is played on its pad: slide up and down for pitch, left and right for volume. With Camera input (Android, iOS and macOS), the front camera senses how far your hand is: closer plays higher, far enough away is silent. Sound sets the lowest note, how many octaves the pad spans and the vibrato.\nThe Stiletto is a metal keyboard you play by touching or sliding along it with the stylus. It plays one note at a time and glides between keys without a click; move your finger up or down for vibrato. Span shows one or two octaves: one gives wider keys on a phone. Sound picks the waveform; 8-bit effects add noise, a sub-oscillator, a coarser resolution and a very fast arpeggio, as on old game consoles.",
   "guideDrumGeneratorTitle": "Drum Generator",
-  "guideDrumGeneratorBody": "Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.",
+  "guideDrumGeneratorBody": "Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPlays on sends the hits to another instrument, a Chip's drum kit for instance: it lays a cable from the module's MIDI OUT, which you can also cable by hand, into several instruments. Cabled nowhere, the drums play their own soundfont.\nPatterns are .gfdrum files, so you can add your own.",
   "guideBassGeneratorTitle": "Bass Generator",
-  "guideBassGeneratorBody": "Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator's kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.",
+  "guideBassGeneratorBody": "Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance (the menu lays a cable from its MIDI OUT, which you can also cable by hand, into several instruments), then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator's kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.",
   "guideLoopersTitle": "Loopers",
   "guideLoopersBody": "The MIDI Looper records the notes you play and loops them. It needs no cables: it listens to every instrument in the rack, after its MIDI FX, and gives each instrument you play its own track, which replays on that instrument. Flip the rack to see what it listens to. With a song form (the blocks button in the transport bar), pick a section next to Rec: the looper records the next block of that section whole and replays it in every block of that section. Under the buttons, the looper says how long it waits; to skip ahead, tap that section in the song form strip under the transport bar. Stop silences the loops; a second press stops the transport, which the drums and bass follow. The Audio Looper records sound, and can also overdub and reverse.\nBoth wait for the next bar to start recording and round the loop to whole bars, so loops stay in time with each other.\nThe Audio Looper records what is cabled into its AUDIO IN: cable an instrument or a Live Input into it first.",
   "guideMidiFxTitle": "MIDI FX",
@@ -1479,8 +1479,7 @@
   "bassStatusReady": "Ready: plays the chords of the song while the transport runs.",
   "bassStatusPlaying": "Playing {chord}",
   "@bassStatusPlaying": {"placeholders": {"chord": {"type": "String"}}},
-  "bassWarnNoInstrument": "Pick the instrument the bass plays on.",
-  "bassWarnInstrumentRemoved": "Its instrument was removed: pick another one.",
+  "bassWarnNoInstrument": "Pick the instrument the bass plays on, or cable its MIDI OUT into one.",
   "bassWarnNoSongForm": "Turn the song form on and write its chords: the bass follows them.",
   "bassWarnNoChords": "No chords yet: tap a block of the song form to write them.",
   "bassBackPanelHint": "No cables: the bass plays on the instrument picked on its front.",
@@ -3661,8 +3660,16 @@
   "guideChipBody": "Chip plays one channel of a vintage sound chip, the way one instrument of a tracker does: pick the chip (2A03, LR35902, SN76489 or AY-3-8910, the FM chips YM2612 and YM3812, or the 6581), then its channel. Add one Chip per channel to build a whole console: two pulses for the melody and the chords, the triangle or the drawn wave for the bass, the noise and the drum kit for the rhythm. The Bass Generator can play on a Chip, and the Drum Generator on a Chip set to Drums. The presets, listed by heading (leads, basses, keys, brass, pads, effects, drums), set everything at once; the arpeggio plays chords the way chiptunes do, one note per frame; the envelope is drawn step by step under Fine tuning. On an FM chip, the algorithm drawings choose which operators modulate which, and each operator's ratio and envelope are under Fine tuning. On the 6581, switch on one wave or several, add sync or ring modulation, and shape the sound with its ADSR and its resonant filter under Fine tuning. On the YM2612, the drum kit can play 8-bit samples on the chip's DAC: switch Sounds to Samples, then pick the kit and the rate.",
   "drumPlaysOnLabel": "Plays on",
   "drumPlaysOnOwnSound": "Its soundfont",
-  "drumPlaysOnRemoved": "That Chip is no longer in the rack: the drums are silent.",
   "drumPlaysOnNotKit": "That Chip is not set to Drums: pick its Drums channel to hear a kit.",
+  "generatorPlaysOnSeveral": "Plays on {count} instruments, by cable",
+  "@generatorPlaysOnSeveral": {
+    "description": "Under the Drum or Bass Generator's Plays on menu, when its MIDI OUT is cabled into several instruments: the menu shows the first.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chipOpToEdit": "Operator to edit",
   "chipOpShort": "Op {n}",
   "@chipOpShort": {"placeholders": {"n": {"type": "int"}}},

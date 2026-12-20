@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/audio_looper_plugin_instance.dart';
 import '../../models/audio_port_id.dart';
 import '../../models/bass_generator_plugin_instance.dart';
+import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
@@ -86,8 +87,15 @@ class SlotBackPanelWidget extends StatelessWidget {
     }
 
     if (plugin is BassGeneratorPluginInstance) {
-      // No jacks: the bass plays on the instrument picked on its front.
-      return const [];
+      // A MIDI OUT only: the bass plays on the instruments it is cabled
+      // into (the "Plays on" menu on its front lays that cable).
+      return const [AudioPortId.midiOut];
+    }
+
+    if (plugin is DrumGeneratorPluginInstance) {
+      // MIDI OUT into instruments (a Chip's drum kit) plays the hits there;
+      // cabled nowhere, they play the slot's own soundfont, on AUDIO OUT.
+      return const [AudioPortId.midiOut, AudioPortId.audioOut];
     }
 
     if (plugin is LooperPluginInstance) {

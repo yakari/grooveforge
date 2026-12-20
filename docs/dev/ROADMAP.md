@@ -213,14 +213,14 @@ graph TD
     IMP --> SEQ[Sequencer\ntracks · patterns · notes]
     TE[TransportEngine] -->|ticks| SEQ
     SS[SongStructure] -->|blocks · chords| SEQ
-    SEQ -->|Plays on| RACK[Rack instruments\nChip · Riff · Keyboard · VST3]
+    SEQ -->|MIDI OUT cable| RACK[Rack instruments\nChip · Riff · Keyboard · VST3]
     SEQ --> SMP[Sampler voice\nclean · Amiga · SNES]
     ED[Piano roll · Drum grid · Tracker view] --> SEQ
 ```
 
 ### Step 1 — Model, playback, piano roll
 
-- [ ] Track / pattern / note model, played on `TransportEngine` like `LooperEngine`, routed through the "Plays on" path of the Bass Generator.
+- [ ] Track / pattern / note model, played on `TransportEngine` like `LooperEngine`, routed down a MIDI OUT cable like the Drum and Bass Generators (`generator_routing.dart`).
 - [ ] Piano roll editor, responsive from the start (mockup on the shared canvas first).
 - [ ] MIDI import (types 0 and 1, single tempo + warning) with the "Chip-ify" mapping screen.
 

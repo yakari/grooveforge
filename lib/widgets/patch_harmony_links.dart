@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart'
+    show GFEffectPlugin, GFMidiDescriptorPlugin, GFPluginRegistry;
 
 import '../models/audio_port_id.dart';
 import '../models/autotune_pitch.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/plugin_instance.dart';
+import '../models/looper_plugin_instance.dart';
+import '../services/generator_routing.dart';
 import '../services/rack_state.dart';
 
 /// Harmony links: the MIDI cables that carry chords and scales rather than
@@ -91,8 +95,27 @@ enum MidiCableKind {
   none,
 }
 
+/// Whether [to] can play what a Drum or Bass Generator sends: an instrument.
+/// Not a MIDI FX (the generators' notes skip MIDI FX, as loops do), not an
+/// audio effect, Jam Mode or Xen, not the MIDI Looper or another generator.
+bool takesGeneratorNotes(PluginInstance? to) {
+  if (to == null || to is LooperPluginInstance || isNoteGenerator(to)) {
+    return false;
+  }
+  if (to is! GFpaPluginInstance) return true;
+  if (isScaleSource(to)) return false;
+  final registered = GFPluginRegistry.instance.findById(to.pluginId);
+  if (registered is GFMidiDescriptorPlugin) return false;
+  // Riff and Chip have effect-style descriptors but are instruments.
+  if (isPoolInstrumentId(to.pluginId)) return true;
+  return registered is! GFEffectPlugin;
+}
+
 /// Classifies a MIDI cable from [from] into [to] (see the library doc).
 MidiCableKind midiCableKind(PluginInstance? from, PluginInstance? to) {
+  if (isNoteGenerator(from)) {
+    return takesGeneratorNotes(to) ? MidiCableKind.notes : MidiCableKind.none;
+  }
   if (isScaleSource(from)) {
     final xen = (from as GFpaPluginInstance).pluginId == kXenPluginId;
     final usable = takesScale(to) || (xen && takesTuning(to));

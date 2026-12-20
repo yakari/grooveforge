@@ -530,14 +530,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideDrumGeneratorBody =>
-      'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPatterns are .gfdrum files, so you can add your own.';
+      'Plays a drum pattern at the transport tempo, from bossa nova to metal. Swing pushes the off-beats late. Human feel goes from a strict grid to a drummer who breathes. Count-in plays a few hits before the pattern starts, and Fill every adds a fill every few bars.\nThe song form (the blocks button in the transport bar, or Song form on this card) lays out a whole song as blocks (intro, verse, chorus, bridge, break, ending). Tap + to add one, tap a block to edit it, long-press to move it. Without an ending block the form loops; with one, the drums end the song and stop the transport.\nPlays on sends the hits to another instrument, a Chip\'s drum kit for instance: it lays a cable from the module\'s MIDI OUT, which you can also cable by hand, into several instruments. Cabled nowhere, the drums play their own soundfont.\nPatterns are .gfdrum files, so you can add your own.';
 
   @override
   String get guideBassGeneratorTitle => 'Bass Generator';
 
   @override
   String get guideBassGeneratorBody =>
-      'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance, then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.';
+      'Plays a bass line by itself on the chords written in the song form (tap a block of the song form to write them). Pick the instrument it plays on in Plays on, a Riff on its low octave for instance (the menu lays a cable from its MIDI OUT, which you can also cable by hand, into several instruments), then a style: root, root and fifth, octaves, walking (a jazz line that leads into each chord, never quite the same twice) or arpeggio (four patterns). Follow the kick makes it play with the Drum Generator\'s kick. It rests where no chord is written, and its notes are not recorded by the MIDI Looper.';
 
   @override
   String get guideLoopersTitle => 'Loopers';
@@ -2722,11 +2722,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bassWarnNoInstrument => 'Pick the instrument the bass plays on.';
-
-  @override
-  String get bassWarnInstrumentRemoved =>
-      'Its instrument was removed: pick another one.';
+  String get bassWarnNoInstrument =>
+      'Pick the instrument the bass plays on, or cable its MIDI OUT into one.';
 
   @override
   String get bassWarnNoSongForm =>
@@ -7103,12 +7100,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drumPlaysOnOwnSound => 'Its soundfont';
 
   @override
-  String get drumPlaysOnRemoved =>
-      'That Chip is no longer in the rack: the drums are silent.';
-
-  @override
   String get drumPlaysOnNotKit =>
       'That Chip is not set to Drums: pick its Drums channel to hear a kit.';
+
+  @override
+  String generatorPlaysOnSeveral(int count) {
+    return 'Plays on $count instruments, by cable';
+  }
 
   @override
   String get chipOpToEdit => 'Operator to edit';

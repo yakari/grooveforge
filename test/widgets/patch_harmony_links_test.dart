@@ -13,6 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/autotune_pitch.dart';
+import 'package:grooveforge/models/looper_plugin_instance.dart';
+import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
+import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/models/plugin_instance.dart';
@@ -226,6 +229,28 @@ void main() {
       } finally {
         rack.dispose();
       }
+    });
+  });
+
+  group('the generators\' MIDI OUT', () {
+    final drums = DrumGeneratorPluginInstance(id: 'drums');
+    final bass = BassGeneratorPluginInstance(id: 'bass');
+
+    test('plays notes on instruments', () {
+      final chip = GFpaPluginInstance(
+          id: 'chip', pluginId: kChipPluginId, midiChannel: 4);
+      final kb = GrooveForgeKeyboardPlugin(id: 'kb', midiChannel: 1);
+      expect(midiCableKind(drums, chip), MidiCableKind.notes);
+      expect(midiCableKind(bass, kb), MidiCableKind.notes);
+    });
+
+    test('is refused into what plays no notes', () {
+      final jam = GFpaPluginInstance(
+          id: 'jam', pluginId: kJamModePluginId, midiChannel: 0);
+      final looper = LooperPluginInstance(id: 'looper');
+      expect(midiCableKind(drums, jam), MidiCableKind.none);
+      expect(midiCableKind(drums, bass), MidiCableKind.none);
+      expect(midiCableKind(bass, looper), MidiCableKind.none);
     });
   });
 }

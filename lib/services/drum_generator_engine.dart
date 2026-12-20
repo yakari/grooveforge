@@ -99,6 +99,10 @@ class DrumGeneratorSession {
   /// Set of absolute bar indices that have already been scheduled.
   final Set<int> _scheduledBars = {};
 
+  /// The hits sounding on cabled instruments: note -> the instruments it
+  /// was played on, where its note-off must go.
+  final Map<int, List<String>> _routedNotes = {};
+
   /// Pending note-on events, kept sorted by [ScheduledHit.beatTimestamp].
   final List<ScheduledHit> _noteOns = [];
 
@@ -208,12 +212,17 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// stays in sync without requiring the user to manually save.
   VoidCallback? onChanged;
 
-  /// Plays one hit on another rack slot, for a session with a "Plays on"
-  /// target ([DrumGeneratorPluginInstance.targetSlotId]): the slot id, a
-  /// MIDI status (0x90 note on, 0x80 note off), the note and the velocity.
-  /// Wired by drum_rack_bridge.dart to [RackState.replayLoopNote], which
-  /// neither snaps the hit nor reports it to the MIDI Looper.
+  /// Plays one hit on another rack slot, one the drum slot's MIDI OUT is
+  /// cabled into: the slot id, a MIDI status (0x90 note on, 0x80 note off),
+  /// the note and the velocity. Wired by drum_rack_bridge.dart to
+  /// [RackState.replayLoopNote], which neither snaps the hit nor reports it
+  /// to the MIDI Looper.
   void Function(String slotId, int status, int note, int velocity)? onNote;
+
+  /// The instruments the drum slot [slotId]'s MIDI OUT is cabled into, in
+  /// cable order; empty when the slot plays its own soundfont. Wired by
+  /// drum_rack_bridge.dart to the audio graph.
+  List<String> Function(String slotId)? targetsOf;
 
   /// The project's song form, shared with the other modules. Every drum
   /// generator plays along it.
@@ -335,19 +344,31 @@ class DrumGeneratorEngine extends ChangeNotifier {
     }
   }
 
-  /// Moves slot [slotId]'s hits to the instrument in [targetSlotId] (a Chip
-  /// on its drum kit), or back to the slot's own soundfont when null. The
-  /// previous target's notes are ended first, so nothing hangs there.
-  void setTarget(String slotId, String? targetSlotId) {
-    final session = _sessions[slotId];
-    if (session == null || session.instance.targetSlotId == targetSlotId) {
-      return;
+  /// Called when the cables change: a hit still sounding on an instrument
+  /// that is no longer cabled is ended there, so nothing hangs on it. The
+  /// next hits go where the cables now say.
+  void routingChanged() {
+    for (final session in _sessions.values) {
+      final current = _targets(session).toSet();
+      session._routedNotes.forEach((note, targets) {
+        for (final t in targets.where((t) => !current.contains(t))) {
+          onNote?.call(t, 0x80, note, 0);
+        }
+        targets.retainWhere(current.contains);
+      });
+      session._routedNotes.removeWhere((_, targets) => targets.isEmpty);
     }
-    _sendAllNotesOff(session);
-    session.instance.targetSlotId = targetSlotId;
     notifyListeners();
-    _notifyChanged();
   }
+
+  /// Whether a hit of slot [slotId] is sounding on a cabled instrument.
+  @visibleForTesting
+  bool hasRoutedNotes(String slotId) =>
+      _sessions[slotId]?._routedNotes.isNotEmpty ?? false;
+
+  /// The instruments [session]'s hits play on; empty for its own soundfont.
+  List<String> _targets(DrumGeneratorSession session) =>
+      targetsOf?.call(session.instance.id) ?? const [];
 
   /// Assigns a soundfont to the session's MIDI channel and re-applies the
   /// GM drum bank (128) so the channel keeps playing percussion.
@@ -1113,12 +1134,18 @@ class DrumGeneratorEngine extends ChangeNotifier {
     }
   }
 
-  /// Plays [note] for [session]: on its "Plays on" target when it has one,
-  /// else on its own channel.
+  /// Plays [note] for [session]: on the instruments its MIDI OUT is cabled
+  /// into, when there are any, else on its own channel. Where it played is
+  /// kept, so its note-off goes there even if the cables change meanwhile.
   void _hitOn(DrumGeneratorSession session, int note, int velocity) {
-    final target = session.instance.targetSlotId;
-    if (target != null && onNote != null) {
-      onNote!(target, 0x90, note, velocity);
+    final targets = _targets(session);
+    if (targets.isNotEmpty && onNote != null) {
+      // The same drum hit again before its end: end the first one.
+      _hitOff(session, note);
+      for (final t in targets) {
+        onNote!(t, 0x90, note, velocity);
+      }
+      session._routedNotes[note] = List.of(targets);
       return;
     }
     _engine.playNote(
@@ -1132,9 +1159,11 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   /// Ends [note] for [session], where [_hitOn] played it.
   void _hitOff(DrumGeneratorSession session, int note) {
-    final target = session.instance.targetSlotId;
-    if (target != null && onNote != null) {
-      onNote!(target, 0x80, note, 0);
+    final routed = session._routedNotes.remove(note);
+    if (routed != null) {
+      for (final t in routed) {
+        onNote?.call(t, 0x80, note, 0);
+      }
       return;
     }
     _engine.stopNote(
@@ -1268,6 +1297,10 @@ class DrumGeneratorEngine extends ChangeNotifier {
   ///
   /// Called when transport stops or a slot is removed, to prevent stuck notes.
   void _sendAllNotesOff(DrumGeneratorSession session) {
+    // The hits on cabled instruments first, wherever they are.
+    for (final note in session._routedNotes.keys.toList()) {
+      _hitOff(session, note);
+    }
     // GM drum notes range 35–81; send individual note-offs for robustness.
     for (var note = 35; note <= 81; note++) {
       _hitOff(session, note);

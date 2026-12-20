@@ -41,9 +41,10 @@ enum BassArpPattern {
 /// A rack slot that plays a bass line by itself, following the chords
 /// written in the project's song form (see `SongStructure.chordAt`).
 ///
-/// It has no sound of its own and no cables: it plays on the instrument
-/// chosen in [targetSlotId] ("Plays on"), on that instrument's channel.
-/// Like the MIDI Looper, its notes are neither snapped nor recorded.
+/// It has no sound of its own: it plays on the instruments its MIDI OUT is
+/// cabled into, on their channels (see generator_routing.dart; the panel's
+/// "Plays on" menu lays that cable). Like the MIDI Looper, its notes are
+/// neither snapped nor recorded.
 ///
 /// With [followKick], the bass plays when the drum generator's kick plays,
 /// as a bass player locking with the drummer.
@@ -54,15 +55,12 @@ class BassGeneratorPluginInstance extends PluginInstance {
   @override
   String? customName;
 
-  /// Always 0: the bass plays on its target's channel, not its own.
+  /// Always 0: the bass plays on its instruments' channels, not its own.
   @override
   int midiChannel;
 
   /// Whether the bass plays.
   bool isActive;
-
-  /// The instrument the bass plays on, or null when none is chosen yet.
-  String? targetSlotId;
 
   /// How the bass walks through each chord.
   BassStyle style;
@@ -89,7 +87,6 @@ class BassGeneratorPluginInstance extends PluginInstance {
     required this.id,
     this.midiChannel = 0,
     this.isActive = true,
-    this.targetSlotId,
     this.style = BassStyle.root,
     this.arpPattern = BassArpPattern.upDown,
     this.octave = 2,
@@ -108,7 +105,6 @@ class BassGeneratorPluginInstance extends PluginInstance {
         'id': id,
         'midiChannel': 0,
         'isActive': isActive,
-        if (targetSlotId != null) 'targetSlotId': targetSlotId,
         'style': style.name,
         'arpPattern': arpPattern.name,
         'octave': octave,
@@ -123,7 +119,6 @@ class BassGeneratorPluginInstance extends PluginInstance {
     return BassGeneratorPluginInstance(
       id: json['id'] as String,
       isActive: (json['isActive'] as bool?) ?? true,
-      targetSlotId: json['targetSlotId'] as String?,
       style: BassStyle.values.where((s) => s.name == styleName).firstOrNull ??
           BassStyle.root,
       arpPattern: BassArpPattern.values

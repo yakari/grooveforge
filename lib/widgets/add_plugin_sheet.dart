@@ -1,4 +1,6 @@
 import 'dart:io';
+import '../services/audio_graph.dart';
+import '../services/generator_routing.dart';
 import '../services/file_picker_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -567,18 +569,22 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.bassGeneratorAddSubtitle,
               onTap: () {
                 Navigator.pop(context);
-                // No channel of its own: it plays on an instrument of the
-                // rack. A Riff, if there is one, is the natural bass.
+                // No sound of its own: it plays on the instrument its MIDI
+                // OUT is cabled into. A Riff, if there is one, is the
+                // natural bass.
                 final riff = rack.loopableInstruments
                     .whereType<GFpaPluginInstance>()
                     .where((p) => p.pluginId == kRiffPluginId)
                     .firstOrNull;
                 final bass = BassGeneratorPluginInstance(
                   id: rack.generateSlotId(),
-                  targetSlotId: riff?.id,
                 );
                 rack.addPlugin(bass);
                 context.read<BassGeneratorEngine>().ensureSession(bass.id, bass);
+                // Its MIDI OUT goes into that Riff, as if cabled by hand.
+                if (riff != null) {
+                  setGeneratorTarget(context.read<AudioGraph>(), bass.id, riff.id);
+                }
               },
             ),
 

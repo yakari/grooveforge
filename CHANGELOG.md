@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910, the FM chips YM2612 and YM3812, and the 6581 with its combinable waves, sync, ring modulation, ADSR and resonant filter) like a tracker instrument, with some twenty presets per chip under headings (leads, basses, keys, brass, pads, effects, drums), a drawn wave and envelope, FM algorithms and operators (detune, fade, key tracking, the chip's LFO), the fast arpeggio and a drum kit with every General MIDI drum; on the YM2612 the kit can play 8-bit samples on the chip's DAC (three kits, four rates).
-- Drum Generator: "Plays on" sends the drums to a Chip's drum kit instead of the soundfont.
+- Drum Generator: a MIDI OUT; cabled into an instrument (a Chip's drum kit, say) the hits play there instead of on the soundfont. The "Plays on" menu lays that cable.
+
+### Changed
+- Bass Generator: it plays on the instruments its new MIDI OUT is cabled into, several at once if you like; the "Plays on" menu lays that cable, and saved projects keep their instrument.
 
 ### Fixed
 - Xen: Riff played by cable from a keyboard on another channel now plays in that keyboard's scale, not in equal temperament.
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gfpa_chip.cpp`: a pool of eight Chips behind the GFPA handle, driven through the same note, tuning and render calls as Riff; Android bus slots 108-115. `gf_chip_pool_smoke_test`.
 - `gf_chip_fm.cpp`/`.h`: the YM2612 and YM3812 through the vendored ymfm cores (BSD-3, `native_audio/third_party/ymfm`, notice on the licence page), resampled to the stream rate with a windowed-sinc filter and not clocked while silent; the YM2612's release field runs one step faster so a Release setting lasts as long on both chips.
 - `gf_chip_sid.c`/`.h`: an in-house 6581 voice (reSID is GPL): band-limited combinable waves with sync and ring modulation, 23-bit noise register, the chip's ADSR rate table, and a per-note state-variable filter with the 6581's saturation or the cleaner 8580.
+- Drum and Bass Generators: their route is the cable of their MIDI OUT (`generator_routing.dart`) instead of a `targetSlotId` field; project format 2.7.0 turns that field into a cable.
 - `gf_chip_dac.c`/`.h`: the YM2612's sampled drums, synthesised at start-up into a static 8-bit pool (no sample files), mixed in software and fed to ymfm's DAC register at the chosen rate.
 
 ## [4.1.3] - 2026-12-16
