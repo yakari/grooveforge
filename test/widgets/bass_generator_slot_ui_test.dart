@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
+import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
@@ -15,6 +16,7 @@ import 'package:grooveforge/models/plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/bass_generator_engine.dart';
+import 'package:grooveforge/services/generator_routing.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
@@ -24,7 +26,8 @@ void main() {
   for (final width in [380.0, 900.0]) {
     testWidgets('the card guides to a playing bass ($width px)', (tester) async {
       final transport = TransportEngine();
-      final rack = RackState(AudioEngine(), transport, AudioGraph());
+      final graph = AudioGraph();
+      final rack = RackState(AudioEngine(), transport, graph);
       rack.addPlugin(GrooveForgeKeyboardPlugin(
         id: 'keys',
         midiChannel: 2,
@@ -43,6 +46,7 @@ void main() {
       await tester.pumpWidget(MultiProvider(
         providers: [
           ChangeNotifierProvider<RackState>.value(value: rack),
+          ChangeNotifierProvider<AudioGraph>.value(value: graph),
           ChangeNotifierProvider<TransportEngine>.value(value: transport),
           ChangeNotifierProvider<SongStructure>.value(value: song),
           ChangeNotifierProvider<BassGeneratorEngine>.value(value: engine),
@@ -61,13 +65,16 @@ void main() {
       await tester.pumpAndSettle();
 
       // No instrument yet.
-      expect(find.text('Pick the instrument the bass plays on.'),
+      expect(
+          find.text('Pick the instrument the bass plays on, or cable its '
+              'MIDI OUT into one.'),
           findsOneWidget);
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownMenuItem<String>).last);
       await tester.pumpAndSettle();
-      expect(bass.targetSlotId, 'keys');
+      // The menu lays the cable of its MIDI OUT.
+      expect(generatorTargets(rack, 'bass'), ['keys']);
 
       // Then the song: a form, then chords.
       expect(find.textContaining('Turn the song form on'), findsOneWidget);
@@ -95,10 +102,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(bass.octave, 1);
 
-      // Removing its instrument is said too.
-      rack.removePlugin('keys');
+      // A second cable, laid in the patch view, is said under the menu.
+      rack.addPlugin(GrooveForgeKeyboardPlugin(
+        id: 'keys2',
+        midiChannel: 3,
+        soundfontPath: 'bass.sf2',
+      ));
+      graph.connect('bass', AudioPortId.midiOut, 'keys2', AudioPortId.midiIn);
       await tester.pumpAndSettle();
-      expect(find.textContaining('instrument was removed'), findsOneWidget);
+      expect(find.text('Plays on 2 instruments, by cable'), findsOneWidget);
+
+      // Removing its instruments takes their cables: it asks for one again.
+      rack.removePlugin('keys');
+      rack.removePlugin('keys2');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pick the instrument the bass plays on'),
+          findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       engine.dispose();
@@ -111,7 +130,6 @@ void main() {
   test('the settings are saved with the project', () {
     final bass = BassGeneratorPluginInstance(
       id: 'b',
-      targetSlotId: 'riff',
       style: BassStyle.octaves,
       arpPattern: BassArpPattern.rising,
       octave: 3,
@@ -121,9 +139,9 @@ void main() {
     final copy = PluginInstance.fromJson(bass.toJson())
         as BassGeneratorPluginInstance;
     expect(
-      (copy.targetSlotId, copy.style, copy.arpPattern, copy.octave,
-          copy.followKick, copy.velocity, copy.midiChannel),
-      ('riff', BassStyle.octaves, BassArpPattern.rising, 3, true, 80, 0),
+      (copy.style, copy.arpPattern, copy.octave, copy.followKick,
+          copy.velocity, copy.midiChannel),
+      (BassStyle.octaves, BassArpPattern.rising, 3, true, 80, 0),
     );
   });
 }

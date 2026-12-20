@@ -486,4 +486,50 @@ void main() {
       );
     });
   });
+
+  group('2.7.0: the generators play down a MIDI cable', () {
+    Map<String, dynamic> project() => <String, dynamic>{
+          'version': '2.6.0',
+          'plugins': [
+            {'type': 'gfpa', 'id': 'chip', 'pluginId': 'com.grooveforge.chip'},
+            {'type': 'gfpa', 'id': 'riff', 'pluginId': 'com.grooveforge.riff'},
+            {'type': 'drum_generator', 'id': 'drums', 'targetSlotId': 'chip'},
+            {'type': 'bass_generator', 'id': 'bass', 'targetSlotId': 'riff'},
+            // Its instrument was removed before the file was saved.
+            {'type': 'bass_generator', 'id': 'lost', 'targetSlotId': 'gone'},
+            {'type': 'drum_generator', 'id': 'own'},
+          ],
+          'audioGraph': {'connections': <dynamic>[]},
+        };
+
+    List<String> cables(Map<String, dynamic> data) => [
+          for (final c in _connections(data))
+            '${c['fromSlotId']}:${c['fromPort']}>${c['toSlotId']}:${c['toPort']}',
+        ];
+
+    test('"Plays on" becomes a cable from MIDI OUT into the instrument', () {
+      final data = project();
+      ProjectMigrationService.migrate(data);
+      expect(cables(data), [
+        'drums:midiOut>chip:midiIn',
+        'bass:midiOut>riff:midiIn',
+      ]);
+      // The field is gone; a lost target gives no cable.
+      for (final p in (data['plugins'] as List).cast<Map<String, dynamic>>()) {
+        expect(p.containsKey('targetSlotId'), isFalse, reason: '${p['id']}');
+      }
+    });
+
+    test('a cable already there is not laid twice', () {
+      final data = project();
+      (data['audioGraph']['connections'] as List).add({
+        'fromSlotId': 'drums',
+        'fromPort': 'midiOut',
+        'toSlotId': 'chip',
+        'toPort': 'midiIn',
+      });
+      ProjectMigrationService.migrate(data);
+      expect(cables(data).where((c) => c.startsWith('drums:')), hasLength(1));
+    });
+  });
 }

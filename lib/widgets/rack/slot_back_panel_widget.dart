@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/audio_looper_plugin_instance.dart';
 import '../../models/audio_port_id.dart';
 import '../../models/bass_generator_plugin_instance.dart';
+import '../../models/drum_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/grooveforge_keyboard_plugin.dart';
 import '../../models/live_input_source_plugin_instance.dart';
@@ -86,8 +87,15 @@ class SlotBackPanelWidget extends StatelessWidget {
     }
 
     if (plugin is BassGeneratorPluginInstance) {
-      // No jacks: the bass plays on the instrument picked on its front.
-      return const [];
+      // A MIDI OUT only: the bass plays on the instruments it is cabled
+      // into (the "Plays on" menu on its front lays that cable).
+      return const [AudioPortId.midiOut];
+    }
+
+    if (plugin is DrumGeneratorPluginInstance) {
+      // MIDI OUT into instruments (a Chip's drum kit) plays the hits there;
+      // cabled nowhere, they play the slot's own soundfont, on AUDIO OUT.
+      return const [AudioPortId.midiOut, AudioPortId.audioOut];
     }
 
     if (plugin is LooperPluginInstance) {
@@ -265,10 +273,9 @@ class SlotBackPanelWidget extends StatelessWidget {
     child: child,
   );
 
-  /// Whether this module has no jacks at all (the looper, the bass): folded,
-  /// its name is enough.
-  bool get _hasNoJacks =>
-      plugin is LooperPluginInstance || plugin is BassGeneratorPluginInstance;
+  /// Whether this module has no jacks at all (the looper): folded, its name
+  /// is enough.
+  bool get _hasNoJacks => plugin is LooperPluginInstance;
 
   /// The unfolded panel: the header, then the jacks with their full labels,
   /// grouped by family.
@@ -293,16 +300,10 @@ class SlotBackPanelWidget extends StatelessWidget {
   }
 
   /// What the unfolded back shows under its header: the jacks, or for the
-  /// looper and the bass, which have none, what they listen to.
+  /// looper, which has none, what it listens to.
   Widget _fullBody(List<AudioPortId> ports, AppLocalizations l10n) {
     if (plugin is LooperPluginInstance) {
       return LooperBackPanel(slotId: plugin.id);
-    }
-    if (plugin is BassGeneratorPluginInstance) {
-      return Text(
-        l10n.bassBackPanelHint,
-        style: const TextStyle(fontSize: 12, color: Colors.white54),
-      );
     }
     return _buildSides(ports, plugin, l10n);
   }

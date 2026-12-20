@@ -88,6 +88,11 @@ class BassGeneratorEngine extends ChangeNotifier {
   /// Wired to `RackState.replayLoopNote`, which neither snaps nor records.
   void Function(String slotId, int status, int note, int velocity)? onNote;
 
+  /// The instruments the bass slot [slotId]'s MIDI OUT is cabled into, in
+  /// cable order; empty when it is cabled nowhere (the bass is silent).
+  /// Wired by bass_rack_bridge.dart to the audio graph.
+  List<String> Function(String slotId)? targetsOf;
+
   /// Called after a setting changes, to autosave the project.
   VoidCallback? onChanged;
 
@@ -133,9 +138,24 @@ class BassGeneratorEngine extends ChangeNotifier {
   void setActive(String slotId, bool active) =>
       _change(slotId, (i) => i.isActive = active);
 
-  /// Moves slot [slotId]'s bass to the instrument [targetSlotId].
-  void setTarget(String slotId, String? targetSlotId) =>
-      _change(slotId, (i) => i.targetSlotId = targetSlotId);
+  /// Called when the cables change: a note still sounding on an instrument
+  /// that is no longer cabled is ended there, so nothing hangs on it.
+  void routingChanged() {
+    for (final session in _sessions.values) {
+      final current = _targets(session).toSet();
+      final gone =
+          session._sounding.where((s) => !current.contains(s.slotId)).toList();
+      for (final s in gone) {
+        session._sounding.remove(s);
+        onNote?.call(s.slotId, 0x80, s.note, 0);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// The instruments [session]'s MIDI OUT is cabled into, in cable order.
+  List<String> _targets(BassGeneratorSession session) =>
+      targetsOf?.call(session.instance.id) ?? const [];
 
   /// Sets slot [slotId]'s style.
   void setStyle(String slotId, BassStyle style) =>
@@ -238,7 +258,7 @@ class BassGeneratorEngine extends ChangeNotifier {
   /// Plans the bar being played and the next one once it is near.
   void _planAhead(BassGeneratorSession session, double now) {
     final instance = session.instance;
-    if (!instance.isActive || instance.targetSlotId == null) return;
+    if (!instance.isActive || _targets(session).isEmpty) return;
     final bar = _barAt(now);
     for (var b = bar < 0 ? 0 : bar; b <= bar + 1; b++) {
       if (session._plannedBars.contains(b)) continue;
@@ -307,14 +327,16 @@ class BassGeneratorEngine extends ChangeNotifier {
 
   /// Starts every note whose time has come.
   void _start(BassGeneratorSession session, double now) {
-    final target = session.instance.targetSlotId;
+    final targets = _targets(session);
     while (session._pending.isNotEmpty && session._pending.first.on <= now) {
       final n = session._pending.removeAt(0);
-      if (target == null || !session.instance.isActive) continue;
-      // Two notes on the same key must not overlap: end the old one first.
-      _endNote(session, target, n.note);
-      onNote?.call(target, 0x90, n.note, n.velocity);
-      session._sounding.add(_Sounding(target, n.note, n.off));
+      if (!session.instance.isActive) continue;
+      for (final target in targets) {
+        // Two notes on the same key must not overlap: end the old one first.
+        _endNote(session, target, n.note);
+        onNote?.call(target, 0x90, n.note, n.velocity);
+        session._sounding.add(_Sounding(target, n.note, n.off));
+      }
     }
   }
 

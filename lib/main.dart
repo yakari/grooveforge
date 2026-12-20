@@ -240,8 +240,12 @@ void main() async {
             );
             // The MIDI Looper hears every instrument and replays on it.
             connectLooperToRack(rack, ctx.read<LooperEngine>());
-            // A drum slot can play on a Chip's drum kit.
-            connectDrumsToRack(rack, ctx.read<DrumGeneratorEngine>());
+            // A drum slot plays on the instruments its MIDI OUT is cabled to.
+            connectDrumsToRack(
+              rack,
+              ctx.read<DrumGeneratorEngine>(),
+              ctx.read<AudioGraph>(),
+            );
             return rack;
           },
           update: (ctx, engine, transport, graph, previous) =>
@@ -267,7 +271,11 @@ void main() async {
               ctx.read<SongStructure>(),
               drums: ctx.read<DrumGeneratorEngine>(),
             );
-            connectBassToRack(ctx.read<RackState>(), bass);
+            connectBassToRack(
+              ctx.read<RackState>(),
+              bass,
+              ctx.read<AudioGraph>(),
+            );
             return bass;
           },
           lazy: false,

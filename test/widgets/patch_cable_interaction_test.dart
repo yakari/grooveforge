@@ -16,7 +16,10 @@ import 'package:provider/provider.dart';
 import 'package:grooveforge/constants/soundfont_sentinels.dart';
 import 'package:grooveforge/l10n/app_localizations.dart';
 import 'package:grooveforge/models/audio_port_id.dart';
+import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
+import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
+import 'package:grooveforge/models/plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/patch_drag_controller.dart';
@@ -52,6 +55,7 @@ Future<void> withPatch(
   Future<void> Function(PatchHarness patch) body, {
   bool inLanes = true,
   VoidCallback? onFlipToFront,
+  List<PluginInstance> extra = const [],
 }) async {
   final graph = AudioGraph();
   final rack = RackState(AudioEngine(), TransportEngine(), graph);
@@ -64,6 +68,7 @@ Future<void> withPatch(
   }
   graph.connect('slot-0', AudioPortId.midiOut, 'slot-1', AudioPortId.midiIn);
   graph.connect('slot-0', AudioPortId.midiOut, 'slot-2', AudioPortId.midiIn);
+  extra.forEach(rack.addPlugin);
 
   final drag = PatchDragController();
   final overlay = GlobalKey<PatchCableOverlayState>();
@@ -180,6 +185,21 @@ void main() {
       panel.jackKeys.forEach((id, key) => _jackKeyIndex[key] = id);
     }
   }
+
+  testWidgets('the Drum and Bass Generators show a MIDI OUT to cable',
+      (tester) async {
+    await withPatch(tester, (patch) async {
+      // Drawn on the back, not only listed: the bass once had a text there.
+      for (final id in ['bass', 'drums']) {
+        expect(find.byKey(ValueKey('jack_${id}_midiOut')), findsOneWidget,
+            reason: id);
+      }
+      expect(find.byKey(const ValueKey('jack_bass_midiIn')), findsNothing);
+    }, extra: [
+      BassGeneratorPluginInstance(id: 'bass'),
+      DrumGeneratorPluginInstance(id: 'drums'),
+    ]);
+  });
 
   testWidgets('the cables run in lanes beside the panels', (tester) async {
     await withPatch(tester, (patch) async {

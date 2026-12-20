@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.6.0';
+  static const String currentVersion = '2.7.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -27,6 +27,7 @@ class ProjectMigrationService {
     if (isOlderThan(version, '2.4.0')) _migrateVocoders(data);
     if (isOlderThan(version, '2.5.0')) _migrateMidiHarmonizerIntervals(data);
     if (isOlderThan(version, '2.6.0')) _migrateStereoJacks(data);
+    if (isOlderThan(version, '2.7.0')) _migrateGeneratorTargets(data);
 
     data['version'] = currentVersion;
     return true;
@@ -44,6 +45,38 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.6.0 → 2.7.0: the generators' "Plays on" becomes a MIDI cable ─────
+
+  /// Turns the Drum and Bass Generators' `targetSlotId` ("Plays on") into a
+  /// cable from the generator's MIDI OUT into that instrument's MIDI IN:
+  /// the cable is now the only record of where they play.
+  ///
+  /// A target no longer in the rack gives no cable: the generator played
+  /// nowhere already (the drums on their own soundfont now, as they would
+  /// have after picking it again). The field goes either way.
+  static void _migrateGeneratorTargets(Map<String, dynamic> data) {
+    final plugins = (data['plugins'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final ids = {for (final p in plugins) p['id']};
+    final graph = (data['audioGraph'] as Map<String, dynamic>?) ??
+        (data['audioGraph'] = <String, dynamic>{});
+    final cables = (graph['connections'] as List<dynamic>? ?? []).toList();
+    for (final p in plugins) {
+      if (p['type'] != 'drum_generator' && p['type'] != 'bass_generator') {
+        continue;
+      }
+      final target = p.remove('targetSlotId');
+      if (target == null || !ids.contains(target)) continue;
+      final already = cables.whereType<Map<String, dynamic>>().any((c) =>
+          c['fromSlotId'] == p['id'] &&
+          c['fromPort'] == 'midiOut' &&
+          c['toSlotId'] == target);
+      if (!already) cables.add(_cable(p['id'], 'midiOut', target, 'midiIn'));
+    }
+    graph['connections'] = cables;
   }
 
   // ── 2.5.0 → 2.6.0: one stereo audio jack instead of L and R ────────────

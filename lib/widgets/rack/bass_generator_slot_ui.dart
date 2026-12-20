@@ -5,7 +5,9 @@ import '../../l10n/app_localizations.dart';
 import '../../models/bass_generator_plugin_instance.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
+import '../../services/audio_graph.dart';
 import '../../services/bass_generator_engine.dart';
+import '../../services/generator_routing.dart';
 import '../../services/rack_state.dart';
 import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
@@ -168,6 +170,10 @@ class _TopRow extends StatelessWidget {
 /// "Plays on: `instrument`" — the instrument the bass plays on, from the
 /// instruments of the rack (Riff guitars first: a Riff on its low octave
 /// is a natural bass; then the Chips).
+///
+/// A shortcut for the cable of the slot's MIDI OUT: picking an instrument
+/// lays one cable into it, in place of any others. With several cables
+/// (laid in the patch view), the menu shows the first and says how many.
 class _TargetDropdown extends StatelessWidget {
   final BassGeneratorPluginInstance plugin;
 
@@ -177,10 +183,12 @@ class _TargetDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final rack = context.watch<RackState>();
+    // The cables are the route: rebuild when they change.
+    context.watch<AudioGraph>();
     final instruments = _ordered(rack.loopableInstruments);
-    final current =
-        instruments.any((p) => p.id == plugin.targetSlotId) ? plugin.targetSlotId : null;
-    return Row(
+    final targets = generatorTargets(rack, plugin.id);
+    final current = targets.where((t) => instruments.any((p) => p.id == t)).firstOrNull;
+    final row = Row(
       children: [
         Text(l10n.bassPlaysOnLabel,
             style: const TextStyle(fontSize: 12, color: Colors.white70)),
@@ -205,9 +213,19 @@ class _TargetDropdown extends StatelessWidget {
                 ),
             ],
             onChanged: (id) =>
-                context.read<BassGeneratorEngine>().setTarget(plugin.id, id),
+                setGeneratorTarget(context.read<AudioGraph>(), plugin.id, id),
           ),
         ),
+      ],
+    );
+    if (targets.length < 2) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Text(l10n.generatorPlaysOnSeveral(targets.length),
+            style: const TextStyle(fontSize: 12, color: _kMuted)),
       ],
     );
   }
@@ -405,6 +423,7 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final rack = context.watch<RackState>();
+    context.watch<AudioGraph>();
     final song = context.watch<SongStructure>();
     final transport = context.read<TransportEngine>();
     final warning = _warning(l10n, rack, song);
@@ -445,10 +464,8 @@ class _StatusLine extends StatelessWidget {
 
   /// Why the bass cannot play, or null when it can.
   String? _warning(AppLocalizations l10n, RackState rack, SongStructure song) {
-    final target = plugin.targetSlotId;
-    if (target == null) return l10n.bassWarnNoInstrument;
-    if (!rack.plugins.any((p) => p.id == target)) {
-      return l10n.bassWarnInstrumentRemoved;
+    if (generatorTargets(rack, plugin.id).isEmpty) {
+      return l10n.bassWarnNoInstrument;
     }
     if (!song.isActive) return l10n.bassWarnNoSongForm;
     if (!song.hasChords) return l10n.bassWarnNoChords;

@@ -47,6 +47,7 @@ void main() {
   late BassGeneratorEngine engine;
   late BassGeneratorPluginInstance bass;
   late List<Sent> sent;
+  late List<String> targets;
 
   /// Plays from the transport start to [beat], ticking every 1/16 beat.
   void playTo(double beat) {
@@ -77,7 +78,10 @@ void main() {
     sent = [];
     engine.onNote = (slot, status, key, vel) =>
         sent.add((slot, status & 0xF0 == 0x90, key));
-    bass = BassGeneratorPluginInstance(id: 'bass', targetSlotId: 'riff');
+    // The instruments its MIDI OUT is cabled into, as the bridge reads them.
+    targets = ['riff'];
+    engine.targetsOf = (_) => targets;
+    bass = BassGeneratorPluginInstance(id: 'bass');
     engine.ensureSession('bass', bass);
   });
 
@@ -96,11 +100,13 @@ void main() {
   });
 
   test('silent without an instrument, inactive, or without chords', () {
-    engine.setTarget('bass', null);
+    targets = [];
+    engine.routingChanged();
     playTo(4);
     expect(sent, isEmpty);
 
-    engine.setTarget('bass', 'riff');
+    targets = ['riff'];
+    engine.routingChanged();
     engine.setActive('bass', false);
     playTo(8);
     expect(sent, isEmpty);
@@ -131,7 +137,20 @@ void main() {
   test('moving the bass to another instrument ends its note on the old one',
       () {
     playTo(2);
-    engine.setTarget('bass', 'keys');
+    targets = ['keys'];
+    engine.routingChanged();
+    expect(sent.last, ('riff', false, 36));
+    playTo(5.5);
+    expect(sent.last, ('keys', true, 43));
+  });
+
+  test('cabled into two instruments, both play every note', () {
+    targets = ['riff', 'keys'];
+    playTo(1.5);
+    expect(sent, [('riff', true, 36), ('keys', true, 36)]);
+    // Unplugging one ends its note there only.
+    targets = ['keys'];
+    engine.routingChanged();
     expect(sent.last, ('riff', false, 36));
     playTo(5.5);
     expect(sent.last, ('keys', true, 43));

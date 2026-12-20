@@ -14,6 +14,8 @@ import '../../models/gfpa_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/drum_pattern_data.dart';
 import '../../services/audio_engine.dart';
+import '../../services/audio_graph.dart';
+import '../../services/generator_routing.dart';
 import '../../services/drum_generator_engine.dart';
 import '../../services/drum_pattern_registry.dart';
 import '../../services/rack_state.dart';
@@ -147,6 +149,13 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
 
   /// Sound: what plays the hits (the slot's soundfont, or a Chip's drum
   /// kit), the soundfont, and a pattern file of one's own.
+  /// Whether the slot's MIDI OUT is cabled nowhere: its hits then play its
+  /// own soundfont, which the Sound card lets the user pick.
+  bool _routedNowhere(BuildContext context) {
+    context.watch<AudioGraph>();
+    return generatorTargets(context.read<RackState>(), _plugin.id).isEmpty;
+  }
+
   GFPanelCard _soundCard(AppLocalizations l10n) {
     return GFPanelCard(
       id: 'sound',
@@ -157,7 +166,7 @@ class _DrumGeneratorSlotUIState extends State<DrumGeneratorSlotUI> {
           minWidth: _textBlockWidth,
           builder: (context, _) => _parts(m, [
             _PlaysOnMenu(plugin: _plugin),
-            if (_plugin.targetSlotId == null) _SoundfontMenu(plugin: _plugin),
+            if (_routedNowhere(context)) _SoundfontMenu(plugin: _plugin),
             _caption(l10n.drumGeneratorCustomPatternCaption),
             Row(
               children: [
@@ -503,9 +512,14 @@ class _StyleMenu extends StatelessWidget {
 
 // ── Plays on ──────────────────────────────────────────────────────────────────
 
-/// "Plays on": the slot's own soundfont, or a Chip of the rack, which then
-/// plays the hits on its drum kit. A Chip set to another channel, or one
-/// removed from the rack, gets a warning under the menu.
+/// "Plays on": the slot's own soundfont, or an instrument of the rack (the
+/// Chips first, which play the hits on their drum kit).
+///
+/// A shortcut for the cable of the slot's MIDI OUT: picking an instrument
+/// lays one cable into it, in place of any others; "Its soundfont" lifts
+/// them. With several cables (laid in the patch view), the menu shows the
+/// first and says how many. A Chip set to another channel than its drum
+/// kit gets a warning under the menu.
 class _PlaysOnMenu extends StatelessWidget {
   final DrumGeneratorPluginInstance plugin;
 
@@ -515,13 +529,14 @@ class _PlaysOnMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final rack = context.watch<RackState>();
-    final chips = rack.plugins
-        .whereType<GFpaPluginInstance>()
-        .where((p) => p.pluginId == kChipPluginId)
-        .toList();
-    final target = plugin.targetSlotId;
-    final index = chips.indexWhere((p) => p.id == target);
-    final warning = _warning(l10n, chips, index);
+    // The cables are the route: rebuild when they change.
+    context.watch<AudioGraph>();
+    final instruments = _ordered(rack.loopableInstruments);
+    final targets = generatorTargets(rack, plugin.id);
+    final index = targets.isEmpty
+        ? -1
+        : instruments.indexWhere((p) => p.id == targets.first);
+    final warning = _warning(l10n, rack, targets);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -530,13 +545,22 @@ class _PlaysOnMenu extends StatelessWidget {
           label: l10n.drumPlaysOnLabel,
           options: [
             l10n.drumPlaysOnOwnSound,
-            for (final c in chips) looperInstrumentLabel(l10n, c),
+            for (final p in instruments) looperInstrumentLabel(l10n, p),
           ],
           selectedIndex: index + 1,
-          onChanged: (i) => context
-              .read<DrumGeneratorEngine>()
-              .setTarget(plugin.id, i == 0 ? null : chips[i - 1].id),
+          onChanged: (i) => setGeneratorTarget(
+            context.read<AudioGraph>(),
+            plugin.id,
+            i == 0 ? null : instruments[i - 1].id,
+          ),
         ),
+        if (targets.length > 1) ...[
+          const SizedBox(height: 4),
+          Text(
+            l10n.generatorPlaysOnSeveral(targets.length),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+        ],
         if (warning != null) ...[
           const SizedBox(height: 4),
           Text(
@@ -548,18 +572,33 @@ class _PlaysOnMenu extends StatelessWidget {
     );
   }
 
-  /// Why the hits will not sound as drums, or null when they will: the
-  /// Chip was removed, or it plays another channel than its drum kit.
+  /// [instruments] with the Chips first (their drum kit is what a drum
+  /// slot usually plays on), rack order otherwise.
+  static List<PluginInstance> _ordered(List<PluginInstance> instruments) {
+    bool isChip(PluginInstance p) =>
+        p is GFpaPluginInstance && p.pluginId == kChipPluginId;
+    return [
+      ...instruments.where(isChip),
+      ...instruments.where((p) => !isChip(p)),
+    ];
+  }
+
+  /// Why the hits will not sound as drums, or null when they will: a Chip
+  /// they play on is set to another channel than its drum kit.
   String? _warning(
     AppLocalizations l10n,
-    List<GFpaPluginInstance> chips,
-    int index,
+    RackState rack,
+    List<String> targets,
   ) {
-    if (plugin.targetSlotId == null) return null;
-    if (index < 0) return l10n.drumPlaysOnRemoved;
-    final norm = (chips[index].state['channel'] as num?)?.toDouble() ?? 0.0;
-    final channel = ChipChannel.at((norm * (ChipChannel.values.length - 1)).round());
-    return channel == ChipChannel.kit ? null : l10n.drumPlaysOnNotKit;
+    for (final id in targets) {
+      final p = rack.plugins.where((p) => p.id == id).firstOrNull;
+      if (p is! GFpaPluginInstance || p.pluginId != kChipPluginId) continue;
+      final norm = (p.state['channel'] as num?)?.toDouble() ?? 0.0;
+      final channel =
+          ChipChannel.at((norm * (ChipChannel.values.length - 1)).round());
+      if (channel != ChipChannel.kit) return l10n.drumPlaysOnNotKit;
+    }
+    return null;
   }
 }
 

@@ -45,6 +45,7 @@ void main() {
   late DrumGeneratorEngine drums;
   late DrumGeneratorPluginInstance plugin;
   late RackState rack;
+  late AudioGraph graph;
 
   /// The panel at [width], with the engine, transport and song the rack
   /// provides.
@@ -56,7 +57,8 @@ void main() {
     // The rack, for "Plays on": the Chips it can play on.
     // Built outside the fake clock: its own timers are not this test's.
     await tester.runAsync(() async {
-      rack = RackState(audio, transport, AudioGraph());
+      graph = AudioGraph();
+      rack = RackState(audio, transport, graph);
     });
     addTearDown(rack.dispose);
     plugin = DrumGeneratorPluginInstance(
@@ -71,6 +73,7 @@ void main() {
         providers: [
           Provider<CcMappingService>.value(value: CcMappingService()),
           ChangeNotifierProvider<RackState>.value(value: rack),
+          ChangeNotifierProvider<AudioGraph>.value(value: graph),
           ChangeNotifierProvider<TransportEngine>.value(value: transport),
           ChangeNotifierProvider<SongStructure>.value(value: drums.song),
           ChangeNotifierProvider<DrumGeneratorEngine>.value(value: drums),
@@ -225,7 +228,7 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('"Plays on" lists the Chips and warns when one cannot drum',
+  testWidgets('"Plays on" lays the cable and warns when a Chip cannot drum',
       (tester) async {
     await pump(tester, 1280);
     final chip = GFpaPluginInstance(
@@ -242,9 +245,11 @@ void main() {
     expect(menu.selectedIndex, 0);
 
     // On a Chip that is not on its drum kit (a new one plays a pulse).
+    await tester.runAsync(() async => rack.addPlugin(plugin));
     drums.ensureSession('drums', plugin);
-    drums.setTarget('drums', 'chip-1');
+    tester.widget<GFDropdownSelector>(playsOn).onChanged(1);
     await tester.pump();
+    expect(graph.connectionsFrom('drums').single.toSlotId, 'chip-1');
     expect(find.textContaining("n'est pas réglé sur Batterie"), findsOneWidget);
 
     // On its kit: no warning. The channel parameter is saved normalised.
@@ -253,6 +258,11 @@ void main() {
     rack.markDirty();
     await tester.pump();
     expect(find.textContaining("n'est pas réglé"), findsNothing);
+
+    // Back to its own soundfont: the menu lifts the cable.
+    tester.widget<GFDropdownSelector>(playsOn).onChanged(0);
+    await tester.pump();
+    expect(graph.connectionsFrom('drums'), isEmpty);
     await settle(tester);
   });
 }
