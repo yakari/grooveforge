@@ -273,10 +273,9 @@ class SlotBackPanelWidget extends StatelessWidget {
     child: child,
   );
 
-  /// Whether this module has no jacks at all (the looper, the bass): folded,
-  /// its name is enough.
-  bool get _hasNoJacks =>
-      plugin is LooperPluginInstance || plugin is BassGeneratorPluginInstance;
+  /// Whether this module has no jacks at all (the looper): folded, its name
+  /// is enough.
+  bool get _hasNoJacks => plugin is LooperPluginInstance;
 
   /// The unfolded panel: the header, then the jacks with their full labels,
   /// grouped by family.
@@ -301,16 +300,10 @@ class SlotBackPanelWidget extends StatelessWidget {
   }
 
   /// What the unfolded back shows under its header: the jacks, or for the
-  /// looper and the bass, which have none, what they listen to.
+  /// looper, which has none, what it listens to.
   Widget _fullBody(List<AudioPortId> ports, AppLocalizations l10n) {
     if (plugin is LooperPluginInstance) {
       return LooperBackPanel(slotId: plugin.id);
-    }
-    if (plugin is BassGeneratorPluginInstance) {
-      return Text(
-        l10n.bassBackPanelHint,
-        style: const TextStyle(fontSize: 12, color: Colors.white54),
-      );
     }
     return _buildSides(ports, plugin, l10n);
   }

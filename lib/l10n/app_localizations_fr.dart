@@ -2750,10 +2750,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pas encore d\'accords : touchez un bloc de la grille du morceau pour les écrire.';
 
   @override
-  String get bassBackPanelHint =>
-      'Pas de câbles : la basse joue sur l\'instrument choisi en façade.';
-
-  @override
   String get drumGeneratorStyleLabel => 'Style';
 
   @override

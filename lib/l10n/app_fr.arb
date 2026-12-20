@@ -977,7 +977,6 @@
   "bassWarnNoInstrument": "Choisissez l'instrument sur lequel la basse joue, ou branchez sa sortie MIDI sur un instrument.",
   "bassWarnNoSongForm": "Activez la grille du morceau et écrivez ses accords : la basse les suit.",
   "bassWarnNoChords": "Pas encore d'accords : touchez un bloc de la grille du morceau pour les écrire.",
-  "bassBackPanelHint": "Pas de câbles : la basse joue sur l'instrument choisi en façade.",
   "drumGeneratorStyleLabel": "Style",
   "drumGeneratorSwingLabel": "Swing",
   "drumGeneratorSwingPattern": "Pattern",

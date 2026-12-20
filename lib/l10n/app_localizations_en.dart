@@ -2734,10 +2734,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No chords yet: tap a block of the song form to write them.';
 
   @override
-  String get bassBackPanelHint =>
-      'No cables: the bass plays on the instrument picked on its front.';
-
-  @override
   String get drumGeneratorStyleLabel => 'Style';
 
   @override

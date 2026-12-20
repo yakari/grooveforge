@@ -1482,7 +1482,6 @@
   "bassWarnNoInstrument": "Pick the instrument the bass plays on, or cable its MIDI OUT into one.",
   "bassWarnNoSongForm": "Turn the song form on and write its chords: the bass follows them.",
   "bassWarnNoChords": "No chords yet: tap a block of the song form to write them.",
-  "bassBackPanelHint": "No cables: the bass plays on the instrument picked on its front.",
   "drumGeneratorStyleLabel": "Style",
   "drumGeneratorSwingLabel": "Swing",
   "drumGeneratorSwingPattern": "Pattern",

@@ -4886,12 +4886,6 @@ abstract class AppLocalizations {
   /// **'No chords yet: tap a block of the song form to write them.'**
   String get bassWarnNoChords;
 
-  /// No description provided for @bassBackPanelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'No cables: the bass plays on the instrument picked on its front.'**
-  String get bassBackPanelHint;
-
   /// No description provided for @drumGeneratorStyleLabel.
   ///
   /// In en, this message translates to:
