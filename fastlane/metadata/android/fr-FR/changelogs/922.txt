@@ -1,0 +1,9 @@
+Ajouté
+- Chip : un instrument de puce sonore d'époque, sept puces du 8 bits à la FM, avec presets et batterie complète
+- Drum Generator : une sortie MIDI pour jouer ses rythmes sur n'importe quel instrument, un Chip par exemple
+Modifié
+- Bass Generator : joue sur les instruments branchés à sa sortie MIDI
+Corrigé
+- Xen : Riff joué par câble suit maintenant la gamme du clavier
+- S'installe sur les appareils sans caméra arrière ni micro
+- Classé en musique dans les launchers par catégorie

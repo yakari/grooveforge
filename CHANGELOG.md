@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [X.x.x]
+## [4.2.0] - 2026-12-20
 
 ### Added
 - Chip: a new instrument, one channel of a vintage sound chip (2A03, LR35902, SN76489, AY-3-8910, the FM chips YM2612 and YM3812, and the 6581 with its combinable waves, sync, ring modulation, ADSR and resonant filter) like a tracker instrument, with some twenty presets per chip under headings (leads, basses, keys, brass, pads, effects, drums), a drawn wave and envelope, FM algorithms and operators (detune, fade, key tracking, the chip's LFO), the fast arpeggio and a drum kit with every General MIDI drum; on the YM2612 the kit can play 8-bit samples on the chip's DAC (three kits, four rates).

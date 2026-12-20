@@ -5,7 +5,7 @@ Toutes les modifications notables apportées à ce projet seront documentées da
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/lang/fr/).
 
-## [X.x.x]
+## [4.2.0] - 2026-12-20
 
 ### Ajouté
 - Chip : un nouvel instrument, un canal d'une puce sonore d'époque (2A03, LR35902, SN76489, AY-3-8910, les puces FM YM2612 et YM3812, et le 6581 avec ses ondes combinables, sa synchro, sa modulation en anneau, son ADSR et son filtre résonant) comme un instrument de tracker, avec une vingtaine de presets par puce rangés par catégorie (leads, basses, claviers, cuivres, nappes, effets, batterie), une onde et une enveloppe à dessiner, les algorithmes et opérateurs FM (désaccord, extinction, suivi du clavier, LFO de la puce), l'arpège rapide et une batterie avec toutes les percussions General MIDI ; sur le YM2612, la batterie peut jouer des échantillons 8 bits sur le convertisseur de la puce (trois kits, quatre fréquences).

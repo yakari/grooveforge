@@ -2,7 +2,7 @@
 
 > **Current released version:** 4.1.3
 > **Next release:** 🔜 Chip module (merged into `main` with PR #33, changelog block `[X.x.x]`)
-> **Next big project:** 🔜 Sequencer (piano roll, drum grid, tracker view, MIDI and MOD import)
+> **Next big project:** 🔜 MIDI Looper / Sequencer (the looper's loops become editable clips: piano roll, drum grid, tracker view, MIDI and MOD import)
 > **Last updated:** 2026-12-18
 >
 > Historical design notes and shipped-milestone details live in [ROADMAP_ARCHIVE.md](ROADMAP_ARCHIVE.md), the per-version [CHANGELOG.md](../../CHANGELOG.md) and `git log`, to keep this document focused on pending work. Related plans: [AUDIO_ROUTING_REDESIGN.md](AUDIO_ROUTING_REDESIGN.md) (routing phases), [REHEARSALS.md](REHEARSALS.md) (the Rehearsals tab).
@@ -22,7 +22,7 @@
 | 3.9.0 – 3.9.3 | Song form + Bass Generator | ✅ Complete | Riff acoustic and HD samples; BLE MIDI; cable-less per-section MIDI Looper; project song form with chord grid; Bass Generator |
 | 4.0.2 – 4.1.3 | Module UI rework | ✅ Complete | Every panel redesigned; Stiletto rename; compact mode; Undo / History |
 | Next | Chip module | **🔜 Next** | Vintage sound chips as tracker instruments (see the Chip section) |
-| TBD | Sequencer | 🔜 | Multitrack piano roll / drum grid / tracker, MIDI and MOD import, Amiga and SNES sample colours |
+| TBD | MIDI Looper / Sequencer | 🔜 | The looper grows into a sequencer: clips per track and song part, piano roll / drum grid / tracker, MIDI and MOD import, Amiga and SNES sample colours |
 | TBD | Sample-Accurate Note Scheduling | 🔜 | Generators plan notes ~100 ms ahead with a frame stamp; the native callback plays them at the exact sample |
 | TBD | Phase 8 Full | ⏸ TBD | pub.dev publishing of `grooveforge_plugin_api`, in-app plugin store browser |
 | TBD | Phase 8b | ⏸ TBD | AudioUnit v3 bridge (macOS + iOS) |
@@ -200,40 +200,47 @@ Shipped on the branch: the PSG chips (2A03, LR35902, SN76489, AY-3-8910) in `gf_
 
 ---
 
-## 🎹 Sequencer (next big project)
+## 🎹 MIDI Looper / Sequencer (next big project)
 
-Chip plays one channel of a sound chip, like one instrument of a tracker, but nothing in GrooveForge writes a song for it: it is played live or by the Bass and Drum Generators. The MIDI Looper records what is played; it is not an editor. The Sequencer is a multitrack module where each track plays one rack instrument (Chip, Riff, keyboard, VST3...) or a sample of its own, edited in a vertical piano roll, a drum grid or a tracker view in the style of ProTracker / OctaMED. It opens MIDI files (with a screen that swaps the General MIDI instruments for Chips: "turn a MIDI file into a chiptune") and Amiga MOD files, whose samples play through a new Amiga colour (Paula), and later a Super Nintendo one (S-DSP).
+Chip plays one channel of a sound chip, like one instrument of a tracker, but nothing in GrooveForge writes a song for it: it is played live or by the Bass and Drum Generators. The MIDI Looper records what is played but cannot edit it. Its data is already a sequencer's, though: each loop is notes in beats, for one instrument, in one kind of song part. So the sequencer is not a second module next to it: **the MIDI Looper grows into the "MIDI Looper / Sequencer"**. Its loops become clips in a grid of tracks × song parts, each recorded or written, and edited in a vertical piano roll, a drum grid or a tracker view in the style of ProTracker / OctaMED. It opens MIDI files (with a screen that swaps the General MIDI instruments for Chips: "turn a MIDI file into a chiptune") and Amiga MOD files, whose samples play through a new Amiga colour (Paula), and later a Super Nintendo one (S-DSP). Live use does not change: REC on a part, and it loops.
 
-> Design note: the full spec draft is kept locally (`docs/local/SEQUENCER_SPEC.md`, git-ignored) until its open questions are settled: the module's name, patterns per song block vs one timeline, one sequencer per project or several, its relation to the MIDI Looper, tempo changes in imported files.
+> Design note (decided 2026-12-20): one module, the looper's rules kept (one per project, pinned at the top, no cables, loops replayed as heard). The song form stays the only clock: one column per kind of part, plus a Free column for imported files. The Drum and Bass Generators show as generated rows; "Freeze into notes" turns them into editable clips, and a row plays either its generator or its clips, never both. The full spec draft is kept locally (`docs/local/SEQUENCER_SPEC.md`, git-ignored).
 
 ```mermaid
 graph TD
     MID[MIDI file\nSMF 0 / 1] --> IMP[Importers]
     MOD[MOD file\nProTracker] --> IMP
-    IMP --> SEQ[Sequencer\ntracks · patterns · notes]
+    REC[Recording\nas the looper today] --> SEQ
+    IMP -->|Free column| SEQ[MIDI Looper / Sequencer\ntracks × song parts → clips]
+    GEN[Drum / Bass Generator] -->|Freeze into notes| SEQ
     TE[TransportEngine] -->|ticks| SEQ
-    SS[SongStructure] -->|blocks · chords| SEQ
-    SEQ -->|MIDI OUT cable| RACK[Rack instruments\nChip · Riff · Keyboard · VST3]
+    SS[SongStructure] -->|parts · chords| SEQ
+    SEQ -->|replayLoopNote| RACK[Rack instruments\nChip · Riff · Keyboard · VST3]
     SEQ --> SMP[Sampler voice\nclean · Amiga · SNES]
     ED[Piano roll · Drum grid · Tracker view] --> SEQ
 ```
 
-### Step 1 — Model, playback, piano roll
+### Step 1 — The grid over today's loops
 
-- [ ] Track / pattern / note model, played on `TransportEngine` like `LooperEngine`, routed down a MIDI OUT cable like the Drum and Bass Generators (`generator_routing.dart`).
-- [ ] Piano roll editor, responsive from the start (mockup on the shared canvas first).
-- [ ] MIDI import (types 0 and 1, single tempo + warning) with the "Chip-ify" mapping screen.
+- [ ] `LoopTrack`s shown as clips in a grid of tracks × kinds of song part (plus Free), on the looper's own engine (`LooperEngine`); every looper test still passes.
+- [ ] Project migration: loops → clips (note-on/off paired into notes, other events into controller lanes, overdub passes merged, orphan loops kept greyed).
+- [ ] Piano roll editor on a clip, and writing a clip into an empty cell; responsive from the start (mockup on the shared canvas first).
 
-### Step 2 — Drum grid and song blocks
+### Step 2 — MIDI import
 
-- [ ] Drum grid on the same notes; copy a Drum Generator pattern into a track.
-- [ ] Patterns attached to song blocks (shared by block kind, as the looper's loops are).
+- [ ] MIDI import (types 0 and 1, single tempo + warning) into the Free column, with the "Chip-ify" mapping screen.
 
-### Step 3 — Tracker view
+### Step 3 — Drum grid and generators
+
+- [ ] Drum grid on the same clips.
+- [ ] Generated rows for the Drum and Bass Generators, "Freeze into notes", "Back to the generator".
+
+### Step 4 — Tracker view and sound library
 
 - [ ] Rows × tracks view with note / instrument / volume / effect columns; a subset of ProTracker effects (0xy, 1xx–4xy, Axy, Cxx, E9x/ECx/EDx) mapped onto Chip's arpeggio and glide or onto pitch bend and CC.
+- [ ] Sound library: tracks that play a Chip sound with no rack module (engine instances from the pool).
 
-### Step 4 — Samples and colours
+### Step 5 — Samples and colours
 
 - [ ] Native sampler voice (allocation-free), sample import through `platform_media_decoder`, sidecar storage.
 - [ ] Amiga colour (Paula): 8-bit, period pitch, no interpolation, A500 and LED filters; MOD import.
@@ -244,6 +251,8 @@ graph TD
 - [ ] Import a General MIDI file, map its parts to Chips, play it in time with the metronome for its whole length.
 - [ ] Import a freely licensed 4-channel MOD: its patterns, order list, samples and main effects play as in a reference player (spot-check by ear and by onset timing).
 - [ ] Edit a note in the piano roll; the tracker view shows the same note; save / reload restores both.
+- [ ] A project saved before the change opens with its loops as clips that play exactly as before; REC on a part from the compact bar still records and loops as today.
+- [ ] Freeze a Drum Generator, edit one hit, save / reload: the row plays the clips; "Back to the generator" plays the generator again.
 
 ---
 

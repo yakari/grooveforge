@@ -1,0 +1,9 @@
+Added
+- Chip: a vintage sound chip instrument, seven chips from 8-bit to FM, with presets and a full drum kit
+- Drum Generator: a MIDI OUT to play its beats on any instrument, a Chip for example
+Changed
+- Bass Generator: plays on the instruments cabled to its MIDI OUT
+Fixed
+- Xen: Riff played by cable now follows the keyboard's scale
+- Installs on devices without a rear camera or a microphone
+- Filed under music in launchers that sort apps
