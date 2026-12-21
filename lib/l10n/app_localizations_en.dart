@@ -1216,7 +1216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pianoRollHelp =>
-      'Tap an empty spot to add a note. Drag a note to move it, drag its right end to make it longer or shorter, long-press it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.';
+      'Tap an empty spot to add a note. Drag a note to move it, drag its right end, or the white handle of the note tapped last, to make it longer or shorter, double-tap it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.';
 
   @override
   String get pianoRollFree => 'Free clip: plays all along, whatever the part';

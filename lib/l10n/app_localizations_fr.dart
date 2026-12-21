@@ -1220,7 +1220,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pianoRollHelp =>
-      'Touchez un endroit vide pour ajouter une note. Faites glisser une note pour la déplacer, son bord droit pour l\'allonger ou la raccourcir, et appuyez longuement dessus pour l\'effacer. Faites glisser une barre de la ligne du bas pour changer la force d\'une note. Faites glisser le vide pour vous déplacer ; pincez (ou Ctrl et la molette) pour zoomer.';
+      'Touchez un endroit vide pour ajouter une note. Faites glisser une note pour la déplacer, son bord droit, ou la poignée blanche de la dernière note touchée, pour l\'allonger ou la raccourcir, et touchez-la deux fois de suite pour l\'effacer. Faites glisser une barre de la ligne du bas pour changer la force d\'une note. Faites glisser le vide pour vous déplacer ; pincez (ou Ctrl et la molette) pour zoomer.';
 
   @override
   String get pianoRollFree =>

@@ -6,7 +6,8 @@
 //      an empty cell makes an empty clip to write in (taken away again if
 //      nothing was written).
 //   2. **Writing reaches the engine**: a tap on an empty spot adds a note
-//      to the layer the loop plays, a long press on a note erases it. The
+//      to the layer the loop plays, a double tap on a note erases it, and
+//      a finger can change a note's length without hitting a 10 px edge. The
 //      tests read the loop's MIDI events, not the canvas' own list, so a
 //      canvas that forgot to commit would fail (see "tests must drive the
 //      engine" in the project notes).
@@ -142,6 +143,13 @@ List<int> _noteOns(LooperSession s, String id) => s.tracks
     .map((e) => e.data1)
     .toList();
 
+/// When the only note of the loop [id] ends, in beats.
+double _noteOffBeat(LooperSession s, String id) => s.tracks
+    .firstWhere((t) => t.id == id)
+    .events
+    .firstWhere((e) => e.status & 0xF0 == 0x80 || (e.status & 0xF0 == 0x90 && e.data2 == 0))
+    .beatOffset;
+
 void main() {
   group('opening', () {
     testWidgets('a linked clip says it changes all its blocks', (tester) async {
@@ -176,6 +184,36 @@ void main() {
   });
 
   group('writing', () {
+    testWidgets('a long press on a note does not erase it', (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          await openChorus(tester);
+          await tester.longPressAt(_canvas(tester).globalPointFor(0.5, 60));
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(_noteOns(s, 'a'), [60]);
+        },
+      );
+    });
+
+    testWidgets('two taps on an empty spot add a note and keep it',
+        (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          await openChorus(tester);
+          final spot = _canvas(tester).globalPointFor(4.1, 64);
+          await tester.tapAt(spot);
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.tapAt(spot);
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(_noteOns(s, 'a'), [60, 64]);
+        },
+      );
+    });
+
     testWidgets('a tap on an empty spot adds a note to the loop',
         (tester) async {
       await withLooper(
@@ -193,16 +231,59 @@ void main() {
       );
     });
 
-    testWidgets('a long press on a note erases it from the loop',
+    testWidgets('a double tap on a note erases it from the loop',
         (tester) async {
       await withLooper(
         tester,
         loops: [_chorus()],
         body: (s, rack) async {
           await openChorus(tester);
-          await tester.longPressAt(_canvas(tester).globalPointFor(0.5, 60));
+          final note = _canvas(tester).globalPointFor(0.5, 60);
+          await tester.tapAt(note);
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(_noteOns(s, 'a'), [60], reason: 'one tap only selects');
+          await tester.tapAt(note);
           await tester.pump(const Duration(milliseconds: 400));
           expect(_noteOns(s, 'a'), isEmpty);
+        },
+      );
+    });
+  });
+
+  group('changing a length', () {
+    testWidgets('a finger grabs a note\'s end from just past it',
+        (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          await openChorus(tester);
+          final end = _canvas(tester).globalPointFor(1, 60);
+          // A few pixels after the note: the fingertip missed it.
+          await tester.dragFrom(end + const Offset(6, 0), const Offset(200, 0));
+          await tester.pumpAndSettle();
+          expect(_noteOns(s, 'a'), [60], reason: 'resized, not moved');
+          expect(_noteOffBeat(s, 'a'), greaterThan(1));
+        },
+      );
+    });
+
+    testWidgets('the selected note\'s handle is reached from a row away',
+        (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          await openChorus(tester);
+          final canvas = _canvas(tester);
+          await tester.tapAt(canvas.globalPointFor(0.5, 60));
+          await tester.pump(const Duration(milliseconds: 400));
+          // Past the end and on the key above: only the handle is there.
+          final handle = canvas.globalPointFor(1, 60) + const Offset(8, -16);
+          await tester.dragFrom(handle, const Offset(200, 0));
+          await tester.pumpAndSettle();
+          expect(_noteOns(s, 'a'), [60]);
+          expect(_noteOffBeat(s, 'a'), greaterThan(1));
         },
       );
     });

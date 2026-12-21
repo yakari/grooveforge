@@ -45,9 +45,23 @@ const double _kChordHeight = 22;
 /// Height of the velocity lane under the notes.
 const double _kVelocityHeight = 56;
 
-/// From this far from a note's right end, a drag resizes it rather than
-/// moving it.
-const double _kResizeGrip = 10;
+/// From this far inside a note's right end, a drag resizes it rather than
+/// moving it, with a mouse; a finger gets [_kResizeGripTouch].
+const double _kResizeGripMouse = 8;
+
+/// The same as [_kResizeGripMouse] for a finger, which covers far more
+/// than a 14 px row and cannot see what it is on.
+const double _kResizeGripTouch = 16;
+
+/// How far past a note's right end a drag still resizes it, with a mouse
+/// and with a finger: the end is a line, easier to grab from both sides.
+const double _kResizeOutsideMouse = 4;
+const double _kResizeOutsideTouch = 10;
+
+/// Width of the handle drawn past the selected note's end, and how far
+/// around it a finger still grabs it.
+const double _kHandleWidth = 10;
+const double _kHandleReachTouch = 22;
 
 /// Highest MIDI note.
 const int _kTopPitch = 127;
@@ -75,7 +89,7 @@ typedef ChordSpan = ({String symbol, double start, double end});
 ///   drawn or resized.
 /// - Drag a note: move it in time and pitch, on the grid. Drag its right
 ///   end: make it longer or shorter.
-/// - Long press a note (or Delete with a keyboard): erase it.
+/// - Double-tap a note (or Delete with a keyboard): erase it.
 /// - Drag a velocity bar: louder or softer.
 /// - Drag an empty spot, scroll the wheel: move around. Pinch, or Ctrl and
 ///   the wheel: zoom in time.
@@ -195,6 +209,24 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
 
   // Gesture in progress.
   _Drag _drag = _Drag.none;
+
+  /// The note tapped last, while a second tap on it would erase it.
+  ClipNote? _lastTapped;
+
+  /// Time since [_lastTapped] was tapped.
+  final Stopwatch _sinceLastTap = Stopwatch();
+
+  /// Where the last pointer went down.
+  ///
+  /// A drag is only recognised once the finger has slid some 18 px, and
+  /// the gesture reports where it is by then: deciding what was grabbed
+  /// from that point would take a press on a note's end for one well past
+  /// it. The drag is decided, and measured, from here instead.
+  Offset? _downAt;
+
+  /// The mouse cursor: a left-right arrow over a note's end, to show it
+  /// can be dragged there.
+  MouseCursor _cursor = MouseCursor.defer;
   Offset _dragStart = Offset.zero;
   ClipNote? _dragNote;
   double _dragScrollX = 0, _dragScrollY = 0, _dragBeatWidth = 48;
@@ -327,18 +359,51 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
 
   /// The note of the edited layer under [p], if any, and whether [p] is on
   /// its right end.
-  (int, bool)? _hitNote(Offset p) {
+  ///
+  /// With [touch], the end is wider to grab, inside and past the note, for
+  /// a fingertip that hides what it presses. [pastEnd] lets a press just
+  /// after the note grab its end (drags); a tap there adds a note instead.
+  (int, bool)? _hitNote(Offset p, {bool touch = false, bool pastEnd = true}) {
     final pitch = _pitchAt(p.dy);
+    final inside = touch ? _kResizeGripTouch : _kResizeGripMouse;
+    final outside = !pastEnd ? 0.0 : (touch ? _kResizeOutsideTouch : _kResizeOutsideMouse);
     for (var i = _notes.length - 1; i >= 0; i--) {
       final n = _notes[i];
       if (n.pitch != pitch) continue;
-      final left = _xOf(n.start), right = _xOf(n.end);
-      final width = math.max(6.0, right - left);
-      if (p.dx < left || p.dx > left + width) continue;
-      return (i, p.dx > left + width - math.min(_kResizeGrip, width / 3));
+      final left = _xOf(n.start);
+      final right = left + math.max(6.0, _xOf(n.end) - left);
+      if (p.dx < left || p.dx > right + outside) continue;
+      // A short note keeps at least half of itself for moving.
+      final grip = math.min(inside, (right - left) / 2);
+      return (i, p.dx >= right - grip);
     }
     return null;
   }
+
+  /// Where the handle of the selected note is drawn, past its right end,
+  /// a little taller than its row; null with no selection.
+  Rect? get _handleRect {
+    final i = _selected;
+    if (i == null || i >= _notes.length) return null;
+    final n = _notes[i];
+    final right = _xOf(n.start) + math.max(4.0, n.length * _beatWidth - 1);
+    final top = _yOf(n.pitch);
+    return Rect.fromLTWH(right + 1, top - 4, _kHandleWidth, _rowHeight + 8);
+  }
+
+  /// Whether [p] grabs the selected note's handle. A finger reaches it from
+  /// [_kHandleReachTouch] around, past the neighbouring rows: the handle is
+  /// what a phone user aims at to change a note's length.
+  bool _onHandle(Offset p, {required bool touch}) {
+    final rect = _handleRect;
+    if (rect == null) return false;
+    final reach = touch ? _kHandleReachTouch : 3.0;
+    return rect.inflate(reach).contains(p);
+  }
+
+  /// Whether a pointer of [kind] is a finger or a pen rather than a mouse.
+  static bool _isTouch(PointerDeviceKind? kind) =>
+      kind != PointerDeviceKind.mouse && kind != PointerDeviceKind.trackpad;
 
   /// The layer of another note under [p], to switch to it.
   String? _hitOtherLayer(Offset p) {
@@ -427,17 +492,25 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
 
   // ── Gestures ──────────────────────────────────────────────────────────────
 
+  /// Shows the resize cursor while the mouse is over a note's end.
+  void _onHover(PointerHoverEvent e) {
+    final p = e.localPosition;
+    final onEnd = _inNotes(p) &&
+        (_onHandle(p, touch: false) || (_hitNote(p)?.$2 ?? false));
+    final cursor = onEnd ? SystemMouseCursors.resizeLeftRight : MouseCursor.defer;
+    if (cursor != _cursor) setState(() => _cursor = cursor);
+  }
+
   void _onTapUp(TapUpDetails d) {
     _focus.requestFocus();
     final p = d.localPosition;
     if (!_inNotes(p)) return;
-    final hit = _hitNote(p);
+    final hit = _hitNote(p, pastEnd: false);
     if (hit != null) {
-      setState(() => _selected = hit.$1);
-      final n = _notes[hit.$1];
-      widget.onAudition(n.pitch, n.velocity);
+      _tapNote(hit.$1);
       return;
     }
+    _lastTapped = null;
     final other = _hitOtherLayer(p);
     if (other != null) {
       widget.onPickLayer(other);
@@ -446,16 +519,35 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
     _addNoteAt(p);
   }
 
-  void _onLongPress(LongPressStartDetails d) {
-    final hit = _inNotes(d.localPosition) ? _hitNote(d.localPosition) : null;
-    if (hit == null) return;
-    HapticFeedback.mediumImpact();
-    setState(() => _selected = hit.$1);
-    deleteSelected();
+  /// A tap on the note at [index]: selects it and plays it, or erases it
+  /// when it is the second tap on that same note in a row.
+  ///
+  /// The double tap is told apart here rather than by a double-tap
+  /// recogniser, which would hold every single tap back until it is sure no
+  /// second one follows: adding notes would lag. Only a note that was there
+  /// before the first tap counts, so tapping twice on an empty spot adds a
+  /// note and keeps it.
+  void _tapNote(int index) {
+    final n = _notes[index];
+    final again = identical(n, _lastTapped) &&
+        _sinceLastTap.elapsed <= kDoubleTapTimeout;
+    if (again) {
+      _lastTapped = null;
+      HapticFeedback.mediumImpact();
+      setState(() => _selected = index);
+      deleteSelected();
+      return;
+    }
+    _lastTapped = n;
+    _sinceLastTap
+      ..reset()
+      ..start();
+    setState(() => _selected = index);
+    widget.onAudition(n.pitch, n.velocity);
   }
 
   void _onScaleStart(ScaleStartDetails d) {
-    final p = d.localFocalPoint;
+    final p = d.pointerCount == 1 ? (_downAt ?? d.localFocalPoint) : d.localFocalPoint;
     _dragStart = p;
     _dragScrollX = _scrollX;
     _dragScrollY = _scrollY;
@@ -471,7 +563,12 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
       _startNoteDrag(i, i == null ? _Drag.scroll : _Drag.velocity);
       return;
     }
-    final hit = _inNotes(p) ? _hitNote(p) : null;
+    final touch = _isTouch(d.kind);
+    if (_inNotes(p) && _onHandle(p, touch: touch)) {
+      _startNoteDrag(_selected, _Drag.resize);
+      return;
+    }
+    final hit = _inNotes(p) ? _hitNote(p, touch: touch) : null;
     if (hit == null) {
       _drag = _Drag.scroll;
       return;
@@ -610,18 +707,19 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
           }
           return Listener(
             onPointerSignal: _onPointerSignal,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: _onTapUp,
-              onLongPressStart: _onLongPress,
-              onScaleStart: _onScaleStart,
-              onScaleUpdate: _onScaleUpdate,
-              onScaleEnd: _onScaleEnd,
-              child: CustomPaint(
-                size: size,
-                painter: _RollPainter(
-                  state: this,
-                  repaint: _phase,
+            onPointerHover: _onHover,
+            onPointerDown: (e) => _downAt = e.localPosition,
+            child: MouseRegion(
+              cursor: _cursor,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: _onTapUp,
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                onScaleEnd: _onScaleEnd,
+                child: CustomPaint(
+                  size: size,
+                  painter: _RollPainter(state: this, repaint: _phase),
                 ),
               ),
             ),
@@ -729,6 +827,25 @@ class _RollPainter extends CustomPainter {
         _paintNote(canvas, n, color,
             edited: edited, muted: layer.muted, selected: edited && i == state._selected);
       }
+    }
+    _paintHandle(canvas);
+  }
+
+  /// The handle past the selected note's end: a white tab with two grip
+  /// lines, the thing to drag to make the note longer or shorter.
+  void _paintHandle(Canvas canvas) {
+    final rect = state._handleRect;
+    if (rect == null) return;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+      Paint()..color = Colors.white,
+    );
+    final grip = Paint()
+      ..color = const Color(0xFF0B0B10)
+      ..strokeWidth = 1;
+    for (final dx in const [-1.5, 1.5]) {
+      final x = rect.center.dx + dx;
+      canvas.drawLine(Offset(x, rect.top + 5), Offset(x, rect.bottom - 5), grip);
     }
   }
 

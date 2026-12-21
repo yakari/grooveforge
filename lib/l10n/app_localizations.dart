@@ -2165,7 +2165,7 @@ abstract class AppLocalizations {
   /// No description provided for @pianoRollHelp.
   ///
   /// In en, this message translates to:
-  /// **'Tap an empty spot to add a note. Drag a note to move it, drag its right end to make it longer or shorter, long-press it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.'**
+  /// **'Tap an empty spot to add a note. Drag a note to move it, drag its right end, or the white handle of the note tapped last, to make it longer or shorter, double-tap it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.'**
   String get pianoRollHelp;
 
   /// No description provided for @pianoRollFree.
