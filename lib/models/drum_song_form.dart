@@ -42,6 +42,11 @@ class DrumSongBlock {
   /// choose one from the block's kind (see [DrumArranger]).
   final String? variation;
 
+  /// The block's own name in the project, kept while it is edited, moved or
+  /// changed to another kind: what a detached clip of the looper is tied
+  /// to. Null in a form built in code; [DrumSongForm.withIds] gives one.
+  final String? id;
+
   /// For [DrumBlockKind.ending]: whether the transport stops when the block
   /// is over, which also stops the looper and the other modules.
   final bool stopTransport;
@@ -57,6 +62,7 @@ class DrumSongBlock {
     this.fillAtEnd = true,
     this.variation,
     this.stopTransport = true,
+    this.id,
   });
 
   /// A copy with the given fields replaced. Pass [clearVariation] to go back
@@ -75,8 +81,19 @@ class DrumSongBlock {
       fillAtEnd: fillAtEnd ?? this.fillAtEnd,
       variation: clearVariation ? null : (variation ?? this.variation),
       stopTransport: stopTransport ?? this.stopTransport,
+      id: id,
     );
   }
+
+  /// The same block under the name [id].
+  DrumSongBlock withId(String id) => DrumSongBlock(
+        kind: kind,
+        bars: bars,
+        fillAtEnd: fillAtEnd,
+        variation: variation,
+        stopTransport: stopTransport,
+        id: id,
+      );
 
   /// Serialises this block to a JSON-compatible map.
   Map<String, dynamic> toJson() => {
@@ -85,6 +102,7 @@ class DrumSongBlock {
         'fillAtEnd': fillAtEnd,
         if (variation != null) 'variation': variation,
         if (kind == DrumBlockKind.ending) 'stopTransport': stopTransport,
+        if (id != null) 'id': id,
       };
 
   /// Reads a block saved by [toJson]. An unknown kind reads as a verse, so a
@@ -101,9 +119,19 @@ class DrumSongBlock {
       fillAtEnd: (json['fillAtEnd'] as bool?) ?? true,
       variation: json['variation'] as String?,
       stopTransport: (json['stopTransport'] as bool?) ?? true,
+      id: json['id'] as String?,
     );
   }
 }
+
+/// Counts the block names handed out by [DrumSongForm.withIds] in this run,
+/// so two made in the same microsecond still differ.
+int _blockIdCount = 0;
+
+/// A new block name, unique in practice: the time it was made and a count.
+String _newBlockId() =>
+    'blk_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+    '_${(_blockIdCount++).toRadixString(36)}';
 
 /// Ready-made song forms offered by the "Templates" button, so a beginner
 /// starts from a real song shape and edits it.
@@ -181,6 +209,30 @@ class DrumSongForm {
 
   /// Whether the generator should follow the form.
   bool get isActive => enabled && blocks.isNotEmpty;
+
+  /// The same form, every block with a name of its own ([DrumSongBlock.id]).
+  ///
+  /// A block without one gets a new one, and so does the second of two
+  /// blocks with the same name: a duplicated block copies its original's,
+  /// and the copy (after it) must not take its detached clips. Returns this
+  /// form itself when nothing needed a name.
+  DrumSongForm withIds() {
+    final seen = <String>{};
+    var changed = false;
+    final named = <DrumSongBlock>[];
+    for (final block in blocks) {
+      final id = block.id;
+      if (id != null && seen.add(id)) {
+        named.add(block); // already named, and the first with that name
+        continue;
+      }
+      final fresh = _newBlockId();
+      seen.add(fresh);
+      named.add(block.withId(fresh));
+      changed = true;
+    }
+    return changed ? copyWith(blocks: named) : this;
+  }
 
   /// A copy with the given fields replaced.
   DrumSongForm copyWith({bool? enabled, List<DrumSongBlock>? blocks}) =>

@@ -20,7 +20,8 @@ const Color _kSheetBg = Color(0xFF15151F);
 const Color _kMuted = Color(0xFF9D9DB0);
 
 /// Opens the settings of the clip that the instrument [slotId] plays in
-/// [part] (null: the free column), from the grid.
+/// [part] (null: the free column), from the grid; with [blockId], the
+/// clip of that detached block instead.
 ///
 /// The sheet follows the looper as it changes, and closes itself when the
 /// clip is gone (its last layer erased).
@@ -28,13 +29,14 @@ Future<void> showLooperClipSheet(
   BuildContext context, {
   required String? slotId,
   required DrumBlockKind? part,
+  String? blockId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: _kSheetBg,
     showDragHandle: true,
-    builder: (_) => _ClipSheet(slotId: slotId, part: part),
+    builder: (_) => _ClipSheet(slotId: slotId, part: part, blockId: blockId),
   );
 }
 
@@ -44,17 +46,21 @@ class _ClipSheet extends StatelessWidget {
   final String? slotId;
   final DrumBlockKind? part;
 
-  const _ClipSheet({required this.slotId, required this.part});
+  /// The detached block whose own clip this is; null for a part's clip.
+  final String? blockId;
+
+  const _ClipSheet({required this.slotId, required this.part, this.blockId});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final engine = context.watch<LooperEngine>();
     final rack = context.watch<RackState>();
-    final clip = groupIntoTracks(engine.projectSession.tracks)
+    final track = groupIntoTracks(engine.projectSession.tracks)
         .where((t) => t.slotId == slotId)
-        .firstOrNull
-        ?.clipFor(part);
+        .firstOrNull;
+    final blockId = this.blockId;
+    final clip = blockId == null ? track?.clipFor(part) : track?.detachedClip(blockId);
     if (clip == null) {
       // The clip was erased: nothing left to show.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -77,8 +83,12 @@ class _ClipSheet extends StatelessWidget {
             const SizedBox(height: 10),
             controls.volume(l10n),
             const SizedBox(height: 6),
-            _PlaysOn(clip: clip, engine: engine, current: plugin),
-            const SizedBox(height: 16),
+            // A detached block's clip stays on its instrument's lane.
+            if (blockId == null) ...[
+              _PlaysOn(clip: clip, engine: engine, current: plugin),
+              const SizedBox(height: 16),
+            ] else
+              const SizedBox(height: 10),
             Text(
               l10n.looperClipLayers,
               style: const TextStyle(
@@ -140,7 +150,10 @@ class _ClipSheet extends StatelessWidget {
   ) {
     final session = engine.projectSession;
     final source = slotId;
-    final canRecord = plugin != null &&
+    // Recording a pass records the part's clip, from its cell on the grid:
+    // a detached block's clip is written on the piano roll.
+    final canRecord = blockId == null &&
+        plugin != null &&
         source != null &&
         !engine.passPending(session) &&
         session.state != LooperState.waitingForBar &&

@@ -149,6 +149,13 @@ class LoopTrack {
   /// a free loop, which plays all the time, regardless of the song form.
   final DrumBlockKind? section;
 
+  /// The one block of the song form this loop plays in
+  /// ([DrumSongBlock.id]), when its block was detached from its part: it
+  /// then plays there instead of the part's loops of the same instrument,
+  /// and nowhere else. Null for a loop of its whole part ([section]) or a
+  /// free loop.
+  final String? blockId;
+
   /// Length of the loop in beats, rounded to the nearest bar boundary when
   /// recording ends.  Null while the track is still being recorded.
   double? lengthInBeats;
@@ -196,6 +203,7 @@ class LoopTrack {
     required this.id,
     this.sourceSlotId,
     this.section,
+    this.blockId,
     this.lengthInBeats,
     List<TimestampedMidiEvent>? events,
     this.muted = false,
@@ -225,6 +233,7 @@ class LoopTrack {
         'id': id,
         if (sourceSlotId != null) 'sourceSlotId': sourceSlotId,
         if (section != null) 'section': section!.name,
+        if (blockId != null) 'blockId': blockId,
         'lengthInBeats': lengthInBeats,
         'events': events.map((e) => e.toJson()).toList(),
         'muted': muted,
@@ -242,6 +251,7 @@ class LoopTrack {
         id: json['id'] as String,
         sourceSlotId: json['sourceSlotId'] as String?,
         section: _sectionFromName(json['section'] as String?),
+        blockId: json['blockId'] as String?,
         lengthInBeats: (json['lengthInBeats'] as num?)?.toDouble(),
         events: (json['events'] as List<dynamic>)
             .map((e) => TimestampedMidiEvent.fromJson(e as Map<String, dynamic>))

@@ -307,6 +307,34 @@ void main() {
     });
   });
 
+  group('detached blocks', () {
+    testWidgets('a clip says how many of its blocks play their own',
+        (tester) async {
+      final detached = LoopTrack(
+        id: 'own',
+        sourceSlotId: 'kb1',
+        section: DrumBlockKind.chorus,
+        blockId: 'c2',
+        lengthInBeats: 8,
+      );
+      await withGrid(
+        tester,
+        form: const DrumSongForm(enabled: true, blocks: [
+          DrumSongBlock(kind: DrumBlockKind.chorus, bars: 2, id: 'c1'),
+          DrumSongBlock(kind: DrumBlockKind.chorus, bars: 2, id: 'c2'),
+        ]),
+        loops: [_loop('a', 'kb1', DrumBlockKind.chorus), detached],
+        body: (looper, s) async {
+          expect(
+            find.bySemanticsLabel(RegExp('Chorus, 1 layer: open the clip, 1 block detached')),
+            findsOneWidget,
+            reason: 'one clip in the cell, the detached one is not a second',
+          );
+        },
+      );
+    });
+  });
+
   group('responsive layout (Rule 1)', () {
     for (final form in const [
       (name: 'phone portrait', width: 360.0, height: 800.0),

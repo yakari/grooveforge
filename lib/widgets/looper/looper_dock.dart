@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/looper_engine.dart';
 import 'looper_back_panel.dart';
 import 'looper_grid.dart';
+import 'looper_song_view.dart';
 import 'looper_panel.dart';
 import 'play_strip.dart';
 
@@ -259,7 +260,7 @@ class _LooperTabs extends StatelessWidget {
       color: _kBg,
       child: GFHelpScope(
         child: DefaultTabController(
-          length: 2,
+          length: 3,
           child: Column(
             children: [
               _tabRow(l10n),
@@ -267,6 +268,7 @@ class _LooperTabs extends StatelessWidget {
                 child: TabBarView(
                   children: [
                     LooperScrollPage(child: LooperGrid()),
+                    LooperScrollPage(child: LooperSongView()),
                     LooperScrollPage(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -306,6 +308,7 @@ class _LooperTabs extends StatelessWidget {
               dividerColor: Colors.transparent,
               tabs: [
                 Tab(height: 36, text: l10n.looperTabGrid),
+                Tab(height: 36, text: l10n.looperTabSong),
                 Tab(height: 36, text: l10n.looperTabSettings),
               ],
             ),

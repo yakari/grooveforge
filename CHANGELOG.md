@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: every project now has one, under the transport bar instead of in the rack, and its bar is always there. A Rack | Looper switch at the end of the bar shows the looper full screen, with a keyboard at the bottom to play and record an instrument of the rack (its number of keys, key height and swipe gestures set as on a GF Keyboard). Older projects open with their loops and pedal bindings in place.
 - MIDI Looper grid: one row per instrument, one column per part of the song form plus Free. Tap an empty cell to record that instrument in that part; long-press it to write the notes instead. Its clip settings set speed, reverse, mute and volume, move it to another instrument, or mute and erase its layers one by one.
 - MIDI Looper piano roll: tap a clip to draw, move, stretch and erase its notes and set their velocity, with every layer in its own colour, the song's chords above and the other instruments' notes in grey. The header says which blocks of the song the edit changes.
+- MIDI Looper song view: every instrument's clips along the song form. Picking a block shows which other blocks play the same clip; "Detach this block" gives it a copy of its own, and "Back to the clip" ties it to its part again.
 
 ### Changed
 - Desktop: the window opens maximized.
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Architecture
 - Project format 2.8.0: the `looper` rack slot is gone; its session is saved under the project id `looper`, and CC bindings to the old slot follow it.
 - Project format 2.9.0: the looper's loops are saved under `sequencer` as tracks (one per instrument), clips (one per song part) and layers (one per recording pass) of notes; older loops are converted on opening and replay the same events.
+- Song form blocks keep an id of their own through edits; a detached block's clip is saved with it (`block`).
 
 ## [4.2.0] - 2026-12-20
 

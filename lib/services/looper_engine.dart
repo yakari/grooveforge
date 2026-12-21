@@ -365,6 +365,7 @@ class LooperEngine extends ChangeNotifier {
         for (final s in _sessions.values)
           for (final t in s.tracks)
             if (t.section == kind &&
+                t.blockId == null && // a detached block has chords of its part
                 !t.muted &&
                 (t.lengthInBeats ?? 0) > 0 &&
                 t.events.isNotEmpty)
@@ -1412,6 +1413,89 @@ class LooperEngine extends ChangeNotifier {
     return layer;
   }
 
+  /// Detaches the block [blockId] of the song form from its part on the
+  /// instrument [sourceSlotId]: the block gets a clip of its own, a copy of
+  /// its part's clip (every layer), which can then change without touching
+  /// the other blocks of that part. Returns the new clip's layers; when the
+  /// part had no clip there, one empty layer, as long as the block, to be
+  /// written.
+  List<LoopTrack> detachBlock(String slotId, String sourceSlotId, String blockId) {
+    final s = _requireSession(slotId);
+    final song = this.song;
+    final block = song?.form.blocks.where((b) => b.id == blockId).firstOrNull;
+    if (song == null || block == null) return const [];
+    if (_isDetached(s, sourceSlotId, blockId)) {
+      return [
+        for (final t in s.tracks)
+          if (t.blockId == blockId && t.sourceSlotId == sourceSlotId) t,
+      ];
+    }
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final part = [
+      for (final t in s.tracks)
+        if (t.section == block.kind &&
+            t.blockId == null &&
+            t.sourceSlotId == sourceSlotId)
+          t,
+    ];
+    final copies = [
+      for (final (i, t) in part.indexed) _copyIntoBlock(t, blockId, 'track_${stamp}_$i'),
+    ];
+    if (copies.isEmpty) {
+      copies.add(LoopTrack(
+        id: 'track_${stamp}_0',
+        sourceSlotId: sourceSlotId,
+        section: block.kind,
+        blockId: blockId,
+        lengthInBeats: song.blockBars(block) * song.barBeats,
+        quantize: s.quantize,
+      ));
+    }
+    // The part's loops step aside in that block from now on: let go of
+    // what they hold so nothing hangs when the copy takes over.
+    for (final t in part) {
+      _silenceTrack(t);
+    }
+    s.tracks.addAll(copies);
+    notifyListeners();
+    onDataChanged?.call();
+    return copies;
+  }
+
+  /// A copy of the loop [t] that plays in the block [blockId] only, under
+  /// the name [id].
+  LoopTrack _copyIntoBlock(LoopTrack t, String blockId, String id) => LoopTrack(
+        id: id,
+        sourceSlotId: t.sourceSlotId,
+        section: t.section,
+        blockId: blockId,
+        lengthInBeats: t.lengthInBeats,
+        events: t.events,
+        muted: t.muted,
+        reversed: t.reversed,
+        speed: t.speed,
+        quantize: t.quantize,
+        volumeScale: t.volumeScale,
+      );
+
+  /// Ties the block [blockId] back to its part on the instrument
+  /// [sourceSlotId]: its own clip is erased and the block plays its part's
+  /// clip again, like the other blocks of that part.
+  void reattachBlock(String slotId, String sourceSlotId, String blockId) {
+    final s = _requireSession(slotId);
+    final own = [
+      for (final t in s.tracks)
+        if (t.blockId == blockId && t.sourceSlotId == sourceSlotId) t,
+    ];
+    if (own.isEmpty) return;
+    for (final t in own) {
+      _silenceTrack(t);
+      s.tracks.remove(t);
+    }
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
   /// Length in beats of a new clip of [part] in [s]: see [createClip].
   double _newClipLength(LooperSession s, DrumBlockKind? part, int freeBars) {
     final barBeats = _transport.timeSigNumerator.toDouble();
@@ -1483,9 +1567,32 @@ class LooperEngine extends ChangeNotifier {
     final section = track.section;
     if (section == null) return s.recordingStartBeat;
     final spot = song?.spotAt(beat);
-    if (spot == null || spot.kind != section) return null;
+    if (spot == null || !_playsInBlock(s, track, spot)) return null;
     return spot.startBeat;
   }
+
+  /// Whether the section loop [track] of [s] plays in the block at [spot].
+  ///
+  /// A detached block's loop plays in that block only. A part's loop plays
+  /// in every block of its part, except where this instrument has a
+  /// detached clip of its own: that block plays its clip instead.
+  bool _playsInBlock(LooperSession s, LoopTrack track, SongSpot? spot) {
+    final blocks = song?.form.blocks;
+    if (spot == null || blocks == null || spot.block >= blocks.length) {
+      return false;
+    }
+    final blockId = blocks[spot.block].id;
+    final own = track.blockId;
+    if (own != null) return own == blockId;
+    if (spot.kind != track.section) return false;
+    return !_isDetached(s, track.sourceSlotId, blockId);
+  }
+
+  /// Whether the block [blockId] has a detached clip on the instrument
+  /// [sourceSlotId] in [s].
+  bool _isDetached(LooperSession s, String? sourceSlotId, String? blockId) =>
+      blockId != null &&
+      s.tracks.any((t) => t.blockId == blockId && t.sourceSlotId == sourceSlotId);
 
   // ── JSON persistence ───────────────────────────────────────────────────
 
@@ -1951,7 +2058,7 @@ class LooperEngine extends ChangeNotifier {
     SongSpot? spot,
     double currentBeat,
   ) {
-    if (spot == null || spot.kind != track.section) {
+    if (spot == null || !_playsInBlock(session, track, spot)) {
       if (track.activePlaybackNotes.isNotEmpty) _silenceTrack(track);
       return;
     }

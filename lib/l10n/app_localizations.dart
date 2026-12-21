@@ -2198,6 +2198,138 @@ abstract class AppLocalizations {
   /// **'Long-press to write the notes'**
   String get looperGridWriteCell;
 
+  /// No description provided for @looperGridDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 block detached} other{{count} blocks detached}}'**
+  String looperGridDetached(int count);
+
+  /// No description provided for @looperTabSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Song'**
+  String get looperTabSong;
+
+  /// No description provided for @looperSongBlockName.
+  ///
+  /// In en, this message translates to:
+  /// **'{part} {number}'**
+  String looperSongBlockName(String part, int number);
+
+  /// No description provided for @looperSongBars.
+  ///
+  /// In en, this message translates to:
+  /// **'bars {first}–{last}'**
+  String looperSongBars(int first, int last);
+
+  /// No description provided for @looperSongLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked: editing this block also changes {others}.'**
+  String looperSongLinked(String others);
+
+  /// No description provided for @looperSongAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String looperSongAnd(String first, String last);
+
+  /// No description provided for @looperSongDetachedSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached: this block has its own clip, the other {part} blocks do not change.'**
+  String looperSongDetachedSentence(String part);
+
+  /// No description provided for @looperSongDetachedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'detached'**
+  String get looperSongDetachedTag;
+
+  /// No description provided for @looperSongOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'own'**
+  String get looperSongOwn;
+
+  /// No description provided for @looperSongOnlyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This clip plays only here.'**
+  String get looperSongOnlyHere;
+
+  /// No description provided for @looperSongEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing plays here yet.'**
+  String get looperSongEmpty;
+
+  /// No description provided for @looperSongEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the notes'**
+  String get looperSongEdit;
+
+  /// No description provided for @looperSongEditAll.
+  ///
+  /// In en, this message translates to:
+  /// **'all {count} {part} blocks at once'**
+  String looperSongEditAll(int count, String part);
+
+  /// No description provided for @looperSongEditOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'only {block}'**
+  String looperSongEditOnly(String block);
+
+  /// No description provided for @looperSongWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the notes'**
+  String get looperSongWrite;
+
+  /// No description provided for @looperSongDetach.
+  ///
+  /// In en, this message translates to:
+  /// **'Detach this block'**
+  String get looperSongDetach;
+
+  /// No description provided for @looperSongReattach.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the {part} clip'**
+  String looperSongReattach(String part);
+
+  /// No description provided for @looperSongReattachConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This block\'s own notes will be erased, and it will play the {part} clip again, like the other {part} blocks.'**
+  String looperSongReattachConfirm(String part);
+
+  /// No description provided for @looperSongPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a block to see what it plays, and which other blocks a change to it would reach.'**
+  String get looperSongPick;
+
+  /// No description provided for @looperSongNoForm.
+  ///
+  /// In en, this message translates to:
+  /// **'The song view lays the clips out along the song form. Make one to see it.'**
+  String get looperSongNoForm;
+
+  /// No description provided for @pianoRollLinkedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes {count} of the {total} {part} blocks'**
+  String pianoRollLinkedSome(int count, int total, String part);
+
+  /// No description provided for @pianoRollDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in {block}: the other {part} blocks do not change'**
+  String pianoRollDetached(String block, String part);
+
   /// No description provided for @looperShortLabel.
   ///
   /// In en, this message translates to:

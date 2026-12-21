@@ -16,7 +16,7 @@ import '../../../services/transport_engine.dart';
 import '../../rack/looper_labels.dart';
 import '../../song_form_editor.dart' show blockColor;
 import '../looper_clip_sheet.dart';
-import '../looper_grid.dart' show partColor, partName;
+import '../looper_grid.dart' show looperBlockName, partColor, partName;
 import '../looper_routes.dart';
 import 'piano_roll_canvas.dart';
 
@@ -42,11 +42,14 @@ const List<LoopQuantize> _kGrids = [
 ///
 /// [createdLayerId] names a layer the grid just made empty for the user to
 /// write in: if they leave without writing a note, it is taken away again.
+/// [blockId] opens the own clip of that detached block instead of its
+/// part's.
 Future<void> openPianoRoll(
   BuildContext context, {
   required String? slotId,
   required DrumBlockKind? part,
   String? createdLayerId,
+  String? blockId,
 }) {
   return Navigator.of(context).push(MaterialPageRoute<void>(
     settings: const RouteSettings(name: kPianoRollRouteName),
@@ -54,6 +57,7 @@ Future<void> openPianoRoll(
       slotId: slotId,
       part: part,
       createdLayerId: createdLayerId,
+      blockId: blockId,
     ),
   ));
 }
@@ -74,12 +78,17 @@ class PianoRollPage extends StatefulWidget {
   /// A layer made for this visit, removed again if left empty.
   final String? createdLayerId;
 
+  /// The detached block whose own clip is edited; null for the part's clip,
+  /// which every block of the part that is not detached plays.
+  final String? blockId;
+
   /// Creates the piano roll of a clip.
   const PianoRollPage({
     super.key,
     required this.slotId,
     required this.part,
     this.createdLayerId,
+    this.blockId,
   });
 
   @override
@@ -142,11 +151,17 @@ class _PianoRollPageState extends State<PianoRollPage> {
     });
   }
 
-  /// The clip being edited, as the looper holds it now.
-  SequencerClip? _clip() => groupIntoTracks(_engine.projectSession.tracks)
+  /// The track of the clip's instrument, as the looper holds it now.
+  SequencerTrack? _track() => groupIntoTracks(_engine.projectSession.tracks)
       .where((t) => t.slotId == widget.slotId)
-      .firstOrNull
-      ?.clipFor(widget.part);
+      .firstOrNull;
+
+  /// The clip being edited, as the looper holds it now.
+  SequencerClip? _clip() {
+    final blockId = widget.blockId;
+    final track = _track();
+    return blockId == null ? track?.clipFor(widget.part) : track?.detachedClip(blockId);
+  }
 
   /// Plays [pitch] for a moment on the clip's instrument.
   void _audition(int pitch, int velocity) {
@@ -171,7 +186,12 @@ class _PianoRollPageState extends State<PianoRollPage> {
     }
     final part = widget.part;
     if (part != null) {
-      final block = song.form.blocks.indexWhere((b) => b.kind == part);
+      // A detached block's clip is heard in its block; a part's, in the
+      // first of its blocks.
+      final blockId = widget.blockId;
+      final block = blockId == null
+          ? song.form.blocks.indexWhere((b) => b.kind == part)
+          : song.form.blocks.indexWhere((b) => b.id == blockId);
       if (block >= 0) song.startAtBlock(block);
     }
     _engine.startPlayback(kProjectLooperId);
@@ -209,6 +229,8 @@ class _PianoRollPageState extends State<PianoRollPage> {
               title: _title(l10n, plugin),
               part: widget.part,
               song: song,
+              track: _track(),
+              blockId: widget.blockId,
               playing: transport.isPlaying,
               grid: _grid,
               hasSelection: _hasSelection,
@@ -221,6 +243,7 @@ class _PianoRollPageState extends State<PianoRollPage> {
                 context,
                 slotId: widget.slotId,
                 part: widget.part,
+                blockId: widget.blockId,
               ),
             ),
             Expanded(
@@ -266,7 +289,12 @@ class _PianoRollPageState extends State<PianoRollPage> {
     final name = plugin == null
         ? l10n.looperGridInstrumentGone
         : looperInstrumentName(l10n, plugin);
-    return '$name · ${partName(l10n, widget.part)}';
+    final song = context.read<SongStructure>();
+    final block = song.form.blocks.indexWhere((b) => b.id == widget.blockId);
+    final where = widget.blockId != null && block >= 0
+        ? looperBlockName(l10n, song.form, block)
+        : partName(l10n, widget.part);
+    return '$name · $where';
   }
 
   /// The clip's length in beats: its longest layer, at least one bar.
@@ -315,6 +343,8 @@ class _Header extends StatelessWidget {
   final String title;
   final DrumBlockKind? part;
   final SongStructure song;
+  final SequencerTrack? track;
+  final String? blockId;
   final bool playing;
   final LoopQuantize grid;
   final bool hasSelection;
@@ -329,6 +359,8 @@ class _Header extends StatelessWidget {
     required this.title,
     required this.part,
     required this.song,
+    required this.track,
+    required this.blockId,
     required this.playing,
     required this.grid,
     required this.hasSelection,
@@ -345,7 +377,7 @@ class _Header extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      final link = _LinkedBlocks(part: part, song: song);
+      final link = _LinkedBlocks(part: part, song: song, track: track, blockId: blockId);
       return DecoratedBox(
         decoration: const BoxDecoration(
           color: _kBar,
@@ -478,7 +510,18 @@ class _LinkedBlocks extends StatelessWidget {
   final DrumBlockKind? part;
   final SongStructure song;
 
-  const _LinkedBlocks({required this.part, required this.song});
+  /// The clip's track, to tell its part's blocks that are detached.
+  final SequencerTrack? track;
+
+  /// The detached block edited, or null for the part's clip.
+  final String? blockId;
+
+  const _LinkedBlocks({
+    required this.part,
+    required this.song,
+    required this.track,
+    required this.blockId,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -491,16 +534,15 @@ class _LinkedBlocks extends StatelessWidget {
           style: const TextStyle(color: _kMuted, fontSize: 12));
     }
     final blocks = song.form.blocks;
-    final times = blocks.where((b) => b.kind == part).length;
-    final name = partName(l10n, part);
+    final lit = _reached(part);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(times > 1 ? Icons.link : Icons.crop_square, size: 15, color: Colors.white),
+        Icon(_icon(part, lit), size: 15, color: Colors.white),
         const SizedBox(width: 5),
         Flexible(
           child: Text(
-            times > 1 ? l10n.pianoRollLinked(times, name) : l10n.pianoRollOneBlock(name),
+            _sentence(l10n, part, lit),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -517,14 +559,14 @@ class _LinkedBlocks extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              for (final b in blocks)
+              for (final (i, b) in blocks.indexed)
                 Expanded(
                   flex: math.max(1, song.blockBars(b)),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 0.5),
-                    height: b.kind == part ? 14 : 6,
+                    height: lit.contains(i) ? 14 : 6,
                     decoration: BoxDecoration(
-                      color: b.kind == part
+                      color: lit.contains(i)
                           ? blockColor(b.kind)
                           : blockColor(b.kind).withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(2),
@@ -536,6 +578,43 @@ class _LinkedBlocks extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// The blocks an edit here is heard in: the detached block alone, or
+  /// every block of [part] that is not detached on this track.
+  List<int> _reached(DrumBlockKind part) {
+    final blocks = song.form.blocks;
+    final own = blockId;
+    if (own != null) {
+      return [
+        for (final (i, b) in blocks.indexed)
+          if (b.id == own) i,
+      ];
+    }
+    return [
+      for (final (i, b) in blocks.indexed)
+        if (b.kind == part && (b.id == null || track?.detachedClip(b.id!) == null)) i,
+    ];
+  }
+
+  /// A link when the edit reaches several blocks, a broken one for a
+  /// detached block, a square for a block alone.
+  IconData _icon(DrumBlockKind part, List<int> lit) {
+    if (blockId != null) return Icons.link_off;
+    return lit.length > 1 ? Icons.link : Icons.crop_square;
+  }
+
+  /// Which blocks the edit changes, in words.
+  String _sentence(AppLocalizations l10n, DrumBlockKind part, List<int> lit) {
+    final name = partName(l10n, part);
+    final form = song.form;
+    if (blockId != null) {
+      final where = lit.isEmpty ? name : looperBlockName(l10n, form, lit.first);
+      return l10n.pianoRollDetached(where, name);
+    }
+    final total = form.blocks.where((b) => b.kind == part).length;
+    if (lit.length < total) return l10n.pianoRollLinkedSome(lit.length, total, name);
+    return total > 1 ? l10n.pianoRollLinked(total, name) : l10n.pianoRollOneBlock(name);
   }
 }
 

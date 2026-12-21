@@ -222,8 +222,11 @@ class SongStructure extends ChangeNotifier {
   bool get isActive => _form.isActive;
 
   /// Replaces the song form.
+  ///
+  /// Every block gets a name of its own if it has none yet
+  /// ([DrumSongForm.withIds]): the looper's detached clips are tied to it.
   void setForm(DrumSongForm form) {
-    _form = form;
+    _form = form.withIds();
     if (_startBlock >= form.blocks.length) {
       _startBlock = 0;
       _offsetBefore = _offsetAfter = 0;
@@ -415,7 +418,7 @@ class SongStructure extends ChangeNotifier {
     final formJson = json['form'] as Map<String, dynamic>?;
     _form = formJson == null
         ? const DrumSongForm()
-        : DrumSongForm.fromJson(formJson);
+        : DrumSongForm.fromJson(formJson).withIds();
     _chords
       ..clear()
       ..addAll(_chordsFromJson(json['chords']));

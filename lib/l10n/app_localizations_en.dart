@@ -1238,6 +1238,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperGridWriteCell => 'Long-press to write the notes';
 
   @override
+  String looperGridDetached(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocks detached',
+      one: '1 block detached',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperTabSong => 'Song';
+
+  @override
+  String looperSongBlockName(String part, int number) {
+    return '$part $number';
+  }
+
+  @override
+  String looperSongBars(int first, int last) {
+    return 'bars $first–$last';
+  }
+
+  @override
+  String looperSongLinked(String others) {
+    return 'Linked: editing this block also changes $others.';
+  }
+
+  @override
+  String looperSongAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String looperSongDetachedSentence(String part) {
+    return 'Detached: this block has its own clip, the other $part blocks do not change.';
+  }
+
+  @override
+  String get looperSongDetachedTag => 'detached';
+
+  @override
+  String get looperSongOwn => 'own';
+
+  @override
+  String get looperSongOnlyHere => 'This clip plays only here.';
+
+  @override
+  String get looperSongEmpty => 'Nothing plays here yet.';
+
+  @override
+  String get looperSongEdit => 'Edit the notes';
+
+  @override
+  String looperSongEditAll(int count, String part) {
+    return 'all $count $part blocks at once';
+  }
+
+  @override
+  String looperSongEditOnly(String block) {
+    return 'only $block';
+  }
+
+  @override
+  String get looperSongWrite => 'Write the notes';
+
+  @override
+  String get looperSongDetach => 'Detach this block';
+
+  @override
+  String looperSongReattach(String part) {
+    return 'Back to the $part clip';
+  }
+
+  @override
+  String looperSongReattachConfirm(String part) {
+    return 'This block\'s own notes will be erased, and it will play the $part clip again, like the other $part blocks.';
+  }
+
+  @override
+  String get looperSongPick =>
+      'Tap a block to see what it plays, and which other blocks a change to it would reach.';
+
+  @override
+  String get looperSongNoForm =>
+      'The song view lays the clips out along the song form. Make one to see it.';
+
+  @override
+  String pianoRollLinkedSome(int count, int total, String part) {
+    return 'Changes $count of the $total $part blocks';
+  }
+
+  @override
+  String pianoRollDetached(String block, String part) {
+    return 'Only in $block: the other $part blocks do not change';
+  }
+
+  @override
   String get looperShortLabel => 'Looper / Seq.';
 
   @override

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/models/loop_track.dart';
+import 'package:grooveforge/models/sequencer.dart';
 import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
@@ -361,6 +362,90 @@ void main() {
       transport.position = 2.0;
       sectioned.looperButtonPress(_looperId);
       expect(sec().passBlock!.kind, DrumBlockKind.chorus);
+    });
+
+    group('a detached block', () {
+      // 4/4: verse 1-5, chorus 5-9, chorus 9-13, then the form loops.
+      setUp(() => song.setForm(const DrumSongForm(enabled: true, blocks: [
+            DrumSongBlock(kind: DrumBlockKind.verse, bars: 1),
+            DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+            DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+          ])));
+
+      /// A chorus loop of kb1: one C4 on its first beat.
+      LoopTrack chorus() => LoopTrack(
+            id: 'c',
+            sourceSlotId: 'kb1',
+            section: DrumBlockKind.chorus,
+            lengthInBeats: 4,
+            events: const [
+              TimestampedMidiEvent(beatOffset: 0, status: _on, data1: 60, data2: 100),
+              TimestampedMidiEvent(beatOffset: 1, status: _off, data1: 60, data2: 0),
+            ],
+          );
+
+      /// The notes played from beat [from] to [to], as (key, beat).
+      Future<List<(int, double)>> notesBetween(double from, double to) async {
+        final played = <(int, double)>[];
+        sectioned.onMidiPlayback = (track, status, key, vel) {
+          if (status & 0xF0 == _on && vel > 0) played.add((key, transport.position));
+        };
+        for (var beat = from; beat < to; beat += 0.5) {
+          await tickAt(beat);
+        }
+        sectioned.onMidiPlayback = null;
+        return played;
+      }
+
+      test('plays its own copy; the other chorus keeps the part\'s', () async {
+        sec().tracks.add(chorus());
+        final second = song.form.blocks[2].id!;
+        final copy = sectioned.detachBlock(_looperId, 'kb1', second).single;
+        expect(copy.blockId, second);
+        expect(copy.events, hasLength(2), reason: 'a copy of the part clip');
+        sectioned.setLayerNotes(_looperId, copy.id, const [
+          ClipNote(start: 0, length: 1, pitch: 64, velocity: 100),
+        ]);
+
+        transport.position = 1.0;
+        sectioned.startPlayback(_looperId);
+        expect(await notesBetween(1.0, 13.0), [(60, 5.0), (64, 9.0)]);
+        expect(sec().tracks.firstWhere((t) => t.id == 'c').events.first.data1, 60,
+            reason: 'the part clip was not touched');
+      });
+
+      test('tied back, it plays its part\'s clip again', () async {
+        sec().tracks.add(chorus());
+        final second = song.form.blocks[2].id!;
+        sectioned.detachBlock(_looperId, 'kb1', second);
+        sectioned.reattachBlock(_looperId, 'kb1', second);
+        expect(sec().tracks.map((t) => t.id), ['c']);
+
+        transport.position = 1.0;
+        sectioned.startPlayback(_looperId);
+        expect(await notesBetween(1.0, 13.0), [(60, 5.0), (60, 9.0)]);
+      });
+
+      test('a block keeps its name when the form is edited', () {
+        final ids = song.form.blocks.map((b) => b.id).toList();
+        song.setForm(song.form.withMoved(2, 0));
+        expect(song.form.blocks.first.id, ids[2]);
+        song.setForm(song.form.withDuplicated(0));
+        final now = song.form.blocks.map((b) => b.id).toList();
+        expect(now.toSet(), hasLength(4), reason: 'a copy gets a new name');
+        expect(now.first, ids[2], reason: 'the original keeps its own');
+      });
+
+      test('is saved with its block', () {
+        sec().tracks.add(chorus());
+        final second = song.form.blocks[2].id!;
+        sectioned.detachBlock(_looperId, 'kb1', second);
+        final json = sectioned.toJson();
+        final again = LooperEngine(transport, song: song)
+          ..loadFromJson(json);
+        addTearDown(again.dispose);
+        expect(again.projectSession.tracks.map((t) => t.blockId), [null, second]);
+      });
     });
 
     test('a section loop plays only in its section, from each block start',

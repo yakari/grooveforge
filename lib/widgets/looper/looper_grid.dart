@@ -52,7 +52,7 @@ const List<Color> _kTrackColors = [
 ];
 
 /// Width of the row heads (monogram and name).
-const double _kHeadWidth = 64;
+const double kLooperHeadWidth = 64;
 
 /// Narrowest a column gets before the grid scrolls sideways.
 const double _kMinColumn = 92;
@@ -68,11 +68,34 @@ Color partColor(DrumBlockKind? part) =>
 String partName(AppLocalizations l10n, DrumBlockKind? part) =>
     part == null ? l10n.looperGridFree : blockKindLabel(l10n, part);
 
+/// The name of the block at [index] of [form]: its part, numbered when the
+/// part comes back ("Chorus 2").
+String looperBlockName(AppLocalizations l10n, DrumSongForm form, int index) {
+  final kind = form.blocks[index].kind;
+  final times = form.blocks.where((b) => b.kind == kind).length;
+  final name = partName(l10n, kind);
+  if (times < 2) return name;
+  final number = form.blocks.take(index + 1).where((b) => b.kind == kind).length;
+  return l10n.looperSongBlockName(name, number);
+}
+
+/// The indices of the blocks that play the same clip as block [index] on
+/// [track]: every block of its part that is not detached, or the block
+/// alone when it is detached or plays nothing.
+List<int> looperLinkedBlocks(DrumSongForm form, SequencerTrack? track, int index) {
+  final clip = track?.clipOfBlock(form.blocks[index]);
+  if (clip == null || clip.detached) return [index];
+  return [
+    for (final (i, b) in form.blocks.indexed)
+      if (identical(track!.clipOfBlock(b), clip)) i,
+  ];
+}
+
 // ── Rows ──────────────────────────────────────────────────────────────────────
 
 /// One row of the grid: an instrument of the rack, or a track whose
 /// instrument was removed (then [plugin] is null).
-class _GridRow {
+class LooperRow {
   /// Slot id the row's clips play on; null for loops that never had one.
   final String? slotId;
 
@@ -85,23 +108,23 @@ class _GridRow {
   /// Colour of the row's monogram.
   final Color color;
 
-  const _GridRow(this.slotId, this.plugin, this.track, this.color);
+  const LooperRow(this.slotId, this.plugin, this.track, this.color);
 }
 
 /// The rows of the grid: every instrument of the rack that plays notes, in
 /// rack order, then the tracks whose instrument is gone.
-List<_GridRow> _rows(RackState rack, List<SequencerTrack> tracks) {
-  final rows = <_GridRow>[];
+List<LooperRow> looperRows(RackState rack, List<SequencerTrack> tracks) {
+  final rows = <LooperRow>[];
   Color next() => _kTrackColors[rows.length % _kTrackColors.length];
   for (final p in rack.plugins) {
     if (p.midiChannel <= 0) continue; // a Vocoder takes notes by slot
     final track = tracks.where((t) => t.slotId == p.id).firstOrNull;
-    rows.add(_GridRow(p.id, p, track, next()));
+    rows.add(LooperRow(p.id, p, track, next()));
   }
   final shown = {for (final r in rows) r.slotId};
   for (final track in tracks) {
     if (shown.contains(track.slotId)) continue;
-    rows.add(_GridRow(track.slotId, null, track, next()));
+    rows.add(LooperRow(track.slotId, null, track, next()));
   }
   return rows;
 }
@@ -139,7 +162,7 @@ class LooperGrid extends StatelessWidget {
     final rack = context.watch<RackState>();
     final song = context.watch<SongStructure>();
     final session = engine.projectSession;
-    final rows = _rows(rack, groupIntoTracks(session.tracks));
+    final rows = looperRows(rack, groupIntoTracks(session.tracks));
     final columns = _columns(song, engine.sectionsActive);
     final compact = GFCompact.of(context);
 
@@ -181,7 +204,7 @@ class LooperGrid extends StatelessWidget {
   Widget _table(
     BuildContext context,
     double width,
-    List<_GridRow> rows,
+    List<LooperRow> rows,
     List<DrumBlockKind?> columns,
     SongStructure song,
     LooperEngine engine,
@@ -189,7 +212,7 @@ class LooperGrid extends StatelessWidget {
     bool compact,
   ) {
     final n = columns.length;
-    final fit = (width - _kHeadWidth - _kGap * n) / n;
+    final fit = (width - kLooperHeadWidth - _kGap * n) / n;
     final column = math.max(_kMinColumn, fit);
     final rowHeight = compact ? 60.0 : 78.0;
     final pass = engine.passCell(session);
@@ -205,7 +228,7 @@ class LooperGrid extends StatelessWidget {
               height: rowHeight,
               child: Row(
                 children: [
-                  _RowHead(row: row),
+                  LooperRowHead(row: row),
                   for (final part in columns)
                     Padding(
                       padding: const EdgeInsets.only(left: _kGap),
@@ -234,7 +257,7 @@ class LooperGrid extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Row(
       children: [
-        const SizedBox(width: _kHeadWidth),
+        const SizedBox(width: kLooperHeadWidth),
         for (final part in columns)
           Padding(
             padding: const EdgeInsets.only(left: _kGap),
@@ -251,7 +274,7 @@ class LooperGrid extends StatelessWidget {
 
   /// The cell of [row] in [part]: being recorded, a clip, or empty.
   Widget _cell(
-    _GridRow row,
+    LooperRow row,
     DrumBlockKind? part,
     SongStructure song,
     LooperEngine engine,
@@ -287,7 +310,7 @@ class LooperGrid extends StatelessWidget {
     final playable = row.plugin != null && slotId != null;
     return _EmptyCell(
       label: (l10n) => l10n.looperGridRecordCell(
-        _rowName(l10n, row),
+        looperRowName(l10n, row),
         partName(l10n, part),
       ),
       onTap: canRecord && slotId != null
@@ -313,7 +336,7 @@ class LooperGrid extends StatelessWidget {
 /// The name of [row]'s instrument with its MIDI channel, so two of the
 /// same kind tell apart ("GrooveForge Keyboard · channel 2"), or
 /// "Instrument removed".
-String _rowName(AppLocalizations l10n, _GridRow row) {
+String looperRowName(AppLocalizations l10n, LooperRow row) {
   final plugin = row.plugin;
   return plugin == null
       ? l10n.looperGridInstrumentGone
@@ -394,9 +417,9 @@ class _ColumnHead extends StatelessWidget {
 /// The head of a row: the instrument's initial in its colour, its name and
 /// its MIDI channel. A track whose instrument was removed is greyed and
 /// says so.
-class _RowHead extends StatelessWidget {
-  final _GridRow row;
-  const _RowHead({required this.row});
+class LooperRowHead extends StatelessWidget {
+  final LooperRow row;
+  const LooperRowHead({super.key, required this.row});
 
   @override
   Widget build(BuildContext context) {
@@ -408,9 +431,9 @@ class _RowHead extends StatelessWidget {
         : looperInstrumentName(l10n, plugin);
     final color = gone ? _kMuted : row.color;
     return Tooltip(
-      message: _rowName(l10n, row),
+      message: looperRowName(l10n, row),
       child: Container(
-        width: _kHeadWidth,
+        width: kLooperHeadWidth,
         decoration: BoxDecoration(
           color: _kHeadBg,
           borderRadius: BorderRadius.circular(8),
@@ -606,7 +629,7 @@ class _RecCell extends StatelessWidget {
 /// A clip: its part's colour, how many layers it has, a sketch of its
 /// notes, and a playhead while it plays. Tapping it opens its settings.
 class _ClipCell extends StatelessWidget {
-  final _GridRow row;
+  final LooperRow row;
   final SequencerClip clip;
   final LooperEngine engine;
 
@@ -627,9 +650,11 @@ class _ClipCell extends StatelessWidget {
     final muted = clip.layers.every((l) => l.muted);
     final layers = clip.layers.length;
     final name = partName(l10n, clip.part);
+    final detached = _detachedBlocks(context.read<SongStructure>());
+    final label = l10n.looperGridOpenClip(looperRowName(l10n, row), name, layers);
     return Semantics(
       button: true,
-      label: l10n.looperGridOpenClip(_rowName(l10n, row), name, layers),
+      label: detached == 0 ? label : '$label, ${l10n.looperGridDetached(detached)}',
       excludeSemantics: true,
       child: Material(
         color: color.withValues(alpha: muted ? 0.08 : 0.25),
@@ -650,7 +675,7 @@ class _ClipCell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _clipTitle(name, layers, muted),
+                  _clipTitle(name, layers, muted, detached),
                   const SizedBox(height: 4),
                   Expanded(
                     child: _ClipSketch(
@@ -669,8 +694,19 @@ class _ClipCell extends StatelessWidget {
     );
   }
 
-  /// The clip's top line: its part, then the mute sign or its layer count.
-  Widget _clipTitle(String name, int layers, bool muted) {
+  /// How many blocks of the clip's part, still in the song, play a clip
+  /// of their own on this row instead: the grid's clip is not heard there.
+  int _detachedBlocks(SongStructure song) {
+    final track = row.track;
+    if (track == null || clip.part == null) return 0;
+    return song.form.blocks
+        .where((b) => b.kind == clip.part && b.id != null && track.detachedClip(b.id!) != null)
+        .length;
+  }
+
+  /// The clip's top line: its part, then how many of its blocks are
+  /// detached, then the mute sign or its layer count.
+  Widget _clipTitle(String name, int layers, bool muted, int detached) {
     return Row(
       children: [
         Expanded(
@@ -685,6 +721,18 @@ class _ClipCell extends StatelessWidget {
             ),
           ),
         ),
+        if (detached > 0) ...[
+          const Icon(Icons.link_off, size: 12, color: Color(0xCCFFFFFF)),
+          Text(
+            '$detached',
+            style: const TextStyle(
+              color: Color(0xCCFFFFFF),
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
         if (muted)
           const Icon(Icons.volume_off, size: 13, color: _kMuted)
         else if (layers > 1) ...[
@@ -787,7 +835,7 @@ class _ClipSketchState extends State<_ClipSketch>
 /// A clip's notes with how loud each layer is drawn: a muted layer faint.
 List<(ClipNote, bool)> _clipNotes(SequencerClip clip) => [
       for (final layer in clip.layers)
-        for (final note in _layerNotes(layer)) (note, layer.muted),
+        for (final note in looperLayerNotes(layer)) (note, layer.muted),
     ];
 
 /// The clip's length in beats: its longest layer.
@@ -795,16 +843,24 @@ double _clipLength(SequencerClip clip) => clip.layers
     .map((l) => l.lengthInBeats ?? 0)
     .fold(0.0, (a, b) => math.max(a, b));
 
-/// The notes of [layer], worked out once per recording: a grid rebuilt
+/// The notes of [layer], worked out once per version of it: a grid rebuilt
 /// while the music plays must not pair every event again.
-List<ClipNote> _layerNotes(LoopTrack layer) {
-  final key = (layer.events.length, layer.lengthInBeats);
+///
+/// The version is a hash of the events, not their count: a note moved on
+/// the piano roll keeps the count the same.
+List<ClipNote> looperLayerNotes(LoopTrack layer) {
+  final key = (_eventsHash(layer.events), layer.lengthInBeats);
   final cached = _notesCache[layer];
   if (cached != null && cached.$1 == key) return cached.$2;
   final notes = splitNotes(layer.events, layer.lengthInBeats).notes;
   _notesCache[layer] = (key, notes);
   return notes;
 }
+
+/// A hash of [events]: when and what each one is.
+int _eventsHash(List<TimestampedMidiEvent> events) => Object.hashAll([
+      for (final e in events) Object.hash(e.beatOffset, e.status, e.data1, e.data2),
+    ]);
 
 /// Notes already worked out, kept with the layer they came from.
 final Expando<((int, double?), List<ClipNote>)> _notesCache = Expando();

@@ -229,7 +229,15 @@ class SequencerClip {
   /// The recording passes that make up the clip, oldest first.
   final List<LoopTrack> layers;
 
-  SequencerClip(this.part, this.layers);
+  /// The one block of the song this clip plays in, when that block was
+  /// detached from its part ([LoopTrack.blockId]); null for the clip of the
+  /// whole part, played by every block of it that is not detached.
+  final String? blockId;
+
+  SequencerClip(this.part, this.layers, {this.blockId});
+
+  /// Whether this clip belongs to one detached block only.
+  bool get detached => blockId != null;
 }
 
 /// One track: an instrument of the rack and its clips, one per part.
@@ -244,9 +252,23 @@ class SequencerTrack {
 
   SequencerTrack(this.slotId, this.clips);
 
-  /// The clip of [part] (null: the free column), if the track has one.
+  /// The clip of [part] (null: the free column), if the track has one:
+  /// the one its blocks share, never a detached block's.
   SequencerClip? clipFor(DrumBlockKind? part) =>
-      clips.where((c) => c.part == part).firstOrNull;
+      clips.where((c) => c.part == part && !c.detached).firstOrNull;
+
+  /// The clip of the detached block [blockId], if that block is detached
+  /// on this track.
+  SequencerClip? detachedClip(String blockId) =>
+      clips.where((c) => c.blockId == blockId).firstOrNull;
+
+  /// The clip the block [block] plays on this track: its own when it is
+  /// detached, else its part's. Null when neither exists.
+  SequencerClip? clipOfBlock(DrumSongBlock block) {
+    final id = block.id;
+    final own = id == null ? null : detachedClip(id);
+    return own ?? clipFor(block.kind);
+  }
 }
 
 /// Groups the looper's [loops] into tracks and clips: one track per
@@ -260,9 +282,11 @@ List<SequencerTrack> groupIntoTracks(List<LoopTrack> loops) {
       track = SequencerTrack(loop.sourceSlotId, []);
       tracks.add(track);
     }
-    var clip = track.clipFor(loop.section);
+    var clip = track.clips
+        .where((c) => c.part == loop.section && c.blockId == loop.blockId)
+        .firstOrNull;
     if (clip == null) {
-      clip = SequencerClip(loop.section, []);
+      clip = SequencerClip(loop.section, [], blockId: loop.blockId);
       track.clips.add(clip);
     }
     clip.layers.add(loop);
@@ -300,6 +324,7 @@ Map<String, dynamic> _encodeClip(SequencerClip clip) {
   final shared = _settingsOf(clip.layers.first);
   return {
     'part': clip.part?.name,
+    if (clip.blockId != null) 'block': clip.blockId,
     ...shared,
     'layers': [
       for (final layer in clip.layers) _encodeLayer(layer, shared),
@@ -363,6 +388,7 @@ LoopTrack _decodeLayer(
     id: layer['id'] as String,
     sourceSlotId: slotId,
     section: _partFromName(clip['part'] as String?),
+    blockId: clip['block'] as String?,
     lengthInBeats: length,
     events: joinNotes(notes, others),
     muted: (layer['muted'] as bool?) ?? false,
