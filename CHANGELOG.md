@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Architecture
 - Project format 2.8.0: the `looper` rack slot is gone; its session is saved under the project id `looper`, and CC bindings to the old slot follow it.
+- Project format 2.9.0: the looper's loops are saved under `sequencer` as tracks (one per instrument), clips (one per song part) and layers (one per recording pass) of notes; older loops are converted on opening and replay the same events.
 
 ## [4.2.0] - 2026-12-20
 

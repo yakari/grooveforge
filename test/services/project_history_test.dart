@@ -29,12 +29,28 @@ String project({
       'plugins': [
         for (final id in plugins) {'id': id, 'volume': volume[id] ?? 1.0},
       ],
-      'looperSessions': {
-        'looper': {
-          'tracks': [for (var i = 0; i < tracks; i++) {'id': 't$i'}],
-        },
+      'sequencer': {
+        'tracks': [
+          {
+            'slotId': 'kb1',
+            'clips': [
+              {
+                'part': null,
+                'layers': [
+                  for (var i = 0; i < tracks; i++) {'id': 't$i', 'notes': []},
+                ],
+              },
+            ],
+          },
+        ],
       },
     });
+
+/// The looper's recording passes (the layers of its one clip) in a saved
+/// [snapshot] of the project.
+List<dynamic> loops(String snapshot) =>
+    jsonDecode(snapshot)['sequencer']['tracks'][0]['clips'][0]['layers']
+        as List<dynamic>;
 
 /// The kinds of changes of [entry].
 List<HistoryChangeKind> kinds(HistoryEntry entry) =>
@@ -60,9 +76,7 @@ void main() {
     expect(last.changes.single.count, 2);
     expect(history.canUndo, isTrue);
     final before = await history.snapshotAt(history.cursor - 1);
-    final tracks = (jsonDecode(before!)['looperSessions']['looper']['tracks']
-        as List);
-    expect(tracks, hasLength(3), reason: 'the erased loops are still there');
+    expect(loops(before!), hasLength(3), reason: 'the erased loops are still there');
   });
 
   test('a module added or removed is named', () async {
@@ -117,8 +131,7 @@ void main() {
     expect(history.cursor, 3);
     // The state with the erased tracks is still in the list.
     final mistake = await history.snapshotAt(1);
-    expect(jsonDecode(mistake!)['looperSessions']['looper']['tracks'],
-        isEmpty);
+    expect(loops(mistake!), isEmpty);
   });
 
   test('the autosave after a restore is not taken for a change', () async {
@@ -140,8 +153,7 @@ void main() {
     expect(history.entries, hasLength(3));
     expect(history.cursor, 2);
     final oldest = await history.snapshotAt(0);
-    expect(jsonDecode(oldest!)['looperSessions']['looper']['tracks'],
-        hasLength(3));
+    expect(loops(oldest!), hasLength(3));
   });
 
   test('the history survives the app closing', () async {
@@ -160,7 +172,6 @@ void main() {
     await next.record(project(tracks: 0));
     expect(next.entries, hasLength(2));
     final saved = await next.snapshotAt(0);
-    expect(jsonDecode(saved!)['looperSessions']['looper']['tracks'],
-        hasLength(2));
+    expect(loops(saved!), hasLength(2));
   });
 }

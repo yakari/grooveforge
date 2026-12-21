@@ -193,8 +193,8 @@ List<HistoryChange> _looper(
   Map<String, dynamic> before,
   Map<String, dynamic> after,
 ) {
-  final old = before['looperSessions'];
-  final now = after['looperSessions'];
+  final old = before['sequencer'];
+  final now = after['sequencer'];
   if (_same(old, now)) return const [];
   final oldCount = _trackCount(old);
   final newCount = _trackCount(now);
@@ -213,17 +213,22 @@ List<HistoryChange> _looper(
   return const [HistoryChange(HistoryChangeKind.looperEdited)];
 }
 
-/// How many tracks the MIDI Looper sessions hold in all.
-int _trackCount(Object? sessions) {
-  if (sessions is! Map) return 0;
+/// How many recording passes (the layers of its clips) the MIDI Looper
+/// holds in all: what the looper's panel calls its tracks.
+int _trackCount(Object? sequencer) {
+  if (sequencer is! Map) return 0;
   var count = 0;
-  for (final session in sessions.values) {
-    if (session is Map && session['tracks'] is List) {
-      count += (session['tracks'] as List).length;
+  for (final track in _maps(sequencer['tracks'])) {
+    for (final clip in _maps(track['clips'])) {
+      count += _maps(clip['layers']).length;
     }
   }
   return count;
 }
+
+/// The maps in [list], or none when it is not a list.
+Iterable<Map> _maps(Object? list) =>
+    list is List ? list.whereType<Map>() : const [];
 
 /// Tempo, time signature, swing and metronome.
 List<HistoryChange> _transport(

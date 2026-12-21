@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/chord_bar.dart';
 import '../models/drum_song_form.dart';
 import '../models/loop_track.dart';
+import '../models/sequencer.dart';
 import 'chord_extraction.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
@@ -189,8 +190,10 @@ class LooperSession {
 
   // ── JSON ───────────────────────────────────────────────────────────────
 
+  /// The session in the project file: the recording choices, and the loops
+  /// as tracks, clips and layers of notes ([encodeSequencerTracks]).
   Map<String, dynamic> toJson() => {
-        'tracks': tracks.map((t) => t.toJson()).toList(),
+        'tracks': encodeSequencerTracks(tracks),
         'quantize': quantize.name,
         if (recordSourceFilter != null) 'recordSourceFilter': recordSourceFilter,
         if (recordFree) 'recordFree': true,
@@ -199,12 +202,11 @@ class LooperSession {
         // persisted — the looper always starts in idle after a project load.
       };
 
+  /// Replaces the session's loops and choices with those [toJson] wrote.
   void loadFromJson(Map<String, dynamic> json) {
-    tracks.clear();
-    final rawTracks = json['tracks'] as List<dynamic>? ?? [];
-    for (final t in rawTracks) {
-      tracks.add(LoopTrack.fromJson(t as Map<String, dynamic>));
-    }
+    tracks
+      ..clear()
+      ..addAll(decodeSequencerTracks(json['tracks'] as List<dynamic>? ?? []));
     quantize = LoopQuantize.values.firstWhere(
       (q) => q.name == (json['quantize'] as String?),
       orElse: () => LoopQuantize.off,
@@ -1320,21 +1322,17 @@ class LooperEngine extends ChangeNotifier {
 
   // ── JSON persistence ───────────────────────────────────────────────────
 
-  /// Serialises all sessions (tracks only; volatile state is not saved).
-  Map<String, dynamic> toJson() => _sessions.map(
-        (slotId, session) => MapEntry(slotId, session.toJson()),
-      );
+  /// The project's looper as the project file keeps it (`sequencer`): its
+  /// loops and recording choices; playing state is never saved.
+  Map<String, dynamic> toJson() => projectSession.toJson();
 
-  /// Loads sessions from [json].  Existing sessions are replaced.
+  /// Loads the project's looper from [json], written by [toJson]. Other
+  /// sessions (tests only) are dropped; an empty [json] gives an empty
+  /// looper, which a project always has.
   void loadFromJson(Map<String, dynamic> json) {
     _sessions.clear();
-    for (final entry in json.entries) {
-      final s = LooperSession();
-      s.loadFromJson(entry.value as Map<String, dynamic>);
-      _sessions[entry.key] = s;
-    }
-    // A project saved without loops still has its looper.
     ensureSession(kProjectLooperId);
+    projectSession.loadFromJson(json);
     _updateTicker();
     notifyListeners();
   }

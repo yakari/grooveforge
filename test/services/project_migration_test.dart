@@ -1,10 +1,13 @@
 // Tests for opening projects saved in older formats: before the MIDI Looper
 // lost its cables (2.0.0), each track must end up on the instrument it was
 // heard on; and so on for each later step, down to the looper leaving the
-// rack (2.8.0).
+// rack (2.8.0) and its loops becoming clips (2.9.0).
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/loop_track.dart';
+import 'package:grooveforge/models/sequencer.dart';
 import 'package:grooveforge/services/project_migration_service.dart';
 
 /// A raw plugin entry as a .gf file stores it.
@@ -52,11 +55,17 @@ Map<String, dynamic> _project(
       },
     };
 
-/// The tracks of the project's looper once migrated: since 2.8.0 it is not
-/// a rack slot, and its session is always under the project's id.
-List<dynamic> _tracks(Map<String, dynamic> data) =>
-    (data['looperSessions']['looper'] as Map<String, dynamic>)['tracks']
-        as List<dynamic>;
+/// The looper's loops once migrated, written back in the old per-loop form
+/// so earlier steps can be checked as they were: since 2.8.0 the looper is
+/// not a rack slot, and since 2.9.0 its loops are clips under `sequencer`.
+List<Map<String, dynamic>> _tracks(Map<String, dynamic> data) => [
+      for (final loop in _loops(data)) loop.toJson(),
+    ];
+
+/// The looper's loops once migrated, as the engine loads them.
+List<LoopTrack> _loops(Map<String, dynamic> data) => decodeSequencerTracks(
+      (data['sequencer'] as Map<String, dynamic>)['tracks'] as List<dynamic>,
+    );
 
 List<dynamic> _connections(Map<String, dynamic> data) =>
     data['audioGraph']['connections'] as List<dynamic>;
@@ -115,7 +124,7 @@ void main() {
       {'loop': [_track('t1')]},
     );
     ProjectMigrationService.migrate(data);
-    final track = _tracks(data).single as Map<String, dynamic>;
+    final track = _tracks(data).single;
     expect(track.containsKey('sourceSlotId'), isFalse);
   });
 
@@ -143,7 +152,7 @@ void main() {
     final loopers =
         (data['plugins'] as List).where((p) => p['type'] == 'looper');
     expect(loopers, isEmpty);
-    expect((data['looperSessions'] as Map).keys, ['looper']);
+    expect(data.containsKey('looperSessions'), isFalse);
     expect(_tracks(data).map((t) => t['id']), ['a', 'b']);
   });
 
@@ -574,9 +583,9 @@ void main() {
       final data = project();
       expect(ProjectMigrationService.migrate(data), isTrue);
       expect((data['plugins'] as List).map((p) => p['id']), ['kb1']);
-      expect((data['looperSessions'] as Map).keys, ['looper']);
+      expect(data.containsKey('looperSessions'), isFalse);
       expect(_tracks(data).single['id'], 't1');
-      expect(data['looperSessions']['looper']['quantize'], 'eighth');
+      expect(data['sequencer']['quantize'], 'eighth');
     });
 
     test('the pedal bound to the slot drives the project\'s looper', () {
@@ -593,7 +602,126 @@ void main() {
         ..['plugins'] = [_keyboard('kb1', 1)]
         ..['looperSessions'] = <String, dynamic>{};
       ProjectMigrationService.migrate(data);
-      expect(data['looperSessions'], isEmpty);
+      expect(data.containsKey('sequencer'), isFalse);
+    });
+  });
+
+  group('2.9.0: the loops become clips', () {
+    /// A note-on or note-off on channel 1 at [beat].
+    Map<String, dynamic> ev(double beat, int status, int data1, int data2) =>
+        {'beatOffset': beat, 'status': status, 'data1': data1, 'data2': data2};
+
+    /// A 2.8.0 project whose looper holds [loops].
+    Map<String, dynamic> project(List<Map<String, dynamic>> loops) => {
+          'version': '2.8.0',
+          'plugins': [_keyboard('kb1', 1), _keyboard('kb2', 2)],
+          'audioGraph': {'connections': <dynamic>[]},
+          'looperSessions': {
+            'looper': {
+              'tracks': loops,
+              'quantize': 'sixteenth',
+              'recordKind': 'chorus',
+            },
+          },
+        };
+
+    /// A loop recorded from [source] in [section] (null: free).
+    Map<String, dynamic> loop(
+      String id,
+      String? source,
+      String? section,
+      List<Map<String, dynamic>> events, {
+      String speed = 'normal',
+    }) =>
+        {
+          'id': id,
+          'sourceSlotId': source,
+          if (section != null) 'section': section,
+          'lengthInBeats': 8.0,
+          'events': events,
+          'speed': speed,
+        };
+
+    final verse = [ev(0, 0x90, 60, 100), ev(1, 0x80, 60, 0)];
+
+    test('passes on the same cell are the layers of one clip', () {
+      final data = project([
+        loop('v1', 'kb1', 'verse', verse),
+        loop('c1', 'kb1', 'chorus', verse),
+        loop('v2', 'kb1', 'verse', verse),
+        loop('b1', 'kb2', null, verse),
+      ]);
+      expect(ProjectMigrationService.migrate(data), isTrue);
+      expect(data['version'], '2.9.0');
+      final tracks = data['sequencer']['tracks'] as List;
+      expect(tracks.map((t) => t['slotId']), ['kb1', 'kb2']);
+      final clips = tracks.first['clips'] as List;
+      expect(clips.map((c) => c['part']), ['verse', 'chorus']);
+      expect((clips.first['layers'] as List).map((l) => l['id']), ['v1', 'v2']);
+      expect(tracks.last['clips'].single['part'], isNull);
+      // The recording choices come along.
+      expect(data['sequencer']['quantize'], 'sixteenth');
+      expect(data['sequencer']['recordKind'], 'chorus');
+    });
+
+    test('events become notes, and the rest stays beside them', () {
+      final data = project([
+        loop('v1', 'kb1', 'verse', [
+          ev(0.5, 0x80, 64, 0), // released before the recording started
+          ev(1, 0x90, 60, 90),
+          ev(1, 0xB0, 64, 127), // sustain pedal down
+          ev(2, 0x90, 60, 0), // a note-on at 0 ends the note too
+          ev(6, 0x91, 67, 80), // still held when the loop ends
+        ]),
+      ]);
+      ProjectMigrationService.migrate(data);
+      final layer = data['sequencer']['tracks'][0]['clips'][0]['layers'][0];
+      expect(layer['notes'], [
+        {'start': 1.0, 'length': 1.0, 'pitch': 60, 'velocity': 90},
+        {'start': 6.0, 'length': 2.0, 'pitch': 67, 'velocity': 80, 'channel': 1},
+      ]);
+      expect((layer['events'] as List).map((e) => e['status']), [0x80, 0xB0]);
+    });
+
+    test('a layer set apart from its clip keeps its own setting', () {
+      final data = project([
+        loop('v1', 'kb1', 'verse', verse),
+        loop('v2', 'kb1', 'verse', verse, speed: 'half'),
+      ]);
+      ProjectMigrationService.migrate(data);
+      final clip = data['sequencer']['tracks'][0]['clips'][0];
+      expect(clip['speed'], 'normal');
+      expect(clip['layers'][0].containsKey('speed'), isFalse);
+      expect(clip['layers'][1]['speed'], 'half');
+      expect(_loops(data).map((l) => l.speed),
+          [LoopTrackSpeed.normal, LoopTrackSpeed.half]);
+    });
+
+    test('the loops replay what was recorded', () {
+      final data = project([
+        loop('v1', 'kb1', 'verse', [
+          ev(0, 0x90, 60, 100),
+          ev(0.5, 0xE0, 0, 80), // pitch bend
+          ev(1, 0x80, 60, 0),
+          ev(1, 0x90, 60, 110), // the same key struck again
+          ev(2, 0x80, 60, 0),
+        ]),
+        loop('orphan', null, null, verse),
+      ]);
+      ProjectMigrationService.migrate(data);
+      final loops = _loops(data);
+      expect(loops.first.section, DrumBlockKind.verse);
+      expect(loops.last.sourceSlotId, isNull);
+      expect(
+        [for (final e in loops.first.events) (e.beatOffset, e.status, e.data2)],
+        [
+          (0.0, 0x90, 100),
+          (0.5, 0xE0, 80),
+          (1.0, 0x80, 0),
+          (1.0, 0x90, 110),
+          (2.0, 0x80, 0),
+        ],
+      );
     });
   });
 }

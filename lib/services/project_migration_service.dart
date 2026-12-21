@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/loop_track.dart';
+import '../models/sequencer.dart';
+
 /// Handles migrating legacy .gf project files to the current version.
 ///
 /// Each step runs on the raw JSON, in order, for every file older than the
 /// version that introduced it. Keep [currentVersion] equal to
 /// `ProjectService._formatVersion`.
 class ProjectMigrationService {
-  static const String currentVersion = '2.8.0';
+  static const String currentVersion = '2.9.0';
 
   /// Migrates [data] in-place to the latest format if necessary.
   /// Returns true if any migration was applied.
@@ -29,6 +32,7 @@ class ProjectMigrationService {
     if (isOlderThan(version, '2.6.0')) _migrateStereoJacks(data);
     if (isOlderThan(version, '2.7.0')) _migrateGeneratorTargets(data);
     if (isOlderThan(version, '2.8.0')) _migrateProjectLooper(data);
+    if (isOlderThan(version, '2.9.0')) _migrateLoopsToClips(data);
 
     data['version'] = currentVersion;
     return true;
@@ -46,6 +50,32 @@ class ProjectMigrationService {
       if (x != y) return x < y;
     }
     return false;
+  }
+
+  // ── 2.8.0 → 2.9.0: the looper's loops become clips ───────────────────────
+
+  /// Rewrites the project's looper session as the MIDI Looper / Sequencer
+  /// keeps it: `looperSessions` gives way to `sequencer`, and its loops,
+  /// once a flat list of recording passes with raw MIDI events, become
+  /// tracks (one per instrument), clips (one per part of the song form, or
+  /// the free column) and layers (the passes on that cell) of notes.
+  ///
+  /// Each note-on is paired with its note-off; a note still held at the end
+  /// of a loop ends there. Controllers and stray note-offs are kept as
+  /// events beside the notes, so the loops replay the same events.
+  static void _migrateLoopsToClips(Map<String, dynamic> data) {
+    final sessions = data.remove('looperSessions') as Map<String, dynamic>?;
+    final session = sessions?[_projectLooperId] as Map<String, dynamic>?;
+    if (session == null) return;
+    final loops = [
+      for (final t in (session['tracks'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>())
+        LoopTrack.fromJson(t),
+    ];
+    data['sequencer'] = {
+      ...session,
+      'tracks': encodeSequencerTracks(loops),
+    };
   }
 
   // ── 2.7.0 → 2.8.0: the MIDI Looper leaves the rack ──────────────────────

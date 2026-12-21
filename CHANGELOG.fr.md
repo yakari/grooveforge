@@ -19,6 +19,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 
 ### Architecture
 - Format de projet 2.8.0 : le slot `looper` quitte le rack ; sa session est enregistrée sous l'identifiant de projet `looper`, et les associations CC de l'ancien slot le suivent.
+- Format de projet 2.9.0 : les boucles du looper sont enregistrées sous `sequencer` en pistes (une par instrument), clips (un par partie du morceau) et couches (une par passe d'enregistrement) de notes ; les anciennes boucles sont converties à l'ouverture et rejouent les mêmes événements.
 
 ## [4.2.0] - 2026-12-20
 

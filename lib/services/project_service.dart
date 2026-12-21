@@ -83,7 +83,7 @@ class ProjectService extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const String _formatVersion = '2.8.0';
+  static const String _formatVersion = '2.9.0';
 
   /// Direct reference to the CC mapping service, set once at startup.
   ///
@@ -544,7 +544,7 @@ class ProjectService extends ChangeNotifier {
         'metronomeEnabled': transport.metronomeEnabled,
       },
       'audioGraph': audioGraph.toJson(),
-      'looperSessions': looperEngine.toJson(),
+      'sequencer': looperEngine.toJson(),
       if (songStructure != null) 'song': songStructure!.toJson(),
       'plugins': rackState.toJson(),
       'ccMappings': ccMappingService?.toJson() ?? [],
@@ -645,11 +645,11 @@ class ProjectService extends ChangeNotifier {
         data['audioGraph'] as Map<String, dynamic>? ?? const {};
     audioGraph.loadFromJson(audioGraphJson);
 
-    // Restore looper sessions (Phase 7). Older files without this key
-    // produce an empty session map — correct for fresh projects.
-    final looperJson =
-        data['looperSessions'] as Map<String, dynamic>? ?? const {};
-    looperEngine.loadFromJson(looperJson);
+    // Restore the MIDI Looper / Sequencer's tracks and clips. A file
+    // without them gives an empty looper, which every project has.
+    final sequencerJson =
+        data['sequencer'] as Map<String, dynamic>? ?? const {};
+    looperEngine.loadFromJson(sequencerJson);
 
     // Restore CC mappings (Phase A of per-project CC mappings).
     // If the key is absent (older .gf files), migrate from SharedPreferences.
