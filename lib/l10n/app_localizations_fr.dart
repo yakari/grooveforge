@@ -1088,13 +1088,120 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperSlotName => 'Looper MIDI';
 
   @override
+  String get looperTabGrid => 'Grille';
+
+  @override
+  String get looperTabSettings => 'Réglages';
+
+  @override
+  String get looperGridFree => 'Libre';
+
+  @override
+  String looperGridTimes(int count) {
+    return '×$count';
+  }
+
+  @override
+  String looperGridRecordCell(String instrument, String part) {
+    return 'Enregistrer $instrument dans $part';
+  }
+
+  @override
+  String looperGridOpenClip(String instrument, String part, int layers) {
+    String _temp0 = intl.Intl.pluralLogic(
+      layers,
+      locale: localeName,
+      other: '$layers couches',
+      one: '1 couche',
+    );
+    return '$instrument · $part, $_temp0 : ouvrir le clip';
+  }
+
+  @override
+  String get looperGridRec => 'REC';
+
+  @override
+  String looperGridInBars(int bars) {
+    String _temp0 = intl.Intl.pluralLogic(
+      bars,
+      locale: localeName,
+      other: 'dans $bars mes.',
+      one: 'dans 1 mes.',
+      zero: 'maintenant',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperGridBarOf(int bar, int bars) {
+    return 'mes. $bar/$bars';
+  }
+
+  @override
+  String get looperGridWaiting => 'en attente';
+
+  @override
+  String get looperGridRecordingFree => 'en cours';
+
+  @override
+  String get looperGridStopPass => 'Toucher pour arrêter';
+
+  @override
+  String get looperGridHint =>
+      'Touchez un clip pour le régler. Une case vide enregistre cet instrument au prochain passage de sa partie ; dans Libre, dès la mesure suivante et jusqu\'à ce que vous la touchiez à nouveau.';
+
+  @override
+  String get looperGridNoInstrument =>
+      'Ajoutez un instrument au rack pour l\'enregistrer ici.';
+
+  @override
+  String get looperGridInstrumentGone => 'Instrument supprimé';
+
+  @override
+  String get looperClipLayers => 'Couches';
+
+  @override
+  String looperClipLayer(int index) {
+    return 'Couche $index';
+  }
+
+  @override
+  String looperClipNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+      zero: 'aucune note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperClipLayerMute => 'Rendre cette couche muette';
+
+  @override
+  String get looperClipLayerUnmute => 'Réentendre cette couche';
+
+  @override
+  String get looperClipEraseLayer => 'Effacer cette couche';
+
+  @override
+  String get looperClipAddLayer => 'Enregistrer une couche';
+
+  @override
+  String get looperClipErase => 'Effacer le clip';
+
+  @override
+  String get looperClipPlaysOn => 'Joue sur';
+
+  @override
+  String looperGridChannel(int channel) {
+    return 'canal $channel';
+  }
+
+  @override
   String get looperShortLabel => 'Looper / Séq.';
-
-  @override
-  String get looperDrawerTabLoops => 'Boucles';
-
-  @override
-  String get looperDrawerTabSettings => 'Réglages';
 
   @override
   String get looperViewRack => 'Afficher le rack';
@@ -5744,7 +5851,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String looperBackOrphan(int n) {
-    return 'Piste $n : son instrument a été supprimé. Choisissez-en un autre dans l\'onglet Boucles.';
+    return 'Piste $n : son instrument a été supprimé. Touchez son clip dans la grille pour en choisir un autre.';
   }
 
   @override

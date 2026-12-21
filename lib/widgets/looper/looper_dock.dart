@@ -4,6 +4,7 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/looper_engine.dart';
 import 'looper_back_panel.dart';
+import 'looper_grid.dart';
 import 'looper_panel.dart';
 import 'play_strip.dart';
 
@@ -242,8 +243,9 @@ class _LooperPage extends StatelessWidget {
   }
 }
 
-/// The looper's interface: its panel, and its settings (what it listens
-/// to, what keeps it from recording) in a second tab.
+/// The looper's interface: its grid of clips ([LooperGrid]), and its
+/// settings in a second tab (what the next take records, the MIDI pedal,
+/// what it listens to and what keeps it from recording).
 ///
 /// In compact display, the panel's explanations gather behind one "?" at
 /// the end of the tab row ([GFHelpScope]) instead of each taking a line.
@@ -264,10 +266,18 @@ class _LooperTabs extends StatelessWidget {
               const Expanded(
                 child: TabBarView(
                   children: [
-                    LooperScrollPage(child: LooperPanel()),
+                    LooperScrollPage(child: LooperGrid()),
                     LooperScrollPage(
-                      padding: EdgeInsets.all(12),
-                      child: LooperBackPanel(slotId: kProjectLooperId),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          LooperPanel(),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+                            child: LooperBackPanel(slotId: kProjectLooperId),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -295,8 +305,8 @@ class _LooperTabs extends StatelessWidget {
               unselectedLabelColor: _kLabel,
               dividerColor: Colors.transparent,
               tabs: [
-                Tab(height: 36, text: l10n.looperDrawerTabLoops),
-                Tab(height: 36, text: l10n.looperDrawerTabSettings),
+                Tab(height: 36, text: l10n.looperTabGrid),
+                Tab(height: 36, text: l10n.looperTabSettings),
               ],
             ),
           ),

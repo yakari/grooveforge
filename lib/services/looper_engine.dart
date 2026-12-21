@@ -140,6 +140,12 @@ class LooperSession {
   /// The block a section pass waits for, then records; null outside one.
   SongSpot? passBlock;
 
+  /// Only instrument the pending or current pass records, set when the
+  /// pass was started from one cell of the grid ([LooperEngine.recordCell]);
+  /// null otherwise. Not saved: it lasts one pass, and leaves
+  /// [recordSourceFilter] as the user chose it.
+  String? passSource;
+
   /// Set when the last request to record a section found no such block left
   /// before the song's ending. Cleared by the next request.
   bool noBlockAhead;
@@ -560,6 +566,7 @@ class LooperEngine extends ChangeNotifier {
       s.tracks.add(track);
     }
     s.passBuffers.clear();
+    s.passSource = null;
   }
 
   /// Convenience toggle: arms/starts a new recording pass, or stops recording.
@@ -814,6 +821,12 @@ class LooperEngine extends ChangeNotifier {
   /// song's ending.
   void recordSection(String slotId) {
     final s = _requireSession(slotId);
+    _waitForBlock(s, s.recordKind);
+  }
+
+  /// Starts a section pass of [s] on the next block of [kind] (null: any
+  /// block): see [recordSection].
+  void _waitForBlock(LooperSession s, DrumBlockKind? kind) {
     final song = this.song;
     if (song == null || !song.isActive) return;
     if (!_transport.isPlaying) _transport.play();
@@ -821,11 +834,12 @@ class LooperEngine extends ChangeNotifier {
     final pos = _transport.positionInBeats;
     final target = song.nextBlockStart(
       pos,
-      kind: s.recordKind,
+      kind: kind,
       tolerance: _kBarBoundaryTolerance,
     );
     s.noBlockAhead = target == null;
     if (target == null) {
+      s.passSource = null;
       notifyListeners();
       return;
     }
@@ -906,6 +920,7 @@ class LooperEngine extends ChangeNotifier {
   /// when there are none.
   void _cancelSectionWait(LooperSession s) {
     s.passBlock = null;
+    s.passSource = null;
     final hasContent =
         s.tracks.any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
     s.state = hasContent ? LooperState.playing : LooperState.idle;
@@ -930,6 +945,7 @@ class LooperEngine extends ChangeNotifier {
     s.passBlock = null;
     if (block != null) _commitSectionPass(s, block);
     s.passBuffers.clear();
+    s.passSource = null;
     final hasContent =
         s.tracks.any((t) => t.lengthInBeats != null && t.events.isNotEmpty);
     s.state = hasContent ? LooperState.playing : LooperState.idle;
@@ -976,6 +992,98 @@ class LooperEngine extends ChangeNotifier {
     }
   }
 
+  // ── Grid cells ─────────────────────────────────────────────────────────
+
+  /// Whether [s] has a pass waiting to start or recording: a new pass
+  /// cannot start until it ends.
+  bool passPending(LooperSession s) => switch (s.state) {
+        LooperState.idle ||
+        LooperState.playing ||
+        LooperState.waitingForBar =>
+          false,
+        _ => true,
+      };
+
+  /// Records the grid's cell of the instrument [sourceSlotId] in [part]:
+  /// the next block of that part, whole, or a free loop when [part] is
+  /// null. Only that instrument is recorded, for this pass only.
+  ///
+  /// A free cell starts recording at the next downbeat and runs until
+  /// [endPass]; over free loops already playing, it waits for them to
+  /// come round and records one more layer. Does nothing while another
+  /// pass is pending ([passPending]), and for a part when the project has
+  /// no song form.
+  void recordCell(String slotId, String sourceSlotId, DrumBlockKind? part) {
+    final s = _requireSession(slotId);
+    // A first loop just recorded waits for its downbeat to play: let it.
+    if (passPending(s) || s.state == LooperState.waitingForBar) return;
+    if (part != null && !sectionsActive) return;
+    s.passSource = sourceSlotId;
+    if (part != null) {
+      _waitForBlock(s, part);
+    } else if (s.state == LooperState.playing && s.hasFreeTracks) {
+      _queueOverdub(slotId);
+    } else {
+      startRecording(slotId);
+    }
+  }
+
+  /// Ends the pending or current pass of [slotId], whichever it is: gives
+  /// up a wait, or stops a recording and keeps what it took. What the
+  /// grid's recording cell does when it is tapped again.
+  void endPass(String slotId) {
+    final s = _requireSession(slotId);
+    switch (s.state) {
+      case LooperState.waitingForSection:
+        _cancelSectionWait(s);
+      case LooperState.recordingSection:
+        _finishSectionPass(s);
+      case LooperState.recording:
+      case LooperState.overdubbing:
+        stopRecording(slotId);
+      case LooperState.waitingForOverdub:
+        _cancelOverdubQueue(slotId);
+      case LooperState.armed:
+      case LooperState.waitingToRecord:
+        stop(slotId);
+      case LooperState.idle:
+      case LooperState.playing:
+      case LooperState.waitingForBar:
+        break;
+    }
+  }
+
+  /// The cell a pending or current pass of [s] records into: its part
+  /// (null: the free column) and its only instrument (null: every one).
+  /// Null when no pass is pending, or when a section pass does not know
+  /// its block yet.
+  ({DrumBlockKind? part, String? source})? passCell(LooperSession s) {
+    if (!passPending(s)) return null;
+    final source = s.passSource ?? s.recordSourceFilter;
+    final sectionPass = s.state == LooperState.waitingForSection ||
+        s.state == LooperState.recordingSection;
+    if (!sectionPass) return (part: null, source: source);
+    final block = s.passBlock;
+    return block == null ? null : (part: block.kind, source: source);
+  }
+
+  /// How far [track] is through its loop right now, from 0 to 1, or null
+  /// when it is not playing (the looper is stopped, or the track's section
+  /// is not the one the song is in). Drives the grid's playheads.
+  double? playbackPhase(String slotId, LoopTrack track) {
+    final s = _sessions[slotId];
+    final len = track.lengthInBeats;
+    if (s == null || !s.isPlayingActive || len == null || len <= 0) {
+      return null;
+    }
+    final beat = _transport.positionInBeats;
+    final anchor = _loopAnchor(s, track, beat);
+    if (anchor == null) return null;
+    final effectiveLen = len / speedMultiplier(track.speed);
+    final phase = ((beat - anchor) % effectiveLen) / effectiveLen;
+    return track.reversed ? 1 - phase : phase;
+  }
+
   /// Transitions a [playing] session to [waitingForOverdub].
   ///
   /// The session keeps playing until the loop wraps back to phase 0, at which
@@ -993,6 +1101,7 @@ class LooperEngine extends ChangeNotifier {
     final s = _requireSession(slotId);
     if (s.state != LooperState.waitingForOverdub) return;
     s.state = LooperState.playing;
+    s.passSource = null;
     _updateTicker();
     notifyListeners();
   }
@@ -1024,6 +1133,7 @@ class LooperEngine extends ChangeNotifier {
     s.state = LooperState.idle;
     s.passBlock = null;
     s.passBuffers.clear();
+    s.passSource = null;
     _silenceAllTracks(s);
     _updateTicker();
     notifyListeners();
@@ -1129,7 +1239,7 @@ class LooperEngine extends ChangeNotifier {
     int data1,
     int data2,
   ) {
-    final filter = s.recordSourceFilter;
+    final filter = s.passSource ?? s.recordSourceFilter;
     if (filter != null && filter != sourceSlotId) return;
 
     // If we are waiting for the next bar boundary to start recording, check

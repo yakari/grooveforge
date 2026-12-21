@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - MIDI Looper: every project now has one, under the transport bar instead of in the rack, and its bar is always there. A Rack | Looper switch at the end of the bar shows the looper full screen, with a keyboard at the bottom to play and record an instrument of the rack (its number of keys and key height set as on a GF Keyboard). Older projects open with their loops and pedal bindings in place.
+- MIDI Looper grid: one row per instrument, one column per part of the song form plus Free. Tap an empty cell to record that instrument in that part; tap a clip to set its speed, reverse, mute and volume, move it to another instrument, or mute and erase its layers one by one.
 
 ### Changed
 - Desktop: the window opens maximized.

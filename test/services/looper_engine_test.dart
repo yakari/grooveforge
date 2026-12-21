@@ -226,6 +226,72 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 25));
     }
 
+    group('a cell of the grid', () {
+      test('records its instrument alone, in its part, for one pass',
+          () async {
+        transport.position = 2.0; // in the verse
+        sectioned.recordCell(_looperId, 'kb2', DrumBlockKind.chorus);
+        expect(sec().state, LooperState.waitingForSection);
+        expect(sectioned.passCell(sec()),
+            (part: DrumBlockKind.chorus, source: 'kb2'));
+
+        playInto('kb1', 60, 9.0); // another instrument: not taken
+        playInto('kb2', 48, 10.0);
+        await tickAt(13.0);
+
+        final track = sec().tracks.single;
+        expect((track.sourceSlotId, track.section),
+            ('kb2', DrumBlockKind.chorus));
+        // The pass is over: every instrument records again, and the user's
+        // own choice was never touched.
+        expect(sec().passSource, isNull);
+        expect(sec().recordSourceFilter, isNull);
+        expect(sectioned.passCell(sec()), isNull);
+      });
+
+      test('tapped again, it gives the wait up', () {
+        transport.position = 2.0;
+        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
+        sectioned.endPass(_looperId);
+        expect(sec().state, LooperState.idle);
+        expect(sec().passSource, isNull);
+      });
+
+      test('another cell waits while one pass is pending', () {
+        transport.position = 2.0;
+        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
+        sectioned.recordCell(_looperId, 'kb2', DrumBlockKind.verse);
+        expect(sec().passSource, 'kb1');
+        expect(sec().passBlock!.kind, DrumBlockKind.chorus);
+      });
+
+      test('the free column records a free loop until tapped again', () {
+        transport.position = 1.0; // a downbeat
+        sectioned.recordCell(_looperId, 'kb1', null);
+        expect(sec().state, LooperState.recording);
+        expect(sectioned.passCell(sec()), (part: null, source: 'kb1'));
+        playInto('kb1', 60, 1.5);
+        playInto('kb2', 62, 2.0); // not this cell's instrument
+        transport.position = 5.0;
+        sectioned.endPass(_looperId);
+        final track = sec().tracks.single;
+        expect((track.sourceSlotId, track.section), ('kb1', null));
+        expect(sec().state, LooperState.playing);
+      });
+
+      test('a loop playing in its block shows where it is', () async {
+        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
+        playInto('kb1', 60, 9.0);
+        await tickAt(13.0); // recorded; the form loops: verse 13-21
+        final track = sec().tracks.single;
+        transport.position = 15.0;
+        expect(sectioned.playbackPhase(_looperId, track), isNull,
+            reason: 'the verse is playing, not the chorus');
+        transport.position = 22.0; // a quarter into the chorus 21-25
+        expect(sectioned.playbackPhase(_looperId, track), closeTo(0.25, 1e-9));
+      });
+    });
+
     test('a section pass waits for its block, records it whole and stops',
         () async {
       sectioned.setRecordTarget(_looperId,

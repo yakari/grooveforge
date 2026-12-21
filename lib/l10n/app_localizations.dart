@@ -1976,23 +1976,161 @@ abstract class AppLocalizations {
   /// **'MIDI Looper'**
   String get looperSlotName;
 
+  /// No description provided for @looperTabGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get looperTabGrid;
+
+  /// No description provided for @looperTabSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get looperTabSettings;
+
+  /// No description provided for @looperGridFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get looperGridFree;
+
+  /// How many blocks of a part the song plays, in a grid column head
+  ///
+  /// In en, this message translates to:
+  /// **'×{count}'**
+  String looperGridTimes(int count);
+
+  /// No description provided for @looperGridRecordCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Record {instrument} in {part}'**
+  String looperGridRecordCell(String instrument, String part);
+
+  /// No description provided for @looperGridOpenClip.
+  ///
+  /// In en, this message translates to:
+  /// **'{instrument} · {part}, {layers, plural, =1{1 layer} other{{layers} layers}}: open the clip'**
+  String looperGridOpenClip(String instrument, String part, int layers);
+
+  /// No description provided for @looperGridRec.
+  ///
+  /// In en, this message translates to:
+  /// **'REC'**
+  String get looperGridRec;
+
+  /// No description provided for @looperGridInBars.
+  ///
+  /// In en, this message translates to:
+  /// **'{bars, plural, =0{now} =1{in 1 bar} other{in {bars} bars}}'**
+  String looperGridInBars(int bars);
+
+  /// No description provided for @looperGridBarOf.
+  ///
+  /// In en, this message translates to:
+  /// **'bar {bar}/{bars}'**
+  String looperGridBarOf(int bar, int bars);
+
+  /// No description provided for @looperGridWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting'**
+  String get looperGridWaiting;
+
+  /// No description provided for @looperGridRecordingFree.
+  ///
+  /// In en, this message translates to:
+  /// **'recording'**
+  String get looperGridRecordingFree;
+
+  /// No description provided for @looperGridStopPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to stop'**
+  String get looperGridStopPass;
+
+  /// No description provided for @looperGridHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a clip to set it up. An empty cell records that instrument the next time its part comes round; in Free, from the next bar until you tap it again.'**
+  String get looperGridHint;
+
+  /// No description provided for @looperGridNoInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an instrument to the rack to record it here.'**
+  String get looperGridNoInstrument;
+
+  /// No description provided for @looperGridInstrumentGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Instrument removed'**
+  String get looperGridInstrumentGone;
+
+  /// No description provided for @looperClipLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers'**
+  String get looperClipLayers;
+
+  /// No description provided for @looperClipLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer {index}'**
+  String looperClipLayer(int index);
+
+  /// No description provided for @looperClipNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no notes} =1{1 note} other{{count} notes}}'**
+  String looperClipNotes(int count);
+
+  /// No description provided for @looperClipLayerMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute this layer'**
+  String get looperClipLayerMute;
+
+  /// No description provided for @looperClipLayerUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear this layer'**
+  String get looperClipLayerUnmute;
+
+  /// No description provided for @looperClipEraseLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase this layer'**
+  String get looperClipEraseLayer;
+
+  /// No description provided for @looperClipAddLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a layer'**
+  String get looperClipAddLayer;
+
+  /// No description provided for @looperClipErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase the clip'**
+  String get looperClipErase;
+
+  /// No description provided for @looperClipPlaysOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays on'**
+  String get looperClipPlaysOn;
+
+  /// No description provided for @looperGridChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'ch {channel}'**
+  String looperGridChannel(int channel);
+
   /// No description provided for @looperShortLabel.
   ///
   /// In en, this message translates to:
   /// **'Looper / Seq.'**
   String get looperShortLabel;
-
-  /// No description provided for @looperDrawerTabLoops.
-  ///
-  /// In en, this message translates to:
-  /// **'Loops'**
-  String get looperDrawerTabLoops;
-
-  /// No description provided for @looperDrawerTabSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get looperDrawerTabSettings;
 
   /// No description provided for @looperViewRack.
   ///
@@ -10235,7 +10373,7 @@ abstract class AppLocalizations {
   /// No description provided for @looperBackOrphan.
   ///
   /// In en, this message translates to:
-  /// **'Track {n}: its instrument was removed. Pick another one in the Loops tab.'**
+  /// **'Track {n}: its instrument was removed. Tap its clip on the grid to pick another one.'**
   String looperBackOrphan(int n);
 
   /// No description provided for @looperBackMuted.

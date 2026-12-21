@@ -37,7 +37,8 @@ import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/looper/looper_dock.dart';
-import 'package:grooveforge/widgets/looper/looper_panel.dart';
+import 'package:grooveforge/widgets/looper/looper_grid.dart';
+import 'package:grooveforge/widgets/looper/looper_panel.dart' show LooperBarRow;
 import 'package:grooveforge/widgets/virtual_piano.dart';
 
 /// Key of the stand-in rack under the dock.
@@ -159,7 +160,7 @@ void main() {
     // The narrowest phone: Clear's question must still fit on the bar.
     await withDock(tester, width: 360, body: (looper) async {
       expect(find.byType(LooperBarRow), findsOneWidget);
-      expect(find.byType(LooperPanel), findsNothing);
+      expect(find.byType(LooperGrid), findsNothing);
 
       final bin = find.byIcon(Icons.delete_outline);
       expect(bin, findsOneWidget);
@@ -188,7 +189,7 @@ void main() {
           final rackState = tester.state(find.byType(_StandInRack));
 
           await openLooper(tester);
-          expect(find.byType(LooperPanel), findsOneWidget);
+          expect(find.byType(LooperGrid), findsOneWidget);
           expect(find.byType(_StandInRack), findsNothing,
               reason: 'the rack is hidden');
           expect(
@@ -199,7 +200,7 @@ void main() {
 
           await tester.tap(find.byTooltip('Show the rack'));
           await tester.pumpAndSettle();
-          expect(find.byType(LooperPanel), findsNothing);
+          expect(find.byType(LooperGrid), findsNothing);
           expect(tester.state(find.byType(_StandInRack)), same(rackState));
         },
       );
@@ -335,7 +336,7 @@ void main() {
       height: _desktop.height,
       body: (looper) async {
         await openLooper(tester);
-        expect(find.byType(LooperPanel), findsOneWidget);
+        expect(find.byType(LooperGrid), findsOneWidget);
         expect(find.byType(_StandInRack), findsNothing);
         await tester.tap(find.byTooltip('Show the rack'));
         await tester.pumpAndSettle();
