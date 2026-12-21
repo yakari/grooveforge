@@ -154,6 +154,10 @@ class LoopTrack {
   double? lengthInBeats;
 
   /// Recorded MIDI events, sorted by [TimestampedMidiEvent.beatOffset].
+  ///
+  /// Always a growable list of the track's own, copied from the one given
+  /// to the constructor: recording appends to it and the piano roll
+  /// rewrites it in place, which a `const` list would refuse.
   final List<TimestampedMidiEvent> events;
 
   /// Whether playback is currently silenced without clearing the recording.
@@ -199,7 +203,7 @@ class LoopTrack {
     this.speed = LoopTrackSpeed.normal,
     this.quantize = LoopQuantize.off,
     this.volumeScale = 1.0,
-  })  : events = events ?? [],
+  })  : events = events == null ? [] : List.of(events),
         activePlaybackNotes = {};
 
   // ── Helpers ─────────────────────────────────────────────────────────────

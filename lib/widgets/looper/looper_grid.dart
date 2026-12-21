@@ -16,7 +16,7 @@ import '../../services/song_structure.dart';
 import '../rack/looper_labels.dart';
 import '../song_form_editor.dart' show blockColor, blockKindLabel;
 import '../song_form_link.dart';
-import 'looper_clip_sheet.dart';
+import 'piano_roll/piano_roll_page.dart';
 
 // ── Look ──────────────────────────────────────────────────────────────────────
 
@@ -125,8 +125,9 @@ int _timesPlayed(SongStructure song, DrumBlockKind? part) =>
 /// per part of the song form, plus the free column.
 ///
 /// Each cell is a clip (what that instrument plays in that part), or an
-/// empty cell that records the next block of its part when tapped. Tapping
-/// a clip opens its settings and layers ([showLooperClipSheet]).
+/// empty cell that records the next block of its part when tapped, and is
+/// written by hand on the piano roll after a long press. Tapping a clip
+/// opens it on the piano roll ([openPianoRoll]).
 class LooperGrid extends StatelessWidget {
   /// Creates the grid of the project's looper.
   const LooperGrid({super.key});
@@ -283,6 +284,7 @@ class LooperGrid extends StatelessWidget {
     final canRecord = row.plugin != null &&
         !engine.passPending(session) &&
         session.state != LooperState.waitingForBar;
+    final playable = row.plugin != null && slotId != null;
     return _EmptyCell(
       label: (l10n) => l10n.looperGridRecordCell(
         _rowName(l10n, row),
@@ -291,7 +293,20 @@ class LooperGrid extends StatelessWidget {
       onTap: canRecord && slotId != null
           ? () => engine.recordCell(kProjectLooperId, slotId, part)
           : null,
+      onWrite: playable ? (context) => _write(context, engine, slotId, part) : null,
     );
+  }
+
+  /// Makes an empty clip in the cell of [slotId] in [part] and opens it on
+  /// the piano roll, to be written note by note.
+  void _write(
+    BuildContext context,
+    LooperEngine engine,
+    String slotId,
+    DrumBlockKind? part,
+  ) {
+    final layer = engine.createClip(kProjectLooperId, slotId, part);
+    openPianoRoll(context, slotId: slotId, part: part, createdLayerId: layer.id);
   }
 }
 
@@ -451,26 +466,36 @@ class _RowHead extends StatelessWidget {
 // ── Cells ─────────────────────────────────────────────────────────────────────
 
 /// An empty cell: a dashed "+" that records this instrument in this part
-/// the next time the part comes ([onTap]); inert while it cannot record.
+/// the next time the part comes ([onTap]), inert while it cannot record. A
+/// long press (or a right click) writes it by hand instead ([onWrite]).
 class _EmptyCell extends StatelessWidget {
   final String Function(AppLocalizations) label;
   final VoidCallback? onTap;
+  final void Function(BuildContext context)? onWrite;
 
-  const _EmptyCell({required this.label, required this.onTap});
+  const _EmptyCell({
+    required this.label,
+    required this.onTap,
+    required this.onWrite,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final enabled = onTap != null;
+    final write = onWrite;
     return Semantics(
       button: true,
       enabled: enabled,
       label: label(l10n),
+      onLongPressHint: write == null ? null : l10n.looperGridWriteCell,
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
+          onLongPress: write == null ? null : () => write(context),
+          onSecondaryTap: write == null ? null : () => write(context),
           borderRadius: BorderRadius.circular(8),
           child: CustomPaint(
             painter: const _DashedBorderPainter(_kEmptyBorder),
@@ -611,7 +636,7 @@ class _ClipCell extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => showLooperClipSheet(
+          onTap: () => openPianoRoll(
             context,
             slotId: row.slotId,
             part: clip.part,

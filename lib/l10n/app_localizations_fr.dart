@@ -1148,7 +1148,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get looperGridHint =>
-      'Touchez un clip pour le régler. Une case vide enregistre cet instrument au prochain passage de sa partie ; dans Libre, dès la mesure suivante et jusqu\'à ce que vous la touchiez à nouveau.';
+      'Touchez un clip pour l\'ouvrir dans le piano roll. Touchez une case vide pour enregistrer cet instrument au prochain passage de sa partie (dans Libre, dès la mesure suivante et jusqu\'à ce que vous la touchiez à nouveau) ; appuyez longuement dessus pour écrire les notes vous-même.';
 
   @override
   String get looperGridNoInstrument =>
@@ -1199,6 +1199,48 @@ class AppLocalizationsFr extends AppLocalizations {
   String looperGridChannel(int channel) {
     return 'canal $channel';
   }
+
+  @override
+  String get pianoRollPlay => 'Jouer le morceau depuis cette partie';
+
+  @override
+  String get pianoRollStop => 'Arrêter';
+
+  @override
+  String get pianoRollGrid => 'Grille de magnétisme des notes';
+
+  @override
+  String get pianoRollErase => 'Effacer la note choisie';
+
+  @override
+  String get pianoRollClipSettings => 'Réglages du clip';
+
+  @override
+  String get pianoRollHelpTooltip => 'Comment écrire des notes';
+
+  @override
+  String get pianoRollHelp =>
+      'Touchez un endroit vide pour ajouter une note. Faites glisser une note pour la déplacer, son bord droit pour l\'allonger ou la raccourcir, et appuyez longuement dessus pour l\'effacer. Faites glisser une barre de la ligne du bas pour changer la force d\'une note. Faites glisser le vide pour vous déplacer ; pincez (ou Ctrl et la molette) pour zoomer.';
+
+  @override
+  String get pianoRollFree =>
+      'Clip libre : joue tout du long, quelle que soit la partie';
+
+  @override
+  String pianoRollLinked(int count, String part) {
+    return 'Change les $count blocs $part';
+  }
+
+  @override
+  String pianoRollOneBlock(String part) {
+    return 'Joue dans le seul bloc $part';
+  }
+
+  @override
+  String get pianoRollLayerTarget => 'reçoit les notes dessinées';
+
+  @override
+  String get looperGridWriteCell => 'Appui long pour écrire les notes';
 
   @override
   String get looperShortLabel => 'Looper / Séq.';

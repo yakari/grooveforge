@@ -10,7 +10,8 @@
 //   2. **Cells do what they show**: a loop is a clip in its cell, its
 //      passes as layers; an empty cell records its instrument in its part;
 //      the red cell ends that pass.
-//   3. **A clip's sheet reaches every layer**: speed, mute, erasing.
+//   3. **A clip opens on the piano roll**, whose settings sheet reaches
+//      every layer: speed, mute, erasing.
 //   4. **It fits every form factor** (Rule 1), scrolling sideways when the
 //      song has more parts than the width holds.
 
@@ -116,6 +117,14 @@ Future<void> withGrid(
     transport.stop();
     await tester.pump(const Duration(seconds: 1));
   }
+}
+
+/// Opens the clip labelled [label] on the piano roll, then its settings.
+Future<void> openSettings(WidgetTester tester, String label) async {
+  await tester.tap(find.bySemanticsLabel(RegExp(label)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Clip settings'));
+  await tester.pumpAndSettle();
 }
 
 /// The empty cell of the keyboard on MIDI [channel] in [part].
@@ -240,8 +249,7 @@ void main() {
           _loop('b', 'kb1', DrumBlockKind.chorus),
         ],
         body: (looper, s) async {
-          await tester.tap(find.bySemanticsLabel(RegExp('Chorus, 2 layers')));
-          await tester.pumpAndSettle();
+          await openSettings(tester, 'Chorus, 2 layers');
           expect(find.text('Layer 1 · 1 note'), findsOneWidget);
           expect(find.text('Layer 2 · 1 note'), findsOneWidget);
 
@@ -267,8 +275,7 @@ void main() {
           _loop('b', 'kb1', DrumBlockKind.chorus),
         ],
         body: (looper, s) async {
-          await tester.tap(find.bySemanticsLabel(RegExp('Chorus, 2 layers')));
-          await tester.pumpAndSettle();
+          await openSettings(tester, 'Chorus, 2 layers');
           await tester.tap(find.byTooltip('Erase this layer').first);
           await tester.pumpAndSettle();
           expect(s.tracks.map((t) => t.id), ['b']);
@@ -279,6 +286,8 @@ void main() {
           expect(s.tracks, isEmpty);
           expect(find.text('Erase the clip'), findsNothing,
               reason: 'the sheet closed with its clip');
+          expect(find.byType(LooperGrid), findsOneWidget,
+              reason: 'and so did its piano roll');
         },
       );
     });
@@ -288,8 +297,7 @@ void main() {
         tester,
         loops: [_loop('a', 'kb2', DrumBlockKind.verse)],
         body: (looper, s) async {
-          await tester.tap(find.bySemanticsLabel(RegExp('Verse, 1 layer')));
-          await tester.pumpAndSettle();
+          await openSettings(tester, 'Verse, 1 layer');
           await tester.tap(find.text('Record a layer'));
           await tester.pumpAndSettle();
           expect(s.passSource, 'kb2');

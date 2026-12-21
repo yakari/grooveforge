@@ -11,6 +11,7 @@ import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../rack/looper_labels.dart';
 import 'looper_grid.dart' show partColor, partName;
+import 'looper_routes.dart';
 
 /// Background of the sheet.
 const Color _kSheetBg = Color(0xFF15151F);
@@ -57,7 +58,7 @@ class _ClipSheet extends StatelessWidget {
     if (clip == null) {
       // The clip was erased: nothing left to show.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) Navigator.of(context).maybePop();
+        if (context.mounted) closeOwnRoute(context);
       });
       return const SizedBox(height: 80);
     }
@@ -152,7 +153,9 @@ class _ClipSheet extends StatelessWidget {
           onPressed: canRecord
               ? () {
                   engine.recordCell(kProjectLooperId, source, part);
-                  Navigator.of(context).pop();
+                  // The pass is followed on the grid, where its cell
+                  // turns red and the play strip is at hand.
+                  returnToGrid(context);
                 }
               : null,
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE53935)),

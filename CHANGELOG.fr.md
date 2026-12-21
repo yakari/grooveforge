@@ -8,8 +8,9 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
-- Looper MIDI : chaque projet en a désormais un, sous la barre de transport plutôt que dans le rack, et sa barre est toujours là. Un sélecteur Rack | Looper au bout de la barre affiche le looper en plein écran, avec en bas un clavier pour jouer et enregistrer un instrument du rack (nombre de touches et hauteur réglables comme sur un GF Keyboard). Les anciens projets s'ouvrent avec leurs boucles et leurs réglages de pédale en place.
-- Grille du Looper MIDI : une ligne par instrument, une colonne par partie de la forme du morceau, plus Libre. Touchez une case vide pour enregistrer cet instrument dans cette partie ; touchez un clip pour régler sa vitesse, son sens, son volume, le rendre muet, le déplacer vers un autre instrument, ou rendre muettes et effacer ses couches une à une.
+- Looper MIDI : chaque projet en a désormais un, sous la barre de transport plutôt que dans le rack, et sa barre est toujours là. Un sélecteur Rack | Looper au bout de la barre affiche le looper en plein écran, avec en bas un clavier pour jouer et enregistrer un instrument du rack (nombre de touches, hauteur et gestes de balayage réglables comme sur un GF Keyboard). Les anciens projets s'ouvrent avec leurs boucles et leurs réglages de pédale en place.
+- Grille du Looper MIDI : une ligne par instrument, une colonne par partie de la forme du morceau, plus Libre. Touchez une case vide pour enregistrer cet instrument dans cette partie ; appuyez longuement pour écrire les notes à la place. Les réglages d'un clip règlent sa vitesse, son sens, son volume, le rendent muet, le déplacent vers un autre instrument, ou rendent muettes et effacent ses couches une à une.
+- Piano roll du Looper MIDI : touchez un clip pour dessiner, déplacer, allonger et effacer ses notes et régler leur vélocité, chaque couche dans sa couleur, avec les accords du morceau au-dessus et les notes des autres instruments en gris. L'en-tête dit quels blocs du morceau la modification touche.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.

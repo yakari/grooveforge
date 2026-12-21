@@ -1,0 +1,639 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../../models/drum_song_form.dart';
+import '../../../models/loop_track.dart';
+import '../../../models/plugin_instance.dart';
+import '../../../models/sequencer.dart';
+import '../../../services/looper_engine.dart';
+import '../../../services/rack_state.dart';
+import '../../../services/song_structure.dart';
+import '../../../services/transport_engine.dart';
+import '../../rack/looper_labels.dart';
+import '../../song_form_editor.dart' show blockColor;
+import '../looper_clip_sheet.dart';
+import '../looper_grid.dart' show partColor, partName;
+import '../looper_routes.dart';
+import 'piano_roll_canvas.dart';
+
+const Color _kBg = Color(0xFF101016);
+const Color _kBar = Color(0xFF16161E);
+const Color _kBorder = Color(0xFF2A2A3F);
+const Color _kMuted = Color(0xFF9D9DB0);
+
+/// How long a note drawn or moved sounds, so the user hears what they
+/// placed.
+const Duration _kAuditionLength = Duration(milliseconds: 250);
+
+/// The grids the notes can snap to.
+const List<LoopQuantize> _kGrids = [
+  LoopQuantize.quarter,
+  LoopQuantize.eighth,
+  LoopQuantize.sixteenth,
+  LoopQuantize.thirtySecond,
+];
+
+/// Opens the clip that the instrument [slotId] plays in [part] (null: the
+/// free column) on the piano roll, full screen.
+///
+/// [createdLayerId] names a layer the grid just made empty for the user to
+/// write in: if they leave without writing a note, it is taken away again.
+Future<void> openPianoRoll(
+  BuildContext context, {
+  required String? slotId,
+  required DrumBlockKind? part,
+  String? createdLayerId,
+}) {
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+    settings: const RouteSettings(name: kPianoRollRouteName),
+    builder: (_) => PianoRollPage(
+      slotId: slotId,
+      part: part,
+      createdLayerId: createdLayerId,
+    ),
+  ));
+}
+
+/// The piano roll of one clip: its notes to draw and change, every layer
+/// shown in its colour, the song's chords above.
+///
+/// The header says, before anything is changed, which blocks of the song
+/// the clip plays in: a chorus clip is every chorus, and a note drawn here
+/// is heard in all of them.
+class PianoRollPage extends StatefulWidget {
+  /// The clip's instrument (its track).
+  final String? slotId;
+
+  /// The clip's part, or null for the free column.
+  final DrumBlockKind? part;
+
+  /// A layer made for this visit, removed again if left empty.
+  final String? createdLayerId;
+
+  /// Creates the piano roll of a clip.
+  const PianoRollPage({
+    super.key,
+    required this.slotId,
+    required this.part,
+    this.createdLayerId,
+  });
+
+  @override
+  State<PianoRollPage> createState() => _PianoRollPageState();
+}
+
+class _PianoRollPageState extends State<PianoRollPage> {
+  late final LooperEngine _engine = context.read<LooperEngine>();
+  final GlobalKey<PianoRollCanvasState> _canvas = GlobalKey();
+
+  /// The layer the notes drawn go to; null: the clip's first.
+  String? _targetLayerId;
+
+  /// The grid notes snap to.
+  LoopQuantize _grid = LoopQuantize.sixteenth;
+
+  /// Whether the layers' panel is open.
+  bool _layersOpen = false;
+
+  /// Whether a note is selected, for the Erase button.
+  bool _hasSelection = false;
+
+  /// Note-offs waiting to end the notes played to be heard.
+  final List<Timer> _auditions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _targetLayerId = widget.createdLayerId;
+    final clip = _clip();
+    final q = clip?.layers.first.quantize;
+    if (q != null && q != LoopQuantize.off) _grid = q;
+  }
+
+  @override
+  void dispose() {
+    for (final t in _auditions) {
+      t.cancel();
+    }
+    _dropEmptyCreatedLayer();
+    super.dispose();
+  }
+
+  /// Takes away the layer made for this visit when nothing was written in
+  /// it: an empty clip would only sit on the grid.
+  ///
+  /// Called from [dispose], while the framework is tearing the page down
+  /// and refuses rebuilds: the removal, which notifies the grid, waits for
+  /// that to finish.
+  void _dropEmptyCreatedLayer() {
+    final id = widget.createdLayerId;
+    if (id == null) return;
+    final engine = _engine;
+    scheduleMicrotask(() {
+      final layer =
+          engine.projectSession.tracks.where((t) => t.id == id).firstOrNull;
+      if (layer != null && layer.events.isEmpty) {
+        engine.removeTrack(kProjectLooperId, id);
+      }
+    });
+  }
+
+  /// The clip being edited, as the looper holds it now.
+  SequencerClip? _clip() => groupIntoTracks(_engine.projectSession.tracks)
+      .where((t) => t.slotId == widget.slotId)
+      .firstOrNull
+      ?.clipFor(widget.part);
+
+  /// Plays [pitch] for a moment on the clip's instrument.
+  void _audition(int pitch, int velocity) {
+    final slotId = widget.slotId;
+    if (slotId == null) return;
+    final rack = context.read<RackState>();
+    rack.replayLoopNote(slotId, 0x90, pitch, velocity);
+    late final Timer timer;
+    timer = Timer(_kAuditionLength, () {
+      rack.replayLoopNote(slotId, 0x80, pitch, 0);
+      _auditions.remove(timer);
+    });
+    _auditions.add(timer);
+  }
+
+  /// Plays the song from the clip's part, or stops it.
+  void _togglePlay(SongStructure song, TransportEngine transport) {
+    if (transport.isPlaying) {
+      _engine.stop(kProjectLooperId);
+      transport.stop();
+      return;
+    }
+    final part = widget.part;
+    if (part != null) {
+      final block = song.form.blocks.indexWhere((b) => b.kind == part);
+      if (block >= 0) song.startAtBlock(block);
+    }
+    _engine.startPlayback(kProjectLooperId);
+    if (!transport.isPlaying) transport.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final engine = context.watch<LooperEngine>();
+    final rack = context.watch<RackState>();
+    final song = context.watch<SongStructure>();
+    final transport = context.watch<TransportEngine>();
+    final clip = _clip();
+    if (clip == null) {
+      // The clip was erased (from its settings): nothing left to edit.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) closeOwnRoute(context);
+      });
+      return const Scaffold(backgroundColor: _kBg);
+    }
+    final target = clip.layers
+            .where((l) => l.id == _targetLayerId)
+            .firstOrNull ??
+        clip.layers.first;
+    final plugin = rack.plugins.where((p) => p.id == widget.slotId).firstOrNull;
+    final length = _clipLength(clip);
+
+    return Scaffold(
+      backgroundColor: _kBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _Header(
+              title: _title(l10n, plugin),
+              part: widget.part,
+              song: song,
+              playing: transport.isPlaying,
+              grid: _grid,
+              hasSelection: _hasSelection,
+              layersOpen: _layersOpen,
+              onPlay: () => _togglePlay(song, transport),
+              onGrid: (g) => setState(() => _grid = g),
+              onErase: () => _canvas.currentState?.deleteSelected(),
+              onLayers: () => setState(() => _layersOpen = !_layersOpen),
+              onSettings: () => showLooperClipSheet(
+                context,
+                slotId: widget.slotId,
+                part: widget.part,
+              ),
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: PianoRollCanvas(
+                      key: _canvas,
+                      layers: clip.layers,
+                      targetLayerId: target.id,
+                      length: length,
+                      grid: _grid.gridBeats,
+                      barBeats: transport.timeSigNumerator.toDouble(),
+                      chords: _chords(song, length, transport.timeSigNumerator),
+                      ghosts: _ghosts(engine),
+                      playing: engine.projectSession.isPlayingActive,
+                      phase: () => engine.playbackPhase(kProjectLooperId, target),
+                      onCommit: (id, notes) =>
+                          engine.setLayerNotes(kProjectLooperId, id, notes),
+                      onPickLayer: (id) => setState(() => _targetLayerId = id),
+                      onAudition: _audition,
+                      onSelection: (on) => setState(() => _hasSelection = on),
+                    ),
+                  ),
+                  if (_layersOpen)
+                    _LayersPanel(
+                      clip: clip,
+                      targetId: target.id,
+                      engine: engine,
+                      onPick: (id) => setState(() => _targetLayerId = id),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "Instrument · Part".
+  String _title(AppLocalizations l10n, PluginInstance? plugin) {
+    final name = plugin == null
+        ? l10n.looperGridInstrumentGone
+        : looperInstrumentName(l10n, plugin);
+    return '$name · ${partName(l10n, widget.part)}';
+  }
+
+  /// The clip's length in beats: its longest layer, at least one bar.
+  double _clipLength(SequencerClip clip) => clip.layers
+      .map((l) => l.lengthInBeats ?? 0)
+      .fold(_engine.beatsPerBar.toDouble(), math.max);
+
+  /// The song's chords for the clip's part, bar after bar over the clip: a
+  /// grid shorter than the clip repeats. None for a free clip.
+  List<ChordSpan> _chords(SongStructure song, double length, int barBeats) {
+    final part = widget.part;
+    if (part == null) return const [];
+    final bars = song.chordsFor(part);
+    if (bars.isEmpty) return const [];
+    final spans = <ChordSpan>[];
+    final count = (length / barBeats).ceil();
+    for (var bar = 0; bar < count; bar++) {
+      final slots = bars[bar % bars.length].slots;
+      final step = barBeats / slots.length;
+      for (final (i, symbol) in slots.indexed) {
+        if (symbol == null || symbol.isEmpty) continue;
+        final start = bar * barBeats + i * step;
+        spans.add((symbol: symbol, start: start, end: start + step));
+      }
+    }
+    return spans;
+  }
+
+  /// The notes the other tracks play in the same part, heard together
+  /// with this clip.
+  List<ClipNote> _ghosts(LooperEngine engine) => [
+        for (final track in groupIntoTracks(engine.projectSession.tracks))
+          if (track.slotId != widget.slotId)
+            for (final layer in track.clipFor(widget.part)?.layers ?? const <LoopTrack>[])
+              if (!layer.muted)
+                ...splitNotes(layer.events, layer.lengthInBeats).notes,
+      ];
+}
+
+// ── Header ────────────────────────────────────────────────────────────────────
+
+/// The piano roll's top: back, the clip's name, which blocks it plays in,
+/// then play, the grid, erase, layers and the clip's settings. Below 900 px
+/// the blocks go to a second line.
+class _Header extends StatelessWidget {
+  final String title;
+  final DrumBlockKind? part;
+  final SongStructure song;
+  final bool playing;
+  final LoopQuantize grid;
+  final bool hasSelection;
+  final bool layersOpen;
+  final VoidCallback onPlay;
+  final ValueChanged<LoopQuantize> onGrid;
+  final VoidCallback onErase;
+  final VoidCallback onLayers;
+  final VoidCallback onSettings;
+
+  const _Header({
+    required this.title,
+    required this.part,
+    required this.song,
+    required this.playing,
+    required this.grid,
+    required this.hasSelection,
+    required this.layersOpen,
+    required this.onPlay,
+    required this.onGrid,
+    required this.onErase,
+    required this.onLayers,
+    required this.onSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 900;
+      final link = _LinkedBlocks(part: part, song: song);
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          color: _kBar,
+          border: Border(bottom: BorderSide(color: _kBorder)),
+        ),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  const BackButton(color: Color(0xFFD6D6E0)),
+                  Container(
+                    width: 6,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: partColor(part),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (wide) ...[
+                    const SizedBox(width: 14),
+                    Flexible(child: link),
+                  ],
+                  const Spacer(),
+                  ..._actions(l10n),
+                ],
+              ),
+            ),
+            if (!wide)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: Align(alignment: Alignment.centerLeft, child: link),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  List<Widget> _actions(AppLocalizations l10n) => [
+        IconButton(
+          tooltip: playing ? l10n.pianoRollStop : l10n.pianoRollPlay,
+          icon: Icon(playing ? Icons.stop : Icons.play_arrow,
+              color: playing ? const Color(0xFFFF8A80) : const Color(0xFF56E39F)),
+          onPressed: onPlay,
+        ),
+        PopupMenuButton<LoopQuantize>(
+          tooltip: l10n.pianoRollGrid,
+          initialValue: grid,
+          onSelected: onGrid,
+          itemBuilder: (_) => [
+            for (final g in _kGrids) PopupMenuItem(value: g, child: Text(g.label)),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              const Icon(Icons.grid_on, size: 18, color: _kMuted),
+              const SizedBox(width: 4),
+              Text(grid.label, style: const TextStyle(color: Colors.white, fontSize: 13)),
+            ]),
+          ),
+        ),
+        IconButton(
+          tooltip: l10n.pianoRollErase,
+          icon: const Icon(Icons.delete_outline),
+          color: const Color(0xFFD6D6E0),
+          onPressed: hasSelection ? onErase : null,
+        ),
+        IconButton(
+          tooltip: l10n.looperClipLayers,
+          isSelected: layersOpen,
+          icon: const Icon(Icons.layers_outlined),
+          selectedIcon: const Icon(Icons.layers),
+          color: const Color(0xFFD6D6E0),
+          onPressed: onLayers,
+        ),
+        IconButton(
+          tooltip: l10n.pianoRollClipSettings,
+          icon: const Icon(Icons.tune),
+          color: const Color(0xFFD6D6E0),
+          onPressed: onSettings,
+        ),
+        Builder(
+          builder: (context) => IconButton(
+            tooltip: l10n.pianoRollHelpTooltip,
+            icon: const Icon(Icons.help_outline, size: 20),
+            color: _kMuted,
+            onPressed: () => _showHelp(context, l10n),
+          ),
+        ),
+        const SizedBox(width: 4),
+      ];
+
+  /// How to draw, move, resize and erase notes, and move around.
+  void _showHelp(BuildContext context, AppLocalizations l10n) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.pianoRollHelpTooltip),
+        content: Text(l10n.pianoRollHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Which blocks of the song the clip plays in, said and shown: "Changes
+/// all 3 Chorus blocks" beside the song as a strip of blocks, those of the
+/// clip's part lit. A free clip plays all along.
+class _LinkedBlocks extends StatelessWidget {
+  final DrumBlockKind? part;
+  final SongStructure song;
+
+  const _LinkedBlocks({required this.part, required this.song});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final part = this.part;
+    if (part == null) {
+      return Text(l10n.pianoRollFree,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _kMuted, fontSize: 12));
+    }
+    final blocks = song.form.blocks;
+    final times = blocks.where((b) => b.kind == part).length;
+    final name = partName(l10n, part);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(times > 1 ? Icons.link : Icons.crop_square, size: 15, color: Colors.white),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            times > 1 ? l10n.pianoRollLinked(times, name) : l10n.pianoRollOneBlock(name),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 120,
+          height: 14,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (final b in blocks)
+                Expanded(
+                  flex: math.max(1, song.blockBars(b)),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                    height: b.kind == part ? 14 : 6,
+                    decoration: BoxDecoration(
+                      color: b.kind == part
+                          ? blockColor(b.kind)
+                          : blockColor(b.kind).withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Layers ────────────────────────────────────────────────────────────────────
+
+/// The clip's layers down the right: pick the one the notes drawn go to,
+/// and mute any of them.
+class _LayersPanel extends StatelessWidget {
+  final SequencerClip clip;
+  final String targetId;
+  final LooperEngine engine;
+  final ValueChanged<String> onPick;
+
+  const _LayersPanel({
+    required this.clip,
+    required this.targetId,
+    required this.engine,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      width: 230,
+      decoration: const BoxDecoration(
+        color: _kBar,
+        border: Border(left: BorderSide(color: _kBorder)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          for (final (i, layer) in clip.layers.indexed)
+            _layerTile(l10n, i, layer),
+        ],
+      ),
+    );
+  }
+
+  Widget _layerTile(AppLocalizations l10n, int index, LoopTrack layer) {
+    final picked = layer.id == targetId;
+    final notes = splitNotes(layer.events, layer.lengthInBeats).notes.length;
+    final color = layerColor(index);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: const Color(0xFF1C1C2A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: picked ? Colors.white : _kBorder),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => onPick(layer.id),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: layer.muted ? Colors.transparent : color,
+                    border: Border.all(color: color),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.looperClipLayer(index + 1),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(
+                        picked ? l10n.pianoRollLayerTarget : l10n.looperClipNotes(notes),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _kMuted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: layer.muted
+                      ? l10n.looperClipLayerUnmute
+                      : l10n.looperClipLayerMute,
+                  icon: Icon(layer.muted ? Icons.volume_off : Icons.volume_up,
+                      size: 20,
+                      color: layer.muted ? const Color(0xFFFFB74D) : _kMuted),
+                  onPressed: () => engine.toggleMute(kProjectLooperId, layer.id),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

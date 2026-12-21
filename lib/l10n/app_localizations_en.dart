@@ -1144,7 +1144,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get looperGridHint =>
-      'Tap a clip to set it up. An empty cell records that instrument the next time its part comes round; in Free, from the next bar until you tap it again.';
+      'Tap a clip to open it on the piano roll. Tap an empty cell to record that instrument the next time its part comes round (in Free, from the next bar until you tap it again); long-press it to write the notes yourself.';
 
   @override
   String get looperGridNoInstrument =>
@@ -1195,6 +1195,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String looperGridChannel(int channel) {
     return 'ch $channel';
   }
+
+  @override
+  String get pianoRollPlay => 'Play the song from this part';
+
+  @override
+  String get pianoRollStop => 'Stop';
+
+  @override
+  String get pianoRollGrid => 'Grid the notes snap to';
+
+  @override
+  String get pianoRollErase => 'Erase the selected note';
+
+  @override
+  String get pianoRollClipSettings => 'Clip settings';
+
+  @override
+  String get pianoRollHelpTooltip => 'How to write notes';
+
+  @override
+  String get pianoRollHelp =>
+      'Tap an empty spot to add a note. Drag a note to move it, drag its right end to make it longer or shorter, long-press it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.';
+
+  @override
+  String get pianoRollFree => 'Free clip: plays all along, whatever the part';
+
+  @override
+  String pianoRollLinked(int count, String part) {
+    return 'Changes all $count $part blocks';
+  }
+
+  @override
+  String pianoRollOneBlock(String part) {
+    return 'Plays in the only $part block';
+  }
+
+  @override
+  String get pianoRollLayerTarget => 'receives the notes drawn';
+
+  @override
+  String get looperGridWriteCell => 'Long-press to write the notes';
 
   @override
   String get looperShortLabel => 'Looper / Seq.';

@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// No description provided for @looperGridHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap a clip to set it up. An empty cell records that instrument the next time its part comes round; in Free, from the next bar until you tap it again.'**
+  /// **'Tap a clip to open it on the piano roll. Tap an empty cell to record that instrument the next time its part comes round (in Free, from the next bar until you tap it again); long-press it to write the notes yourself.'**
   String get looperGridHint;
 
   /// No description provided for @looperGridNoInstrument.
@@ -2125,6 +2125,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ch {channel}'**
   String looperGridChannel(int channel);
+
+  /// No description provided for @pianoRollPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the song from this part'**
+  String get pianoRollPlay;
+
+  /// No description provided for @pianoRollStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get pianoRollStop;
+
+  /// No description provided for @pianoRollGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid the notes snap to'**
+  String get pianoRollGrid;
+
+  /// No description provided for @pianoRollErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase the selected note'**
+  String get pianoRollErase;
+
+  /// No description provided for @pianoRollClipSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip settings'**
+  String get pianoRollClipSettings;
+
+  /// No description provided for @pianoRollHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'How to write notes'**
+  String get pianoRollHelpTooltip;
+
+  /// No description provided for @pianoRollHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap an empty spot to add a note. Drag a note to move it, drag its right end to make it longer or shorter, long-press it to erase it. Drag a bar in the lane below to change how loud a note is. Drag the empty space to move around; pinch (or Ctrl and the wheel) to zoom.'**
+  String get pianoRollHelp;
+
+  /// No description provided for @pianoRollFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free clip: plays all along, whatever the part'**
+  String get pianoRollFree;
+
+  /// Piano roll header: a clip plays in every block of its part, so a change is heard in all of them
+  ///
+  /// In en, this message translates to:
+  /// **'Changes all {count} {part} blocks'**
+  String pianoRollLinked(int count, String part);
+
+  /// No description provided for @pianoRollOneBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays in the only {part} block'**
+  String pianoRollOneBlock(String part);
+
+  /// No description provided for @pianoRollLayerTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'receives the notes drawn'**
+  String get pianoRollLayerTarget;
+
+  /// No description provided for @looperGridWriteCell.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to write the notes'**
+  String get looperGridWriteCell;
 
   /// No description provided for @looperShortLabel.
   ///

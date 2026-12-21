@@ -431,6 +431,17 @@ class AudioEngine extends ChangeNotifier {
   /// Height of the looper's play strip's keys, as a GF Keyboard's.
   final ValueNotifier<KeyHeightOption> playStripKeyHeight =
       ValueNotifier<KeyHeightOption>(KeyHeightOption.normal);
+
+  /// What sliding a finger up and down a key of the looper's play strip
+  /// does (pitch bend, vibrato), or null to follow [verticalGestureAction],
+  /// as a GF Keyboard's override.
+  final ValueNotifier<GestureAction?> playStripVerticalAction =
+      ValueNotifier<GestureAction?>(null);
+
+  /// What sliding a finger across the play strip's keys does (pitch bend,
+  /// vibrato, glissando), or null to follow [horizontalGestureAction].
+  final ValueNotifier<GestureAction?> playStripHorizontalAction =
+      ValueNotifier<GestureAction?>(null);
   final ValueNotifier<String> notationFormat = ValueNotifier<String>('Standard');
   final ValueNotifier<String?> lastSeenVersion = ValueNotifier(null);
 
@@ -995,6 +1006,8 @@ class AudioEngine extends ChangeNotifier {
     pianoVelocity.addListener(_saveState);
     playStripKeysToShow.addListener(_saveState);
     playStripKeyHeight.addListener(_saveState);
+    playStripVerticalAction.addListener(_saveState);
+    playStripHorizontalAction.addListener(_saveState);
     gfpaJamEntries.addListener(_propagateJamScaleUpdate);
     songChord.addListener(_onSongChordChanged);
     xenScaleLocks.addListener(_propagateXenScaleUpdate);
@@ -1154,6 +1167,23 @@ class AudioEngine extends ChangeNotifier {
     }
   }
 
+  /// Saves an optional gesture choice under [key]: its name, or nothing
+  /// (the key removed) to follow the app's default.
+  Future<void> _saveOptionalAction(String key, GestureAction? action) async {
+    if (action == null) {
+      await _prefs!.remove(key);
+    } else {
+      await _prefs!.setString(key, action.name);
+    }
+  }
+
+  /// Reads a gesture choice saved by [_saveOptionalAction]; null when none
+  /// (or an unknown one) was saved.
+  GestureAction? _loadOptionalAction(String key) {
+    final name = _prefs!.getString(key);
+    return GestureAction.values.where((a) => a.name == name).firstOrNull;
+  }
+
   Future<void> _saveState() async {
     if (_prefs == null) {
       return;
@@ -1182,6 +1212,8 @@ class AudioEngine extends ChangeNotifier {
       'play_strip_key_height',
       playStripKeyHeight.value.name,
     );
+    await _saveOptionalAction('play_strip_v_action', playStripVerticalAction.value);
+    await _saveOptionalAction('play_strip_h_action', playStripHorizontalAction.value);
 
     // Save Jam State
     await _prefs!.setBool('jam_show_borders', showJamModeBorders.value);
@@ -1353,6 +1385,8 @@ class AudioEngine extends ChangeNotifier {
             .where((o) => o.name == savedStripHeight)
             .firstOrNull ??
         KeyHeightOption.normal;
+    playStripVerticalAction.value = _loadOptionalAction('play_strip_v_action');
+    playStripHorizontalAction.value = _loadOptionalAction('play_strip_h_action');
 
     int? savedPianoKeysToShow = _prefs!.getInt('piano_keys_to_show');
     if (savedPianoKeysToShow != null) {
@@ -3299,6 +3333,8 @@ class AudioEngine extends ChangeNotifier {
     pianoVelocity.value = 0;
     playStripKeysToShow.value = 0;
     playStripKeyHeight.value = KeyHeightOption.normal;
+    playStripVerticalAction.value = null;
+    playStripHorizontalAction.value = null;
     vocoderInputDeviceIndex.value = -1;
     vocoderInputAndroidDeviceId.value = -1;
     _isInitialized = false;

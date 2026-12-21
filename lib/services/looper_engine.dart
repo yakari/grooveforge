@@ -1367,6 +1367,63 @@ class LooperEngine extends ChangeNotifier {
     onDataChanged?.call();
   }
 
+  // ── Editing ────────────────────────────────────────────────────────────
+
+  /// Replaces the notes of the layer [layerId] with [notes], as drawn on the
+  /// piano roll. The layer's other events (controllers, pitch bends) stay.
+  ///
+  /// Notes still sounding from the old version are released first, so an
+  /// edit made while the loop plays never leaves a key held.
+  void setLayerNotes(String slotId, String layerId, List<ClipNote> notes) {
+    final layer = _findTrack(slotId, layerId);
+    if (layer == null) return;
+    _silenceTrack(layer);
+    final others = splitNotes(layer.events, layer.lengthInBeats).others;
+    layer.events
+      ..clear()
+      ..addAll(joinNotes(notes, others));
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Makes an empty clip for the instrument [sourceSlotId] in [part] (null:
+  /// the free column), to be written on the piano roll, and returns its
+  /// only layer.
+  ///
+  /// A part's clip is as long as the part's first block in the song form.
+  /// A free clip is as long as the free loops already there, so they stay
+  /// aligned, or [freeBars] bars when there are none.
+  LoopTrack createClip(
+    String slotId,
+    String sourceSlotId,
+    DrumBlockKind? part, {
+    int freeBars = 4,
+  }) {
+    final s = _requireSession(slotId);
+    final layer = LoopTrack(
+      id: 'track_${DateTime.now().microsecondsSinceEpoch}',
+      sourceSlotId: sourceSlotId,
+      section: part,
+      lengthInBeats: _newClipLength(s, part, freeBars),
+      quantize: s.quantize,
+    );
+    s.tracks.add(layer);
+    notifyListeners();
+    return layer;
+  }
+
+  /// Length in beats of a new clip of [part] in [s]: see [createClip].
+  double _newClipLength(LooperSession s, DrumBlockKind? part, int freeBars) {
+    final barBeats = _transport.timeSigNumerator.toDouble();
+    if (part == null) {
+      return s.freeTracks.firstOrNull?.lengthInBeats ?? freeBars * barBeats;
+    }
+    final song = this.song;
+    final block = song?.form.blocks.where((b) => b.kind == part).firstOrNull;
+    if (song == null || block == null) return freeBars * barBeats;
+    return song.blockBars(block) * song.barBeats;
+  }
+
   // ── Transport-arm bridge ───────────────────────────────────────────────
 
   /// Called by the rack screen when the global transport starts playing.

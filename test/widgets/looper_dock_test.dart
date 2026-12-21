@@ -226,11 +226,19 @@ void main() {
 
           await tester.tap(find.byType(VirtualPiano));
           await tester.pump();
-          // Channel 3 is 2 on the wire: a note-on, then its note-off.
-          expect(sent, hasLength(2));
-          expect(sent.first[0], 0x92);
-          expect(sent.last[0], 0x82);
-          expect(sent.last[1], sent.first[1]);
+          // Channel 3 is 2 on the wire: a note-on, then its note-off. (A
+          // vibrato gesture, the default, also resets its controller as
+          // the key is let go, as a GF Keyboard does.)
+          final notes = [
+            for (final m in sent)
+              if (m[0] & 0xE0 == 0x80) m,
+          ];
+          expect(notes, hasLength(2));
+          expect(notes.first[0], 0x92);
+          expect(notes.last[0], 0x82);
+          expect(notes.last[1], notes.first[1]);
+          expect(sent.every((m) => m[0] & 0x0F == 2), isTrue,
+              reason: 'everything on the instrument\'s channel');
         },
       );
     });
@@ -323,6 +331,41 @@ void main() {
         final fold = tester.getCenter(find.byTooltip('Fold the keyboard'));
         expect(fold.dx, greaterThan(_desktop.width - 60));
         expect(tune.dx, lessThan(fold.dx));
+      },
+    );
+  });
+
+  testWidgets('the play strip keyboard takes its gestures, as a GF Keyboard',
+      (tester) async {
+    await withDock(
+      tester,
+      width: _desktop.width,
+      height: _desktop.height,
+      withKeyboard: true,
+      body: (looper) async {
+        await openLooper(tester);
+        await tester.tap(find.byTooltip('Open the keyboard'));
+        await tester.pumpAndSettle();
+        final engine = Provider.of<AudioEngine>(
+          tester.element(find.byType(VirtualPiano)),
+          listen: false,
+        );
+        engine.horizontalGestureAction.value = GestureAction.pitchBend;
+        await tester.pump();
+        // By default, the app's gestures.
+        VirtualPiano piano() => tester.widget(find.byType(VirtualPiano));
+        expect(piano().horizontalAction, GestureAction.pitchBend);
+
+        // The strip's dialog sets its own, with a GF Keyboard's choices.
+        await tester.tap(find.byTooltip('Keyboard Config'));
+        await tester.pumpAndSettle();
+        expect(find.text('Vertical swipe'), findsOneWidget);
+        expect(find.text('Horizontal swipe'), findsOneWidget);
+        engine.playStripHorizontalAction.value = GestureAction.glissando;
+        await tester.pumpAndSettle();
+        expect(piano().horizontalAction, GestureAction.glissando);
+        expect(piano().onPitchBend, isNotNull);
+        expect(piano().onControlChange, isNotNull);
       },
     );
   });

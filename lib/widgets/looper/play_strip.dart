@@ -202,6 +202,10 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
         engine.playStripKeysToShow,
         engine.playStripKeyHeight,
         engine.pianoKeysToShow,
+        engine.playStripVerticalAction,
+        engine.playStripHorizontalAction,
+        engine.verticalGestureAction,
+        engine.horizontalGestureAction,
       ]),
       builder: (context, _) => SizedBox(
         height: engine.playStripKeyHeight.value.pianoPixelHeight +
@@ -220,21 +224,30 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
           activeNotes: active,
           keysToShow: keys > 0 ? keys : engine.pianoKeysToShow.value,
           scrollbarGap: _kScrollbarGap,
-          // Gestures stay off: a swipe on a strip this short is far more
-          // often a scroll than a bend.
-          verticalAction: GestureAction.none,
-          horizontalAction: GestureAction.none,
+          // The gestures set in the strip's dialog, else the app's own.
+          verticalAction: engine.playStripVerticalAction.value ??
+              engine.verticalGestureAction.value,
+          horizontalAction: engine.playStripHorizontalAction.value ??
+              engine.horizontalGestureAction.value,
           scrollMemoryKey: 'looper-play-strip',
           onNotePressed: (note, touch) =>
               widget.onMidi(0x90 | channel, note, _velocity(engine, touch)),
           onNoteReleased: (note) => widget.onMidi(0x80 | channel, note, 0),
+          // Bends and vibrato go out as a controller's would: a pitch bend
+          // (14 bits, low byte first), a control change.
+          onPitchBend: (value) =>
+              widget.onMidi(0xE0 | channel, value & 0x7F, (value >> 7) & 0x7F),
+          onControlChange: (cc, value) =>
+              widget.onMidi(0xB0 | channel, _controller(engine, cc), value),
+          onInteractingChanged: engine.updateGestureState,
         ),
     );
   }
 
-  /// Opens the keyboard's size settings: how many keys show, and how tall
-  /// they are, as on a GF Keyboard. Kept as preferences of the app, since
-  /// they suit a screen rather than a song.
+  /// Opens the keyboard's settings, as on a GF Keyboard: how many keys
+  /// show, how tall they are, and what sliding a finger up and down or
+  /// across them does. Kept as preferences of the app, since they suit a
+  /// screen and a player rather than a song.
   void _showSizeDialog(AppLocalizations l10n) {
     final engine = context.read<AudioEngine>();
     showDialog<void>(
@@ -245,12 +258,33 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
           listenable: Listenable.merge([
             engine.playStripKeysToShow,
             engine.playStripKeyHeight,
+            engine.playStripVerticalAction,
+            engine.playStripHorizontalAction,
           ]),
           builder: (ctx, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _settingRow(l10n.kbConfigKeysToShow, _keysMenu(l10n, engine)),
               _settingRow(l10n.kbConfigKeyHeight, _heightMenu(l10n, engine)),
+              _settingRow(
+                l10n.kbConfigVertGesture,
+                _gestureMenu(
+                  l10n,
+                  engine.playStripVerticalAction,
+                  engine.verticalGestureAction.value,
+                  // Glissando only makes sense across the keys.
+                  const [GestureAction.none, GestureAction.pitchBend, GestureAction.vibrato],
+                ),
+              ),
+              _settingRow(
+                l10n.kbConfigHorizGesture,
+                _gestureMenu(
+                  l10n,
+                  engine.playStripHorizontalAction,
+                  engine.horizontalGestureAction.value,
+                  GestureAction.values,
+                ),
+              ),
             ],
           ),
         ),
@@ -294,6 +328,37 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
     );
   }
 
+  /// A gesture's choices, as on a GF Keyboard: the app's default (named
+  /// after [global]), then [choices]. Saved in [setting].
+  Widget _gestureMenu(
+    AppLocalizations l10n,
+    ValueNotifier<GestureAction?> setting,
+    GestureAction global,
+    List<GestureAction> choices,
+  ) {
+    return DropdownButton<GestureAction?>(
+      value: setting.value,
+      items: [
+        DropdownMenuItem(
+          value: null,
+          child: Text(l10n.kbConfigDefault(_actionLabel(l10n, global))),
+        ),
+        for (final action in choices)
+          DropdownMenuItem(value: action, child: Text(_actionLabel(l10n, action))),
+      ],
+      onChanged: (v) => setting.value = v,
+    );
+  }
+
+  /// The name of a gesture's [action].
+  String _actionLabel(AppLocalizations l10n, GestureAction action) =>
+      switch (action) {
+        GestureAction.none => l10n.actionNone,
+        GestureAction.pitchBend => l10n.actionPitchBend,
+        GestureAction.vibrato => l10n.actionVibrato,
+        GestureAction.glissando => l10n.actionGlissando,
+      };
+
   /// How tall the keys are, as a GF Keyboard's.
   Widget _heightMenu(AppLocalizations l10n, AudioEngine engine) {
     final labels = {
@@ -313,6 +378,11 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
       },
     );
   }
+
+  /// The controller a gesture's [cc] goes out on: the vibrato gesture's
+  /// CC 1 goes where the preferences send aftertouch, as on a GF Keyboard.
+  int _controller(AudioEngine engine, int cc) =>
+      cc == 1 ? engine.aftertouchDestCc.value : cc;
 
   /// The velocity of a key: the one read from the touch, unless the
   /// preferences fix one ([AudioEngine.pianoVelocity]).
