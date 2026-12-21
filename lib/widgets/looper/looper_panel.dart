@@ -1915,9 +1915,10 @@ class _TransportStrip extends StatelessWidget {
           // only: this strip sits right under the transport bar's Play, and
           // one stray tap used to wipe every loop.
           // Flexible so its question can never push the row off a narrow
-          // phone (it shrinks before it overflows).
+          // phone (it shrinks before it overflows). It shares the free room
+          // evenly with the LCD: a larger share here would starve the LCD
+          // even while the bin, a lone icon, leaves it unused.
           Flexible(
-            flex: 4,
             child: _ConfirmClearButton(
               slotId: slotId,
               engine: engine,

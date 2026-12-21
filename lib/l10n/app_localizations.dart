@@ -2018,6 +2018,12 @@ abstract class AppLocalizations {
   /// **'Back to the rack'**
   String get looperDrawerBackToRack;
 
+  /// No description provided for @looperDrawerMoreBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'More below'**
+  String get looperDrawerMoreBelow;
+
   /// No description provided for @addLooper.
   ///
   /// In en, this message translates to:
@@ -11267,20 +11273,8 @@ abstract class AppLocalizations {
   /// Subtitle of the compact display switch in Preferences.
   ///
   /// In en, this message translates to:
-  /// **'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded. On by default on a phone.'**
+  /// **'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button and MIDI controller settings open from the module header. On by default on a phone.'**
   String get compactModeSubtitle;
-
-  /// No description provided for @rackTopFold.
-  ///
-  /// In en, this message translates to:
-  /// **'Fold the top bars'**
-  String get rackTopFold;
-
-  /// No description provided for @rackTopUnfold.
-  ///
-  /// In en, this message translates to:
-  /// **'Unfold the top bars'**
-  String get rackTopUnfold;
 
   /// Short label of the header button that opens a module's MIDI controller (CC) list, in compact mode.
   ///

@@ -224,10 +224,6 @@ class _RackScreenState extends State<RackScreen> {
   /// shown below the transport bar. Toggled via the chevron in [TransportBar].
   final ValueNotifier<bool> _supplementaryBarsVisible = ValueNotifier(false);
 
-  /// Compact display mode: whether the bars under the transport (song form,
-  /// audio settings, pinned Jam and Looper bars) are folded away, leaving
-  /// the transport's single line at the top of the screen.
-  final ValueNotifier<bool> _topFolded = ValueNotifier(false);
 
   // GlobalKeys per slot id, used by ensureVisible in auto-scroll.
   final Map<String, GlobalKey> _slotKeys = {};
@@ -525,7 +521,6 @@ class _RackScreenState extends State<RackScreen> {
     // Only if this screen made it: a notifier handed down by the shell
     // outlives the screen.
     if (widget.patchViewVisible == null) _isPatchView.dispose();
-    _topFolded.dispose();
     super.dispose();
   }
 
@@ -1783,52 +1778,32 @@ class _RackScreenState extends State<RackScreen> {
                     children: [
                       TransportBar(
                         supplementaryBarsVisible: _supplementaryBarsVisible,
-                        topFolded: _topFolded,
                       ),
                       // Collapsible supplementary bars — toggled by the chevron
                       // icon in the TransportBar. AnimatedSize provides a smooth
                       // slide-in/out transition so the rack list doesn't jump.
-                      // In compact display mode the transport's fold button
-                      // hides every bar below it at once.
                       ValueListenableBuilder<bool>(
-                        valueListenable: _topFolded,
-                        builder: (ctx, folded, _) => (dense && folded)
-                            ? const SizedBox.shrink()
-                            : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ValueListenableBuilder<bool>(
-                                    valueListenable: _supplementaryBarsVisible,
-                                    builder: (ctx, visible, _) => AnimatedSize(
-                                      duration:
-                                          const Duration(milliseconds: 200),
-                                      curve: Curves.easeInOut,
-                                      child: visible
-                                          ? const AudioSettingsBar()
-                                          : const SizedBox.shrink(),
-                                    ),
-                                  ),
-                                  // Compact Jam Mode strip — shown only when
-                                  // at least one Jam Mode slot has been
-                                  // pinned below the transport bar.
-                                  const PinnedJamModeBar(),
-                                ],
-                              ),
+                        valueListenable: _supplementaryBarsVisible,
+                        builder: (ctx, visible, _) => AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeInOut,
+                          child: visible
+                              ? const AudioSettingsBar()
+                              : const SizedBox.shrink(),
+                        ),
                       ),
+                      // Compact Jam Mode strip — shown only when at least one
+                      // Jam Mode slot has been pinned below the transport bar.
+                      const PinnedJamModeBar(),
                       Expanded(
                         // ValueListenableBuilder so _RackList and the overlays
                         // rebuild when the patch view is toggled, without
                         // rebuilding the whole Scaffold.
-                        child: ValueListenableBuilder<bool>(
-                          // The project's MIDI Looper sits above the rack:
-                          // its bar, and its drawer when open. In compact
-                          // display the transport's fold button folds it
-                          // away with the other bars.
-                          valueListenable: _topFolded,
-                          builder: (ctx, folded, rack) => LooperDock(
-                            barHidden: dense && folded,
-                            child: rack!,
-                          ),
+                        // The project's MIDI Looper sits above the rack:
+                        // its bar, and its drawer when open. The bar stays
+                        // when the transport's fold button hides the other
+                        // bars: it is how the loops are played live.
+                        child: LooperDock(
                           child: ValueListenableBuilder<bool>(
                           valueListenable: _isPatchView,
                           builder:

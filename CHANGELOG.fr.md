@@ -10,6 +10,9 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ### Ajouté
 - Looper MIDI : chaque projet en a désormais un, sous la barre de transport plutôt que dans le rack. Sa barre est toujours là ; son chevron ouvre un tiroir avec tout le looper, redimensionnable par sa poignée, et une bande du rack reste toujours visible en dessous. Les anciens projets s'ouvrent avec leurs boucles et leurs réglages de pédale en place.
 
+### Supprimé
+- Affichage compact : le bouton qui repliait les barres sous le transport. Il cachait la forme du morceau, que tout le groupe suit ; la barre du looper et la forme du morceau restent maintenant toujours à l'écran.
+
 ### Architecture
 - Format de projet 2.8.0 : le slot `looper` quitte le rack ; sa session est enregistrée sous l'identifiant de projet `looper`, et les associations CC de l'ancien slot le suivent.
 

@@ -20,18 +20,11 @@ class TransportBar extends StatefulWidget {
   const TransportBar({
     super.key,
     this.supplementaryBarsVisible,
-    this.topFolded,
   });
 
   /// Controls visibility of the supplementary bars (audio settings bar, …).
   /// When null, no toggle icon is rendered.
   final ValueNotifier<bool>? supplementaryBarsVisible;
-
-  /// Compact display mode only: true folds every bar under the transport
-  /// (song form, audio settings, pinned Jam and Looper bars) so the top of
-  /// the screen is this one line. The bar draws the fold button at its end;
-  /// [RackScreen] hides the other bars. Null draws no button.
-  final ValueNotifier<bool>? topFolded;
 
   @override
   State<TransportBar> createState() => _TransportBarState();
@@ -129,29 +122,12 @@ class _TransportBarState extends State<TransportBar>
             },
           );
           // The song form under the controls, when the project has one:
-          // where the song is, and a tap to go to a block.
-          if (!dense || widget.topFolded == null) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [controls, const SongFormStrip()],
-            );
-          }
-          // Compact mode: the fold button ends the controls' line, and a
-          // folded top drops the song form too.
-          return ValueListenableBuilder<bool>(
-            valueListenable: widget.topFolded!,
-            builder: (context, folded, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  Expanded(child: controls),
-                  _topFoldButton(folded, l10n),
-                ]),
-                if (!folded) const SongFormStrip(),
-              ],
-            ),
+          // where the song is, and a tap to go to a block. Always shown:
+          // it is what the whole band follows.
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [controls, const SongFormStrip()],
           );
         },
       ),
@@ -252,19 +228,6 @@ class _TransportBarState extends State<TransportBar>
               widget.supplementaryBarsVisible!.value = !visible,
         ),
       ),
-    );
-  }
-
-  /// Compact mode's fold button: folds or unfolds the bars under the
-  /// transport.
-  Widget _topFoldButton(bool folded, AppLocalizations l10n) {
-    return IconButton(
-      icon: Icon(folded ? Icons.expand_more : Icons.expand_less, size: 20),
-      color: Colors.amberAccent,
-      tooltip: folded ? l10n.rackTopUnfold : l10n.rackTopFold,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-      onPressed: () => widget.topFolded!.value = !folded,
     );
   }
 

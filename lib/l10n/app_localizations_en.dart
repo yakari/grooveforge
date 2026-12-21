@@ -1105,6 +1105,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperDrawerBackToRack => 'Back to the rack';
 
   @override
+  String get looperDrawerMoreBelow => 'More below';
+
+  @override
   String get addLooper => 'MIDI Looper';
 
   @override
@@ -6340,13 +6343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compactModeSubtitle =>
-      'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button, MIDI controller settings open from the module header, and the top bars can be folded. On by default on a phone.';
-
-  @override
-  String get rackTopFold => 'Fold the top bars';
-
-  @override
-  String get rackTopUnfold => 'Unfold the top bars';
+      'Smaller controls and tighter modules, so more of them fit on the screen. Explanations fold into a ? button and MIDI controller settings open from the module header. On by default on a phone.';
 
   @override
   String get rackCcChip => 'CC';

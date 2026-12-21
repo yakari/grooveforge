@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - MIDI Looper: every project now has one, under the transport bar instead of in the rack. Its bar is always there; its chevron opens a drawer with the whole looper, resized from its handle, and a strip of rack always stays below it. Older projects open with their loops and pedal bindings in place.
 
+### Removed
+- Compact display: the transport's fold button. It hid the song form, which the whole band follows; the looper's bar and the song form now always stay on screen.
+
 ### Architecture
 - Project format 2.8.0: the `looper` rack slot is gone; its session is saved under the project id `looper`, and CC bindings to the old slot follow it.
 

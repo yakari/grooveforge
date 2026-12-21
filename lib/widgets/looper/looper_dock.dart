@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/looper_engine.dart';
@@ -22,19 +23,9 @@ const double _kHandleHeight = 22;
 /// Height under which a drawer let go of closes instead of staying open.
 const double _kCloseBelow = 80;
 
-/// The three heights a drawer settles at once let go of, as the spec's
-/// "notches": closed (the bar alone), half the room, or nearly all of it
-/// (only [_kRackStrip] of rack left).
-enum LooperDrawerNotch {
-  /// Only the bar shows.
-  closed,
-
-  /// The drawer takes half of the room under the bar.
-  half,
-
-  /// The drawer takes everything but the strip kept for the rack.
-  nearlyFull,
-}
+/// The share of the room a drawer opens at the first time: half, so the
+/// rack (a keyboard to record from) stays in view under it.
+const double _kFirstOpenShare = 0.5;
 
 /// The project's MIDI Looper, always there under the transport bar, above
 /// the rack ([child]).
@@ -44,27 +35,23 @@ enum LooperDrawerNotch {
 /// with the looper's whole interface. The drawer:
 /// - pushes the rack down rather than covering it, so whatever plays in
 ///   the rack (a keyboard to record from) stays reachable under it;
-/// - is resized with the handle at its bottom, and settles at one of three
-///   heights ([LooperDrawerNotch]) when let go;
+/// - is resized with the handle at its bottom and stays where it is let
+///   go (a drawer pushed nearly shut closes); it reopens at that height;
 /// - never takes the whole screen: a strip of rack always stays at the
 ///   bottom, and the handle there says "Back to the rack" once the drawer
-///   is nearly full.
+///   is as tall as it goes.
+///
+/// The bar stays on screen in every display, the transport folded or not:
+/// it is how the loops are played live.
 ///
 /// The same widget serves phone and desktop: on a wide screen the drawer
 /// reads as a resizable split between the looper and the rack.
-///
-/// With [barHidden] (the transport's fold button in compact display) the
-/// bar and the drawer fold away and the rack takes all the room.
 class LooperDock extends StatefulWidget {
   /// The rack, shown under the bar and its drawer.
   final Widget child;
 
-  /// Whether the bar is folded away with the other bars under the
-  /// transport (compact display only).
-  final bool barHidden;
-
   /// Creates the dock above [child].
-  const LooperDock({super.key, required this.child, this.barHidden = false});
+  const LooperDock({super.key, required this.child});
 
   @override
   State<LooperDock> createState() => _LooperDockState();
@@ -74,39 +61,20 @@ class _LooperDockState extends State<LooperDock> {
   /// The drawer's height while open, in pixels; null while closed.
   double? _height;
 
-  /// The notch the drawer opens at from the bar's chevron: the last one it
-  /// settled at, half to begin with.
-  LooperDrawerNotch _reopenAt = LooperDrawerNotch.half;
+  /// The share of the drawer's maximum height it reopens at from the bar's
+  /// chevron: where it was last let go. A share rather than pixels, so a
+  /// phone turned since keeps the same proportion.
+  double _reopenShare = _kFirstOpenShare;
 
   /// The room the drawer may take in [room] under the bar: all of it but
   /// the handle and the rack's strip.
   double _maxHeight(double room) =>
       (room - _kHandleHeight - _kRackStrip).clamp(0, double.infinity);
 
-  /// The drawer height of [notch] in a dock with [room] under the bar.
-  double? _heightOf(LooperDrawerNotch notch, double room) => switch (notch) {
-    LooperDrawerNotch.closed => null,
-    LooperDrawerNotch.half => _maxHeight(room) / 2,
-    LooperDrawerNotch.nearlyFull => _maxHeight(room),
-  };
-
-  /// The notch closest to the drawer's current height.
-  LooperDrawerNotch _nearestNotch(double room) {
-    final height = _height;
-    if (height == null || height < _kCloseBelow) {
-      return LooperDrawerNotch.closed;
-    }
-    final half = _maxHeight(room) / 2;
-    final full = _maxHeight(room);
-    return (height - half).abs() <= (height - full).abs()
-        ? LooperDrawerNotch.half
-        : LooperDrawerNotch.nearlyFull;
-  }
-
-  /// Opens the drawer at its last notch, or closes it.
+  /// Opens the drawer where it was last let go, or closes it.
   void _toggle(double room) {
     setState(() {
-      _height = _height == null ? _heightOf(_reopenAt, room) : null;
+      _height = _height == null ? _maxHeight(room) * _reopenShare : null;
     });
   }
 
@@ -118,12 +86,19 @@ class _LooperDockState extends State<LooperDock> {
     });
   }
 
-  /// Settles the drawer at its nearest notch once the handle is let go.
+  /// Once the handle is let go, the drawer stays where it is, unless it
+  /// was pushed nearly shut: then it closes, and keeps its last height for
+  /// the next opening.
   void _settle(double room) {
-    final notch = _nearestNotch(room);
+    final height = _height;
+    if (height == null) return;
     setState(() {
-      _height = _heightOf(notch, room);
-      if (notch != LooperDrawerNotch.closed) _reopenAt = notch;
+      if (height < _kCloseBelow) {
+        _height = null;
+        return;
+      }
+      final max = _maxHeight(room);
+      if (max > 0) _reopenShare = height / max;
     });
   }
 
@@ -132,7 +107,6 @@ class _LooperDockState extends State<LooperDock> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.barHidden) return widget.child;
     final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
@@ -155,7 +129,7 @@ class _LooperDockState extends State<LooperDock> {
     // drawer never squeezes the rack's strip.
     final height = _height?.clamp(0.0, _maxHeight(room));
     final open = height != null;
-    final nearlyFull = open && height >= _maxHeight(room) - 1;
+    final full = open && height >= _maxHeight(room) - 1;
 
     return Column(
       children: [
@@ -163,7 +137,7 @@ class _LooperDockState extends State<LooperDock> {
           SizedBox(height: height, child: const _LooperDrawer()),
           _DrawerHandle(
             l10n: l10n,
-            nearlyFull: nearlyFull,
+            nearlyFull: full,
             onDrag: (dy) => _drag(dy, room),
             onDragEnd: () => _settle(room),
             onBackToRack: () => setState(() => _height = null),
@@ -203,6 +177,9 @@ class _LooperDockState extends State<LooperDock> {
 
 /// What the open drawer holds: the looper's panel, and its settings (what
 /// it listens to, what keeps it from recording) in a second tab.
+///
+/// In compact display, the panel's explanations gather behind one "?" at
+/// the end of the tab row ([GFHelpScope]) instead of each taking a line.
 class _LooperDrawer extends StatelessWidget {
   const _LooperDrawer();
 
@@ -211,34 +188,176 @@ class _LooperDrawer extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return ColoredBox(
       color: _kBg,
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          children: [
-            TabBar(
+      child: GFHelpScope(
+        child: DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              _tabRow(l10n),
+              const Expanded(
+                child: TabBarView(
+                  children: [
+                    ScrollHinted(child: LooperPanel()),
+                    ScrollHinted(
+                      padding: EdgeInsets.all(12),
+                      child: LooperBackPanel(slotId: kProjectLooperId),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The tabs, and the "?" that opens the explanations of what is shown.
+  Widget _tabRow(AppLocalizations l10n) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _kBorder)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               labelColor: Colors.white,
               unselectedLabelColor: _kLabel,
-              dividerColor: _kBorder,
+              dividerColor: Colors.transparent,
               tabs: [
                 Tab(height: 36, text: l10n.looperDrawerTabLoops),
                 Tab(height: 36, text: l10n.looperDrawerTabSettings),
               ],
             ),
-            const Expanded(
-              child: TabBarView(
-                children: [
-                  SingleChildScrollView(child: LooperPanel()),
-                  SingleChildScrollView(
-                    padding: EdgeInsets.all(12),
-                    child: LooperBackPanel(slotId: kProjectLooperId),
-                  ),
-                ],
+          ),
+          GFHelpScopeButton(tooltip: l10n.rackHelpTooltip),
+          const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// A scrolling page of the drawer that shows when there is more below.
+///
+/// A drawer is often shorter than what it holds, and a phone shows no
+/// scrollbar until it is touched: the bar is always drawn here, and while
+/// content is hidden below, the page's bottom edge fades out under a
+/// "more below" arrow that scrolls down a page when tapped.
+class ScrollHinted extends StatefulWidget {
+  /// What scrolls.
+  final Widget child;
+
+  /// Space around [child], inside the scrolling area.
+  final EdgeInsetsGeometry? padding;
+
+  /// Creates the page around [child].
+  const ScrollHinted({super.key, required this.child, this.padding});
+
+  @override
+  State<ScrollHinted> createState() => _ScrollHintedState();
+}
+
+class _ScrollHintedState extends State<ScrollHinted> {
+  final ScrollController _controller = ScrollController();
+
+  /// Whether content is hidden below the visible part.
+  bool _moreBelow = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Reads whether anything is left below from the scroll [metrics].
+  bool _onMetrics(ScrollMetrics metrics) {
+    // A few pixels of slack: a rounding error is not "more".
+    final more = metrics.extentAfter > 4;
+    if (more != _moreBelow) setState(() => _moreBelow = more);
+    return false;
+  }
+
+  /// Scrolls down by most of a page, keeping a little of the last one in
+  /// view so the eye finds its place.
+  void _scrollDown() {
+    final position = _controller.position;
+    final target = (position.pixels + position.viewportDimension * 0.8)
+        .clamp(0.0, position.maxScrollExtent);
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return NotificationListener<ScrollMetricsNotification>(
+      // Fired when the content's size changes (a tab opened, a track
+      // added) without the user scrolling.
+      onNotification: (n) => _onMetrics(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => _onMetrics(n.metrics),
+        child: Stack(
+          children: [
+            Scrollbar(
+              controller: _controller,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _controller,
+                padding: widget.padding,
+                child: widget.child,
               ),
             ),
+            if (_moreBelow) _moreHint(l10n),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The fade at the bottom edge and its arrow.
+  Widget _moreHint(AppLocalizations l10n) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // The fade lets touches through to what is under it.
+          IgnorePointer(
+            child: Container(
+              height: 24,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [_kBg.withValues(alpha: 0), _kBg],
+                ),
+              ),
+            ),
+          ),
+          ColoredBox(
+            color: _kBg,
+            child: Center(
+              child: IconButton(
+                tooltip: l10n.looperDrawerMoreBelow,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minHeight: 28),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.keyboard_double_arrow_down, size: 18),
+                color: _kLabel,
+                onPressed: _scrollDown,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

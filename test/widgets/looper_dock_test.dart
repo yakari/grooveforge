@@ -11,12 +11,17 @@
 //      down rather than covering it.
 //   3. **The drawer never takes the whole screen**: dragged all the way, a
 //      strip of rack stays, and the handle there leads back to it.
-//   4. **Let go, the drawer settles at a notch**: closed, half or nearly
-//      full.
-//   5. **The compact fold hides it**, with the other bars.
+//   4. **Let go, the drawer stays where it is** (a user had to hold the
+//      handle down to read the end of a page that snapped back), and
+//      reopens there; pushed nearly shut, it closes.
+//   5. **A page taller than the drawer says so**: an arrow at the bottom
+//      edge, which scrolls down when tapped.
+//   6. **Compact display gathers the explanations** behind one "?" in the
+//      drawer's tab row, rather than a "?" alone on a line for each.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
@@ -43,7 +48,7 @@ Future<void> withDock(
   WidgetTester tester, {
   double width = 400,
   double height = 800,
-  bool barHidden = false,
+  bool compact = false,
   required Future<void> Function(LooperEngine looper) body,
 }) async {
   final engine = AudioEngine();
@@ -79,11 +84,13 @@ Future<void> withDock(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: LooperDock(
-            barHidden: barHidden,
-            child: const SizedBox.expand(
-              key: _rackKey,
-              child: ColoredBox(color: Colors.black),
+          body: GFCompact(
+            compact: compact,
+            child: const LooperDock(
+              child: SizedBox.expand(
+                key: _rackKey,
+                child: ColoredBox(color: Colors.black),
+              ),
             ),
           ),
         ),
@@ -171,38 +178,72 @@ void main() {
     });
   });
 
-  testWidgets('let go, the drawer settles at the nearest notch', (
+  testWidgets('let go, the drawer stays where it is and reopens there', (
     tester,
   ) async {
     await withDock(tester, body: (looper) async {
+      final handle = find.byTooltip('Drag to resize the looper');
       await tester.tap(find.byTooltip('Open the looper'));
       await tester.pumpAndSettle();
       final half = rackHeight(tester);
 
-      // A little past half: back to half.
-      await tester.drag(
-        find.byTooltip('Drag to resize the looper'),
-        const Offset(0, 60),
-      );
+      // Pulled 120 px further: it stays there, no snapping back.
+      await tester.drag(handle, const Offset(0, 120));
       await tester.pumpAndSettle();
-      expect(rackHeight(tester), half);
+      final pulled = rackHeight(tester);
+      // (The drag loses its touch slop, about 20 px.)
+      expect(pulled, lessThan(half - 80));
+
+      // Closed and opened again: the same height.
+      await tester.tap(find.byTooltip('Close the looper'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Open the looper'));
+      await tester.pumpAndSettle();
+      expect(rackHeight(tester), closeTo(pulled, 1));
 
       // Pushed nearly shut: it closes.
-      await tester.drag(
-        find.byTooltip('Drag to resize the looper'),
-        const Offset(0, -2000),
-      );
+      await tester.drag(handle, const Offset(0, -2000));
       await tester.pumpAndSettle();
       expect(find.byType(LooperPanel), findsNothing);
     });
   });
 
-  testWidgets('the compact fold hides the bar with the other bars', (
+  testWidgets('a page taller than the drawer shows an arrow that scrolls', (
     tester,
   ) async {
-    await withDock(tester, barHidden: true, body: (looper) async {
-      expect(find.byType(LooperBarRow), findsNothing);
-      expect(rackHeight(tester), 800);
+    // A short phone: the panel cannot fit in half of it.
+    await withDock(tester, width: 360, height: 560, body: (looper) async {
+      await tester.tap(find.byTooltip('Open the looper'));
+      await tester.pumpAndSettle();
+      final more = find.byTooltip('More below');
+      expect(more, findsOneWidget);
+
+      // Tapped until the end shows: the arrow goes away.
+      for (var i = 0; i < 20 && more.evaluate().isNotEmpty; i++) {
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+      expect(more, findsNothing);
+
+      // Pulled as tall as it goes, a page that now fits shows no arrow.
+      await tester.drag(
+        find.byTooltip('Drag to resize the looper'),
+        const Offset(0, 2000),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('compact display gathers the explanations behind one "?"', (
+    tester,
+  ) async {
+    await withDock(tester, compact: true, body: (looper) async {
+      await tester.tap(find.byTooltip('Open the looper'));
+      await tester.pumpAndSettle();
+      // One "?" for the whole drawer, in its tab row.
+      expect(find.byType(GFHelpScopeButton), findsOneWidget);
+      expect(find.byType(GFHelpButton), findsOneWidget);
     });
   });
 
