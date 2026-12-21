@@ -460,7 +460,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.';
+      'Tap the cable icon at the end of the looper\'s bar, under the transport, to see the back of every module. Tap the back arrow, or the rack icon beside the cables, to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.';
 
   @override
   String get guidePatchDrawTitle => 'Drawing a cable';
@@ -786,6 +786,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rackTitle => 'Rack';
 
   @override
+  String get rackTitleCables => 'Cables';
+
+  @override
   String get rackAddPlugin => 'Add Plugin';
 
   @override
@@ -1018,9 +1021,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transportTimeSigDenominator => 'Beat unit';
 
   @override
-  String get patchViewToggleTooltip => 'Patch view';
-
-  @override
   String get disconnectCable => 'Disconnect';
 
   @override
@@ -1087,25 +1087,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperShortLabel => 'Looper / Seq.';
 
   @override
-  String get looperDrawerOpen => 'Open the looper';
-
-  @override
-  String get looperDrawerClose => 'Close the looper';
-
-  @override
-  String get looperDrawerResize => 'Drag to resize the looper';
-
-  @override
   String get looperDrawerTabLoops => 'Loops';
 
   @override
   String get looperDrawerTabSettings => 'Settings';
 
   @override
-  String get looperDrawerBackToRack => 'Back to the rack';
+  String get looperViewRack => 'Show the rack';
 
   @override
-  String get looperDrawerMoreBelow => 'More below';
+  String get looperViewLooper => 'Show the looper';
+
+  @override
+  String get looperViewCables => 'Show the cables';
+
+  @override
+  String get looperPlayStripPlay => 'Play';
+
+  @override
+  String get looperPlayStripOpen => 'Open the keyboard';
+
+  @override
+  String get looperPlayStripClose => 'Fold the keyboard';
+
+  @override
+  String get looperPlayStripPick => 'Choose the instrument to play';
+
+  @override
+  String get looperPlayStripNoInstrument =>
+      'Add an instrument to the rack to play it here';
 
   @override
   String get addLooper => 'MIDI Looper';
@@ -4256,9 +4266,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rackFlipToFront => 'Turn the rack around: controls';
 
   @override
-  String get patchViewBackTooltip => 'Back to the front panels';
-
-  @override
   String get audioOutputPathTitle => 'Audio output path';
 
   @override
@@ -4691,7 +4698,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRulesIntro =>
-      'Tap the cable icon at the top of the rack to see the back of your modules. That is where you connect them with cables.';
+      'Tap the cable icon at the end of the looper\'s bar, under the transport, to see the back of your modules. That is where you connect them with cables.';
 
   @override
   String get guideRuleInstrument =>
@@ -4728,7 +4735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideRecipeEffectSteps =>
-      'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.';
+      'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the end of the looper\'s bar.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.';
 
   @override
   String get guideRecipeEffectResult =>

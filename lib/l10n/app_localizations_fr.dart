@@ -462,7 +462,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guidePatchIntro =>
-      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière de chaque module. La flèche de retour vous ramène à l\'avant. Les entrées sont à gauche de chaque module, les sorties à droite. Touchez la poignée d\'un module pour le replier : ses prises rapetissent sur une ou deux lignes, câbles toujours branchés. Pour ranger les câbles à côté des modules plutôt que de les laisser pendre, activez l\'option dans les Préférences. Touchez le nom d\'un module pour mettre ses câbles en évidence. Maintenez la poignée d\'un module pour le déplacer, câbles compris.';
+      'Touchez l\'icône de câble au bout de la barre du looper, sous le transport, pour voir l\'arrière de chaque module. La flèche de retour, ou l\'icône du rack à côté des câbles, vous ramène à l\'avant. Les entrées sont à gauche de chaque module, les sorties à droite. Touchez la poignée d\'un module pour le replier : ses prises rapetissent sur une ou deux lignes, câbles toujours branchés. Pour ranger les câbles à côté des modules plutôt que de les laisser pendre, activez l\'option dans les Préférences. Touchez le nom d\'un module pour mettre ses câbles en évidence. Maintenez la poignée d\'un module pour le déplacer, câbles compris.';
 
   @override
   String get guidePatchDrawTitle => 'Tirer un câble';
@@ -789,6 +789,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackTitle => 'Rack';
 
   @override
+  String get rackTitleCables => 'Câblages';
+
+  @override
   String get rackAddPlugin => 'Ajouter un plugin';
 
   @override
@@ -1022,9 +1025,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get transportTimeSigDenominator => 'Unité de temps';
 
   @override
-  String get patchViewToggleTooltip => 'Vue de câblage';
-
-  @override
   String get disconnectCable => 'Déconnecter';
 
   @override
@@ -1091,26 +1091,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperShortLabel => 'Looper / Séq.';
 
   @override
-  String get looperDrawerOpen => 'Ouvrir le looper';
-
-  @override
-  String get looperDrawerClose => 'Fermer le looper';
-
-  @override
-  String get looperDrawerResize =>
-      'Faites glisser pour redimensionner le looper';
-
-  @override
   String get looperDrawerTabLoops => 'Boucles';
 
   @override
   String get looperDrawerTabSettings => 'Réglages';
 
   @override
-  String get looperDrawerBackToRack => 'Revenir au rack';
+  String get looperViewRack => 'Afficher le rack';
 
   @override
-  String get looperDrawerMoreBelow => 'Voir la suite';
+  String get looperViewLooper => 'Afficher le looper';
+
+  @override
+  String get looperViewCables => 'Afficher les câblages';
+
+  @override
+  String get looperPlayStripPlay => 'Jouer';
+
+  @override
+  String get looperPlayStripOpen => 'Ouvrir le clavier';
+
+  @override
+  String get looperPlayStripClose => 'Replier le clavier';
+
+  @override
+  String get looperPlayStripPick => 'Choisir l\'instrument joué';
+
+  @override
+  String get looperPlayStripNoInstrument =>
+      'Ajoutez un instrument au rack pour le jouer ici';
 
   @override
   String get addLooper => 'Looper MIDI';
@@ -4279,9 +4288,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rackFlipToFront => 'Retourner le rack : réglages';
 
   @override
-  String get patchViewBackTooltip => 'Revenir aux faces avant';
-
-  @override
   String get audioOutputPathTitle => 'Chemin de sortie audio';
 
   @override
@@ -4717,7 +4723,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRulesIntro =>
-      'Touchez l\'icône de câble en haut du rack pour voir l\'arrière des modules. C\'est là que vous les reliez par des câbles.';
+      'Touchez l\'icône de câble au bout de la barre du looper, sous le transport, pour voir l\'arrière des modules. C\'est là que vous les reliez par des câbles.';
 
   @override
   String get guideRuleInstrument =>
@@ -4754,7 +4760,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get guideRecipeEffectSteps =>
-      'Touchez + et choisissez un effet, par exemple Reverb.\nTouchez l\'icône de câble en haut.\nAppuyez longuement sur la prise rouge AUDIO OUT du clavier et glissez-la sur l\'AUDIO IN de l\'effet.\nTouchez la flèche de retour et jouez.';
+      'Touchez + et choisissez un effet, par exemple Reverb.\nTouchez l\'icône de câble au bout de la barre du looper.\nAppuyez longuement sur la prise rouge AUDIO OUT du clavier et glissez-la sur l\'AUDIO IN de l\'effet.\nTouchez la flèche de retour et jouez.';
 
   @override
   String get guideRecipeEffectResult =>

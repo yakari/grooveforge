@@ -911,7 +911,7 @@ abstract class AppLocalizations {
   /// No description provided for @guidePatchIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tap the cable icon at the top of the rack to see the back of every module. Tap the back arrow to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.'**
+  /// **'Tap the cable icon at the end of the looper\'s bar, under the transport, to see the back of every module. Tap the back arrow, or the rack icon beside the cables, to return. Inputs are on the left of each module, outputs on the right. Tap a module\'s handle to fold it: its sockets shrink onto one or two lines, cables still plugged in. To route the cables beside the modules instead of letting them hang, turn on the option in Preferences. Tap a module\'s name to highlight its cables. Hold a module\'s handle to move it, cables and all.'**
   String get guidePatchIntro;
 
   /// No description provided for @guidePatchDrawTitle.
@@ -1454,6 +1454,12 @@ abstract class AppLocalizations {
   /// **'Rack'**
   String get rackTitle;
 
+  /// App bar title while the rack shows the backs of its modules, where cables are patched
+  ///
+  /// In en, this message translates to:
+  /// **'Cables'**
+  String get rackTitleCables;
+
   /// No description provided for @rackAddPlugin.
   ///
   /// In en, this message translates to:
@@ -1856,12 +1862,6 @@ abstract class AppLocalizations {
   /// **'Beat unit'**
   String get transportTimeSigDenominator;
 
-  /// No description provided for @patchViewToggleTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Patch view'**
-  String get patchViewToggleTooltip;
-
   /// No description provided for @disconnectCable.
   ///
   /// In en, this message translates to:
@@ -1982,24 +1982,6 @@ abstract class AppLocalizations {
   /// **'Looper / Seq.'**
   String get looperShortLabel;
 
-  /// No description provided for @looperDrawerOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the looper'**
-  String get looperDrawerOpen;
-
-  /// No description provided for @looperDrawerClose.
-  ///
-  /// In en, this message translates to:
-  /// **'Close the looper'**
-  String get looperDrawerClose;
-
-  /// No description provided for @looperDrawerResize.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to resize the looper'**
-  String get looperDrawerResize;
-
   /// No description provided for @looperDrawerTabLoops.
   ///
   /// In en, this message translates to:
@@ -2012,17 +1994,53 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get looperDrawerTabSettings;
 
-  /// No description provided for @looperDrawerBackToRack.
+  /// No description provided for @looperViewRack.
   ///
   /// In en, this message translates to:
-  /// **'Back to the rack'**
-  String get looperDrawerBackToRack;
+  /// **'Show the rack'**
+  String get looperViewRack;
 
-  /// No description provided for @looperDrawerMoreBelow.
+  /// No description provided for @looperViewLooper.
   ///
   /// In en, this message translates to:
-  /// **'More below'**
-  String get looperDrawerMoreBelow;
+  /// **'Show the looper'**
+  String get looperViewLooper;
+
+  /// No description provided for @looperViewCables.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the cables'**
+  String get looperViewCables;
+
+  /// No description provided for @looperPlayStripPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get looperPlayStripPlay;
+
+  /// No description provided for @looperPlayStripOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the keyboard'**
+  String get looperPlayStripOpen;
+
+  /// No description provided for @looperPlayStripClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold the keyboard'**
+  String get looperPlayStripClose;
+
+  /// No description provided for @looperPlayStripPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the instrument to play'**
+  String get looperPlayStripPick;
+
+  /// No description provided for @looperPlayStripNoInstrument.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an instrument to the rack to play it here'**
+  String get looperPlayStripNoInstrument;
 
   /// No description provided for @addLooper.
   ///
@@ -7502,12 +7520,6 @@ abstract class AppLocalizations {
   /// **'Turn the rack around: controls'**
   String get rackFlipToFront;
 
-  /// Tooltip on the arrow that leaves the rack back panel.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to the front panels'**
-  String get patchViewBackTooltip;
-
   /// No description provided for @audioOutputPathTitle.
   ///
   /// In en, this message translates to:
@@ -8339,7 +8351,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRulesIntro.
   ///
   /// In en, this message translates to:
-  /// **'Tap the cable icon at the top of the rack to see the back of your modules. That is where you connect them with cables.'**
+  /// **'Tap the cable icon at the end of the looper\'s bar, under the transport, to see the back of your modules. That is where you connect them with cables.'**
   String get guideRulesIntro;
 
   /// No description provided for @guideRuleInstrument.
@@ -8399,7 +8411,7 @@ abstract class AppLocalizations {
   /// No description provided for @guideRecipeEffectSteps.
   ///
   /// In en, this message translates to:
-  /// **'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the top.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.'**
+  /// **'Tap + and pick an effect, for example Reverb.\nTap the cable icon at the end of the looper\'s bar.\nLong-press the keyboard\'s red AUDIO OUT and drag it to the effect\'s AUDIO IN.\nTap the back arrow and play.'**
   String get guideRecipeEffectSteps;
 
   /// No description provided for @guideRecipeEffectResult.

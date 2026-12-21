@@ -150,7 +150,9 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  // Open maximized: the rack, the looper and the transport all want room.
+  // The size given at creation is what restoring the window returns to.
+  return ShowWindow(window_handle_, SW_SHOWMAXIMIZED);
 }
 
 // static

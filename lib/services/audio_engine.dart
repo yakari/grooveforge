@@ -16,6 +16,7 @@ import 'package:grooveforge/constants/soundfont_sentinels.dart';
 import 'package:grooveforge/models/chord_detector.dart';
 import 'package:grooveforge/models/engine_toast.dart';
 import 'package:grooveforge/models/gm_instruments.dart';
+import 'package:grooveforge/models/keyboard_display_config.dart';
 import 'package:grooveforge/models/usb_direct_output_status.dart';
 import 'package:grooveforge/services/audio_input_ffi.dart';
 import 'package:grooveforge/services/live_input_feedback_guard.dart';
@@ -422,6 +423,14 @@ class AudioEngine extends ChangeNotifier {
   /// A fixed value suits a phone held in the hand, where the touch position
   /// is not a deliberate gesture; position suits a tablet on a stand.
   final ValueNotifier<int> pianoVelocity = ValueNotifier<int>(0);
+
+  /// White keys the looper's play strip shows at once (15, 22, 29 or 52,
+  /// as a GF Keyboard's), or 0 to follow [pianoKeysToShow].
+  final ValueNotifier<int> playStripKeysToShow = ValueNotifier<int>(0);
+
+  /// Height of the looper's play strip's keys, as a GF Keyboard's.
+  final ValueNotifier<KeyHeightOption> playStripKeyHeight =
+      ValueNotifier<KeyHeightOption>(KeyHeightOption.normal);
   final ValueNotifier<String> notationFormat = ValueNotifier<String>('Standard');
   final ValueNotifier<String?> lastSeenVersion = ValueNotifier(null);
 
@@ -984,6 +993,8 @@ class AudioEngine extends ChangeNotifier {
 
     pianoKeysToShow.addListener(_saveState);
     pianoVelocity.addListener(_saveState);
+    playStripKeysToShow.addListener(_saveState);
+    playStripKeyHeight.addListener(_saveState);
     gfpaJamEntries.addListener(_propagateJamScaleUpdate);
     songChord.addListener(_onSongChordChanged);
     xenScaleLocks.addListener(_propagateXenScaleUpdate);
@@ -1166,6 +1177,11 @@ class AudioEngine extends ChangeNotifier {
     await _prefs!.setString('notation_format', notationFormat.value);
     await _prefs!.setInt('piano_keys_to_show', pianoKeysToShow.value);
     await _prefs!.setInt('piano_velocity', pianoVelocity.value);
+    await _prefs!.setInt('play_strip_keys', playStripKeysToShow.value);
+    await _prefs!.setString(
+      'play_strip_key_height',
+      playStripKeyHeight.value.name,
+    );
 
     // Save Jam State
     await _prefs!.setBool('jam_show_borders', showJamModeBorders.value);
@@ -1331,6 +1347,12 @@ class AudioEngine extends ChangeNotifier {
     }
 
     pianoVelocity.value = _prefs!.getInt('piano_velocity') ?? 0;
+    playStripKeysToShow.value = _prefs!.getInt('play_strip_keys') ?? 0;
+    final savedStripHeight = _prefs!.getString('play_strip_key_height');
+    playStripKeyHeight.value = KeyHeightOption.values
+            .where((o) => o.name == savedStripHeight)
+            .firstOrNull ??
+        KeyHeightOption.normal;
 
     int? savedPianoKeysToShow = _prefs!.getInt('piano_keys_to_show');
     if (savedPianoKeysToShow != null) {
@@ -3275,6 +3297,8 @@ class AudioEngine extends ChangeNotifier {
     notationFormat.value = 'Standard';
     pianoKeysToShow.value = 22;
     pianoVelocity.value = 0;
+    playStripKeysToShow.value = 0;
+    playStripKeyHeight.value = KeyHeightOption.normal;
     vocoderInputDeviceIndex.value = -1;
     vocoderInputAndroidDeviceId.value = -1;
     _isInitialized = false;

@@ -53,6 +53,10 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+  // Open maximized: the rack, the looper and the transport all want room,
+  // and 1280 x 720 left a laptop's screen mostly unused. The default size
+  // above is what un-maximizing returns to.
+  gtk_window_maximize(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

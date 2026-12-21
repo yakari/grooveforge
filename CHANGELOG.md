@@ -8,7 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [X.x.x]
 
 ### Added
-- MIDI Looper: every project now has one, under the transport bar instead of in the rack. Its bar is always there; its chevron opens a drawer with the whole looper, resized from its handle, and a strip of rack always stays below it. Older projects open with their loops and pedal bindings in place.
+- MIDI Looper: every project now has one, under the transport bar instead of in the rack, and its bar is always there. A Rack | Looper switch at the end of the bar shows the looper full screen, with a keyboard at the bottom to play and record an instrument of the rack (its number of keys and key height set as on a GF Keyboard). Older projects open with their loops and pedal bindings in place.
+
+### Changed
+- Desktop: the window opens maximized.
+- The cables view is chosen from the switch at the end of the looper's bar (rack, cables, looper) rather than from the app bar; the app bar's title names the view shown (Cables, Looper / Seq.) instead of a back arrow.
 
 ### Removed
 - Compact display: the transport's fold button. It hid the song form, which the whole band follows; the looper's bar and the song form now always stay on screen.

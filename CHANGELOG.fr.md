@@ -8,7 +8,11 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 ## [X.x.x]
 
 ### Ajouté
-- Looper MIDI : chaque projet en a désormais un, sous la barre de transport plutôt que dans le rack. Sa barre est toujours là ; son chevron ouvre un tiroir avec tout le looper, redimensionnable par sa poignée, et une bande du rack reste toujours visible en dessous. Les anciens projets s'ouvrent avec leurs boucles et leurs réglages de pédale en place.
+- Looper MIDI : chaque projet en a désormais un, sous la barre de transport plutôt que dans le rack, et sa barre est toujours là. Un sélecteur Rack | Looper au bout de la barre affiche le looper en plein écran, avec en bas un clavier pour jouer et enregistrer un instrument du rack (nombre de touches et hauteur réglables comme sur un GF Keyboard). Les anciens projets s'ouvrent avec leurs boucles et leurs réglages de pédale en place.
+
+### Modifié
+- Bureau : la fenêtre s'ouvre maximisée.
+- La vue des câblages se choisit dans le sélecteur au bout de la barre du looper (rack, câblages, looper), et non plus dans la barre d'application ; le titre de celle-ci nomme la vue affichée (Câblages, Looper / Séq.) au lieu d'une flèche de retour.
 
 ### Supprimé
 - Affichage compact : le bouton qui repliait les barres sous le transport. Il cachait la forme du morceau, que tout le groupe suit ; la barre du looper et la forme du morceau restent maintenant toujours à l'écran.

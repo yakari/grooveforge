@@ -224,6 +224,12 @@ class _RackScreenState extends State<RackScreen> {
   /// shown below the transport bar. Toggled via the chevron in [TransportBar].
   final ValueNotifier<bool> _supplementaryBarsVisible = ValueNotifier(false);
 
+  /// The view under the transport: the rack, or the project's looper
+  /// ([LooperDock]). The "add a module" button only shows with the rack.
+  final ValueNotifier<LooperDockView> _looperView = ValueNotifier(
+    LooperDockView.rack,
+  );
+
 
   // GlobalKeys per slot id, used by ensureVisible in auto-scroll.
   final Map<String, GlobalKey> _slotKeys = {};
@@ -404,40 +410,7 @@ class _RackScreenState extends State<RackScreen> {
     // When the transport starts playing, arm any waiting looper sessions.
     _transportEngine.addListener(_onTransportChanged);
 
-    midiService.onMidiDataReceived = (packet) {
-      // Check whether an incoming CC matches any MIDI FX bypass assignment and
-      // toggle it, and feed CC events to all looper sessions (for CC learn
-      // mode and bound looper actions).  This is a side-effect check — the CC
-      // still flows through the rest of the pipeline normally.
-      if (packet.data.length >= 2) {
-        final command = packet.data[0] & 0xF0;
-        if (command == 0xB0) {
-          _rackState.handleBypassCcEvent(packet.data[1]);
-        }
-      }
-
-      // Fast path: if no MIDI FX are registered, dispatch directly without
-      // creating a TimestampedMidiEvent or running applyMidiFxForChannel.
-      // MIDI FX are rare and change only on structural rack edits, so this
-      // branch is taken for the vast majority of notes.
-      if (!_rackState.hasMidiFxPlugins) {
-        if (!_routeMidiToVst3Plugins(packet)) {
-          _engine.processMidiPacket(packet);
-        }
-        return;
-      }
-
-      // MIDI FX path: harmonizers/transposers may expand one event into many.
-      final events = _applyMidiFxToPacket(packet);
-      for (final event in events) {
-        final dispatched = _eventToPacket(event, packet);
-        // If a VST3 slot owns this MIDI channel, send only to the VST3 plugin
-        // and skip FluidSynth entirely — otherwise the soundfont plays in parallel.
-        if (!_routeMidiToVst3Plugins(dispatched)) {
-          _engine.processMidiPacket(dispatched);
-        }
-      }
-    };
+    midiService.onMidiDataReceived = _onMidiPacket;
 
     ccMappingService.lastEventNotifier.addListener(() {
       final event = ccMappingService.lastEventNotifier.value;
@@ -518,6 +491,7 @@ class _RackScreenState extends State<RackScreen> {
     _cableFocus.dispose();
     _cableLanes.dispose();
     _scrollController.dispose();
+    _looperView.dispose();
     // Only if this screen made it: a notifier handed down by the shell
     // outlives the screen.
     if (widget.patchViewVisible == null) _isPatchView.dispose();
@@ -672,6 +646,57 @@ class _RackScreenState extends State<RackScreen> {
     return _rackState.applyMidiFxForChannel(midiChannel, [
       event,
     ], _cachedTransport);
+  }
+
+  /// Handles one MIDI message from a controller, or from the looper's play
+  /// strip, which plays the same way ([_onPlayStripMidi]).
+  void _onMidiPacket(MidiPacket packet) {
+    // Check whether an incoming CC matches any MIDI FX bypass assignment and
+    // toggle it, and feed CC events to all looper sessions (for CC learn
+    // mode and bound looper actions).  This is a side-effect check — the CC
+    // still flows through the rest of the pipeline normally.
+    if (packet.data.length >= 2) {
+      final command = packet.data[0] & 0xF0;
+      if (command == 0xB0) {
+        _rackState.handleBypassCcEvent(packet.data[1]);
+      }
+    }
+
+    // Fast path: if no MIDI FX are registered, dispatch directly without
+    // creating a TimestampedMidiEvent or running applyMidiFxForChannel.
+    // MIDI FX are rare and change only on structural rack edits, so this
+    // branch is taken for the vast majority of notes.
+    if (!_rackState.hasMidiFxPlugins) {
+      if (!_routeMidiToVst3Plugins(packet)) {
+        _engine.processMidiPacket(packet);
+      }
+      return;
+    }
+
+    // MIDI FX path: harmonizers/transposers may expand one event into many.
+    final events = _applyMidiFxToPacket(packet);
+    for (final event in events) {
+      final dispatched = _eventToPacket(event, packet);
+      // If a VST3 slot owns this MIDI channel, send only to the VST3 plugin
+      // and skip FluidSynth entirely — otherwise the soundfont plays in parallel.
+      if (!_routeMidiToVst3Plugins(dispatched)) {
+        _engine.processMidiPacket(dispatched);
+      }
+    }
+  }
+
+  /// The device the looper's play strip passes for: an on-screen keyboard
+  /// whose notes take a controller's path.
+  static final MidiDevice _playStripDevice =
+      MidiDevice('looper-play-strip', 'Play strip', 'virtual', true);
+
+  /// Plays one message from the looper's play strip, as a controller's.
+  void _onPlayStripMidi(int status, int data1, int data2) {
+    _onMidiPacket(MidiPacket(
+      Uint8List.fromList([status, data1, data2]),
+      DateTime.now().microsecondsSinceEpoch,
+      _playStripDevice,
+    ));
   }
 
   /// Wrap a [TimestampedMidiEvent] back into a [MidiPacket], reusing the
@@ -1532,6 +1557,22 @@ class _RackScreenState extends State<RackScreen> {
 
   // ─── Build ───────────────────────────────────────────────────────────────────
 
+  /// Title of the app bar, naming the view the switch at the end of the
+  /// looper's bar has chosen: the project's name (or "Rack") on the rack's
+  /// fronts, "Cables" on its backs, "Looper / Seq." on the looper's page.
+  /// The project's name stays in front of the last two, so the user still
+  /// sees which project they are in.
+  String _appBarTitle(AppLocalizations l10n) {
+    final String? view = switch (_looperView.value) {
+      LooperDockView.looper => l10n.looperShortLabel,
+      LooperDockView.rack when _isPatchView.value => l10n.rackTitleCables,
+      LooperDockView.rack => null,
+    };
+    final name = _projectName;
+    if (view == null) return name ?? l10n.rackTitle;
+    return name == null ? view : '$name · $view';
+  }
+
   @override
   Widget build(BuildContext context) {
     debugPrint('RackScreen: build START');
@@ -1559,38 +1600,13 @@ class _RackScreenState extends State<RackScreen> {
         // Compact display mode: a 44 px bar with tighter icon buttons.
         toolbarHeight: dense ? 44 : null,
         actionsIconTheme: dense ? const IconThemeData(size: 20) : null,
-        // The arrow lives inside the title rather than in `leading`: an empty
-        // leading still reserves its width, which indented the title and cut
-        // it to "Ra…" in the front view. A shrunken SizedBox costs nothing.
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            ValueListenableBuilder<bool>(
-              valueListenable: _isPatchView,
-              builder:
-                  (ctx, isPatch, _) =>
-                      isPatch
-                          // Leaving the back panel required finding the same small
-                          // icon again, over on the right. This puts the way out
-                          // where every other screen keeps it.
-                          ? IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            tooltip: l10n.patchViewBackTooltip,
-                            onPressed: () {
-                              _logRackStateOnViewSwitch(toBackView: false);
-                              _isPatchView.value = false;
-                            },
-                          )
-                          : const SizedBox(width: 16),
-            ),
-            Expanded(
-              child: Text(
-                _projectName ?? l10n.rackTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+        title: ListenableBuilder(
+          listenable: Listenable.merge([_isPatchView, _looperView]),
+          builder: (ctx, _) => Text(
+            _appBarTitle(l10n),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         elevation: 2,
         actions: [
@@ -1607,21 +1623,8 @@ class _RackScreenState extends State<RackScreen> {
                 onPressed: history.canUndo ? () => undoProject(ctx) : null,
               ),
             ),
-          // Patch view toggle — shown always, activates back-panel cable UI.
-          ValueListenableBuilder<bool>(
-            valueListenable: _isPatchView,
-            builder:
-                (ctx, isPatch, _) => IconButton(
-                  icon: Icon(
-                    isPatch ? Icons.view_agenda_outlined : Icons.cable_outlined,
-                  ),
-                  tooltip: l10n.patchViewToggleTooltip,
-                  onPressed: () {
-                    _logRackStateOnViewSwitch(toBackView: !isPatch);
-                    _isPatchView.value = !isPatch;
-                  },
-                ),
-          ),
+          // The cables' view is chosen from the switch at the end of the
+          // looper's bar, beside the rack's and the looper's.
           // Rehearsals, straight from the bar when it has room for one more
           // icon: on a phone in portrait the bar is already full, and the
           // project menu below carries the same entry.
@@ -1804,6 +1807,11 @@ class _RackScreenState extends State<RackScreen> {
                         // when the transport's fold button hides the other
                         // bars: it is how the loops are played live.
                         child: LooperDock(
+                          view: _looperView,
+                          patchView: _isPatchView,
+                          onPatchViewSwitch: (toBack) =>
+                              _logRackStateOnViewSwitch(toBackView: toBack),
+                          onPlayStripMidi: _onPlayStripMidi,
                           child: ValueListenableBuilder<bool>(
                           valueListenable: _isPatchView,
                           builder:
@@ -1973,14 +1981,22 @@ class _RackScreenState extends State<RackScreen> {
           },
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        // Named, because the shell keeps this screen and the rehearsals
-        // one alive side by side: two buttons sharing the default hero tag
-        // in one subtree is an error the moment a route animates.
-        heroTag: 'rack-fab',
-        onPressed: () => showAddPluginSheet(context),
-        tooltip: AppLocalizations.of(context)!.rackAddPlugin,
-        child: const Icon(Icons.add),
+      // Only on the rack's view: it adds a module to the rack, and on the
+      // looper's view it covered the play strip's button.
+      floatingActionButton: ValueListenableBuilder<LooperDockView>(
+        valueListenable: _looperView,
+        builder: (ctx, view, _) => view != LooperDockView.rack
+            ? const SizedBox.shrink()
+            : FloatingActionButton(
+                // Named, because the shell keeps this screen and the
+                // rehearsals one alive side by side: two buttons sharing the
+                // default hero tag in one subtree is an error the moment a
+                // route animates.
+                heroTag: 'rack-fab',
+                onPressed: () => showAddPluginSheet(context),
+                tooltip: AppLocalizations.of(context)!.rackAddPlugin,
+                child: const Icon(Icons.add),
+              ),
       ),
       ),
       ),

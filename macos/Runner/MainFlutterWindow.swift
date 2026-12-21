@@ -4,8 +4,10 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
-    let windowFrame = self.frame
     self.contentViewController = flutterViewController
+    // Open filling the screen (menu bar and Dock left visible): the rack,
+    // the looper and the transport all want room.
+    let windowFrame = NSScreen.main?.visibleFrame ?? self.frame
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
