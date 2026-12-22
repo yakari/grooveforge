@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/drum_pattern_data.dart';
 import '../models/drum_song_form.dart';
+import '../models/song_part.dart';
 import '../services/drum_arranger.dart';
 import '../services/drum_form_arranger.dart';
 import '../services/drum_generator_engine.dart';
@@ -53,6 +54,11 @@ String blockKindLabel(AppLocalizations l10n, DrumBlockKind kind) =>
       DrumBlockKind.breakdown => l10n.songFormKindBreak,
       DrumBlockKind.ending => l10n.songFormKindEnding,
     };
+
+/// The name a part of the song shows: its own name ("Verse B", or "A" for
+/// a part of an imported file), else its kind's name.
+String songPartLabel(AppLocalizations l10n, SongPart part) =>
+    part.name ?? blockKindLabel(l10n, part.kind);
 
 // ── Editor ────────────────────────────────────────────────────────────────────
 
@@ -422,7 +428,7 @@ class _BlockTile extends StatelessWidget {
                 children: [
                   // One line each, whatever the language: a wrapped name
                   // would push the bar meter out of the fixed-size tile.
-                  Text(blockKindLabel(l10n, block.kind),
+                  Text(songPartLabel(l10n, block.part),
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.fade,
@@ -554,6 +560,84 @@ class _AddButton extends StatelessWidget {
 
 // ── Block settings ────────────────────────────────────────────────────────────
 
+/// Asks for a part's new name. Refuses a name another part already shows
+/// ([taken], lower case), since parts are told apart by their name alone.
+/// An empty name, or the kind's own, gives the part back its kind's name
+/// ([kindLabel]). Pops the name typed, or null when cancelled.
+class _RenamePartDialog extends StatefulWidget {
+  /// The part's name now, or empty for a part under its kind's name.
+  final String initial;
+
+  /// The name of the part's kind, shown as the hint of an empty field.
+  final String kindLabel;
+
+  /// The names of the other parts, in lower case.
+  final Set<String> taken;
+
+  const _RenamePartDialog({
+    required this.initial,
+    required this.kindLabel,
+    required this.taken,
+  });
+
+  @override
+  State<_RenamePartDialog> createState() => _RenamePartDialogState();
+}
+
+class _RenamePartDialogState extends State<_RenamePartDialog> {
+  late final TextEditingController _text =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// Whether the name typed is another part's.
+  bool get _clashes {
+    final name = _text.text.trim().toLowerCase();
+    if (name.isEmpty || name == widget.kindLabel.toLowerCase()) return false;
+    return widget.taken.contains(name);
+  }
+
+  /// Closes with the name typed, unless it is another part's.
+  void _submit() {
+    if (_clashes) return;
+    Navigator.of(context).pop(_text.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.songFormRenamePart),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        maxLength: 24,
+        decoration: InputDecoration(
+          hintText: widget.kindLabel,
+          helperText: l10n.songFormRenamePartHint,
+          errorText: _clashes ? l10n.songFormPartNameTaken : null,
+        ),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancelButton),
+        ),
+        TextButton(
+          onPressed: _clashes ? null : _submit,
+          child: Text(l10n.songFormRenameOk),
+        ),
+      ],
+    );
+  }
+}
+
 /// Settings of the selected block: kind, length, fill, groove variation (or,
 /// for the ending, whether the transport stops), and the move / duplicate /
 /// delete buttons.
@@ -598,7 +682,7 @@ class _BlockSheet extends StatelessWidget {
           Row(children: [
             Expanded(
               child: Text(
-                l10n.songFormBlockTitle(index + 1, blockKindLabel(l10n, _block.kind)),
+                l10n.songFormBlockTitle(index + 1, songPartLabel(l10n, _block.part)),
                 style: const TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
               ),
@@ -608,6 +692,9 @@ class _BlockSheet extends StatelessWidget {
           if (!isEnding) ...[
             _label(l10n.songFormType),
             _kindChips(l10n),
+            const SizedBox(height: 8),
+            _label(l10n.songFormPart),
+            _partChips(context, l10n),
             const SizedBox(height: 8),
           ],
           Wrap(
@@ -629,7 +716,7 @@ class _BlockSheet extends StatelessWidget {
           ],
           const Divider(height: 20, color: _kBorder),
           SectionChordsEditor(
-            kind: _block.kind,
+            part: _block.part,
             blockBars: context.read<SongStructure>().blockBars(_block),
             position: position,
           ),
@@ -663,10 +750,84 @@ class _BlockSheet extends StatelessWidget {
             labelStyle: const TextStyle(fontSize: 12.5, color: Colors.white),
             side: BorderSide(color: blockColor(kind).withValues(alpha: 0.6)),
             showCheckmark: false,
-            onSelected: (_) =>
-                _set(_block.copyWith(kind: kind, clearVariation: true)),
+            // Another kind is another part: the block joins that kind's
+            // own part, never a name it had as a verse.
+            onSelected: (_) => _set(_block.copyWith(
+                kind: kind, clearVariation: true, clearPartName: true)),
           ),
     ]);
+  }
+
+  /// One chip per part of the block's kind ("Verse", "Verse B"…), to move
+  /// the block to another part; "New part" makes one for it alone, and the
+  /// pen renames the block's part in every block of it.
+  Widget _partChips(BuildContext context, AppLocalizations l10n) {
+    final kind = _block.kind;
+    final color = blockColor(kind);
+    final parts = [
+      SongPart.ofKind(kind),
+      for (final part in form.parts)
+        if (part.kind == kind && !part.unnamed) part,
+    ];
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final part in parts)
+          ChoiceChip(
+            label: Text(songPartLabel(l10n, part)),
+            selected: part == _block.part,
+            selectedColor: color.withValues(alpha: 0.35),
+            backgroundColor: _kPanel,
+            labelStyle: const TextStyle(fontSize: 12.5, color: Colors.white),
+            side: BorderSide(color: color.withValues(alpha: 0.6)),
+            showCheckmark: false,
+            onSelected: (_) => _set(_block.inPart(part)),
+          ),
+        ActionChip(
+          avatar: const Icon(Icons.add, size: 16, color: Colors.white70),
+          label: Text(l10n.songFormNewPart),
+          backgroundColor: _kPanel,
+          labelStyle: const TextStyle(fontSize: 12.5, color: Colors.white70),
+          side: const BorderSide(color: _kBorder),
+          onPressed: () => _set(_block.inPart(
+              SongPart(kind, form.newPartName(blockKindLabel(l10n, kind))))),
+        ),
+        IconButton(
+          tooltip: l10n.songFormRenamePart,
+          icon: const Icon(Icons.edit, size: 18, color: Colors.white70),
+          onPressed: () => _renamePart(context, l10n),
+        ),
+      ],
+    );
+  }
+
+  /// Asks for a new name of the block's part and renames it in every block
+  /// of it: its clips and chords follow. An empty name puts the part back
+  /// under its kind's name, unless that part is already in the form.
+  Future<void> _renamePart(BuildContext context, AppLocalizations l10n) async {
+    final part = _block.part;
+    final song = context.read<SongStructure>();
+    final taken = {
+      for (final other in form.parts)
+        if (other != part) songPartLabel(l10n, other).toLowerCase(),
+    };
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenamePartDialog(
+        initial: part.name ?? '',
+        kindLabel: blockKindLabel(l10n, part.kind),
+        taken: taken,
+      ),
+    );
+    if (name == null) return;
+    // Typing the kind's own name gives the part back its kind's name.
+    final kindLabel = blockKindLabel(l10n, part.kind);
+    final normalized = SongPart.normalizeName(name);
+    final newName =
+        normalized?.toLowerCase() == kindLabel.toLowerCase() ? null : normalized;
+    song.renamePart(part, newName);
   }
 
   List<Widget> _blockFields(AppLocalizations l10n) {
@@ -901,7 +1062,7 @@ class _StatusLine extends StatelessWidget {
         ? block.bars
         : DrumFormArranger.blockBars(block, pattern!);
     return l10n.songFormPlaying(pos.block + 1, form.blocks.length,
-        blockKindLabel(l10n, block.kind), pos.bar + 1, bars);
+        songPartLabel(l10n, block.part), pos.bar + 1, bars);
   }
 
   /// What the drummer plays in the current bar, when it is not plain groove.

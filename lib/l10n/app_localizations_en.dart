@@ -3196,6 +3196,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songFormType => 'Type';
 
   @override
+  String get songFormPart => 'Part';
+
+  @override
+  String get songFormNewPart => 'New part';
+
+  @override
+  String get songFormRenamePart => 'Rename the part';
+
+  @override
+  String get songFormRenamePartHint =>
+      'Every block of this part is renamed. Its clips and chords follow.';
+
+  @override
+  String get songFormPartNameTaken => 'Another part already has this name';
+
+  @override
+  String get songFormRenameOk => 'Rename';
+
+  @override
   String get songFormBars => 'Bars';
 
   @override

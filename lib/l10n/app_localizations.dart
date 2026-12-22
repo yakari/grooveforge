@@ -5642,6 +5642,42 @@ abstract class AppLocalizations {
   /// **'Type'**
   String get songFormType;
 
+  /// No description provided for @songFormPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Part'**
+  String get songFormPart;
+
+  /// No description provided for @songFormNewPart.
+  ///
+  /// In en, this message translates to:
+  /// **'New part'**
+  String get songFormNewPart;
+
+  /// No description provided for @songFormRenamePart.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the part'**
+  String get songFormRenamePart;
+
+  /// No description provided for @songFormRenamePartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Every block of this part is renamed. Its clips and chords follow.'**
+  String get songFormRenamePartHint;
+
+  /// No description provided for @songFormPartNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another part already has this name'**
+  String get songFormPartNameTaken;
+
+  /// No description provided for @songFormRenameOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get songFormRenameOk;
+
   /// No description provided for @songFormBars.
   ///
   /// In en, this message translates to:

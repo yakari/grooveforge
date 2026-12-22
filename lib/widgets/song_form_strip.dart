@@ -4,7 +4,7 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/drum_song_form.dart';
+import '../models/song_part.dart';
 import '../services/looper_engine.dart';
 import '../services/song_structure.dart';
 import '../services/transport_engine.dart';
@@ -110,7 +110,7 @@ class SongFormStrip extends StatelessWidget {
     return SongFormPainter(
       blocks: [for (final b in blocks) song.blockBars(b)],
       colors: [for (final b in blocks) blockColor(b.kind)],
-      kinds: [for (final b in blocks) b.kind],
+      kinds: [for (final b in blocks) b.part],
       focusKind: pass?.focusKind,
       // Stopped, the cursor waits where the next Play starts the song.
       cursorBar: transport.isPlaying
@@ -128,7 +128,7 @@ class SongFormStrip extends StatelessWidget {
   /// What the MIDI Looper records, or would record, in the song form: the
   /// block, its outline colour and the section whose blocks stay bright.
   /// Null when the looper records free loops.
-  static ({int block, Color color, DrumBlockKind? focusKind})? _looperPass(
+  static ({int block, Color color, SongPart? focusKind})? _looperPass(
     BuildContext context,
   ) {
     final looper = context.read<LooperEngine>();
@@ -141,7 +141,7 @@ class SongFormStrip extends StatelessWidget {
       color: session.state == LooperState.recordingSection
           ? _kRecColor
           : _kArmedColor,
-      focusKind: session.recordKind,
+      focusKind: session.recordPart,
     );
   }
 
@@ -173,11 +173,11 @@ class SongFormPainter extends CustomPainter {
   final List<Color> colors;
 
   /// Section of each block, in form order.
-  final List<DrumBlockKind> kinds;
+  final List<SongPart> kinds;
 
   /// The section whose blocks are not dimmed while a block is outlined.
   /// Null: only [passBlock] stays bright.
-  final DrumBlockKind? focusKind;
+  final SongPart? focusKind;
 
   /// Cursor position in bars from the form's start, or null to hide it.
   final double? cursorBar;

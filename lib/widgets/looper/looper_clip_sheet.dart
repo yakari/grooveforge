@@ -3,10 +3,10 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/sequencer.dart';
+import '../../models/song_part.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../rack/looper_labels.dart';
@@ -28,7 +28,7 @@ const Color _kMuted = Color(0xFF9D9DB0);
 Future<void> showLooperClipSheet(
   BuildContext context, {
   required String? slotId,
-  required DrumBlockKind? part,
+  required SongPart? part,
   String? blockId,
 }) {
   return showModalBottomSheet<void>(
@@ -44,7 +44,7 @@ Future<void> showLooperClipSheet(
 /// mute, volume, the instrument it plays on), then its layers one by one.
 class _ClipSheet extends StatelessWidget {
   final String? slotId;
-  final DrumBlockKind? part;
+  final SongPart? part;
 
   /// The detached block whose own clip this is; null for a part's clip.
   final String? blockId;

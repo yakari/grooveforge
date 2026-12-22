@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/models/chord_detector.dart';
 import 'package:grooveforge/models/chord_symbol.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/services/chord_extraction.dart';
 import 'package:grooveforge/services/looper_engine.dart';
@@ -109,9 +110,9 @@ void main() {
       lengthInBeats: 4,
       events: held([36], 0, 4),
     ));
-    expect(looper.hasSectionLoop(DrumBlockKind.verse), isFalse);
-    expect(looper.sectionChords(DrumBlockKind.verse), isNull);
-    final grid = looper.sectionChords(DrumBlockKind.chorus)!;
+    expect(looper.hasSectionLoop(SongPart.ofKind(DrumBlockKind.verse)), isFalse);
+    expect(looper.sectionChords(SongPart.ofKind(DrumBlockKind.verse)), isNull);
+    final grid = looper.sectionChords(SongPart.ofKind(DrumBlockKind.chorus))!;
     // C under E-G is C; C under F-A is F over C (the bass loop repeats).
     expect([for (final b in grid) b.slots], [
       ['C'],

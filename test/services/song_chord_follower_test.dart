@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/chord_symbol.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/song_chord_follower.dart';
 import 'package:grooveforge/services/song_structure.dart';
@@ -66,7 +67,7 @@ void main() {
       ..setForm(const DrumSongForm(enabled: true, blocks: [
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 2),
       ]))
-      ..setChords(DrumBlockKind.verse, [
+      ..setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: ['C']),
         ChordBar(slots: ['Eb']),
       ]);

@@ -1,4 +1,5 @@
 import 'drum_song_form.dart';
+import 'song_part.dart';
 
 // ── MIDI event ────────────────────────────────────────────────────────────────
 
@@ -149,6 +150,18 @@ class LoopTrack {
   /// a free loop, which plays all the time, regardless of the song form.
   final DrumBlockKind? section;
 
+  /// The name of the loop's part when it is not its kind's own part
+  /// ([SongPart.name]), such as "Verse B"; null for the kind's own part or
+  /// a free loop. Changes when the part is renamed.
+  String? partName;
+
+  /// The part of the song this loop plays in ([section] and [partName]),
+  /// or null for a free loop.
+  SongPart? get part {
+    final kind = section;
+    return kind == null ? null : SongPart(kind, partName);
+  }
+
   /// The one block of the song form this loop plays in
   /// ([DrumSongBlock.id]), when its block was detached from its part: it
   /// then plays there instead of the part's loops of the same instrument,
@@ -203,6 +216,7 @@ class LoopTrack {
     required this.id,
     this.sourceSlotId,
     this.section,
+    String? partName,
     this.blockId,
     this.lengthInBeats,
     List<TimestampedMidiEvent>? events,
@@ -211,7 +225,8 @@ class LoopTrack {
     this.speed = LoopTrackSpeed.normal,
     this.quantize = LoopQuantize.off,
     this.volumeScale = 1.0,
-  })  : events = events == null ? [] : List.of(events),
+  })  : partName = section == null ? null : SongPart.normalizeName(partName),
+        events = events == null ? [] : List.of(events),
         activePlaybackNotes = {};
 
   // ── Helpers ─────────────────────────────────────────────────────────────
@@ -233,6 +248,7 @@ class LoopTrack {
         'id': id,
         if (sourceSlotId != null) 'sourceSlotId': sourceSlotId,
         if (section != null) 'section': section!.name,
+        if (partName != null) 'partName': partName,
         if (blockId != null) 'blockId': blockId,
         'lengthInBeats': lengthInBeats,
         'events': events.map((e) => e.toJson()).toList(),
@@ -251,6 +267,7 @@ class LoopTrack {
         id: json['id'] as String,
         sourceSlotId: json['sourceSlotId'] as String?,
         section: _sectionFromName(json['section'] as String?),
+        partName: json['partName'] as String?,
         blockId: json['blockId'] as String?,
         lengthInBeats: (json['lengthInBeats'] as num?)?.toDouble(),
         events: (json['events'] as List<dynamic>)

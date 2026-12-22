@@ -1,3 +1,5 @@
+import 'song_part.dart';
+
 /// The kind of a block in a drum song form: which part of the song it is.
 ///
 /// A song form ("grille" in French) is the shape of a song, such as
@@ -51,6 +53,12 @@ class DrumSongBlock {
   /// is over, which also stops the looper and the other modules.
   final bool stopTransport;
 
+  /// The name of the block's part when it is not the kind's own part: two
+  /// verses named differently ("A", "B") are two parts, each with its own
+  /// clips and chords (see [SongPart]). Null for the kind's own part. Never
+  /// empty.
+  final String? partName;
+
   /// Shortest and longest block a user can set, in bars.
   static const int minBars = 1;
   static const int maxBars = 32;
@@ -63,10 +71,15 @@ class DrumSongBlock {
     this.variation,
     this.stopTransport = true,
     this.id,
+    this.partName,
   });
 
+  /// The part of the song this block belongs to.
+  SongPart get part => SongPart(kind, partName);
+
   /// A copy with the given fields replaced. Pass [clearVariation] to go back
-  /// to the automatic choice, since a null [variation] means "unchanged".
+  /// to the automatic choice, since a null [variation] means "unchanged";
+  /// [clearPartName] likewise moves the block to its kind's own part.
   DrumSongBlock copyWith({
     DrumBlockKind? kind,
     int? bars,
@@ -74,6 +87,8 @@ class DrumSongBlock {
     String? variation,
     bool clearVariation = false,
     bool? stopTransport,
+    String? partName,
+    bool clearPartName = false,
   }) {
     return DrumSongBlock(
       kind: kind ?? this.kind,
@@ -82,8 +97,16 @@ class DrumSongBlock {
       variation: clearVariation ? null : (variation ?? this.variation),
       stopTransport: stopTransport ?? this.stopTransport,
       id: id,
+      partName: clearPartName
+          ? null
+          : SongPart.normalizeName(partName ?? this.partName),
     );
   }
+
+  /// The same block in [part]: its kind and its part's name.
+  DrumSongBlock inPart(SongPart part) => part.name == null
+      ? copyWith(kind: part.kind, clearPartName: true)
+      : copyWith(kind: part.kind, partName: part.name);
 
   /// The same block under the name [id].
   DrumSongBlock withId(String id) => DrumSongBlock(
@@ -93,6 +116,7 @@ class DrumSongBlock {
         variation: variation,
         stopTransport: stopTransport,
         id: id,
+        partName: partName,
       );
 
   /// Serialises this block to a JSON-compatible map.
@@ -103,6 +127,7 @@ class DrumSongBlock {
         if (variation != null) 'variation': variation,
         if (kind == DrumBlockKind.ending) 'stopTransport': stopTransport,
         if (id != null) 'id': id,
+        if (partName != null) 'part': partName,
       };
 
   /// Reads a block saved by [toJson]. An unknown kind reads as a verse, so a
@@ -120,6 +145,7 @@ class DrumSongBlock {
       variation: json['variation'] as String?,
       stopTransport: (json['stopTransport'] as bool?) ?? true,
       id: json['id'] as String?,
+      partName: SongPart.normalizeName(json['part'] as String?),
     );
   }
 }
@@ -232,6 +258,51 @@ class DrumSongForm {
       changed = true;
     }
     return changed ? copyWith(blocks: named) : this;
+  }
+
+  /// The parts the form uses, in their order of first appearance.
+  List<SongPart> get parts {
+    final seen = <SongPart>[];
+    for (final block in blocks) {
+      final part = block.part;
+      if (!seen.contains(part)) seen.add(part);
+    }
+    return seen;
+  }
+
+  /// The same form with every block of [from] moved to the part named
+  /// [name] (null: the kind's own part). The blocks keep their kind.
+  DrumSongForm withPartRenamed(SongPart from, String? name) => copyWith(
+        blocks: [
+          for (final block in blocks)
+            block.part == from ? block.inPart(from.renamed(name)) : block,
+        ],
+      );
+
+  /// A name for a new part that no part of the form has yet: [label] (the
+  /// kind's label, as the user reads it) and a letter, "Verse B", then
+  /// "Verse C"…; the kind's own part counts as "A". A part's name is shown
+  /// alone, so it carries the kind's label in it.
+  String newPartName(String label) {
+    final taken = {
+      for (final part in parts)
+        if (part.name != null) part.name!,
+    };
+    for (var i = 1;; i++) {
+      final name = '$label ${_letterName(i)}';
+      if (!taken.contains(name)) return name;
+    }
+  }
+
+  /// The [index]-th name of the series A, B… Z, AA, AB…, counted from 0.
+  static String _letterName(int index) {
+    var n = index;
+    var name = '';
+    do {
+      name = String.fromCharCode(0x41 + n % 26) + name;
+      n = n ~/ 26 - 1;
+    } while (n >= 0);
+    return name;
   }
 
   /// A copy with the given fields replaced.

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/chord_bar.dart';
 import '../models/chord_symbol.dart';
 import '../models/drum_song_form.dart';
+import '../models/song_part.dart';
 import 'transport_engine.dart';
 
 /// Where the transport is in the song: one block of the [SongStructure]'s
@@ -12,8 +13,12 @@ class SongSpot {
   /// Index of the block in the form.
   final int block;
 
-  /// Which part of the song the block is (verse, chorus…).
+  /// Which kind of block it is (verse, chorus…): what the drums play.
   final DrumBlockKind kind;
+
+  /// Which part of the song the block belongs to: its kind and its part's
+  /// name, what the looper and the chord grid follow.
+  final SongPart part;
 
   /// Bar within the block, from 0.
   final int bar;
@@ -31,6 +36,7 @@ class SongSpot {
   const SongSpot({
     required this.block,
     required this.kind,
+    required this.part,
     required this.bar,
     required this.bars,
     required this.startBeat,
@@ -75,9 +81,14 @@ class SongStructure extends ChangeNotifier {
   /// project has no structure: drums play in phrases, loops play freely.
   DrumSongForm _form = const DrumSongForm();
 
-  /// The chord grid of each kind of section: every chorus plays the chorus
-  /// grid. A grid shorter than its block repeats; a longer one is cut.
-  final Map<DrumBlockKind, List<ChordBar>> _chords = {};
+  /// The chord grid of each part: every chorus plays the chorus grid, and
+  /// a verse named "Verse B" plays its own. A grid shorter than its block
+  /// repeats; a longer one is cut.
+  final Map<SongPart, List<ChordBar>> _chords = {};
+
+  /// Called when a part is renamed ([renamePart]), with its old and new
+  /// part, so the modules that keep something per part follow it.
+  final List<void Function(SongPart from, SongPart to)> _renameListeners = [];
 
   /// Count-in and ending lengths, in bars, set by the drum generators
   /// (their style decides them). Without drums: no count-in, and an ending
@@ -236,19 +247,51 @@ class SongStructure extends ChangeNotifier {
     onDataChanged?.call();
   }
 
-  /// The chord grid of [kind] sections; empty when none is written.
-  List<ChordBar> chordsFor(DrumBlockKind kind) =>
-      List.unmodifiable(_chords[kind] ?? const <ChordBar>[]);
+  /// The chord grid of [part]; empty when none is written.
+  List<ChordBar> chordsFor(SongPart part) =>
+      List.unmodifiable(_chords[part] ?? const <ChordBar>[]);
 
-  /// Replaces the chord grid of [kind] sections; an empty list removes it.
-  void setChords(DrumBlockKind kind, List<ChordBar> bars) {
+  /// Replaces the chord grid of [part]; an empty list removes it.
+  void setChords(SongPart part, List<ChordBar> bars) {
     if (bars.isEmpty) {
-      _chords.remove(kind);
+      _chords.remove(part);
     } else {
-      _chords[kind] = [for (final b in bars) b.copy()];
+      _chords[part] = [for (final b in bars) b.copy()];
     }
     notifyListeners();
     onDataChanged?.call();
+  }
+
+  /// Calls [listener] each time a part is renamed ([renamePart]).
+  void addPartRenameListener(
+    void Function(SongPart from, SongPart to) listener,
+  ) =>
+      _renameListeners.add(listener);
+
+  /// Stops calling [listener] on a rename.
+  void removePartRenameListener(
+    void Function(SongPart from, SongPart to) listener,
+  ) =>
+      _renameListeners.remove(listener);
+
+  /// Renames the part [from] to [name] (null: back to its kind's own part)
+  /// in every block of it, and moves its chords along; the looper moves its
+  /// clips (see [addPartRenameListener]). Does nothing when the new name is
+  /// another part's that the form already uses: two parts never merge
+  /// behind the user's back.
+  ///
+  /// Returns whether the part was renamed.
+  bool renamePart(SongPart from, String? name) {
+    final to = from.renamed(name);
+    if (to == from) return false;
+    if (_form.parts.contains(to)) return false;
+    final grid = _chords.remove(from);
+    if (grid != null) _chords[to] = grid;
+    for (final listener in List.of(_renameListeners)) {
+      listener(from, to);
+    }
+    setForm(_form.withPartRenamed(from, name));
+    return true;
   }
 
   /// Whether any section has a chord written.
@@ -265,7 +308,7 @@ class SongStructure extends ChangeNotifier {
   ChordSymbol? chordAt(double beat) {
     final spot = spotAt(beat);
     if (spot == null) return null;
-    final grid = _chords[spot.kind];
+    final grid = _chords[spot.part];
     if (grid == null || grid.isEmpty) return null;
     final barIndex = spot.bar % grid.length;
     // Where in the bar the beat falls, from 0 to just under 1.
@@ -354,6 +397,7 @@ class SongStructure extends ChangeNotifier {
         return SongSpot(
           block: i,
           kind: block.kind,
+          part: block.part,
           bar: pos,
           bars: length,
           startBeat: songStartBeat + (bar - pos) * barBeats,
@@ -365,14 +409,15 @@ class SongStructure extends ChangeNotifier {
     return null; // unreachable: pos < total
   }
 
-  /// The next block to start at or after transport beat [beat] — of [kind]
-  /// when given — or null when none is left before the ending.
+  /// The next block to start at or after transport beat [beat] — of [part]
+  /// or of [kind] when given — or null when none is left before the ending.
   ///
   /// A block starting within [tolerance] beats before [beat] still counts:
   /// pressing a little late on its downbeat records it.
   SongSpot? nextBlockStart(
     double beat, {
     DrumBlockKind? kind,
+    SongPart? part,
     double tolerance = 0.1,
   }) {
     if (!isActive) return null;
@@ -389,10 +434,14 @@ class SongStructure extends ChangeNotifier {
         continue; // count-in
       }
       if (spot.bar != 0) continue;
-      if (kind == null || spot.kind == kind) return spot;
+      if (kind != null && spot.kind != kind) continue;
+      if (part == null || spot.part == part) return spot;
     }
     return null;
   }
+
+  /// The parts the form uses, in their order of first appearance.
+  List<SongPart> get parts => _form.parts;
 
   /// The kinds of block the form uses, in their order of first appearance.
   List<DrumBlockKind> get kinds {
@@ -409,7 +458,7 @@ class SongStructure extends ChangeNotifier {
         if (_chords.isNotEmpty)
           'chords': {
             for (final e in _chords.entries)
-              e.key.name: [for (final b in e.value) b.toJson()],
+              e.key.key: [for (final b in e.value) b.toJson()],
           },
       };
 
@@ -425,16 +474,16 @@ class SongStructure extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reads the chord grids saved by [toJson]; unknown kinds are dropped.
-  static Map<DrumBlockKind, List<ChordBar>> _chordsFromJson(Object? json) {
+  /// Reads the chord grids saved by [toJson], one per part
+  /// ([SongPart.key]); unknown kinds are dropped.
+  static Map<SongPart, List<ChordBar>> _chordsFromJson(Object? json) {
     if (json is! Map<String, dynamic>) return {};
-    final grids = <DrumBlockKind, List<ChordBar>>{};
+    final grids = <SongPart, List<ChordBar>>{};
     for (final entry in json.entries) {
-      final kind =
-          DrumBlockKind.values.where((k) => k.name == entry.key).firstOrNull;
+      final part = SongPart.fromKey(entry.key);
       final bars = entry.value;
-      if (kind == null || bars is! List) continue;
-      grids[kind] = [
+      if (part == null || bars is! List) continue;
+      grids[part] = [
         for (final b in bars) ChordBar.fromJson(b as Map<String, dynamic>),
       ];
     }

@@ -263,7 +263,7 @@ class _LooperSongViewState extends State<LooperSongView> {
     }
     final lane = rows.indexWhere((r) => r.slotId == pick.slotId);
     final top = _kRulerHeight + _kFormHeight + _kGap + lane * (laneHeight + _kGap) + laneHeight / 2 - 11;
-    final color = partColor(form.blocks[pick.block].kind);
+    final color = partColor(form.blocks[pick.block].part);
     String names(List<int> list) =>
         list.map((i) => looperBlockName(l10n, form, i)).join(', ');
     return [
@@ -365,7 +365,7 @@ class _FormStrip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 alignment: Alignment.centerLeft,
                 decoration: BoxDecoration(
-                  color: partColor(block.kind),
+                  color: partColor(block.part),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
@@ -416,7 +416,7 @@ class _BlockTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final color = partColor(block.kind);
+    final color = partColor(block.part);
     final clip = this.clip;
     final detached = clip?.detached ?? false;
     final outline = selected
@@ -491,7 +491,7 @@ class _BlockTile extends StatelessWidget {
           if (linked || detached) const SizedBox(width: 3),
           Flexible(
             child: Text(
-              detached ? l10n.looperSongOwn : partName(l10n, block.kind),
+              detached ? l10n.looperSongOwn : partName(l10n, block.part),
               maxLines: 1,
               overflow: TextOverflow.clip,
               softWrap: false,
@@ -718,7 +718,7 @@ class _BlockPanel extends StatelessWidget {
     final clip = row.track?.clipOfBlock(b);
     final detached = clip?.detached ?? false;
     final group = looperLinkedBlocks(form, row.track, block);
-    final color = partColor(b.kind);
+    final color = partColor(b.part);
     final first = form.blocks.take(block).fold(0, (a, x) => a + song.blockBars(x)) + 1;
     final last = first + song.blockBars(b) - 1;
 
@@ -773,7 +773,7 @@ class _BlockPanel extends StatelessWidget {
     bool detached,
     List<int> group,
   ) {
-    final part = partName(l10n, form.blocks[block].kind);
+    final part = partName(l10n, form.blocks[block].part);
     if (clip == null) return l10n.looperSongEmpty;
     if (detached) return l10n.looperSongDetachedSentence(part);
     final others = [
@@ -802,8 +802,8 @@ class _BlockPanel extends StatelessWidget {
   ) {
     final slotId = row.slotId;
     final playable = row.plugin != null && slotId != null;
-    final part = partName(l10n, b.kind);
-    final sameKind = form.blocks.where((x) => x.kind == b.kind).length;
+    final part = partName(l10n, b.part);
+    final sameKind = form.blocks.where((x) => x.part == b.part).length;
     if (clip == null) {
       return [
         if (playable)
@@ -819,7 +819,7 @@ class _BlockPanel extends StatelessWidget {
         onPressed: () => openPianoRoll(
           context,
           slotId: slotId,
-          part: b.kind,
+          part: b.part,
           blockId: detached ? b.id : null,
         ),
         child: Padding(
@@ -852,7 +852,7 @@ class _BlockPanel extends StatelessWidget {
 
   /// Makes the part's clip, empty, and opens it to be written.
   void _write(BuildContext context, String slotId) {
-    final part = song.form.blocks[block].kind;
+    final part = song.form.blocks[block].part;
     final layer = engine.createClip(kProjectLooperId, slotId, part);
     openPianoRoll(context, slotId: slotId, part: part, createdLayerId: layer.id);
   }
@@ -948,7 +948,7 @@ class _SongMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kind = form.blocks[block].kind;
+    final part = form.blocks[block].part;
     return SizedBox(
       height: 26,
       child: Row(
@@ -965,13 +965,13 @@ class _SongMap extends StatelessWidget {
                   color: i == block
                       ? Colors.white
                       : group.contains(i)
-                          ? partColor(b.kind)
-                          : partColor(b.kind).withValues(alpha: 0.27),
+                          ? partColor(b.part)
+                          : partColor(b.part).withValues(alpha: 0.27),
                   borderRadius: BorderRadius.circular(3),
                 ),
-                child: group.contains(i) && b.kind == kind
+                child: group.contains(i) && b.part == part
                     ? Text(
-                        '${form.blocks.take(i + 1).where((x) => x.kind == kind).length}',
+                        '${form.blocks.take(i + 1).where((x) => x.part == part).length}',
                         style: const TextStyle(color: _kInk, fontSize: 11, fontWeight: FontWeight.w700),
                       )
                     : null,

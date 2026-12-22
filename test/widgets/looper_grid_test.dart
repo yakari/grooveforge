@@ -150,6 +150,29 @@ void main() {
       });
     });
 
+    testWidgets('a named part is a column of its own, by its name', (
+      tester,
+    ) async {
+      await withGrid(
+        tester,
+        width: 1280,
+        form: const DrumSongForm(enabled: true, blocks: [
+          DrumSongBlock(kind: DrumBlockKind.verse),
+          DrumSongBlock(kind: DrumBlockKind.verse, partName: 'Verse B'),
+          DrumSongBlock(kind: DrumBlockKind.verse),
+        ]),
+        body: (looper, s) async {
+          final xs = [
+            for (final name in ['Verse', 'Verse B', 'Free'])
+              tester.getTopLeft(find.text(name)).dx,
+          ];
+          expect([...xs]..sort(), xs);
+          expect(find.text('×2'), findsOneWidget, reason: 'two plain verses');
+          expect(_emptyCell(1, 'Verse B'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('without a song form, only the free column', (tester) async {
       await withGrid(
         tester,

@@ -3213,6 +3213,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get songFormType => 'Type';
 
   @override
+  String get songFormPart => 'Part';
+
+  @override
+  String get songFormNewPart => 'Nouvelle part';
+
+  @override
+  String get songFormRenamePart => 'Renommer la part';
+
+  @override
+  String get songFormRenamePartHint =>
+      'Tous les blocs de cette part sont renommés. Ses clips et ses accords suivent.';
+
+  @override
+  String get songFormPartNameTaken => 'Une autre part porte déjà ce nom';
+
+  @override
+  String get songFormRenameOk => 'Renommer';
+
+  @override
   String get songFormBars => 'Mesures';
 
   @override

@@ -16,6 +16,7 @@ import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_generator_engine.dart';
 import 'package:grooveforge/services/drum_pattern_parser.dart';
@@ -196,7 +197,7 @@ void main() {
         expect(find.text('Chords of every Chorus block'), findsOneWidget);
         // Nothing written yet: one empty bar per bar of the block.
         expect(find.text('·'), findsNWidgets(8));
-        expect(engine.song.chordsFor(DrumBlockKind.chorus), isEmpty);
+        expect(engine.song.chordsFor(SongPart.ofKind(DrumBlockKind.chorus)), isEmpty);
 
         // Write a chord in the first bar through the bar editor.
         await tester.ensureVisible(find.text('·').first);
@@ -205,12 +206,46 @@ void main() {
         await tester.enterText(find.byType(TextField).first, 'Am');
         await tester.tap(find.text('Save').last);
         await tester.pumpAndSettle();
-        final grid = engine.song.chordsFor(DrumBlockKind.chorus);
+        final grid = engine.song.chordsFor(SongPart.ofKind(DrumBlockKind.chorus));
         expect(grid.length, 8);
         expect(grid.first.slots, ['Am']);
       });
     });
   }
+
+  testWidgets('a block moves to a new part, which can be renamed', (tester) async {
+    late LooperEngine looper;
+    await withEditor(tester,
+        width: 800,
+        form: DrumSongForm.fromTemplate(DrumSongTemplate.pop),
+        setUpLooper: (l) => looper = l,
+        body: (engine, plugin) async {
+      await tester.tap(find.text('Verse').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New part'));
+      await tester.pumpAndSettle();
+      final partB = SongPart(DrumBlockKind.verse, 'Verse B');
+      expect(engine.song.form.blocks[0].part, partB);
+      expect(engine.song.form.blocks[2].part, SongPart.ofKind(DrumBlockKind.verse),
+          reason: 'the other verse stays in the verse part');
+      expect(find.text('Verse B'), findsWidgets);
+
+      // A clip of the new part follows its rename.
+      looper.createClip(kProjectLooperId, 'kb1', partB);
+      await tester.tap(find.byTooltip('Rename the part'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'chorus');
+      await tester.pump();
+      expect(find.text('Another part already has this name'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'Pre-chorus');
+      await tester.pump();
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      final renamed = SongPart(DrumBlockKind.verse, 'Pre-chorus');
+      expect(engine.song.form.blocks[0].part, renamed);
+      expect(looper.projectSession.tracks.single.part, renamed);
+    });
+  });
 
   testWidgets('Detect fills the grid from the section loop', (tester) async {
     await withEditor(tester,
@@ -243,17 +278,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(detect);
       await tester.pumpAndSettle();
-      expect(engine.song.chordsFor(DrumBlockKind.verse).single.slots, ['Dm']);
+      expect(engine.song.chordsFor(SongPart.ofKind(DrumBlockKind.verse)).single.slots, ['Dm']);
 
       // Detecting again asks before replacing what is written.
-      engine.song.setChords(DrumBlockKind.verse, [ChordBar(slots: ['G'])]);
+      engine.song.setChords(SongPart.ofKind(DrumBlockKind.verse), [ChordBar(slots: ['G'])]);
       await tester.pumpAndSettle();
       await tester.tap(detect);
       await tester.pumpAndSettle();
       expect(find.text('Replace the chords?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(engine.song.chordsFor(DrumBlockKind.verse).single.slots, ['G']);
+      expect(engine.song.chordsFor(SongPart.ofKind(DrumBlockKind.verse)).single.slots, ['G']);
     });
   });
 

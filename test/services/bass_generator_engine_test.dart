@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/services/bass_generator_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
@@ -69,11 +70,11 @@ void main() {
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 2),
         DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
       ]))
-      ..setChords(DrumBlockKind.verse, [
+      ..setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: ['C']),
         ChordBar(slots: ['G']),
       ])
-      ..setChords(DrumBlockKind.chorus, [ChordBar(slots: ['F'])]);
+      ..setChords(SongPart.ofKind(DrumBlockKind.chorus), [ChordBar(slots: ['F'])]);
     engine = BassGeneratorEngine(transport, song);
     sent = [];
     engine.onNote = (slot, status, key, vel) =>
@@ -112,7 +113,7 @@ void main() {
     expect(sent, isEmpty);
 
     engine.setActive('bass', true);
-    song.setChords(DrumBlockKind.chorus, const []);
+    song.setChords(SongPart.ofKind(DrumBlockKind.chorus), const []);
     playTo(12.5);
     expect(started(), [43], reason: 'G in bar 2; the chorus has no chords');
   });
@@ -126,7 +127,7 @@ void main() {
 
   test('a new chord is heard from the next bar', () {
     playTo(2);
-    song.setChords(DrumBlockKind.verse, [
+    song.setChords(SongPart.ofKind(DrumBlockKind.verse), [
       ChordBar(slots: ['D']),
       ChordBar(slots: ['A']),
     ]);

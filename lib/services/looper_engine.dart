@@ -7,6 +7,7 @@ import '../models/chord_bar.dart';
 import '../models/drum_song_form.dart';
 import '../models/loop_track.dart';
 import '../models/sequencer.dart';
+import '../models/song_part.dart';
 import 'chord_extraction.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
@@ -133,9 +134,9 @@ class LooperSession {
   /// Persisted with the project.
   bool recordFree;
 
-  /// The section the next section pass records, or null for whichever block
+  /// The part the next section pass records, or null for whichever block
   /// comes next. Persisted with the project.
-  DrumBlockKind? recordKind;
+  SongPart? recordPart;
 
   /// The block a section pass waits for, then records; null outside one.
   SongSpot? passBlock;
@@ -203,7 +204,8 @@ class LooperSession {
         'quantize': quantize.name,
         if (recordSourceFilter != null) 'recordSourceFilter': recordSourceFilter,
         if (recordFree) 'recordFree': true,
-        if (recordKind != null) 'recordKind': recordKind!.name,
+        if (recordPart != null) 'recordKind': recordPart!.kind.name,
+        if (recordPart?.name != null) 'recordPartName': recordPart!.name,
         // Volatile fields (state, playheads, recording timestamps) are not
         // persisted — the looper always starts in idle after a project load.
       };
@@ -220,9 +222,11 @@ class LooperSession {
     recordSourceFilter = json['recordSourceFilter'] as String?;
     recordFree = (json['recordFree'] as bool?) ?? false;
     final kindName = json['recordKind'] as String?;
-    recordKind = DrumBlockKind.values
-        .where((k) => k.name == kindName)
-        .firstOrNull;
+    final kind =
+        DrumBlockKind.values.where((k) => k.name == kindName).firstOrNull;
+    recordPart = kind == null
+        ? null
+        : SongPart(kind, json['recordPartName'] as String?);
   }
 }
 
@@ -310,7 +314,20 @@ class LooperEngine extends ChangeNotifier {
     ensureSession(kProjectLooperId);
     // The section choices and the state sentence depend on the form.
     song?.addListener(_onSongChanged);
+    song?.addPartRenameListener(_onPartRenamed);
     _seenJumps = song?.jumpCount ?? 0;
+  }
+
+  /// The part [from] of the song was renamed to [to]: its loops, and the
+  /// part chosen for the next pass, follow it.
+  void _onPartRenamed(SongPart from, SongPart to) {
+    for (final s in _sessions.values) {
+      for (final t in s.tracks) {
+        if (t.part == from) t.partName = to.name;
+      }
+      if (s.recordPart == from) s.recordPart = to;
+    }
+    onDataChanged?.call();
   }
 
   /// The song's [SongStructure.jumpCount] last seen, to notice a jump.
@@ -340,7 +357,7 @@ class LooperEngine extends ChangeNotifier {
     if (s.state != LooperState.waitingForSection) return;
     final target = song.nextBlockStart(
       _transport.positionInBeats,
-      kind: s.recordKind,
+      part: s.recordPart,
       tolerance: _kBarBoundaryTolerance,
     );
     if (target == null) {
@@ -360,11 +377,11 @@ class LooperEngine extends ChangeNotifier {
 
   // ── Chords of the section loops ────────────────────────────────────────
 
-  /// The audible section loops of [kind], from every instrument.
-  List<LoopTrack> _sectionTracks(DrumBlockKind kind) => [
+  /// The audible section loops of [part], from every instrument.
+  List<LoopTrack> _sectionTracks(SongPart part) => [
         for (final s in _sessions.values)
           for (final t in s.tracks)
-            if (t.section == kind &&
+            if (t.part == part &&
                 t.blockId == null && // a detached block has chords of its part
                 !t.muted &&
                 (t.lengthInBeats ?? 0) > 0 &&
@@ -372,17 +389,17 @@ class LooperEngine extends ChangeNotifier {
               t,
       ];
 
-  /// Whether a loop of [kind] sections exists to read chords from.
-  bool hasSectionLoop(DrumBlockKind kind) => _sectionTracks(kind).isNotEmpty;
+  /// Whether a loop of [part] exists to read chords from.
+  bool hasSectionLoop(SongPart part) => _sectionTracks(part).isNotEmpty;
 
-  /// A first draft of the chord grid of [kind] sections, read from their
+  /// A first draft of the chord grid of [part], read from its
   /// loops (see [chordsFromEvents]), or null when there is no such loop.
   ///
   /// The loops of every instrument are heard together, as in the song: the
   /// keyboard's chords and the bass under them make one harmony. A loop
   /// shorter than the longest repeats, as it does when played.
-  List<ChordBar>? sectionChords(DrumBlockKind kind) {
-    final tracks = _sectionTracks(kind);
+  List<ChordBar>? sectionChords(SongPart part) {
+    final tracks = _sectionTracks(part);
     if (tracks.isEmpty) return null;
     final length = tracks
         .map((t) => t.lengthInBeats!)
@@ -800,19 +817,19 @@ class LooperEngine extends ChangeNotifier {
   // ── Section loops ──────────────────────────────────────────────────────
 
   /// Chooses what the next passes of [slotId] record: a free loop
-  /// ([free]), or the section [kind] of the song form (null: whichever
-  /// block comes next).
-  void setRecordTarget(String slotId, {required bool free, DrumBlockKind? kind}) {
+  /// ([free]), or the [part] of the song form (null: whichever block comes
+  /// next).
+  void setRecordTarget(String slotId, {required bool free, SongPart? part}) {
     final s = _sessions[slotId];
     if (s == null) return;
     s.recordFree = free;
-    s.recordKind = free ? s.recordKind : kind;
+    s.recordPart = free ? s.recordPart : part;
     s.noBlockAhead = false;
     notifyListeners();
     onDataChanged?.call();
   }
 
-  /// Waits for the next block of the chosen section ([LooperSession.recordKind],
+  /// Waits for the next block of the chosen part ([LooperSession.recordPart],
   /// or any block) and records it whole: the loop is as long as the block,
   /// and stops recording on its own when the block ends.
   ///
@@ -822,12 +839,12 @@ class LooperEngine extends ChangeNotifier {
   /// song's ending.
   void recordSection(String slotId) {
     final s = _requireSession(slotId);
-    _waitForBlock(s, s.recordKind);
+    _waitForBlock(s, s.recordPart);
   }
 
-  /// Starts a section pass of [s] on the next block of [kind] (null: any
+  /// Starts a section pass of [s] on the next block of [part] (null: any
   /// block): see [recordSection].
-  void _waitForBlock(LooperSession s, DrumBlockKind? kind) {
+  void _waitForBlock(LooperSession s, SongPart? part) {
     final song = this.song;
     if (song == null || !song.isActive) return;
     if (!_transport.isPlaying) _transport.play();
@@ -835,7 +852,7 @@ class LooperEngine extends ChangeNotifier {
     final pos = _transport.positionInBeats;
     final target = song.nextBlockStart(
       pos,
-      kind: kind,
+      part: part,
       tolerance: _kBarBoundaryTolerance,
     );
     s.noBlockAhead = target == null;
@@ -868,7 +885,7 @@ class LooperEngine extends ChangeNotifier {
     if (current != null) return current;
     return song.nextBlockStart(
       _previewFromBeat,
-      kind: s.recordKind,
+      part: s.recordPart,
       tolerance: _kBarBoundaryTolerance,
     );
   }
@@ -964,7 +981,8 @@ class LooperEngine extends ChangeNotifier {
       final track = LoopTrack(
         id: 'track_${stamp}_${index++}',
         sourceSlotId: entry.key,
-        section: block.kind,
+        section: block.part.kind,
+        partName: block.part.name,
         lengthInBeats: block.lengthBeats,
         events: List.of(entry.value),
         quantize: s.passQuantize,
@@ -1014,7 +1032,7 @@ class LooperEngine extends ChangeNotifier {
   /// come round and records one more layer. Does nothing while another
   /// pass is pending ([passPending]), and for a part when the project has
   /// no song form.
-  void recordCell(String slotId, String sourceSlotId, DrumBlockKind? part) {
+  void recordCell(String slotId, String sourceSlotId, SongPart? part) {
     final s = _requireSession(slotId);
     // A first loop just recorded waits for its downbeat to play: let it.
     if (passPending(s) || s.state == LooperState.waitingForBar) return;
@@ -1058,14 +1076,14 @@ class LooperEngine extends ChangeNotifier {
   /// (null: the free column) and its only instrument (null: every one).
   /// Null when no pass is pending, or when a section pass does not know
   /// its block yet.
-  ({DrumBlockKind? part, String? source})? passCell(LooperSession s) {
+  ({SongPart? part, String? source})? passCell(LooperSession s) {
     if (!passPending(s)) return null;
     final source = s.passSource ?? s.recordSourceFilter;
     final sectionPass = s.state == LooperState.waitingForSection ||
         s.state == LooperState.recordingSection;
     if (!sectionPass) return (part: null, source: source);
     final block = s.passBlock;
-    return block == null ? null : (part: block.kind, source: source);
+    return block == null ? null : (part: block.part, source: source);
   }
 
   /// How far [track] is through its loop right now, from 0 to 1, or null
@@ -1397,14 +1415,15 @@ class LooperEngine extends ChangeNotifier {
   LoopTrack createClip(
     String slotId,
     String sourceSlotId,
-    DrumBlockKind? part, {
+    SongPart? part, {
     int freeBars = 4,
   }) {
     final s = _requireSession(slotId);
     final layer = LoopTrack(
       id: 'track_${DateTime.now().microsecondsSinceEpoch}',
       sourceSlotId: sourceSlotId,
-      section: part,
+      section: part?.kind,
+      partName: part?.name,
       lengthInBeats: _newClipLength(s, part, freeBars),
       quantize: s.quantize,
     );
@@ -1433,7 +1452,7 @@ class LooperEngine extends ChangeNotifier {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final part = [
       for (final t in s.tracks)
-        if (t.section == block.kind &&
+        if (t.part == block.part &&
             t.blockId == null &&
             t.sourceSlotId == sourceSlotId)
           t,
@@ -1446,6 +1465,7 @@ class LooperEngine extends ChangeNotifier {
         id: 'track_${stamp}_0',
         sourceSlotId: sourceSlotId,
         section: block.kind,
+        partName: block.partName,
         blockId: blockId,
         lengthInBeats: song.blockBars(block) * song.barBeats,
         quantize: s.quantize,
@@ -1468,6 +1488,7 @@ class LooperEngine extends ChangeNotifier {
         id: id,
         sourceSlotId: t.sourceSlotId,
         section: t.section,
+        partName: t.partName,
         blockId: blockId,
         lengthInBeats: t.lengthInBeats,
         events: t.events,
@@ -1497,13 +1518,13 @@ class LooperEngine extends ChangeNotifier {
   }
 
   /// Length in beats of a new clip of [part] in [s]: see [createClip].
-  double _newClipLength(LooperSession s, DrumBlockKind? part, int freeBars) {
+  double _newClipLength(LooperSession s, SongPart? part, int freeBars) {
     final barBeats = _transport.timeSigNumerator.toDouble();
     if (part == null) {
       return s.freeTracks.firstOrNull?.lengthInBeats ?? freeBars * barBeats;
     }
     final song = this.song;
-    final block = song?.form.blocks.where((b) => b.kind == part).firstOrNull;
+    final block = song?.form.blocks.where((b) => b.part == part).firstOrNull;
     if (song == null || block == null) return freeBars * barBeats;
     return song.blockBars(block) * song.barBeats;
   }
@@ -1584,7 +1605,7 @@ class LooperEngine extends ChangeNotifier {
     final blockId = blocks[spot.block].id;
     final own = track.blockId;
     if (own != null) return own == blockId;
-    if (spot.kind != track.section) return false;
+    if (spot.part != track.part) return false;
     return !_isDetached(s, track.sourceSlotId, blockId);
   }
 
@@ -2176,6 +2197,7 @@ class LooperEngine extends ChangeNotifier {
   void dispose() {
     _ticker?.cancel();
     song?.removeListener(_onSongChanged);
+    song?.removePartRenameListener(_onPartRenamed);
     inputActivity.dispose();
     super.dispose();
   }

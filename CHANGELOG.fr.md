@@ -12,6 +12,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Grille du Looper MIDI : une ligne par instrument, une colonne par partie de la forme du morceau, plus Libre. Touchez une case vide pour enregistrer cet instrument dans cette partie ; appuyez longuement pour écrire les notes à la place. Les réglages d'un clip règlent sa vitesse, son sens, son volume, le rendent muet, le déplacent vers un autre instrument, ou rendent muettes et effacent ses couches une à une.
 - Piano roll du Looper MIDI : touchez un clip pour dessiner, déplacer, allonger et effacer ses notes et régler leur vélocité, chaque couche dans sa couleur, avec les accords du morceau au-dessus et les notes des autres instruments en gris. L'en-tête dit quels blocs du morceau la modification touche.
 - Vue Morceau du Looper MIDI : les clips de chaque instrument le long de la forme du morceau. Toucher un bloc montre quels autres blocs jouent le même clip ; « Détacher ce bloc » lui en donne une copie à lui, et « Revenir au clip » le relie à nouveau à sa partie.
+- Forme du morceau : un bloc peut rejoindre une part à lui (« Couplet B »), avec ses propres clips du looper et ses accords ; la batterie et la basse le jouent toujours comme un couplet. Renommer une part renomme tous ses blocs, et ses clips et accords suivent.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
@@ -24,6 +25,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Format de projet 2.8.0 : le slot `looper` quitte le rack ; sa session est enregistrée sous l'identifiant de projet `looper`, et les associations CC de l'ancien slot le suivent.
 - Format de projet 2.9.0 : les boucles du looper sont enregistrées sous `sequencer` en pistes (une par instrument), clips (un par partie du morceau) et couches (une par passe d'enregistrement) de notes ; les anciennes boucles sont converties à l'ouverture et rejouent les mêmes événements.
 - Les blocs de la forme du morceau gardent un identifiant à eux au fil des modifications ; le clip d'un bloc détaché est enregistré avec lui (`block`).
+- Une part du morceau est un type de bloc plus un nom facultatif (`SongPart`), enregistré en `part` sur les blocs, `partName` sur les clips et en clés `verse/Nom` pour les accords.
 
 ## [4.2.0] - 2026-12-20
 

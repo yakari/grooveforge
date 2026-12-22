@@ -10,11 +10,12 @@ import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/sequencer.dart';
+import '../../models/song_part.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/song_structure.dart';
 import '../rack/looper_labels.dart';
-import '../song_form_editor.dart' show blockColor, blockKindLabel;
+import '../song_form_editor.dart' show blockColor, songPartLabel;
 import '../song_form_link.dart';
 import 'piano_roll/piano_roll_page.dart';
 
@@ -61,21 +62,21 @@ const double _kMinColumn = 92;
 const double _kGap = 6;
 
 /// Colour of the column of [part] (null: the free column).
-Color partColor(DrumBlockKind? part) =>
-    part == null ? _kFreeColor : blockColor(part);
+Color partColor(SongPart? part) =>
+    part == null ? _kFreeColor : blockColor(part.kind);
 
 /// Name of the column of [part] (null: the free column).
-String partName(AppLocalizations l10n, DrumBlockKind? part) =>
-    part == null ? l10n.looperGridFree : blockKindLabel(l10n, part);
+String partName(AppLocalizations l10n, SongPart? part) =>
+    part == null ? l10n.looperGridFree : songPartLabel(l10n, part);
 
 /// The name of the block at [index] of [form]: its part, numbered when the
 /// part comes back ("Chorus 2").
 String looperBlockName(AppLocalizations l10n, DrumSongForm form, int index) {
-  final kind = form.blocks[index].kind;
-  final times = form.blocks.where((b) => b.kind == kind).length;
-  final name = partName(l10n, kind);
+  final part = form.blocks[index].part;
+  final times = form.blocks.where((b) => b.part == part).length;
+  final name = partName(l10n, part);
   if (times < 2) return name;
-  final number = form.blocks.take(index + 1).where((b) => b.kind == kind).length;
+  final number = form.blocks.take(index + 1).where((b) => b.part == part).length;
   return l10n.looperSongBlockName(name, number);
 }
 
@@ -132,15 +133,14 @@ List<LooperRow> looperRows(RackState rack, List<SequencerTrack> tracks) {
 /// The columns of the grid: each part of the song form once, in the order
 /// the song first plays it, then the free column (null), which is always
 /// there for loops played live.
-List<DrumBlockKind?> _columns(SongStructure song, bool sectionsActive) => [
-      if (sectionsActive)
-        ...{for (final block in song.form.blocks) block.kind},
+List<SongPart?> _columns(SongStructure song, bool sectionsActive) => [
+      if (sectionsActive) ...song.parts,
       null,
     ];
 
 /// How many blocks of [part] the song plays (0 for the free column).
-int _timesPlayed(SongStructure song, DrumBlockKind? part) =>
-    part == null ? 0 : song.form.blocks.where((b) => b.kind == part).length;
+int _timesPlayed(SongStructure song, SongPart? part) =>
+    part == null ? 0 : song.form.blocks.where((b) => b.part == part).length;
 
 // ── Grid ──────────────────────────────────────────────────────────────────────
 
@@ -205,7 +205,7 @@ class LooperGrid extends StatelessWidget {
     BuildContext context,
     double width,
     List<LooperRow> rows,
-    List<DrumBlockKind?> columns,
+    List<SongPart?> columns,
     SongStructure song,
     LooperEngine engine,
     LooperSession session,
@@ -250,7 +250,7 @@ class LooperGrid extends StatelessWidget {
   /// The column heads: each part's name over its colour.
   Widget _headRow(
     BuildContext context,
-    List<DrumBlockKind?> columns,
+    List<SongPart?> columns,
     double column,
     SongStructure song,
   ) {
@@ -275,11 +275,11 @@ class LooperGrid extends StatelessWidget {
   /// The cell of [row] in [part]: being recorded, a clip, or empty.
   Widget _cell(
     LooperRow row,
-    DrumBlockKind? part,
+    SongPart? part,
     SongStructure song,
     LooperEngine engine,
     LooperSession session,
-    ({DrumBlockKind? part, String? source})? pass,
+    ({SongPart? part, String? source})? pass,
   ) {
     final slotId = row.slotId;
     final recording = pass != null &&
@@ -326,7 +326,7 @@ class LooperGrid extends StatelessWidget {
     BuildContext context,
     LooperEngine engine,
     String slotId,
-    DrumBlockKind? part,
+    SongPart? part,
   ) {
     final layer = engine.createClip(kProjectLooperId, slotId, part);
     openPianoRoll(context, slotId: slotId, part: part, createdLayerId: layer.id);
@@ -700,7 +700,7 @@ class _ClipCell extends StatelessWidget {
     final track = row.track;
     if (track == null || clip.part == null) return 0;
     return song.form.blocks
-        .where((b) => b.kind == clip.part && b.id != null && track.detachedClip(b.id!) != null)
+        .where((b) => b.part == clip.part && b.id != null && track.detachedClip(b.id!) != null)
         .length;
   }
 

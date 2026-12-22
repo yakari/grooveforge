@@ -6,8 +6,8 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../models/drum_song_form.dart';
 import '../../models/loop_track.dart';
+import '../../models/song_part.dart';
 import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../song_form_editor.dart' show blockColor;
@@ -235,20 +235,20 @@ class _RecordSettings extends StatelessWidget {
 
   /// A free loop, whichever block comes next, or one section of the song.
   Widget _sectionMenu() {
-    final kinds = engine.song?.kinds ?? const <DrumBlockKind>[];
+    final parts = engine.song?.parts ?? const <SongPart>[];
     final selected = session.recordFree
         ? 0
-        : session.recordKind == null
+        : session.recordPart == null
             ? 1
-            : 2 + kinds.indexOf(session.recordKind!);
+            : 2 + parts.indexOf(session.recordPart!);
     return GFDropdownSelector(
       label: '',
       options: [
         l10n.looperSectionFree,
         l10n.looperSectionNext,
-        for (final kind in kinds) looperSectionName(l10n, kind),
+        for (final part in parts) looperSectionName(l10n, part),
       ],
-      selectedIndex: selected.clamp(0, kinds.length + 1),
+      selectedIndex: selected.clamp(0, parts.length + 1),
       onChanged: (i) {
         if (i == 0) {
           engine.setRecordTarget(slotId, free: true);
@@ -256,7 +256,7 @@ class _RecordSettings extends StatelessWidget {
           engine.setRecordTarget(
             slotId,
             free: false,
-            kind: i == 1 ? null : kinds[i - 2],
+            part: i == 1 ? null : parts[i - 2],
           );
         }
       },
@@ -297,7 +297,7 @@ class _TransportStrip extends StatelessWidget {
   final bool sectionMode;
 
   /// The section a section pass waits for or records, for the LCD.
-  final DrumBlockKind? section;
+  final SongPart? section;
 
   /// Whether the quantize chip shows. A phone's bar leaves it out, to keep
   /// room for Clear's question; the drawer's Recording card still has it.
@@ -340,7 +340,7 @@ class _TransportStrip extends StatelessWidget {
       engine: engine,
       l10n: l10n,
       sectionMode: session != null && engine.recordsSections(session),
-      section: session?.passBlock?.kind,
+      section: session?.passBlock?.part,
     );
   }
 
@@ -660,7 +660,7 @@ class _StateLcd extends StatelessWidget {
   final LooperState state;
 
   /// The section a section pass waits for or records.
-  final DrumBlockKind? section;
+  final SongPart? section;
 
   final AppLocalizations l10n;
 
@@ -822,7 +822,7 @@ class LooperBarRow extends StatelessWidget {
         child: Row(
           children: [
             if (roomy) ...[
-              _label(l10n, spot?.kind),
+              _label(l10n, spot?.part),
               const SizedBox(width: 10),
               const VerticalDivider(width: 1, color: _kBorder),
               const SizedBox(width: 10),
@@ -838,13 +838,13 @@ class LooperBarRow extends StatelessWidget {
 
   /// The looper's short name — or, with a song form, the section playing
   /// ([section]), in its colour.
-  Widget _label(AppLocalizations l10n, DrumBlockKind? section) {
+  Widget _label(AppLocalizations l10n, SongPart? section) {
     return Text(
       section == null
           ? l10n.looperShortLabel.toUpperCase()
           : looperSectionName(l10n, section).toUpperCase(),
       style: TextStyle(
-        color: section == null ? _kLcdText : blockColor(section),
+        color: section == null ? _kLcdText : blockColor(section.kind),
         fontSize: 10,
         fontWeight: FontWeight.bold,
         letterSpacing: 0.8,

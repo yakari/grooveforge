@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/models/sequencer.dart';
 
@@ -116,11 +117,11 @@ void main() {
       expect(tracks.map((t) => t.slotId), ['kb1', 'kb2']);
       final kb1 = tracks.first;
       expect(kb1.clips.map((c) => c.part),
-          [DrumBlockKind.verse, DrumBlockKind.chorus]);
-      expect(kb1.clipFor(DrumBlockKind.verse)!.layers.map((l) => l.id),
+          [SongPart.ofKind(DrumBlockKind.verse), SongPart.ofKind(DrumBlockKind.chorus)]);
+      expect(kb1.clipFor(SongPart.ofKind(DrumBlockKind.verse))!.layers.map((l) => l.id),
           ['v1', 'v2']);
       expect(tracks.last.clipFor(null)!.layers.single.id, 'free');
-      expect(kb1.clipFor(DrumBlockKind.bridge), isNull);
+      expect(kb1.clipFor(SongPart.ofKind(DrumBlockKind.bridge)), isNull);
     });
 
     test('a loop that lost its instrument keeps a track of its own', () {

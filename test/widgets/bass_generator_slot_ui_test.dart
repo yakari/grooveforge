@@ -11,6 +11,7 @@ import 'package:grooveforge/models/audio_port_id.dart';
 import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/models/plugin_instance.dart';
 import 'package:grooveforge/services/audio_engine.dart';
@@ -81,7 +82,7 @@ void main() {
       song.setForm(DrumSongForm.fromTemplate(DrumSongTemplate.jam));
       await tester.pumpAndSettle();
       expect(find.textContaining('No chords yet'), findsOneWidget);
-      song.setChords(DrumBlockKind.verse, [ChordBar(slots: ['Am'])]);
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [ChordBar(slots: ['Am'])]);
       await tester.pumpAndSettle();
       expect(find.textContaining('Ready'), findsOneWidget);
 

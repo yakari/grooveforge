@@ -1645,6 +1645,12 @@
     }
   },
   "songFormType": "Type",
+  "songFormPart": "Part",
+  "songFormNewPart": "New part",
+  "songFormRenamePart": "Rename the part",
+  "songFormRenamePartHint": "Every block of this part is renamed. Its clips and chords follow.",
+  "songFormPartNameTaken": "Another part already has this name",
+  "songFormRenameOk": "Rename",
   "songFormBars": "Bars",
   "songFormFillAtEnd": "Fill at the end",
   "songFormVariation": "Groove",

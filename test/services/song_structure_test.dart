@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 
@@ -114,7 +115,7 @@ void main() {
 
     test('a section plays its grid; empty slots hold the chord before',
         () {
-      song.setChords(DrumBlockKind.verse, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: ['C', null]),
         ChordBar(slots: [null, 'G7']),
       ]);
@@ -130,11 +131,11 @@ void main() {
         DrumSongBlock(kind: DrumBlockKind.verse, bars: 4),
         DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
       ]));
-      song.setChords(DrumBlockKind.verse, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: ['Am']),
         ChordBar(slots: ['F']),
       ]);
-      song.setChords(DrumBlockKind.chorus, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.chorus), [
         ChordBar(slots: ['C']),
         ChordBar(slots: ['G']),
       ]);
@@ -145,7 +146,7 @@ void main() {
     });
 
     test('a grid that starts on a hold wraps round to its last chord', () {
-      song.setChords(DrumBlockKind.verse, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: [null]),
         ChordBar(slots: ['Dm']),
       ]);
@@ -154,7 +155,7 @@ void main() {
 
     test('no chord in the count-in, and a typo is skipped', () {
       song.timing = () => (countInBars: 1, endingBars: 2);
-      song.setChords(DrumBlockKind.verse, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [
         ChordBar(slots: ['E', 'Xq']),
       ]);
       expect(chordAt(_bar(0)), isNull, reason: 'count-in');
@@ -162,14 +163,29 @@ void main() {
     });
 
     test('the grids are saved with the song', () {
-      song.setChords(DrumBlockKind.chorus, [
+      song.setChords(SongPart.ofKind(DrumBlockKind.chorus), [
         ChordBar(slots: ['F', 'G']),
       ]);
       final copy = SongStructure(TransportEngine())..loadFromJson(song.toJson());
-      expect(copy.chordsFor(DrumBlockKind.chorus).single.slots, ['F', 'G']);
-      expect(copy.chordsFor(DrumBlockKind.verse), isEmpty);
+      expect(copy.chordsFor(SongPart.ofKind(DrumBlockKind.chorus)).single.slots, ['F', 'G']);
+      expect(copy.chordsFor(SongPart.ofKind(DrumBlockKind.verse)), isEmpty);
       copy.reset();
       expect(copy.hasChords, isFalse);
+    });
+
+    test('a named part has its own grid, saved under its name', () {
+      song.setForm(DrumSongForm(enabled: true, blocks: const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 1),
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 1, partName: 'Verse B'),
+      ]));
+      final partB = SongPart(DrumBlockKind.verse, 'Verse B');
+      song.setChords(SongPart.ofKind(DrumBlockKind.verse), [ChordBar(slots: ['C'])]);
+      song.setChords(partB, [ChordBar(slots: ['Am'])]);
+      expect([chordAt(_bar(0)), chordAt(_bar(1))], ['C', 'Am']);
+
+      final copy = SongStructure(TransportEngine())..loadFromJson(song.toJson());
+      expect(copy.chordsFor(partB).single.slots, ['Am']);
+      expect(copy.form.blocks[1].part, partB);
     });
   });
 }

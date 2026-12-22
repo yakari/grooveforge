@@ -214,7 +214,7 @@ class _TrackLines extends StatelessWidget {
     // A section loop says where it plays; a free loop plays all along.
     final section = track.section == null
         ? ''
-        : ' · ${l10n.looperBackSection(looperSectionName(l10n, track.section))}';
+        : ' · ${l10n.looperBackSection(looperSectionName(l10n, track.part))}';
     return _InstrumentLine(
       label: '${l10n.looperBackTrackLine(n, name)}$section$muted',
       fx: _fxNames(l10n, rack, slot),

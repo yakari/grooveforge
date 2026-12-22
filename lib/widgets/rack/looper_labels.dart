@@ -1,8 +1,8 @@
 import '../../l10n/app_localizations.dart';
-import '../../models/drum_song_form.dart';
 import '../../models/plugin_instance.dart';
 import '../../services/looper_engine.dart';
-import '../song_form_editor.dart' show blockKindLabel;
+import '../../models/song_part.dart';
+import '../song_form_editor.dart' show songPartLabel;
 import 'gfpa_label.dart';
 
 /// Labels the MIDI Looper uses for instruments and its own state, shared by
@@ -33,7 +33,7 @@ String looperStateSentence(
 }) {
   final hasTracks = session.hasCompletedTracks;
   final block = session.passBlock;
-  final section = block == null ? '' : blockKindLabel(l10n, block.kind);
+  final section = block == null ? '' : songPartLabel(l10n, block.part);
   return switch (session.state) {
     LooperState.idle =>
       hasTracks ? l10n.looperStateIdleWithTracks : l10n.looperStateIdle,
@@ -59,6 +59,6 @@ String looperStateSentence(
   };
 }
 
-/// The name of the section a loop belongs to, or the free-loop label.
-String looperSectionName(AppLocalizations l10n, DrumBlockKind? section) =>
-    section == null ? l10n.looperSectionFree : blockKindLabel(l10n, section);
+/// The name of the part a loop belongs to, or the free-loop label.
+String looperSectionName(AppLocalizations l10n, SongPart? section) =>
+    section == null ? l10n.looperSectionFree : songPartLabel(l10n, section);

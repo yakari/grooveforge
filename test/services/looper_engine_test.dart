@@ -7,6 +7,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/chord_bar.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/models/sequencer.dart';
 import 'package:grooveforge/services/looper_engine.dart';
@@ -231,10 +233,10 @@ void main() {
       test('records its instrument alone, in its part, for one pass',
           () async {
         transport.position = 2.0; // in the verse
-        sectioned.recordCell(_looperId, 'kb2', DrumBlockKind.chorus);
+        sectioned.recordCell(_looperId, 'kb2', SongPart.ofKind(DrumBlockKind.chorus));
         expect(sec().state, LooperState.waitingForSection);
         expect(sectioned.passCell(sec()),
-            (part: DrumBlockKind.chorus, source: 'kb2'));
+            (part: SongPart.ofKind(DrumBlockKind.chorus), source: 'kb2'));
 
         playInto('kb1', 60, 9.0); // another instrument: not taken
         playInto('kb2', 48, 10.0);
@@ -252,7 +254,7 @@ void main() {
 
       test('tapped again, it gives the wait up', () {
         transport.position = 2.0;
-        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
+        sectioned.recordCell(_looperId, 'kb1', SongPart.ofKind(DrumBlockKind.chorus));
         sectioned.endPass(_looperId);
         expect(sec().state, LooperState.idle);
         expect(sec().passSource, isNull);
@@ -260,8 +262,8 @@ void main() {
 
       test('another cell waits while one pass is pending', () {
         transport.position = 2.0;
-        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
-        sectioned.recordCell(_looperId, 'kb2', DrumBlockKind.verse);
+        sectioned.recordCell(_looperId, 'kb1', SongPart.ofKind(DrumBlockKind.chorus));
+        sectioned.recordCell(_looperId, 'kb2', SongPart.ofKind(DrumBlockKind.verse));
         expect(sec().passSource, 'kb1');
         expect(sec().passBlock!.kind, DrumBlockKind.chorus);
       });
@@ -281,7 +283,7 @@ void main() {
       });
 
       test('a loop playing in its block shows where it is', () async {
-        sectioned.recordCell(_looperId, 'kb1', DrumBlockKind.chorus);
+        sectioned.recordCell(_looperId, 'kb1', SongPart.ofKind(DrumBlockKind.chorus));
         playInto('kb1', 60, 9.0);
         await tickAt(13.0); // recorded; the form loops: verse 13-21
         final track = sec().tracks.single;
@@ -296,7 +298,7 @@ void main() {
     test('a section pass waits for its block, records it whole and stops',
         () async {
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 2.0; // in the verse
       sectioned.looperButtonPress(_looperId);
       expect(sec().state, LooperState.waitingForSection);
@@ -319,7 +321,7 @@ void main() {
     test('a song moved to a block while stopped starts there', () {
       transport.playing = false;
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       expect(sectioned.sectionPassWait(sec())!.bars, 2);
       song.jumpToBlock(1); // the chorus
       expect(sectioned.sectionPassWait(sec())!.bars, 0);
@@ -332,7 +334,7 @@ void main() {
 
     test('a jump while playing re-aims a waiting section pass', () {
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 2.0; // first bar of the verse
       sectioned.looperButtonPress(_looperId);
       expect(sec().passBlock!.startBeat, 9.0);
@@ -348,7 +350,7 @@ void main() {
 
     test('a jump drops a section pass that is recording', () {
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 2.0;
       sectioned.looperButtonPress(_looperId);
       playInto('kb1', 60, 9.0); // the chorus starts: recording
@@ -448,10 +450,94 @@ void main() {
       });
     });
 
+    group('a named part', () {
+      // 4/4: verse 1-5, "Verse B" 5-9, verse 9-13, then the form loops.
+      const b = 'Verse B';
+      final partB = SongPart(DrumBlockKind.verse, b);
+      setUp(() => song.setForm(const DrumSongForm(enabled: true, blocks: [
+            DrumSongBlock(kind: DrumBlockKind.verse, bars: 1),
+            DrumSongBlock(kind: DrumBlockKind.verse, bars: 1, partName: b),
+            DrumSongBlock(kind: DrumBlockKind.verse, bars: 1),
+          ])));
+
+      /// A verse loop of kb1 in the part named [name] (null: the verse's
+      /// own), one [key] on its first beat.
+      LoopTrack verse(String id, String? name, int key) => LoopTrack(
+            id: id,
+            sourceSlotId: 'kb1',
+            section: DrumBlockKind.verse,
+            partName: name,
+            lengthInBeats: 4,
+            events: [
+              TimestampedMidiEvent(beatOffset: 0, status: _on, data1: key, data2: 100),
+              TimestampedMidiEvent(beatOffset: 1, status: _off, data1: key, data2: 0),
+            ],
+          );
+
+      /// The notes played from beat [from] to [to], as (key, beat).
+      Future<List<(int, double)>> notesBetween(double from, double to) async {
+        final played = <(int, double)>[];
+        sectioned.onMidiPlayback = (track, status, key, vel) {
+          if (status & 0xF0 == _on && vel > 0) played.add((key, transport.position));
+        };
+        for (var beat = from; beat < to; beat += 0.5) {
+          await tickAt(beat);
+        }
+        sectioned.onMidiPlayback = null;
+        return played;
+      }
+
+      test('plays its own clip; the other verses play the verse\'s', () async {
+        sec().tracks
+          ..add(verse('a', null, 60))
+          ..add(verse('b', b, 64));
+        transport.position = 1.0;
+        sectioned.startPlayback(_looperId);
+        expect(await notesBetween(1.0, 13.0), [(60, 1.0), (64, 5.0), (60, 9.0)]);
+      });
+
+      test('is a column of its own, and its cell waits for its block', () async {
+        expect(song.parts, [SongPart.ofKind(DrumBlockKind.verse), partB]);
+        sectioned.recordCell(_looperId, 'kb1', partB);
+        expect(sec().passBlock?.block, 1);
+        expect(sectioned.passCell(sec())?.part, partB);
+      });
+
+      test('renamed, its clips, chords and choice follow it', () {
+        sec().tracks.add(verse('b', b, 64));
+        sectioned.setRecordTarget(_looperId, free: false, part: partB);
+        song.setChords(partB, [ChordBar(slots: ['Am'])]);
+
+        expect(song.renamePart(partB, 'Bridge-ish'), isTrue);
+        final renamed = SongPart(DrumBlockKind.verse, 'Bridge-ish');
+        expect(song.form.blocks[1].part, renamed);
+        expect(sec().tracks.single.part, renamed);
+        expect(sec().recordPart, renamed);
+        expect(song.chordsFor(renamed).single.slots, ['Am']);
+        expect(song.chordsFor(partB), isEmpty);
+      });
+
+      test('a rename onto a part the form has is refused', () {
+        expect(song.renamePart(partB, null), isFalse,
+            reason: 'the verse\'s own part is still in the form');
+        expect(song.form.blocks[1].part, partB);
+      });
+
+      test('its name is saved with its loops and the choice', () {
+        sec().tracks.add(verse('b', b, 64));
+        sectioned.setRecordTarget(_looperId, free: false, part: partB);
+        final again = LooperEngine(transport, song: song)
+          ..loadFromJson(sectioned.toJson());
+        addTearDown(again.dispose);
+        expect(again.projectSession.tracks.single.part, partB);
+        expect(again.projectSession.recordPart, partB);
+      });
+    });
+
     test('a section loop plays only in its section, from each block start',
         () async {
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 2.0;
       sectioned.looperButtonPress(_looperId);
       playInto('kb1', 60, 9.0);
@@ -486,7 +572,7 @@ void main() {
         DrumSongBlock(kind: DrumBlockKind.ending),
       ]));
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.verse);
+          free: false, part: SongPart.ofKind(DrumBlockKind.verse));
       transport.position = 6.0; // in the ending
       sectioned.looperButtonPress(_looperId);
       expect(sec().state, LooperState.idle);
@@ -496,7 +582,7 @@ void main() {
     test('without a form the looper records free loops as before', () {
       song.setForm(const DrumSongForm());
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 1.0;
       sectioned.looperButtonPress(_looperId);
       expect(sec().state, LooperState.recording);
@@ -504,7 +590,7 @@ void main() {
 
     test('the section of a loop and the choice are saved', () async {
       sectioned.setRecordTarget(_looperId,
-          free: false, kind: DrumBlockKind.chorus);
+          free: false, part: SongPart.ofKind(DrumBlockKind.chorus));
       transport.position = 2.0;
       sectioned.looperButtonPress(_looperId);
       playInto('kb1', 60, 9.0);
@@ -514,7 +600,7 @@ void main() {
         ..loadFromJson(sectioned.toJson());
       final s = reloaded.session(_looperId)!;
       expect(s.tracks.single.section, DrumBlockKind.chorus);
-      expect((s.recordFree, s.recordKind), (false, DrumBlockKind.chorus));
+      expect((s.recordFree, s.recordPart), (false, SongPart.ofKind(DrumBlockKind.chorus)));
       reloaded.dispose();
     });
   });

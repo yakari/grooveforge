@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_pattern_data.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
+import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_arranger.dart';
@@ -413,6 +414,42 @@ void main() {
         ],
       });
       expect(form.blocks.map((b) => b.kind), [DrumBlockKind.verse]);
+    });
+
+    test('blocks of a kind split into parts by their name', () {
+      final form = formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse),
+        DrumSongBlock(kind: DrumBlockKind.chorus),
+        DrumSongBlock(kind: DrumBlockKind.verse, partName: 'Verse B'),
+        DrumSongBlock(kind: DrumBlockKind.verse),
+      ]);
+      expect(form.parts, [
+        SongPart.ofKind(DrumBlockKind.verse),
+        SongPart.ofKind(DrumBlockKind.chorus),
+        SongPart(DrumBlockKind.verse, 'Verse B'),
+      ]);
+      expect(form.newPartName('Verse'), 'Verse C', reason: 'B is taken');
+      final renamed =
+          form.withPartRenamed(SongPart(DrumBlockKind.verse, 'Verse B'), 'Pre');
+      expect(renamed.blocks[2].partName, 'Pre');
+      expect(renamed.blocks[0].partName, isNull, reason: 'other parts stay');
+    });
+
+    test('a part name is saved; a blank one reads as no name', () {
+      const block = DrumSongBlock(kind: DrumBlockKind.verse, partName: 'A');
+      expect(DrumSongBlock.fromJson(block.toJson()).part,
+          SongPart(DrumBlockKind.verse, 'A'));
+      expect(DrumSongBlock.fromJson({'kind': 'verse', 'part': '  '}).partName,
+          isNull);
+      expect(block.copyWith(kind: DrumBlockKind.chorus).partName, 'A',
+          reason: 'copyWith keeps the name unless told to clear it');
+    });
+
+    test('a part key reads back, and an unknown kind reads as nothing', () {
+      final part = SongPart(DrumBlockKind.verse, 'A/B');
+      expect(SongPart.fromKey(part.key), part, reason: 'a slash in the name');
+      expect(SongPart.fromKey('verse'), SongPart.ofKind(DrumBlockKind.verse));
+      expect(SongPart.fromKey('solo/A'), isNull);
     });
   });
 

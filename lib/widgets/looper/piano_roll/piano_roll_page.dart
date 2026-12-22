@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../models/drum_song_form.dart';
 import '../../../models/loop_track.dart';
 import '../../../models/plugin_instance.dart';
 import '../../../models/sequencer.dart';
+import '../../../models/song_part.dart';
 import '../../../services/looper_engine.dart';
 import '../../../services/rack_state.dart';
 import '../../../services/song_structure.dart';
@@ -47,7 +47,7 @@ const List<LoopQuantize> _kGrids = [
 Future<void> openPianoRoll(
   BuildContext context, {
   required String? slotId,
-  required DrumBlockKind? part,
+  required SongPart? part,
   String? createdLayerId,
   String? blockId,
 }) {
@@ -73,7 +73,7 @@ class PianoRollPage extends StatefulWidget {
   final String? slotId;
 
   /// The clip's part, or null for the free column.
-  final DrumBlockKind? part;
+  final SongPart? part;
 
   /// A layer made for this visit, removed again if left empty.
   final String? createdLayerId;
@@ -190,7 +190,7 @@ class _PianoRollPageState extends State<PianoRollPage> {
       // first of its blocks.
       final blockId = widget.blockId;
       final block = blockId == null
-          ? song.form.blocks.indexWhere((b) => b.kind == part)
+          ? song.form.blocks.indexWhere((b) => b.part == part)
           : song.form.blocks.indexWhere((b) => b.id == blockId);
       if (block >= 0) song.startAtBlock(block);
     }
@@ -341,7 +341,7 @@ class _PianoRollPageState extends State<PianoRollPage> {
 /// the blocks go to a second line.
 class _Header extends StatelessWidget {
   final String title;
-  final DrumBlockKind? part;
+  final SongPart? part;
   final SongStructure song;
   final SequencerTrack? track;
   final String? blockId;
@@ -507,7 +507,7 @@ class _Header extends StatelessWidget {
 /// all 3 Chorus blocks" beside the song as a strip of blocks, those of the
 /// clip's part lit. A free clip plays all along.
 class _LinkedBlocks extends StatelessWidget {
-  final DrumBlockKind? part;
+  final SongPart? part;
   final SongStructure song;
 
   /// The clip's track, to tell its part's blocks that are detached.
@@ -582,7 +582,7 @@ class _LinkedBlocks extends StatelessWidget {
 
   /// The blocks an edit here is heard in: the detached block alone, or
   /// every block of [part] that is not detached on this track.
-  List<int> _reached(DrumBlockKind part) {
+  List<int> _reached(SongPart part) {
     final blocks = song.form.blocks;
     final own = blockId;
     if (own != null) {
@@ -593,26 +593,26 @@ class _LinkedBlocks extends StatelessWidget {
     }
     return [
       for (final (i, b) in blocks.indexed)
-        if (b.kind == part && (b.id == null || track?.detachedClip(b.id!) == null)) i,
+        if (b.part == part && (b.id == null || track?.detachedClip(b.id!) == null)) i,
     ];
   }
 
   /// A link when the edit reaches several blocks, a broken one for a
   /// detached block, a square for a block alone.
-  IconData _icon(DrumBlockKind part, List<int> lit) {
+  IconData _icon(SongPart part, List<int> lit) {
     if (blockId != null) return Icons.link_off;
     return lit.length > 1 ? Icons.link : Icons.crop_square;
   }
 
   /// Which blocks the edit changes, in words.
-  String _sentence(AppLocalizations l10n, DrumBlockKind part, List<int> lit) {
+  String _sentence(AppLocalizations l10n, SongPart part, List<int> lit) {
     final name = partName(l10n, part);
     final form = song.form;
     if (blockId != null) {
       final where = lit.isEmpty ? name : looperBlockName(l10n, form, lit.first);
       return l10n.pianoRollDetached(where, name);
     }
-    final total = form.blocks.where((b) => b.kind == part).length;
+    final total = form.blocks.where((b) => b.part == part).length;
     if (lit.length < total) return l10n.pianoRollLinkedSome(lit.length, total, name);
     return total > 1 ? l10n.pianoRollLinked(total, name) : l10n.pianoRollOneBlock(name);
   }

@@ -1,5 +1,6 @@
 import 'drum_song_form.dart';
 import 'loop_track.dart';
+import 'song_part.dart';
 
 // The MIDI Looper / Sequencer's own vocabulary, laid over the looper's loops.
 //
@@ -224,7 +225,7 @@ List<TimestampedMidiEvent> joinNotes(
 /// are the looper's recording passes on that cell, oldest first.
 class SequencerClip {
   /// The part of the song this clip plays in, or null for the free column.
-  final DrumBlockKind? part;
+  final SongPart? part;
 
   /// The recording passes that make up the clip, oldest first.
   final List<LoopTrack> layers;
@@ -254,7 +255,7 @@ class SequencerTrack {
 
   /// The clip of [part] (null: the free column), if the track has one:
   /// the one its blocks share, never a detached block's.
-  SequencerClip? clipFor(DrumBlockKind? part) =>
+  SequencerClip? clipFor(SongPart? part) =>
       clips.where((c) => c.part == part && !c.detached).firstOrNull;
 
   /// The clip of the detached block [blockId], if that block is detached
@@ -267,7 +268,7 @@ class SequencerTrack {
   SequencerClip? clipOfBlock(DrumSongBlock block) {
     final id = block.id;
     final own = id == null ? null : detachedClip(id);
-    return own ?? clipFor(block.kind);
+    return own ?? clipFor(block.part);
   }
 }
 
@@ -283,10 +284,10 @@ List<SequencerTrack> groupIntoTracks(List<LoopTrack> loops) {
       tracks.add(track);
     }
     var clip = track.clips
-        .where((c) => c.part == loop.section && c.blockId == loop.blockId)
+        .where((c) => c.part == loop.part && c.blockId == loop.blockId)
         .firstOrNull;
     if (clip == null) {
-      clip = SequencerClip(loop.section, [], blockId: loop.blockId);
+      clip = SequencerClip(loop.part, [], blockId: loop.blockId);
       track.clips.add(clip);
     }
     clip.layers.add(loop);
@@ -323,7 +324,8 @@ Map<String, dynamic> _settingsOf(LoopTrack loop) => {
 Map<String, dynamic> _encodeClip(SequencerClip clip) {
   final shared = _settingsOf(clip.layers.first);
   return {
-    'part': clip.part?.name,
+    'part': clip.part?.kind.name,
+    if (clip.part?.name != null) 'partName': clip.part!.name,
     if (clip.blockId != null) 'block': clip.blockId,
     ...shared,
     'layers': [
@@ -388,6 +390,7 @@ LoopTrack _decodeLayer(
     id: layer['id'] as String,
     sourceSlotId: slotId,
     section: _partFromName(clip['part'] as String?),
+    partName: clip['partName'] as String?,
     blockId: clip['block'] as String?,
     lengthInBeats: length,
     events: joinNotes(notes, others),
