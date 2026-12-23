@@ -246,6 +246,9 @@ void main() async {
               ctx.read<DrumGeneratorEngine>(),
               ctx.read<AudioGraph>(),
             );
+            // A drum line frozen into notes plays its looper clips instead.
+            ctx.read<DrumGeneratorEngine>().isFrozen =
+                ctx.read<LooperEngine>().isFrozenLine;
             return rack;
           },
           update: (ctx, engine, transport, graph, previous) =>
@@ -276,6 +279,8 @@ void main() async {
               bass,
               ctx.read<AudioGraph>(),
             );
+            // A bass line frozen into notes plays its looper clips instead.
+            bass.isFrozen = ctx.read<LooperEngine>().isFrozenLine;
             return bass;
           },
           lazy: false,

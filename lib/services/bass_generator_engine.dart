@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/bass_generator_plugin_instance.dart';
 import '../models/chord_symbol.dart';
+import '../models/sequencer.dart';
 import 'bass_arranger.dart';
 import 'drum_generator_engine.dart';
 import 'song_structure.dart';
@@ -95,6 +96,12 @@ class BassGeneratorEngine extends ChangeNotifier {
 
   /// Called after a setting changes, to autosave the project.
   VoidCallback? onChanged;
+
+  /// Whether the bass slot [slotId]'s line is frozen into notes in the
+  /// MIDI Looper (see `LooperEngine.freezeLine`): its clips play there and
+  /// the generator stays silent, so the two never play together. Wired by
+  /// main.dart.
+  bool Function(String slotId)? isFrozen;
 
   final Map<String, BassGeneratorSession> _sessions = {};
   bool _wasPlaying = false;
@@ -328,9 +335,11 @@ class BassGeneratorEngine extends ChangeNotifier {
   /// Starts every note whose time has come.
   void _start(BassGeneratorSession session, double now) {
     final targets = _targets(session);
+    // A frozen line plays its clips in the looper: its notes go unheard.
+    final frozen = isFrozen?.call(session.instance.id) ?? false;
     while (session._pending.isNotEmpty && session._pending.first.on <= now) {
       final n = session._pending.removeAt(0);
-      if (!session.instance.isActive) continue;
+      if (!session.instance.isActive || frozen) continue;
       for (final target in targets) {
         // Two notes on the same key must not overlap: end the old one first.
         _endNote(session, target, n.note);
@@ -369,6 +378,67 @@ class BassGeneratorEngine extends ChangeNotifier {
     session._pending.clear();
     session._plannedBars.clear();
     session._lastNoteOfBar.clear();
+  }
+
+  // ── Freezing ────────────────────────────────────────────────────────────
+
+  /// What the bass slot [slotId] plays in each block of the song form, as
+  /// notes, for freezing its line (see `LooperEngine.freezeLine`): one list
+  /// per block, in form order, each note in beats from its block's start.
+  ///
+  /// Each bar is planned as the engine plans it on this play (same seed,
+  /// same chords), the line running on from block to block; with "Follow
+  /// the kick" it follows the drums' kicks as they would freeze
+  /// ([DrumGeneratorEngine.formKickBeats]). Null for an unknown slot or
+  /// without an active song form.
+  List<List<ClipNote>>? freezeForm(String slotId) {
+    final session = _sessions[slotId];
+    final form = song.form;
+    if (session == null || !form.isActive) return null;
+    final instance = session.instance;
+    final kicks = instance.followKick ? drums?.formKickBeats() : null;
+    final barBeats = song.barBeats;
+    final beats = barBeats.ceil();
+    final blocks = <List<ClipNote>>[];
+    int? last;
+    var rel = 0;
+    for (final block in form.blocks) {
+      final bars = song.blockBars(block);
+      final length = bars * barBeats;
+      final notes = <ClipNote>[];
+      for (var b = 0; b < bars; b++) {
+        final songBar = song.countInBars + rel + b;
+        final start = _barStart(songBar);
+        final planned = BassArranger.planBar(
+          chords: [
+            for (var i = 0; i < beats; i++) song.chordAt(start + i + 0.01),
+          ],
+          nextChord: song.chordAt(start + barBeats + 0.01),
+          style: instance.style,
+          octave: instance.octave,
+          velocity: instance.velocity,
+          barBeats: barBeats,
+          kicks: kicks == null || rel + b >= kicks.length ? null : kicks[rel + b],
+          arpPattern: instance.arpPattern,
+          previousNote: last,
+          previousChord: song.chordAt(start - 0.01),
+          seed: session.seed ^ (songBar * 0x9E3779B1),
+        );
+        if (planned.isNotEmpty) {
+          last = planned.reduce((x, y) => y.start >= x.start ? y : x).note;
+        }
+        for (final n in planned) {
+          final on = b * barBeats + n.start;
+          if (on >= length) continue;
+          final off = on + n.length > length ? length : on + n.length;
+          notes.add(ClipNote(start: on, length: off - on, pitch: n.note, velocity: n.velocity));
+        }
+      }
+      rel += bars;
+      notes.sort((x, y) => x.start.compareTo(y.start));
+      blocks.add(notes);
+    }
+    return blocks;
   }
 
   // ── Bar grid ────────────────────────────────────────────────────────────

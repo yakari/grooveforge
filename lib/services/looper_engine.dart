@@ -151,6 +151,13 @@ class LooperSession {
   /// before the song's ending. Cleared by the next request.
   bool noBlockAhead;
 
+  /// The Drum and Bass Generators (slot ids) whose line is frozen into
+  /// notes: their clips here play, and the generator stays silent. A
+  /// generator whose clips are here but which is not in this set plays
+  /// again, its clips kept aside, muted ([LooperEngine.unfreezeLine]).
+  /// Persisted with the project.
+  final Set<String> frozenGenerators;
+
   LooperSession()
       : state = LooperState.idle,
         tracks = [],
@@ -162,7 +169,8 @@ class LooperSession {
         passQuantize = LoopQuantize.off,
         passBuffers = {},
         recordFree = false,
-        noBlockAhead = false;
+        noBlockAhead = false,
+        frozenGenerators = {};
 
   // ── Derived helpers ────────────────────────────────────────────────────
 
@@ -206,6 +214,8 @@ class LooperSession {
         if (recordFree) 'recordFree': true,
         if (recordPart != null) 'recordKind': recordPart!.kind.name,
         if (recordPart?.name != null) 'recordPartName': recordPart!.name,
+        if (frozenGenerators.isNotEmpty)
+          'frozenGenerators': frozenGenerators.toList()..sort(),
         // Volatile fields (state, playheads, recording timestamps) are not
         // persisted — the looper always starts in idle after a project load.
       };
@@ -221,6 +231,12 @@ class LooperSession {
     );
     recordSourceFilter = json['recordSourceFilter'] as String?;
     recordFree = (json['recordFree'] as bool?) ?? false;
+    frozenGenerators
+      ..clear()
+      ..addAll([
+        for (final id in json['frozenGenerators'] as List<dynamic>? ?? const [])
+          if (id is String) id,
+      ]);
     final kindName = json['recordKind'] as String?;
     final kind =
         DrumBlockKind.values.where((k) => k.name == kindName).firstOrNull;
@@ -312,6 +328,10 @@ class LooperEngine extends ChangeNotifier {
   /// recorded per section of the song form.
   LooperEngine(this._transport, {this.song}) {
     ensureSession(kProjectLooperId);
+    // A frozen generator line plays with the transport, as the generator
+    // did: see [_onTransportForFrozenLines].
+    _transportWasPlaying = _transport.isPlaying;
+    _transport.addListener(_onTransportForFrozenLines);
     // The section choices and the state sentence depend on the form.
     song?.addListener(_onSongChanged);
     song?.addPartRenameListener(_onPartRenamed);
@@ -1540,6 +1560,197 @@ class LooperEngine extends ChangeNotifier {
     return song.blockBars(block) * song.barBeats;
   }
 
+  // ── Frozen generator lines ─────────────────────────────────────────────
+
+  /// Whether the transport was playing at its last change, to catch Play.
+  bool _transportWasPlaying = false;
+
+  /// The transport changed. On Play, a looper with a frozen generator line
+  /// starts with it: the drums played with the transport before they were
+  /// frozen, and their clips must too, without a second press on the
+  /// looper's own Play. The other clips then play along, as on that press.
+  void _onTransportForFrozenLines() {
+    final playing = _transport.isPlaying;
+    final started = playing && !_transportWasPlaying;
+    _transportWasPlaying = playing;
+    if (started) _startForFrozenLines();
+  }
+
+  /// Starts the project's looper when it is idle and a frozen line has
+  /// notes to play.
+  void _startForFrozenLines() {
+    final s = projectSession;
+    if (s.state != LooperState.idle) return;
+    final frozen = s.tracks.any((t) =>
+        s.frozenGenerators.contains(t.sourceSlotId) &&
+        !t.muted &&
+        t.events.isNotEmpty);
+    if (frozen) startPlayback(kProjectLooperId);
+  }
+
+  /// Whether the line of the generator [generatorId] is frozen into notes.
+  bool isFrozenLine(String generatorId) =>
+      projectSession.frozenGenerators.contains(generatorId);
+
+  /// The layers that play, or played, the line of [generatorId]: its
+  /// frozen clips, or, after [unfreezeLine], those kept aside.
+  List<LoopTrack> lineLayers(String generatorId) => [
+        for (final t in projectSession.tracks)
+          if (t.sourceSlotId == generatorId) t,
+      ];
+
+  /// Freezes the line of the generator [generatorId] into notes: [blocks]
+  /// holds what it plays in each block of the song form, in form order
+  /// (from `DrumGeneratorEngine.freezeForm` or
+  /// `BassGeneratorEngine.freezeForm`), each note in beats from its
+  /// block's start.
+  ///
+  /// Each part gets one clip, what its first block plays. A later block of
+  /// that part that plays something else (another fill, another groove)
+  /// gets a clip of its own, a detached block, so the song plays exactly
+  /// what the generator did. Clips already there for that generator (kept
+  /// aside after [unfreezeLine]) are replaced. From now on the generator
+  /// stays silent and its clips play; when the transport is playing, the
+  /// looper starts so the line goes on without a gap.
+  ///
+  /// Returns what was made, and what [undoFreeze] needs to take it back;
+  /// null when the song form does not match [blocks].
+  FreezeOutcome? freezeLine(String generatorId, List<List<ClipNote>> blocks) {
+    final song = this.song;
+    final s = projectSession;
+    if (song == null || blocks.length != song.form.blocks.length) return null;
+    final replaced = lineLayers(generatorId);
+    final wasFrozen = s.frozenGenerators.contains(generatorId);
+    for (final t in replaced) {
+      _silenceTrack(t);
+      s.tracks.remove(t);
+    }
+    final made = _frozenLayers(song, generatorId, blocks);
+    s.tracks.addAll(made);
+    s.frozenGenerators.add(generatorId);
+    if (_transport.isPlaying) _startForFrozenLines();
+    notifyListeners();
+    onDataChanged?.call();
+    return FreezeOutcome(
+      generatorId: generatorId,
+      clips: made.where((t) => t.blockId == null).length,
+      detached: made.where((t) => t.blockId != null).length,
+      made: [for (final t in made) t.id],
+      replaced: replaced,
+      wasFrozen: wasFrozen,
+    );
+  }
+
+  /// The layers of a frozen line, one per part and one per block of a part
+  /// that plays something else than the part's first block.
+  List<LoopTrack> _frozenLayers(
+    SongStructure song,
+    String generatorId,
+    List<List<ClipNote>> blocks,
+  ) {
+    final form = song.form;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final made = <LoopTrack>[];
+    LoopTrack layer(int i, {String? blockId}) {
+      final block = form.blocks[i];
+      return LoopTrack(
+        id: 'track_${stamp}_${made.length}',
+        sourceSlotId: generatorId,
+        section: block.kind,
+        partName: block.partName,
+        blockId: blockId,
+        lengthInBeats: song.blockBars(block) * song.barBeats,
+        events: joinNotes(blocks[i], const []),
+      );
+    }
+
+    for (final part in form.parts) {
+      final first = form.blocks.indexWhere((b) => b.part == part);
+      if (first < 0) continue;
+      made.add(layer(first));
+      for (var i = first + 1; i < form.blocks.length; i++) {
+        final block = form.blocks[i];
+        if (block.part != part || block.id == null) continue;
+        final same = song.blockBars(block) == song.blockBars(form.blocks[first]) &&
+            sameNotes(blocks[i], blocks[first]);
+        if (!same) made.add(layer(i, blockId: block.id));
+      }
+    }
+    return made;
+  }
+
+  /// Whether [a] and [b] are the same notes, at the same places, a
+  /// hair of rounding aside. The freeze sheet uses it to say beforehand
+  /// how many blocks will be detached.
+  static bool sameNotes(List<ClipNote> a, List<ClipNote> b) {
+    if (a.length != b.length) return false;
+    String key(ClipNote n) =>
+        '${(n.start * 960).round()}:${(n.length * 960).round()}:${n.pitch}:${n.velocity}';
+    final ka = a.map(key).toList()..sort();
+    final kb = b.map(key).toList()..sort();
+    for (var i = 0; i < ka.length; i++) {
+      if (ka[i] != kb[i]) return false;
+    }
+    return true;
+  }
+
+  /// Takes back a [freezeLine]: its clips go, the clips it replaced come
+  /// back, and the line is frozen again only if it was before.
+  void undoFreeze(FreezeOutcome outcome) {
+    final s = projectSession;
+    final made = outcome.made.toSet();
+    for (final t in s.tracks.where((t) => made.contains(t.id)).toList()) {
+      _silenceTrack(t);
+      s.tracks.remove(t);
+    }
+    s.tracks.addAll(outcome.replaced);
+    if (!outcome.wasFrozen) s.frozenGenerators.remove(outcome.generatorId);
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Lets the generator [generatorId] play its line again. Its clips are
+  /// kept aside, muted, until [replayKeptLine] plays them again or
+  /// [deleteKeptLine] erases them.
+  void unfreezeLine(String generatorId) {
+    final s = projectSession;
+    if (!s.frozenGenerators.remove(generatorId)) return;
+    for (final t in lineLayers(generatorId)) {
+      _silenceTrack(t);
+      t.muted = true;
+    }
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Freezes the line of [generatorId] again on the clips kept aside by
+  /// [unfreezeLine], as they were: they play and the generator is silent.
+  void replayKeptLine(String generatorId) {
+    final kept = lineLayers(generatorId);
+    if (kept.isEmpty) return;
+    for (final t in kept) {
+      t.muted = false;
+    }
+    projectSession.frozenGenerators.add(generatorId);
+    if (_transport.isPlaying) _startForFrozenLines();
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Erases the clips of [generatorId] kept aside by [unfreezeLine].
+  void deleteKeptLine(String generatorId) {
+    final s = projectSession;
+    if (s.frozenGenerators.contains(generatorId)) return;
+    final kept = lineLayers(generatorId);
+    if (kept.isEmpty) return;
+    for (final t in kept) {
+      _silenceTrack(t);
+      s.tracks.remove(t);
+    }
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
   // ── Transport-arm bridge ───────────────────────────────────────────────
 
   /// Called by the rack screen when the global transport starts playing.
@@ -2207,9 +2418,44 @@ class LooperEngine extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    _transport.removeListener(_onTransportForFrozenLines);
     song?.removeListener(_onSongChanged);
     song?.removePartRenameListener(_onPartRenamed);
     inputActivity.dispose();
     super.dispose();
   }
+}
+
+/// What [LooperEngine.freezeLine] made: how many part clips and detached
+/// blocks, for the message that says so, and what
+/// [LooperEngine.undoFreeze] needs to take it all back.
+class FreezeOutcome {
+  /// The generator whose line was frozen.
+  final String generatorId;
+
+  /// Clips made for the song form's parts, one each.
+  final int clips;
+
+  /// Blocks given a clip of their own because they play something else
+  /// than the rest of their part (a different fill, say).
+  final int detached;
+
+  /// Ids of the layers made.
+  final List<String> made;
+
+  /// The layers of that generator that were there before, now replaced.
+  final List<LoopTrack> replaced;
+
+  /// Whether the line was already frozen before.
+  final bool wasFrozen;
+
+  /// Creates the outcome of one freeze.
+  const FreezeOutcome({
+    required this.generatorId,
+    required this.clips,
+    required this.detached,
+    required this.made,
+    required this.replaced,
+    required this.wasFrozen,
+  });
 }

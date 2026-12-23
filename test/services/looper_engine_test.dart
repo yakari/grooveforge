@@ -603,5 +603,89 @@ void main() {
       expect((s.recordFree, s.recordPart), (false, SongPart.ofKind(DrumBlockKind.chorus)));
       reloaded.dispose();
     });
+    group('a frozen generator line', () {
+      // 4/4: verse 1-5, chorus 5-9, chorus 9-13, then the form loops.
+      setUp(() => song.setForm(const DrumSongForm(enabled: true, blocks: [
+            DrumSongBlock(kind: DrumBlockKind.verse, bars: 1),
+            DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+            DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+          ])));
+
+      /// A kick on each of [beats], in beats from the block's start.
+      List<ClipNote> kicks(List<double> beats) => [
+            for (final b in beats)
+              ClipNote(start: b, length: 0.125, pitch: 36, velocity: 100, channel: 9),
+          ];
+
+      test('one clip per part, and a detached block where the fill differs', () {
+        final outcome = sectioned.freezeLine('drums', [
+          kicks([0, 2]),
+          kicks([0, 2]),
+          kicks([0, 2, 3, 3.5]), // the second chorus ends on a fill
+        ])!;
+        expect((outcome.clips, outcome.detached), (2, 1));
+        expect(sectioned.isFrozenLine('drums'), isTrue);
+        final layers = sectioned.lineLayers('drums');
+        expect(layers.map((t) => t.section),
+            [DrumBlockKind.verse, DrumBlockKind.chorus, DrumBlockKind.chorus]);
+        expect(layers.last.blockId, song.form.blocks[2].id);
+        expect(layers.every((t) => t.lengthInBeats == 4.0), isTrue);
+        expect(splitNotes(layers.last.events, 4).notes.length, 4);
+      });
+
+      test('blocks that play the same notes share their part\'s clip', () {
+        final outcome = sectioned.freezeLine(
+            'drums', [kicks([0]), kicks([0, 2]), kicks([0, 2.0000001])])!;
+        expect((outcome.clips, outcome.detached), (2, 0));
+        expect(LooperEngine.sameNotes(kicks([0, 2]), kicks([2, 0])), isTrue,
+            reason: 'order does not matter');
+        expect(LooperEngine.sameNotes(kicks([0]), kicks([0.5])), isFalse);
+      });
+
+      test('a form that does not match is refused', () {
+        expect(sectioned.freezeLine('drums', [kicks([0])]), isNull);
+        expect(sectioned.isFrozenLine('drums'), isFalse);
+      });
+
+      test('undo takes the clips away and brings the kept ones back', () {
+        final first = sectioned.freezeLine('drums', [kicks([0]), kicks([0]), kicks([0])])!;
+        sectioned.unfreezeLine('drums');
+        expect(sectioned.isFrozenLine('drums'), isFalse);
+        expect(sectioned.lineLayers('drums').every((t) => t.muted), isTrue,
+            reason: 'kept aside, muted');
+
+        final again = sectioned.freezeLine('drums', [kicks([1]), kicks([1]), kicks([1])])!;
+        expect(again.replaced.map((t) => t.id), first.made,
+            reason: 'freezing again replaces the kept clips');
+        sectioned.undoFreeze(again);
+        expect(sectioned.isFrozenLine('drums'), isFalse);
+        expect(sectioned.lineLayers('drums').map((t) => t.id), first.made);
+      });
+
+      test('kept clips play again, or are erased', () {
+        sectioned.freezeLine('drums', [kicks([0]), kicks([0]), kicks([0])]);
+        sectioned.unfreezeLine('drums');
+        sectioned.replayKeptLine('drums');
+        expect(sectioned.isFrozenLine('drums'), isTrue);
+        expect(sectioned.lineLayers('drums').any((t) => t.muted), isFalse);
+
+        sectioned.deleteKeptLine('drums');
+        expect(sectioned.lineLayers('drums'), isNotEmpty,
+            reason: 'a frozen line\'s clips are not kept aside');
+        sectioned.unfreezeLine('drums');
+        sectioned.deleteKeptLine('drums');
+        expect(sectioned.lineLayers('drums'), isEmpty);
+      });
+
+      test('the frozen lines are saved with the project', () {
+        sectioned.freezeLine('drums', [kicks([0]), kicks([0]), kicks([0])]);
+        final reloaded = LooperEngine(transport, song: song)
+          ..loadFromJson(sectioned.toJson());
+        expect(reloaded.isFrozenLine('drums'), isTrue);
+        expect(reloaded.lineLayers('drums').length, 2);
+        reloaded.dispose();
+      });
+    });
+
   });
 }

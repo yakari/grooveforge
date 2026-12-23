@@ -13,7 +13,10 @@
 //      engine" in the project notes).
 //   3. **A linked clip says so**: a clip of a part played three times
 //      changes all three blocks, and the header says it in words.
-//   4. **It fits every form factor** (Rule 1), phone landscape included.
+//   4. **The drum grid writes the same notes**: a tap on a step puts a
+//      strong hit, then medium, soft, and takes it away; a drum kit opens
+//      on the grid.
+//   5. **It fits every form factor** (Rule 1), phone landscape included.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +33,7 @@ import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/looper/looper_grid.dart';
+import 'package:grooveforge/widgets/looper/piano_roll/drum_grid_canvas.dart';
 import 'package:grooveforge/widgets/looper/piano_roll/piano_roll_canvas.dart';
 import 'package:grooveforge/widgets/looper/piano_roll/piano_roll_page.dart';
 
@@ -289,6 +293,66 @@ void main() {
     });
   });
 
+  group('drum grid', () {
+    test('repeated taps go strong, medium, soft, then empty', () {
+      expect(drumGridNextVelocity(null), 110);
+      expect(drumGridNextVelocity(110), 80);
+      expect(drumGridNextVelocity(80), 45);
+      expect(drumGridNextVelocity(45), isNull);
+      expect(drumGridNextVelocity(127), 80, reason: 'a recorded hit is strong');
+    });
+
+    /// The velocities of the kick (36) note-ons of the loop [id].
+    List<int> kicks(LooperSession s, String id) => s.tracks
+        .firstWhere((t) => t.id == id)
+        .events
+        .where((e) => e.status & 0xF0 == 0x90 && e.data2 > 0 && e.data1 == 36)
+        .map((e) => e.data2)
+        .toList();
+
+    testWidgets('a step tapped four times goes strong, medium, soft, gone',
+        (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          await openChorus(tester);
+          await tester.tap(find.text('Drum grid'));
+          await tester.pumpAndSettle();
+          expect(find.byType(DrumGridCanvas), findsOneWidget);
+          final grid = tester.state<DrumGridCanvasState>(find.byType(DrumGridCanvas));
+          final at = grid.stepCenter(36, 4)!; // the kick, on beat 2
+          final seen = <List<int>>[];
+          for (var i = 0; i < 4; i++) {
+            await tester.tapAt(at);
+            await tester.pumpAndSettle();
+            seen.add(kicks(s, 'a'));
+          }
+          expect(seen, [[110], [80], [45], <int>[]]);
+          expect(_noteOns(s, 'a'), [60], reason: 'the other notes stay');
+          expect(rack.replayed.where((r) => r.$2 == 36), isNotEmpty,
+              reason: 'a hit placed is heard');
+        },
+      );
+    });
+
+    testWidgets('a drum kit opens on the grid', (tester) async {
+      await withLooper(
+        tester,
+        loops: [_chorus()],
+        body: (s, rack) async {
+          (rack.plugins.single as GrooveForgeKeyboardPlugin).bank = 128;
+          await openChorus(tester);
+          expect(find.byType(DrumGridCanvas), findsOneWidget);
+          expect(find.text('Snare'), findsOneWidget);
+          await tester.tap(find.text('Piano roll'));
+          await tester.pumpAndSettle();
+          expect(find.byType(PianoRollCanvas), findsOneWidget);
+        },
+      );
+    });
+  });
+
   group('responsive layout (Rule 1)', () {
     for (final (name, size) in const [
       ('phone landscape', Size(740, 360)),
@@ -303,6 +367,21 @@ void main() {
           loops: [_chorus()],
           body: (s, rack) async {
             await openChorus(tester);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      });
+
+      testWidgets('the drum grid fits a $name', (tester) async {
+        await withLooper(
+          tester,
+          width: size.width,
+          height: size.height,
+          loops: [_chorus()],
+          body: (s, rack) async {
+            (rack.plugins.single as GrooveForgeKeyboardPlugin).bank = 128;
+            await openChorus(tester);
+            expect(find.byType(DrumGridCanvas), findsOneWidget);
             expect(tester.takeException(), isNull);
           },
         );

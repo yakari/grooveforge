@@ -21,15 +21,20 @@ import 'package:grooveforge_plugin_ui/grooveforge_plugin_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
+import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
+import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/audio_graph.dart';
+import 'package:grooveforge/services/bass_generator_engine.dart';
+import 'package:grooveforge/services/drum_generator_engine.dart';
 import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/rack_state.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge/widgets/looper/freeze_help.dart';
 import 'package:grooveforge/widgets/looper/looper_grid.dart';
 
 /// A loop of one note, recorded from [source] in [section].
@@ -67,6 +72,7 @@ Future<void> withGrid(
   DrumSongForm form = _form,
   List<LoopTrack> loops = const [],
   bool noInstruments = false,
+  bool bassGenerator = false,
   required Future<void> Function(LooperEngine looper, LooperSession session)
       body,
 }) async {
@@ -75,6 +81,17 @@ Future<void> withGrid(
   final rack = RackState(engine, transport, AudioGraph());
   final song = SongStructure(transport)..setForm(form);
   final looper = LooperEngine(transport, song: song);
+  final drums = DrumGeneratorEngine(transport, engine, song);
+  final bass = BassGeneratorEngine(transport, song, drums: drums);
+  if (bassGenerator) {
+    // A Bass Generator with a chord in each part, so it has a line.
+    final plugin = BassGeneratorPluginInstance(id: 'bass');
+    rack.addPlugin(plugin);
+    bass.ensureSession('bass', plugin);
+    for (final part in form.parts) {
+      song.setChords(part, [ChordBar(slots: ['C'])]);
+    }
+  }
   if (!noInstruments) {
     rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb1', midiChannel: 1));
     rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb2', midiChannel: 2));
@@ -94,6 +111,8 @@ Future<void> withGrid(
         ChangeNotifierProvider<TransportEngine>.value(value: transport),
         ChangeNotifierProvider<SongStructure>.value(value: song),
         ChangeNotifierProvider<LooperEngine>.value(value: looper),
+        ChangeNotifierProvider<DrumGeneratorEngine>.value(value: drums),
+        ChangeNotifierProvider<BassGeneratorEngine>.value(value: bass),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
@@ -113,6 +132,8 @@ Future<void> withGrid(
     await tester.pumpWidget(const SizedBox.shrink());
     rack.dispose();
     looper.dispose();
+    bass.dispose();
+    drums.dispose();
     // Recording starts the transport, whose ticker is a timer.
     transport.stop();
     await tester.pump(const Duration(seconds: 1));
@@ -402,5 +423,85 @@ void main() {
         },
       );
     });
+  });
+  group('a generator line', () {
+    /// Opens the Bass Generator's sheet from its band.
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(find.textContaining('Played by the generator'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows as a band, freezes into clips, and undoes', (tester) async {
+      await withGrid(tester, bassGenerator: true, body: (looper, session) async {
+        expect(find.text('generator'), findsOneWidget);
+        await openSheet(tester);
+        await tester.tap(find.text('Freeze into notes'));
+        await tester.pumpAndSettle();
+
+        expect(looper.isFrozenLine('bass'), isTrue);
+        // One clip per part: verse, chorus, bridge.
+        expect(looper.lineLayers('bass').length, 3);
+        expect(find.text('frozen'), findsOneWidget);
+        expect(find.textContaining('Played by the generator'), findsNothing);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(looper.isFrozenLine('bass'), isFalse);
+        expect(looper.lineLayers('bass'), isEmpty);
+      });
+    });
+
+    testWidgets('back to the generator keeps the clips aside', (tester) async {
+      await withGrid(tester, bassGenerator: true, body: (looper, session) async {
+        await openSheet(tester);
+        await tester.tap(find.text('Freeze into notes'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('frozen'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Back to the generator'));
+        await tester.pumpAndSettle();
+        expect(looper.isFrozenLine('bass'), isFalse);
+        expect(find.textContaining('frozen clips kept aside'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the help walks through its four cards', (tester) async {
+      await withGrid(tester, bassGenerator: true, body: (looper, session) async {
+        await openSheet(tester);
+        await tester.tap(find.text('Freezing, how does it work?'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FreezeHelp), findsOneWidget);
+        expect(find.text('A generator improvises'), findsOneWidget);
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.text('Next'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('You can always go back'), findsOneWidget);
+        await tester.tap(find.text('Got it'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FreezeHelp), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    for (final (name, size) in const [
+      ('phone', Size(360, 740)),
+      ('phone landscape', Size(740, 360)),
+      ('desktop', Size(1400, 900)),
+    ]) {
+      testWidgets('the sheet and the help fit a $name', (tester) async {
+        await withGrid(tester,
+            width: size.width,
+            height: size.height,
+            bassGenerator: true, body: (looper, session) async {
+          await openSheet(tester);
+          expect(find.text('Freeze into notes'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('Freezing, how does it work?'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
   });
 }

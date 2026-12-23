@@ -13,6 +13,7 @@ import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_pattern_data.dart';
 import 'package:grooveforge/models/drum_song_form.dart';
 import 'package:grooveforge/models/song_part.dart';
+import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/audio_engine.dart';
 import 'package:grooveforge/services/drum_arranger.dart';
@@ -584,6 +585,42 @@ void main() {
       expect(hitsAfterEnding, greaterThan(0));
       expect(engine.formPositionFor('drums')!.value, isNull,
           reason: 'past the ending, no block is playing');
+    });
+    test('frozen into notes: a list per block, the same every time', () {
+      engine.setSongForm(formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 2, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.chorus, bars: 1),
+      ]));
+      final blocks = engine.freezeForm('drums')!;
+      expect(blocks.length, 2);
+      expect(blocks.first, isNotEmpty);
+      final barBeats = engine.song.barBeats;
+      for (final (i, notes) in blocks.indexed) {
+        final length = engine.song.blockBars(engine.song.form.blocks[i]) * barBeats;
+        expect(notes.every((n) => n.start >= 0 && n.start < length), isTrue,
+            reason: 'every hit inside its block');
+        expect(notes.every((n) => n.channel == instance.midiChannel - 1), isTrue);
+      }
+      // Without humanization nothing varies between two freezes.
+      final again = engine.freezeForm('drums')!;
+      expect(LooperEngine.sameNotes(again.first, blocks.first), isTrue);
+      expect(LooperEngine.sameNotes(again.last, blocks.last), isTrue);
+    });
+
+    test('no song form, nothing to freeze', () {
+      engine.setSongForm(const DrumSongForm());
+      expect(engine.freezeForm('drums'), isNull);
+    });
+
+    test('a frozen line stays silent while the song plays', () async {
+      engine.setSongForm(formOf(const [
+        DrumSongBlock(kind: DrumBlockKind.verse, bars: 1, fillAtEnd: false),
+        DrumSongBlock(kind: DrumBlockKind.ending),
+      ]));
+      engine.isFrozen = (id) => id == 'drums';
+      transport.play();
+      await waitFor(() => !transport.isPlaying);
+      expect(audio.hits, 0);
     });
   });
 }

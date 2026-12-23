@@ -14,6 +14,8 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Vue Morceau du Looper MIDI : les clips de chaque instrument le long de la forme du morceau. Toucher un bloc montre quels autres blocs jouent le même clip ; « Détacher ce bloc » lui en donne une copie à lui, et « Revenir au clip » le relie à nouveau à sa partie.
 - Forme du morceau : un bloc peut rejoindre une part à lui (« Couplet B »), avec ses propres clips du looper et ses accords ; la batterie et la basse le jouent toujours comme un couplet. Renommer une part renomme tous ses blocs, et ses clips et accords suivent.
 - Looper MIDI : import d'un fichier MIDI (formats 0 et 1). Ses blocs de 4 ou 8 mesures forment la forme du morceau, ceux qui jouent les mêmes notes partageant une part (A, B…) ; chaque piste va sur un nouveau clavier soundfont, un nouveau Chip (« Chip-ifier »), un instrument du rack, ou dans la colonne Libre.
+- Looper MIDI : figer un Drum ou Bass Generator en notes. Sa ligne devient un clip modifiable par partie (un bloc au fill différent devient un bloc détaché) ; « Revenir au générateur » le fait rejouer et garde les clips de côté. Une aide en quatre cartes l'explique.
+- Piano roll : une vue grille de batterie, une ligne par fût avec les noms General MIDI ; un toucher sur un pas pose un coup fort, moyen ou doux, et la bande du bas règle les vélocités. Les clips de batterie s'y ouvrent.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
@@ -28,6 +30,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Les blocs de la forme du morceau gardent un identifiant à eux au fil des modifications ; le clip d'un bloc détaché est enregistré avec lui (`block`).
 - Une part du morceau est un type de bloc plus un nom facultatif (`SongPart`), enregistré en `part` sur les blocs, `partName` sur les clips et en clés `verse/Nom` pour les accords.
 - Un lecteur de fichiers MIDI maison (`midi_file_reader.dart`, sans nouvelle dépendance) et un plan d'import pur (`midi_import_plan.dart`), que l'écran d'import montre avant que `applyMidiImport` construise le projet.
+- Les lignes figées sont enregistrées dans `frozenGenerators` de la session du looper ; leurs clips rejouent sur les cibles du MIDI OUT du générateur. Le moteur de batterie calcule une mesure avec la fonction pure `hitsOfBar`, partagée par la lecture et `freezeForm`.
 
 ## [4.2.0] - 2026-12-20
 

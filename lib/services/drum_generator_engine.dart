@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/drum_pattern_data.dart';
 import '../models/drum_song_form.dart';
+import '../models/sequencer.dart';
 import 'audio_engine.dart';
 import 'drum_arranger.dart';
 import 'drum_form_arranger.dart';
@@ -48,6 +49,10 @@ class ScheduledHit {
   /// it to drop exactly the bars it reschedules.
   final int bar;
 
+  /// Whether the hit is a ghost note (`g` in the style's grid): a bass
+  /// player following the kick follows its real hits, not its ghosts.
+  final bool ghost;
+
   /// Constructs a [ScheduledHit].
   const ScheduledHit({
     required this.beatTimestamp,
@@ -55,6 +60,7 @@ class ScheduledHit {
     required this.note,
     required this.velocity,
     required this.bar,
+    this.ghost = false,
   });
 }
 
@@ -224,6 +230,13 @@ class DrumGeneratorEngine extends ChangeNotifier {
   /// drum_rack_bridge.dart to the audio graph.
   List<String> Function(String slotId)? targetsOf;
 
+  /// Whether the drum slot [slotId]'s line is frozen into notes in the
+  /// MIDI Looper (see `LooperEngine.freezeLine`): its clips play there,
+  /// and the generator stays silent so the two never play together. It
+  /// still plans its bars, so a Bass Generator following its kick keeps
+  /// following it. Wired by main.dart.
+  bool Function(String slotId)? isFrozen;
+
   /// The project's song form, shared with the other modules. Every drum
   /// generator plays along it.
   final SongStructure song;
@@ -301,6 +314,112 @@ class DrumGeneratorEngine extends ChangeNotifier {
       }
     }
     return beats..sort();
+  }
+
+  /// What the drum slot [slotId] plays in each block of the song form, as
+  /// notes, for freezing its line (see `LooperEngine.freezeLine`): one list
+  /// per block, in form order, each note in beats from its block's start.
+  ///
+  /// Every bar is planned the way the engine would play it on this play
+  /// (same seed, so the same grooves and fills), from the first pass of
+  /// the form, without humanisation ([hitsOfBar]). The count-in before the
+  /// form belongs to no block and is left out. Null for an unknown slot,
+  /// one without a style, or without an active song form.
+  List<List<ClipNote>>? freezeForm(String slotId) {
+    final session = _sessions[slotId];
+    final pattern = session?.patternData;
+    final form = song.form;
+    if (session == null || pattern == null || !form.isActive) return null;
+    final config = session.instance.structureConfig;
+    final barBeats = pattern.timeSigNumerator * 4.0 / pattern.timeSigDenominator;
+    final intro = DrumArranger.introBarCount(config, pattern);
+    final blocks = <List<ClipNote>>[];
+    var rel = 0;
+    for (final block in form.blocks) {
+      final bars = DrumFormArranger.blockBars(block, pattern);
+      // The clip is as long as the looper plays the block.
+      final length = song.blockBars(block) * song.barBeats;
+      final notes = <ClipNote>[];
+      for (var b = 0; b < bars; b++) {
+        final bar = intro + rel + b;
+        final plan = DrumArranger.planBar(
+          bar: bar,
+          config: config,
+          pattern: pattern,
+          seed: session.seed,
+          form: form,
+        );
+        final hits = hitsOfBar(
+          pattern: pattern,
+          instance: session.instance,
+          plan: plan,
+          bar: bar,
+          barStartBeat: b * barBeats,
+          seed: session.seed,
+          humanize: false,
+        );
+        for (final hit in hits) {
+          final note = _frozenNote(hit, length, session.instance.midiChannel - 1);
+          if (note != null) notes.add(note);
+        }
+      }
+      rel += bars;
+      notes.sort((x, y) => x.start.compareTo(y.start));
+      blocks.add(notes);
+    }
+    return blocks;
+  }
+
+  /// The kicks the leading drum generator plays in each bar of one pass of
+  /// the song form, as [freezeForm] plans them: one list per bar, each kick
+  /// in beats from its bar's start, ghost notes left out. A Bass Generator
+  /// frozen with "Follow the kick" follows these. Null without a leading
+  /// drum generator or an active song form.
+  List<List<double>>? formKickBeats() {
+    final session = _leadSession;
+    final pattern = session?.patternData;
+    final form = song.form;
+    if (session == null || pattern == null || !form.isActive) return null;
+    final config = session.instance.structureConfig;
+    final intro = DrumArranger.introBarCount(config, pattern);
+    final total = DrumFormArranger.formBars(form, pattern);
+    return [
+      for (var rel = 0; rel < total; rel++)
+        [
+          for (final hit in hitsOfBar(
+            pattern: pattern,
+            instance: session.instance,
+            plan: DrumArranger.planBar(
+              bar: intro + rel,
+              config: config,
+              pattern: pattern,
+              seed: session.seed,
+              form: form,
+            ),
+            bar: intro + rel,
+            barStartBeat: 0,
+            seed: session.seed,
+            humanize: false,
+          ))
+            if (_isKick(hit.note) && !hit.ghost) hit.beatTimestamp,
+        ]..sort(),
+    ];
+  }
+
+  /// [hit] as a note of a clip [length] beats long, on [channel]; null when
+  /// it falls past the clip's end. A hit pushed ahead of the block's first
+  /// beat starts on it.
+  static ClipNote? _frozenNote(ScheduledHit hit, double length, int channel) {
+    final start = hit.beatTimestamp < 0 ? 0.0 : hit.beatTimestamp;
+    if (start >= length) return null;
+    final end = hit.noteOffBeat > length ? length : hit.noteOffBeat;
+    return ClipNote(
+      start: start,
+      length: end > start ? end - start : 0.0,
+      pitch: hit.note,
+      velocity: hit.velocity,
+      channel: channel.clamp(0, 15),
+    );
   }
 
   /// The song form changed: replan the coming bars, heard from the next one.
@@ -700,19 +819,54 @@ class DrumGeneratorEngine extends ChangeNotifier {
       // the song's bars, both counted from Play.
       formOffset: song.formOffsetAt(absoluteBar),
     );
-    if (plan.section == DrumBarPlan.silence) return;
+    final hits = hitsOfBar(
+      pattern: pattern,
+      instance: session.instance,
+      plan: plan,
+      bar: absoluteBar,
+      barStartBeat: barStartBeat,
+      seed: session.seed,
+    );
+    for (final hit in hits) {
+      _insertSortedNoteOn(session, hit);
+      _insertSortedNoteOff(session, hit);
+      // A bass player follows the kick, not its ghost notes.
+      if (_isKick(hit.note) && !hit.ghost) {
+        session._kickBeats.putIfAbsent(absoluteBar, () => []).add(hit.beatTimestamp);
+      }
+    }
+  }
+
+  /// The hits of one bar planned as [plan], bar [bar] of a play, starting
+  /// at transport beat [barStartBeat].
+  ///
+  /// A pure function, shared by the playing engine and by [freezeForm].
+  /// With [humanize] off, every hit is played as the style writes it:
+  /// no timing jitter, no velocity spread, no ghost note left out and no
+  /// slow rise and fall of the energy, so a part frozen into notes plays
+  /// the same in every block. The swing and each instrument's systematic
+  /// push or drag stay: they are the style's feel, not its randomness.
+  static List<ScheduledHit> hitsOfBar({
+    required DrumPatternData pattern,
+    required DrumGeneratorPluginInstance instance,
+    required DrumBarPlan plan,
+    required int bar,
+    required double barStartBeat,
+    required int seed,
+    bool humanize = true,
+  }) {
+    if (plan.section == DrumBarPlan.silence) return const [];
     // A "drop" bar plays the first step of the crash section: the single
     // hit on beat 1 that starts a break or ends a song.
     final isDrop = plan.section == DrumBarPlan.drop;
     final section = isDrop
         ? pattern.sections['crash']
         : pattern.sections[plan.section] ?? pattern.sections['groove'];
-    if (section == null) return;
+    if (section == null) return const [];
 
     // Count-in sections use hit-based generation, not step grids.
     if (section.kind == DrumSectionKind.countIn) {
-      _scheduleCountIn(session, pattern, section, barStartBeat, absoluteBar);
-      return;
+      return _countInHits(pattern, section, barStartBeat, bar);
     }
 
     final resolved = resolveStepGrid(
@@ -721,7 +875,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
       variationSeed: plan.variationSeed,
       variation: plan.variation,
     );
-    if (resolved == null) return;
+    if (resolved == null) return const [];
     final main = isDrop ? firstStepOf(resolved) : resolved;
 
     // The crash lands on top of the groove. Merged into the groove's own
@@ -729,35 +883,40 @@ class DrumGeneratorEngine extends ChangeNotifier {
     final crash = plan.crash ? _crashGrids(pattern) : null;
     final bars = crash == null ? [main] : mergeOverlay(main, crash);
 
-    for (var i = 0; i < bars.length; i++) {
-      _scheduleGrids(
-        session,
-        pattern,
-        bars[i],
-        absoluteBar,
-        barStartBeat,
-        velocityScale: plan.velocityScale,
-        // A second, unmerged grid draws its humanisation apart.
-        rngSalt: i * 7919,
-      );
-    }
+    return [
+      for (var i = 0; i < bars.length; i++)
+        ..._gridHits(
+          pattern,
+          instance,
+          bars[i],
+          bar,
+          barStartBeat,
+          velocityScale: plan.velocityScale,
+          seed: seed,
+          humanize: humanize,
+          // A second, unmerged grid draws its humanisation apart.
+          rngSalt: i * 7919,
+        ),
+    ];
   }
 
   /// The grids of the crash section, which always plays its first bar.
-  DrumBarGrid? _crashGrids(DrumPatternData pattern) {
+  static DrumBarGrid? _crashGrids(DrumPatternData pattern) {
     final crash = pattern.sections['crash'];
     if (crash == null) return null;
     return resolveStepGrid(crash, barInSection: 0, variationSeed: 0);
   }
 
-  /// Schedules the hits of one bar's [grids].
-  void _scheduleGrids(
-    DrumGeneratorSession session,
+  /// The hits of one bar's [grids].
+  static List<ScheduledHit> _gridHits(
     DrumPatternData pattern,
+    DrumGeneratorPluginInstance instance,
     DrumBarGrid grids,
-    int absoluteBar,
+    int bar,
     double barStartBeat, {
     required double velocityScale,
+    required int seed,
+    required bool humanize,
     required int rngSalt,
   }) {
     // Step duration in beats: bar duration divided by the number of steps.
@@ -771,33 +930,34 @@ class DrumGeneratorEngine extends ChangeNotifier {
     // Only a grid that splits the beat in two, four or eight swings: a
     // triplet grid (or a 3/4 written in triplets) is already ternary.
     final swingRatio = _isBinary(stepDuration)
-        ? session.instance.swingOverride ?? pattern.feel.defaultSwingRatio
+        ? instance.swingOverride ?? pattern.feel.defaultSwingRatio
         : 0.5;
 
     // Humanisation, from the slot's Human feel knob: 0 plays every hit
     // exactly, 50 % plays the file's own timing and velocity spread, 100 %
-    // doubles it.
-    final humanFactor = humanFactorOf(session.instance.humanizationAmount);
+    // doubles it. Frozen notes leave it out altogether.
+    final humanFactor =
+        humanize ? humanFactorOf(instance.humanizationAmount) : 0.0;
 
     // The drummer's energy rises and falls slowly over the bars, by the
     // file's velocity_drift, scaled by the same knob.
     final drift = driftScale(
-      bar: absoluteBar,
+      bar: bar,
       drift: pattern.humanization.velocityDrift * humanFactor,
-      seed: session.seed,
+      seed: seed,
     );
 
     // Per-bar seeded random ensures same bar always produces same humanisation,
     // preventing flicker when the lookahead re-schedules the same bar.
-    final rng = Random(absoluteBar * 31 + rngSalt);
+    final rng = Random(bar * 31 + rngSalt);
 
+    final hits = <ScheduledHit>[];
     for (final entry in grids.entries) {
       final instrDef = pattern.instruments[entry.key];
       if (instrDef == null) continue;
-
-      _scheduleInstrumentGrid(
-        session: session,
-        bar: absoluteBar,
+      _instrumentHits(
+        out: hits,
+        bar: bar,
         velocityScale: velocityScale * drift,
         instrDef: instrDef,
         grid: entry.value,
@@ -809,6 +969,7 @@ class DrumGeneratorEngine extends ChangeNotifier {
         rng: rng,
       );
     }
+    return hits;
   }
 
   /// Multiplier on the file's timing and velocity spread for a Human feel
@@ -1008,11 +1169,9 @@ class DrumGeneratorEngine extends ChangeNotifier {
     return pairStart + bent * pairBeats;
   }
 
-  /// Schedules evenly-spaced hits for a count-in section.
-  ///
-  /// Generates [DrumSection.countInHits] notes evenly spread across the bar.
-  void _scheduleCountIn(
-    DrumGeneratorSession session,
+  /// Evenly-spaced hits for a count-in section: [DrumSection.countInHits]
+  /// notes spread across the bar.
+  static List<ScheduledHit> _countInHits(
     DrumPatternData pattern,
     DrumSection section,
     double barStartBeat,
@@ -1023,38 +1182,27 @@ class DrumGeneratorEngine extends ChangeNotifier {
     final barDuration =
         pattern.timeSigNumerator * 4.0 / pattern.timeSigDenominator;
     final beatInterval = barDuration / hits;
-    final instrDef = DrumInstrumentDef(
-      note: note,
-      baseVelocity: 90,
-      velocityRange: 8,
-      timingJitter: 0.01,
-      durationBeats: 0.08,
-    );
-
-    for (var i = 0; i < hits; i++) {
-      final beatPos = barStartBeat + i * beatInterval;
-      final noteOff = beatPos + instrDef.durationBeats;
-
-      final hit = ScheduledHit(
-        beatTimestamp: beatPos,
-        noteOffBeat: noteOff,
-        note: note,
-        velocity: instrDef.baseVelocity,
-        bar: bar,
-      );
-      _insertSortedNoteOn(session, hit);
-      _insertSortedNoteOff(session, hit);
-    }
+    const durationBeats = 0.08;
+    return [
+      for (var i = 0; i < hits; i++)
+        ScheduledHit(
+          beatTimestamp: barStartBeat + i * beatInterval,
+          noteOffBeat: barStartBeat + i * beatInterval + durationBeats,
+          note: note,
+          velocity: 90,
+          bar: bar,
+        ),
+    ];
   }
 
-  /// Schedules hits for one instrument's step grid.
+  /// Adds to [out] the hits of one instrument's step grid.
   ///
   /// Iterates through each character in [grid]:
   /// - Rests (`.`) are skipped.
   /// - Each hit is moved by the swing (see [swungBeat]).
   /// - Timing jitter and velocity randomisation are applied from [rng].
-  void _scheduleInstrumentGrid({
-    required DrumGeneratorSession session,
+  static void _instrumentHits({
+    required List<ScheduledHit> out,
     required int bar,
     required double velocityScale,
     required DrumInstrumentDef instrDef,
@@ -1104,22 +1252,14 @@ class DrumGeneratorEngine extends ChangeNotifier {
           : 0;
       final velocity = (baseVel + velJitter).clamp(1, 127);
 
-      // A bass player follows the kick, not its ghost notes.
-      if (_isKick(instrDef.note) && char != 'g') {
-        session._kickBeats.putIfAbsent(bar, () => []).add(beat);
-      }
-
-      final noteOff = beat + instrDef.durationBeats;
-
-      final hit = ScheduledHit(
+      out.add(ScheduledHit(
         beatTimestamp: beat,
-        noteOffBeat: noteOff,
+        noteOffBeat: beat + instrDef.durationBeats,
         note: instrDef.note,
         velocity: velocity,
         bar: bar,
-      );
-      _insertSortedNoteOn(session, hit);
-      _insertSortedNoteOff(session, hit);
+        ghost: char == 'g',
+      ));
     }
   }
 
@@ -1127,9 +1267,13 @@ class DrumGeneratorEngine extends ChangeNotifier {
 
   /// Fires note-ons from the queue whose timestamp has arrived.
   void _drainNoteOns(DrumGeneratorSession session, double currentBeat) {
+    // A frozen line plays its clips in the looper instead: its hits are
+    // let go unheard, and their note-offs then end nothing.
+    final frozen = isFrozen?.call(session.instance.id) ?? false;
     while (session._noteOns.isNotEmpty &&
         session._noteOns.first.beatTimestamp <= currentBeat) {
       final hit = session._noteOns.removeAt(0);
+      if (frozen) continue;
       _hitOn(session, hit.note, hit.velocity);
     }
   }

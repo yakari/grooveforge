@@ -12,11 +12,14 @@ import '../../models/plugin_instance.dart';
 import '../../models/sequencer.dart';
 import '../../models/song_part.dart';
 import '../../services/looper_engine.dart';
+import '../../services/generator_routing.dart';
 import '../../services/rack_state.dart';
 import '../../services/song_structure.dart';
 import '../rack/looper_labels.dart';
 import '../song_form_editor.dart' show blockColor, songPartLabel;
 import '../song_form_link.dart';
+import 'freeze_help.dart' show generatorBandDecoration, kFreezeColor, kGeneratorColor;
+import 'generator_freeze_sheet.dart';
 import 'piano_roll/piano_roll_page.dart';
 
 // ── Look ──────────────────────────────────────────────────────────────────────
@@ -115,15 +118,22 @@ class LooperRow {
   final Color color;
 
   const LooperRow(this.slotId, this.plugin, this.track, this.color);
+
+  /// Whether the row is a Drum or Bass Generator's line: it plays what the
+  /// generator makes up, unless it is frozen into clips.
+  bool get isGenerator => isNoteGenerator(plugin);
 }
 
-/// The rows of the grid: every instrument of the rack that plays notes, in
-/// rack order, then the tracks whose instrument is gone.
+/// The rows of the grid: every instrument of the rack that plays notes and
+/// every Drum and Bass Generator, in rack order, then the tracks whose
+/// instrument is gone.
 List<LooperRow> looperRows(RackState rack, List<SequencerTrack> tracks) {
   final rows = <LooperRow>[];
   Color next() => _kTrackColors[rows.length % _kTrackColors.length];
   for (final p in rack.plugins) {
-    if (p.midiChannel <= 0) continue; // a Vocoder takes notes by slot
+    // A Vocoder takes notes by slot. A Bass Generator has no channel, but
+    // its line is a row like the drums'.
+    if (p.midiChannel <= 0 && !isNoteGenerator(p)) continue;
     final track = tracks.where((t) => t.slotId == p.id).firstOrNull;
     rows.add(LooperRow(p.id, p, track, next()));
   }
@@ -233,15 +243,24 @@ class LooperGrid extends StatelessWidget {
               height: rowHeight,
               child: Row(
                 children: [
-                  LooperRowHead(row: row),
-                  for (final part in columns)
+                  LooperRowHead(row: row, frozen: _frozen(engine, row)),
+                  if (row.isGenerator && !_frozen(engine, row))
                     Padding(
                       padding: const EdgeInsets.only(left: _kGap),
                       child: SizedBox(
-                        width: column,
-                        child: _cell(row, part, song, engine, session, pass),
+                        width: column * n + _kGap * (n - 1),
+                        child: _GeneratorBand(row: row),
                       ),
-                    ),
+                    )
+                  else
+                    for (final part in columns)
+                      Padding(
+                        padding: const EdgeInsets.only(left: _kGap),
+                        child: SizedBox(
+                          width: column,
+                          child: _cell(row, part, song, engine, session, pass),
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -251,6 +270,10 @@ class LooperGrid extends StatelessWidget {
     if (fit >= _kMinColumn) return table;
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: table);
   }
+
+  /// Whether [row] is a generator's line frozen into clips.
+  static bool _frozen(LooperEngine engine, LooperRow row) =>
+      row.isGenerator && row.slotId != null && engine.isFrozenLine(row.slotId!);
 
   /// The column heads: each part's name over its colour.
   Widget _headRow(
@@ -290,6 +313,7 @@ class LooperGrid extends StatelessWidget {
     final recording = pass != null &&
         pass.part == part &&
         row.plugin != null &&
+        !row.isGenerator &&
         (pass.source == null || pass.source == slotId);
     if (recording) {
       return _RecCell(
@@ -309,7 +333,9 @@ class LooperGrid extends StatelessWidget {
     }
     // A cell records only on an instrument still in the rack, and one at a
     // time: while a pass waits or records, the other cells wait too.
+    // A generator's frozen line is written, not played in.
     final canRecord = row.plugin != null &&
+        !row.isGenerator &&
         !engine.passPending(session) &&
         session.state != LooperState.waitingForBar;
     final playable = row.plugin != null && slotId != null;
@@ -343,9 +369,10 @@ class LooperGrid extends StatelessWidget {
 /// "Instrument removed".
 String looperRowName(AppLocalizations l10n, LooperRow row) {
   final plugin = row.plugin;
-  return plugin == null
-      ? l10n.looperGridInstrumentGone
-      : looperInstrumentLabel(l10n, plugin);
+  if (plugin == null) return l10n.looperGridInstrumentGone;
+  // A generator has no channel to tell it apart (the bass has none).
+  if (row.isGenerator) return looperInstrumentName(l10n, plugin);
+  return looperInstrumentLabel(l10n, plugin);
 }
 
 /// A line of text in place of the grid, when it has no row to show.
@@ -424,11 +451,39 @@ class _ColumnHead extends StatelessWidget {
 /// says so.
 class LooperRowHead extends StatelessWidget {
   final LooperRow row;
-  const LooperRowHead({super.key, required this.row});
+
+  /// Whether the row is a generator's line frozen into clips: it says so
+  /// under the name.
+  final bool frozen;
+
+  const LooperRowHead({super.key, required this.row, this.frozen = false});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final head = _head(context, l10n);
+    final slotId = row.slotId;
+    // A generator's head opens its sheet: freeze, or back to the generator.
+    if (!row.isGenerator || slotId == null) return head;
+    return Semantics(
+      button: true,
+      label: frozen
+          ? l10n.looperFreezeHeadFrozen(looperRowName(l10n, row))
+          : l10n.looperFreezeHead(looperRowName(l10n, row)),
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => showGeneratorFreezeSheet(context, slotId: slotId),
+          child: head,
+        ),
+      ),
+    );
+  }
+
+  /// The head's look: monogram, name, and the channel or the frozen mark.
+  Widget _head(BuildContext context, AppLocalizations l10n) {
     final plugin = row.plugin;
     final gone = plugin == null;
     final name = gone
@@ -478,7 +533,34 @@ class LooperRowHead extends StatelessWidget {
                 fontStyle: gone ? FontStyle.italic : null,
               ),
             ),
-            if (!gone)
+            if (frozen)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.ac_unit, size: 10, color: kFreezeColor),
+                  const SizedBox(width: 2),
+                  Flexible(
+                    child: Text(
+                      l10n.looperFreezeFrozen,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: kFreezeColor,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else if (row.isGenerator)
+              Text(
+                l10n.looperFreezeGenerator,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: _kMuted, fontSize: 9),
+              )
+            else if (!gone)
               Text(
                 l10n.looperGridChannel(plugin.midiChannel),
                 maxLines: 1,
@@ -492,6 +574,83 @@ class LooperRowHead extends StatelessWidget {
 }
 
 // ── Cells ─────────────────────────────────────────────────────────────────────
+
+/// A generator's line, not frozen: a striped band across every column,
+/// with the generator's name and style. The generator makes up what it
+/// plays as the song goes, so there is no clip to show. Tapping it opens
+/// its sheet, to freeze it into notes. When clips frozen earlier are kept
+/// aside, muted, the band says so.
+class _GeneratorBand extends StatelessWidget {
+  final LooperRow row;
+  const _GeneratorBand({required this.row});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final plugin = row.plugin!;
+    final slotId = row.slotId!;
+    final kept = context.watch<LooperEngine>().lineLayers(slotId).length;
+    final style = generatorStyleLabel(context, plugin);
+    final name = looperInstrumentName(l10n, plugin);
+    final title = style.isEmpty ? name : l10n.looperFreezeBand(name, style);
+    final hint = kept > 0 ? l10n.looperFreezeBandKept(kept) : l10n.looperFreezeBandHint;
+    return Semantics(
+      button: true,
+      label: '$title. $hint',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => showGeneratorFreezeSheet(context, slotId: slotId),
+          child: Ink(
+            decoration: generatorBandDecoration(
+              border: kept > 0 ? const Color(0xFF4A6A80) : const Color(0xFF2F3A35),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, size: 14, color: kGeneratorColor),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: kGeneratorColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.expand_more, size: 16, color: kGeneratorColor),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    hint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: kept > 0 ? kFreezeColor : const Color(0xFF9FD8BD),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// An empty cell: a dashed "+" that records this instrument in this part
 /// the next time the part comes ([onTap]), inert while it cannot record. A

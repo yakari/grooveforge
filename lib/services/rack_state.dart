@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../models/engine_toast.dart';
 import '../models/cabinet_ir.dart';
 import '../models/chip_model.dart';
+import '../models/bass_generator_plugin_instance.dart';
 import '../models/drum_generator_plugin_instance.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/harmonizer_voicing.dart';
@@ -3967,6 +3968,7 @@ class RackState extends ChangeNotifier {
     final isNoteOn = command == 0x90 && velocity > 0;
     final isNoteOff = command == 0x80 || (command == 0x90 && velocity == 0);
     if (!isNoteOn && !isNoteOff) return;
+    if (_replayOnGeneratorTargets(slot, isNoteOn, key, velocity)) return;
     if (slot is GrooveForgeKeyboardPlugin &&
         slot.soundfontPath == kMidiControllerOnlySoundfont) {
       // A silent MIDI-controller keyboard (only from old projects): play on
@@ -3977,6 +3979,27 @@ class RackState extends ChangeNotifier {
       return;
     }
     _replayOnInstrument(slot, isNoteOn, key, velocity);
+  }
+
+  /// Plays a note of a frozen generator line (a looper clip whose
+  /// instrument is a Drum or Bass Generator) where the generator itself
+  /// would: on every instrument its MIDI OUT is cabled into. Returns false
+  /// for any other slot, and for a Drum Generator cabled nowhere, which
+  /// plays its own soundfont on its own channel like an instrument.
+  bool _replayOnGeneratorTargets(
+    PluginInstance slot,
+    bool isNoteOn,
+    int key,
+    int velocity,
+  ) {
+    final isDrums = slot is DrumGeneratorPluginInstance;
+    if (!isDrums && slot is! BassGeneratorPluginInstance) return false;
+    final targets = cabledInstruments(slot);
+    if (targets.isEmpty) return !isDrums; // a bass cabled nowhere is silent
+    for (final target in targets) {
+      _replayOnInstrument(target, isNoteOn, key, velocity);
+    }
+    return true;
   }
 
   /// Sounds one replayed loop note on [target], without snapping or

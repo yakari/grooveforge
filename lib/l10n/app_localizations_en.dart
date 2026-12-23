@@ -1090,6 +1090,224 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperTabSettings => 'Settings';
 
   @override
+  String get looperFreezeGenerator => 'generator';
+
+  @override
+  String get looperFreezeFrozen => 'frozen';
+
+  @override
+  String looperFreezeHead(String name) {
+    return '$name: freeze into notes, or set it up';
+  }
+
+  @override
+  String looperFreezeHeadFrozen(String name) {
+    return '$name, frozen: options';
+  }
+
+  @override
+  String looperFreezeBand(String name, String style) {
+    return '$name · $style';
+  }
+
+  @override
+  String get looperFreezeBandHint =>
+      'Played by the generator as the song goes. Tap to freeze it into notes.';
+
+  @override
+  String looperFreezeBandKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count frozen clips kept aside, muted',
+      one: '1 frozen clip kept aside, muted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeFrozenTitle(String name) {
+    return '$name · frozen';
+  }
+
+  @override
+  String get looperFreezeFrozenSubtitle =>
+      'The generator no longer plays on this line';
+
+  @override
+  String get looperFreezePreview => 'What will be written';
+
+  @override
+  String get looperFreezeFrozenPreview => 'The frozen clips';
+
+  @override
+  String get looperFreezeKeptPreview => 'The clips kept aside';
+
+  @override
+  String looperFreezeBars(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bars',
+      one: '1 bar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeText =>
+      'Writes what the generator plays into one clip per part, which you can then edit. The generator stops playing on this line.';
+
+  @override
+  String looperFreezeTextDetached(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count blocks play something else (a different fill): they become detached blocks.',
+      one:
+          'One block plays something else (a different fill): it becomes a detached block.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeKeptText =>
+      'The generator plays again. Your frozen clips are kept, muted: play them again as they are, or freeze what the generator plays now, which replaces them.';
+
+  @override
+  String get looperFreezeFrozenText =>
+      'These are ordinary notes now: fix a fill on the drum grid or move a bass note on the piano roll. “Back to the generator” lets it play again and keeps these clips aside, muted.';
+
+  @override
+  String get looperFreezeNoForm =>
+      'Freezing needs a song form: each part of the song gets its own clip.';
+
+  @override
+  String get looperFreezeNothing =>
+      'Nothing to freeze yet: load a style on the generator first.';
+
+  @override
+  String get looperFreezeGo => 'Freeze into notes';
+
+  @override
+  String get looperFreezeAgain => 'Freeze again';
+
+  @override
+  String looperFreezeReplayKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Play the $count kept clips again',
+      one: 'Play the kept clip again',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeDeleteKept => 'Delete the kept clips';
+
+  @override
+  String get looperFreezeBack => 'Back to the generator';
+
+  @override
+  String get looperFreezeSettings => 'Set its style in the rack';
+
+  @override
+  String get looperFreezeHowTo => 'Freezing, how does it work?';
+
+  @override
+  String looperFreezeClips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeDetachedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count detached blocks',
+      one: '1 detached block for its fill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeDone(String name, String what) {
+    return '$name frozen: $what';
+  }
+
+  @override
+  String get looperFreezeUndo => 'Undo';
+
+  @override
+  String get freezeHelpTitle => 'Freeze into notes';
+
+  @override
+  String get freezeHelpSubtitle =>
+      'Turn what a generator plays into notes you can edit';
+
+  @override
+  String get freezeHelpBandName => 'Drum Generator';
+
+  @override
+  String get freezeHelpImproviseTitle => 'A generator improvises';
+
+  @override
+  String get freezeHelpImproviseBody =>
+      'The Drum Generator and the Bass Generator make up their part while the song plays. They follow the style chosen for each part and change a little from bar to bar, like a musician improvising.\n\nHandy, but you cannot fix a note: it does not exist yet.';
+
+  @override
+  String get freezeHelpWriteTitle => 'Freezing writes down what it plays';
+
+  @override
+  String get freezeHelpWriteBody =>
+      '“Freeze into notes” writes what the generator plays into one clip per part: Intro, Verse, Chorus… These notes no longer change. Like on a score, you can edit them one by one.\n\nFor instance to fix a fill, move a bass note, or keep a take you like.';
+
+  @override
+  String get freezeHelpChangesTitle => 'What changes then';
+
+  @override
+  String get freezeHelpChangesBody =>
+      '• The generator goes quiet on this line: the line plays its clips. Never both at once.\n• The small changes from bar to bar are gone: each chorus plays the same clip.\n• A chorus that ended on another fill becomes a detached block: it keeps its own fill.';
+
+  @override
+  String get freezeHelpBackTitle => 'You can always go back';
+
+  @override
+  String get freezeHelpBackBody =>
+      'Right after, “Undo” takes it all back.\n\nLater, “Back to the generator” lets it play again. Your clips are kept aside, muted, just in case: you can play them again or delete them.';
+
+  @override
+  String get freezeHelpLinked => 'linked';
+
+  @override
+  String get freezeHelpOwnFill => 'detached · its fill';
+
+  @override
+  String get freezeHelpKeptAside => 'Your clips, kept aside and muted:';
+
+  @override
+  String get freezeHelpPrevious => 'Previous';
+
+  @override
+  String get freezeHelpNext => 'Next';
+
+  @override
+  String get freezeHelpDone => 'Got it';
+
+  @override
+  String freezeHelpCard(int index, int count) {
+    return 'Card $index of $count';
+  }
+
+  @override
   String get midiImportButton => 'Import a MIDI file';
 
   @override
@@ -1456,6 +1674,177 @@ class AppLocalizationsEn extends AppLocalizations {
   String pianoRollDetached(String block, String part) {
     return 'Only in $block: the other $part blocks do not change';
   }
+
+  @override
+  String get gmDrum35 => 'Acoustic kick';
+
+  @override
+  String get gmDrum36 => 'Kick';
+
+  @override
+  String get gmDrum37 => 'Side stick';
+
+  @override
+  String get gmDrum38 => 'Snare';
+
+  @override
+  String get gmDrum39 => 'Hand clap';
+
+  @override
+  String get gmDrum40 => 'Electric snare';
+
+  @override
+  String get gmDrum41 => 'Low floor tom';
+
+  @override
+  String get gmDrum42 => 'Closed hi-hat';
+
+  @override
+  String get gmDrum43 => 'High floor tom';
+
+  @override
+  String get gmDrum44 => 'Pedal hi-hat';
+
+  @override
+  String get gmDrum45 => 'Low tom';
+
+  @override
+  String get gmDrum46 => 'Open hi-hat';
+
+  @override
+  String get gmDrum47 => 'Low-mid tom';
+
+  @override
+  String get gmDrum48 => 'Hi-mid tom';
+
+  @override
+  String get gmDrum49 => 'Crash';
+
+  @override
+  String get gmDrum50 => 'High tom';
+
+  @override
+  String get gmDrum51 => 'Ride';
+
+  @override
+  String get gmDrum52 => 'China';
+
+  @override
+  String get gmDrum53 => 'Ride bell';
+
+  @override
+  String get gmDrum54 => 'Tambourine';
+
+  @override
+  String get gmDrum55 => 'Splash';
+
+  @override
+  String get gmDrum56 => 'Cowbell';
+
+  @override
+  String get gmDrum57 => 'Crash 2';
+
+  @override
+  String get gmDrum58 => 'Vibraslap';
+
+  @override
+  String get gmDrum59 => 'Ride 2';
+
+  @override
+  String get gmDrum60 => 'High bongo';
+
+  @override
+  String get gmDrum61 => 'Low bongo';
+
+  @override
+  String get gmDrum62 => 'Muted high conga';
+
+  @override
+  String get gmDrum63 => 'Open high conga';
+
+  @override
+  String get gmDrum64 => 'Low conga';
+
+  @override
+  String get gmDrum65 => 'High timbale';
+
+  @override
+  String get gmDrum66 => 'Low timbale';
+
+  @override
+  String get gmDrum67 => 'High agogo';
+
+  @override
+  String get gmDrum68 => 'Low agogo';
+
+  @override
+  String get gmDrum69 => 'Cabasa';
+
+  @override
+  String get gmDrum70 => 'Maracas';
+
+  @override
+  String get gmDrum71 => 'Short whistle';
+
+  @override
+  String get gmDrum72 => 'Long whistle';
+
+  @override
+  String get gmDrum73 => 'Short guiro';
+
+  @override
+  String get gmDrum74 => 'Long guiro';
+
+  @override
+  String get gmDrum75 => 'Claves';
+
+  @override
+  String get gmDrum76 => 'High wood block';
+
+  @override
+  String get gmDrum77 => 'Low wood block';
+
+  @override
+  String get gmDrum78 => 'Muted cuica';
+
+  @override
+  String get gmDrum79 => 'Open cuica';
+
+  @override
+  String get gmDrum80 => 'Muted triangle';
+
+  @override
+  String get gmDrum81 => 'Open triangle';
+
+  @override
+  String drumGridUnknown(int note) {
+    return 'Note $note';
+  }
+
+  @override
+  String drumGridBar(int bar, int count) {
+    return 'Bar $bar / $count';
+  }
+
+  @override
+  String drumGridBars(int first, int last, int count) {
+    return 'Bars $first–$last / $count';
+  }
+
+  @override
+  String drumGridVelocity(String drum) {
+    return 'Velocity · $drum';
+  }
+
+  @override
+  String get pianoRollModeNotes => 'Piano roll';
+
+  @override
+  String get pianoRollModeDrums => 'Drum grid';
+
+  @override
+  String get drumGridHelp =>
+      'Tap a step to put a strong hit there. Tap it again for a medium hit, again for a soft one, and once more to take it away. Right click takes a hit away.\n\nTap a drum\'s name to hear it and see its velocities in the lane at the bottom; tap or drag in the lane to set them.\n\nThe bar buttons at the top pick which bars show.';
 
   @override
   String get looperShortLabel => 'Looper / Seq.';

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grooveforge/models/audio_port_id.dart';
+import 'package:grooveforge/models/bass_generator_plugin_instance.dart';
 import 'package:grooveforge/models/drum_generator_plugin_instance.dart';
 import 'package:grooveforge/models/gfpa_plugin_instance.dart';
 import 'package:grooveforge/models/grooveforge_keyboard_plugin.dart';
@@ -196,5 +197,19 @@ void main() {
     addRiff('riff', 2);
     rack.removePlugin('riff');
     expect(looper.session(kProjectLooperId), isNotNull);
+  });
+  test('a frozen generator line replays where its MIDI OUT is cabled', () {
+    addRiff('riff', 2);
+    rack.addPlugin(DrumGeneratorPluginInstance(id: 'drums', midiChannel: 10));
+    rack.addPlugin(BassGeneratorPluginInstance(id: 'bass'));
+    // A bass cabled nowhere is silent, like the generator itself.
+    rack.replayLoopNote('bass', 0x90, 40, 100);
+    expect(sink.events, isEmpty);
+
+    graph.connect('bass', AudioPortId.midiOut, 'riff', AudioPortId.midiIn);
+    graph.connect('drums', AudioPortId.midiOut, 'riff', AudioPortId.midiIn);
+    rack.replayLoopNote('bass', 0x90, 40, 100);
+    rack.replayLoopNote('drums', 0x99, 36, 110);
+    expect(sink.events, ['on 1 40 100', 'on 1 36 110']);
   });
 }

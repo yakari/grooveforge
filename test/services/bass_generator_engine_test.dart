@@ -156,4 +156,15 @@ void main() {
     playTo(5.5);
     expect(sent.last, ('keys', true, 43));
   });
+  test('frozen: silent, and its line written out block by block', () {
+    final blocks = engine.freezeForm('bass')!;
+    expect(blocks.length, 2);
+    expect(blocks.first.first.pitch, 36, reason: 'C on the verse downbeat');
+    expect(blocks.last.first.pitch, 41, reason: 'F in the chorus');
+    expect(blocks.first.every((n) => n.start >= 0 && n.start < 8), isTrue);
+
+    engine.isFrozen = (id) => id == 'bass';
+    playTo(9.5);
+    expect(sent, isEmpty);
+  });
 }

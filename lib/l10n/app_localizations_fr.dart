@@ -1094,6 +1094,224 @@ class AppLocalizationsFr extends AppLocalizations {
   String get looperTabSettings => 'Réglages';
 
   @override
+  String get looperFreezeGenerator => 'générateur';
+
+  @override
+  String get looperFreezeFrozen => 'figé';
+
+  @override
+  String looperFreezeHead(String name) {
+    return '$name : figer en notes, ou régler';
+  }
+
+  @override
+  String looperFreezeHeadFrozen(String name) {
+    return '$name, figé : options';
+  }
+
+  @override
+  String looperFreezeBand(String name, String style) {
+    return '$name · $style';
+  }
+
+  @override
+  String get looperFreezeBandHint =>
+      'Jouée par le générateur au fil du morceau. Touchez pour la figer en notes.';
+
+  @override
+  String looperFreezeBandKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips figés gardés de côté, muets',
+      one: '1 clip figé gardé de côté, muet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeFrozenTitle(String name) {
+    return '$name · figé';
+  }
+
+  @override
+  String get looperFreezeFrozenSubtitle =>
+      'Le générateur ne joue plus sur cette ligne';
+
+  @override
+  String get looperFreezePreview => 'Ce qui sera écrit';
+
+  @override
+  String get looperFreezeFrozenPreview => 'Les clips figés';
+
+  @override
+  String get looperFreezeKeptPreview => 'Les clips gardés de côté';
+
+  @override
+  String looperFreezeBars(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mes.',
+      one: '1 mes.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeText =>
+      'Écrit ce que joue le générateur dans un clip par part, que vous pourrez modifier. Le générateur cesse de jouer sur cette ligne.';
+
+  @override
+  String looperFreezeTextDetached(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count blocs jouent autre chose (un autre fill) : ils deviennent des blocs détachés.',
+      one:
+          'Un bloc joue autre chose (un autre fill) : il devient un bloc détaché.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeKeptText =>
+      'Le générateur joue de nouveau. Vos clips figés sont gardés, muets : rejouez-les tels quels, ou figez à nouveau ce que joue le générateur, ce qui les remplace.';
+
+  @override
+  String get looperFreezeFrozenText =>
+      'Ce sont maintenant des notes ordinaires : corrigez un fill dans la grille de batterie ou déplacez une note de basse dans le piano roll. « Revenir au générateur » le fait rejouer et garde ces clips de côté, muets.';
+
+  @override
+  String get looperFreezeNoForm =>
+      'Pour figer, il faut une forme de morceau : chaque part du morceau reçoit son clip.';
+
+  @override
+  String get looperFreezeNothing =>
+      'Rien à figer pour l’instant : chargez d’abord un style sur le générateur.';
+
+  @override
+  String get looperFreezeGo => 'Figer en notes';
+
+  @override
+  String get looperFreezeAgain => 'Figer à nouveau';
+
+  @override
+  String looperFreezeReplayKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rejouer les $count clips gardés',
+      one: 'Rejouer le clip gardé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get looperFreezeDeleteKept => 'Supprimer les clips gardés';
+
+  @override
+  String get looperFreezeBack => 'Revenir au générateur';
+
+  @override
+  String get looperFreezeSettings => 'Régler le style dans le rack';
+
+  @override
+  String get looperFreezeHowTo => 'Figer, comment ça marche ?';
+
+  @override
+  String looperFreezeClips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeDetachedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blocs détachés',
+      one: '1 bloc détaché pour son fill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String looperFreezeDone(String name, String what) {
+    return '$name figé : $what';
+  }
+
+  @override
+  String get looperFreezeUndo => 'Annuler';
+
+  @override
+  String get freezeHelpTitle => 'Figer en notes';
+
+  @override
+  String get freezeHelpSubtitle =>
+      'Transformer ce que joue un générateur en notes à modifier';
+
+  @override
+  String get freezeHelpBandName => 'Drum Generator';
+
+  @override
+  String get freezeHelpImproviseTitle => 'Un générateur improvise';
+
+  @override
+  String get freezeHelpImproviseBody =>
+      'Le Drum Generator et le Bass Generator inventent leur partie pendant que le morceau joue. Ils suivent le style choisi pour chaque part et changent un peu à chaque mesure, comme un musicien qui improvise.\n\nC’est pratique, mais on ne peut pas corriger une note : elle n’existe pas encore.';
+
+  @override
+  String get freezeHelpWriteTitle => 'Figer, c’est écrire ce qu’il joue';
+
+  @override
+  String get freezeHelpWriteBody =>
+      '« Figer en notes » écrit ce que joue le générateur dans un clip par part : Intro, Couplet, Refrain… Ces notes ne bougent plus. Comme sur une partition, vous pouvez les modifier une à une.\n\nPar exemple pour corriger un fill, déplacer une note de basse ou garder une version que vous aimez.';
+
+  @override
+  String get freezeHelpChangesTitle => 'Ce qui change ensuite';
+
+  @override
+  String get freezeHelpChangesBody =>
+      '• Le générateur se tait sur cette ligne : elle joue ses clips. Jamais les deux à la fois.\n• Les petites variations d’une mesure à l’autre disparaissent : chaque refrain joue le même clip.\n• Un refrain qui finissait sur un autre fill devient un bloc détaché : il garde son fill à lui.';
+
+  @override
+  String get freezeHelpBackTitle => 'Vous pouvez toujours revenir';
+
+  @override
+  String get freezeHelpBackBody =>
+      'Juste après, « Annuler » efface tout.\n\nPlus tard, « Revenir au générateur » le fait rejouer. Vos clips sont gardés de côté, muets, au cas où : vous pourrez les rejouer ou les supprimer.';
+
+  @override
+  String get freezeHelpLinked => 'lié';
+
+  @override
+  String get freezeHelpOwnFill => 'détaché · son fill';
+
+  @override
+  String get freezeHelpKeptAside => 'Vos clips, gardés de côté et muets :';
+
+  @override
+  String get freezeHelpPrevious => 'Précédent';
+
+  @override
+  String get freezeHelpNext => 'Suivant';
+
+  @override
+  String get freezeHelpDone => 'Compris';
+
+  @override
+  String freezeHelpCard(int index, int count) {
+    return 'Carte $index sur $count';
+  }
+
+  @override
   String get midiImportButton => 'Importer un fichier MIDI';
 
   @override
@@ -1462,6 +1680,177 @@ class AppLocalizationsFr extends AppLocalizations {
   String pianoRollDetached(String block, String part) {
     return 'Seulement dans $block : les autres blocs $part ne bougent pas';
   }
+
+  @override
+  String get gmDrum35 => 'Grosse caisse acoustique';
+
+  @override
+  String get gmDrum36 => 'Grosse caisse';
+
+  @override
+  String get gmDrum37 => 'Cross stick';
+
+  @override
+  String get gmDrum38 => 'Caisse claire';
+
+  @override
+  String get gmDrum39 => 'Clap';
+
+  @override
+  String get gmDrum40 => 'Caisse claire électrique';
+
+  @override
+  String get gmDrum41 => 'Tom basse grave';
+
+  @override
+  String get gmDrum42 => 'Charleston fermé';
+
+  @override
+  String get gmDrum43 => 'Tom basse aigu';
+
+  @override
+  String get gmDrum44 => 'Charleston au pied';
+
+  @override
+  String get gmDrum45 => 'Tom grave';
+
+  @override
+  String get gmDrum46 => 'Charleston ouvert';
+
+  @override
+  String get gmDrum47 => 'Tom médium grave';
+
+  @override
+  String get gmDrum48 => 'Tom médium aigu';
+
+  @override
+  String get gmDrum49 => 'Crash';
+
+  @override
+  String get gmDrum50 => 'Tom aigu';
+
+  @override
+  String get gmDrum51 => 'Ride';
+
+  @override
+  String get gmDrum52 => 'China';
+
+  @override
+  String get gmDrum53 => 'Cloche de ride';
+
+  @override
+  String get gmDrum54 => 'Tambourin';
+
+  @override
+  String get gmDrum55 => 'Splash';
+
+  @override
+  String get gmDrum56 => 'Cloche';
+
+  @override
+  String get gmDrum57 => 'Crash 2';
+
+  @override
+  String get gmDrum58 => 'Vibraslap';
+
+  @override
+  String get gmDrum59 => 'Ride 2';
+
+  @override
+  String get gmDrum60 => 'Bongo aigu';
+
+  @override
+  String get gmDrum61 => 'Bongo grave';
+
+  @override
+  String get gmDrum62 => 'Conga aiguë étouffée';
+
+  @override
+  String get gmDrum63 => 'Conga aiguë ouverte';
+
+  @override
+  String get gmDrum64 => 'Conga grave';
+
+  @override
+  String get gmDrum65 => 'Timbale aiguë';
+
+  @override
+  String get gmDrum66 => 'Timbale grave';
+
+  @override
+  String get gmDrum67 => 'Agogo aigu';
+
+  @override
+  String get gmDrum68 => 'Agogo grave';
+
+  @override
+  String get gmDrum69 => 'Cabasa';
+
+  @override
+  String get gmDrum70 => 'Maracas';
+
+  @override
+  String get gmDrum71 => 'Sifflet court';
+
+  @override
+  String get gmDrum72 => 'Sifflet long';
+
+  @override
+  String get gmDrum73 => 'Guiro court';
+
+  @override
+  String get gmDrum74 => 'Guiro long';
+
+  @override
+  String get gmDrum75 => 'Claves';
+
+  @override
+  String get gmDrum76 => 'Wood block aigu';
+
+  @override
+  String get gmDrum77 => 'Wood block grave';
+
+  @override
+  String get gmDrum78 => 'Cuica étouffée';
+
+  @override
+  String get gmDrum79 => 'Cuica ouverte';
+
+  @override
+  String get gmDrum80 => 'Triangle étouffé';
+
+  @override
+  String get gmDrum81 => 'Triangle ouvert';
+
+  @override
+  String drumGridUnknown(int note) {
+    return 'Note $note';
+  }
+
+  @override
+  String drumGridBar(int bar, int count) {
+    return 'Mesure $bar / $count';
+  }
+
+  @override
+  String drumGridBars(int first, int last, int count) {
+    return 'Mesures $first–$last / $count';
+  }
+
+  @override
+  String drumGridVelocity(String drum) {
+    return 'Vélocité · $drum';
+  }
+
+  @override
+  String get pianoRollModeNotes => 'Piano roll';
+
+  @override
+  String get pianoRollModeDrums => 'Grille de batterie';
+
+  @override
+  String get drumGridHelp =>
+      'Touchez un pas pour y poser un coup fort. Touchez-le encore pour un coup moyen, encore pour un coup doux, et une dernière fois pour l\'enlever. Le clic droit enlève un coup.\n\nTouchez le nom d\'un fût pour l\'entendre et voir ses vélocités dans la bande du bas ; touchez ou glissez dans la bande pour les régler.\n\nLes boutons de mesure, en haut, choisissent les mesures affichées.';
 
   @override
   String get looperShortLabel => 'Looper / Séq.';

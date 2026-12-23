@@ -18,6 +18,9 @@ import '../../song_form_editor.dart' show blockColor;
 import '../looper_clip_sheet.dart';
 import '../looper_grid.dart' show looperBlockName, partColor, partName;
 import '../looper_routes.dart';
+import '../../../models/drum_generator_plugin_instance.dart';
+import '../../../models/grooveforge_keyboard_plugin.dart';
+import 'drum_grid_canvas.dart';
 import 'piano_roll_canvas.dart';
 
 const Color _kBg = Color(0xFF101016);
@@ -107,6 +110,11 @@ class _PianoRollPageState extends State<PianoRollPage> {
 
   /// Whether the layers' panel is open.
   bool _layersOpen = false;
+
+  /// Whether the clip shows as a drum grid rather than a piano roll;
+  /// null until the instrument is known, then it starts on the grid for a
+  /// drum instrument ([_isDrumInstrument]).
+  bool? _drumGrid;
 
   /// Whether a note is selected, for the Erase button.
   bool _hasSelection = false;
@@ -219,6 +227,7 @@ class _PianoRollPageState extends State<PianoRollPage> {
         clip.layers.first;
     final plugin = rack.plugins.where((p) => p.id == widget.slotId).firstOrNull;
     final length = _clipLength(clip);
+    final drumGrid = _drumGrid ??= _isDrumInstrument(plugin);
 
     return Scaffold(
       backgroundColor: _kBg,
@@ -233,8 +242,10 @@ class _PianoRollPageState extends State<PianoRollPage> {
               blockId: widget.blockId,
               playing: transport.isPlaying,
               grid: _grid,
-              hasSelection: _hasSelection,
+              hasSelection: _hasSelection && !drumGrid,
               layersOpen: _layersOpen,
+              drumGrid: drumGrid,
+              onDrumGrid: (on) => setState(() => _drumGrid = on),
               onPlay: () => _togglePlay(song, transport),
               onGrid: (g) => setState(() => _grid = g),
               onErase: () => _canvas.currentState?.deleteSelected(),
@@ -250,7 +261,9 @@ class _PianoRollPageState extends State<PianoRollPage> {
               child: Row(
                 children: [
                   Expanded(
-                    child: PianoRollCanvas(
+                    child: drumGrid
+                        ? _drums(clip, target, length, engine, transport)
+                        : PianoRollCanvas(
                       key: _canvas,
                       layers: clip.layers,
                       targetLayerId: target.id,
@@ -281,6 +294,34 @@ class _PianoRollPageState extends State<PianoRollPage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Whether [plugin] plays drums: a Drum Generator, or a keyboard on the
+  /// soundfont's drum bank (128) or on MIDI channel 10.
+  static bool _isDrumInstrument(PluginInstance? plugin) {
+    if (plugin is DrumGeneratorPluginInstance) return true;
+    if (plugin is GrooveForgeKeyboardPlugin) {
+      return plugin.bank == 128 || plugin.midiChannel == 10;
+    }
+    return false;
+  }
+
+  /// The clip as a drum grid: the same layers and notes as the piano roll,
+  /// a row per drum, on the grid's step (a sixteenth when the grid is off).
+  Widget _drums(SequencerClip clip, LoopTrack target, double length,
+      LooperEngine engine, TransportEngine transport) {
+    final step = _grid.gridBeats > 0 ? _grid.gridBeats : 0.25;
+    return DrumGridCanvas(
+      layers: clip.layers,
+      targetLayerId: target.id,
+      length: length,
+      barBeats: transport.timeSigNumerator.toDouble(),
+      step: step,
+      playing: engine.projectSession.isPlayingActive,
+      phase: () => engine.playbackPhase(kProjectLooperId, target),
+      onCommit: (id, notes) => engine.setLayerNotes(kProjectLooperId, id, notes),
+      onAudition: _audition,
     );
   }
 
@@ -349,6 +390,8 @@ class _Header extends StatelessWidget {
   final LoopQuantize grid;
   final bool hasSelection;
   final bool layersOpen;
+  final bool drumGrid;
+  final ValueChanged<bool> onDrumGrid;
   final VoidCallback onPlay;
   final ValueChanged<LoopQuantize> onGrid;
   final VoidCallback onErase;
@@ -365,6 +408,8 @@ class _Header extends StatelessWidget {
     required this.grid,
     required this.hasSelection,
     required this.layersOpen,
+    required this.drumGrid,
+    required this.onDrumGrid,
     required this.onPlay,
     required this.onGrid,
     required this.onErase,
@@ -416,6 +461,7 @@ class _Header extends StatelessWidget {
                     Flexible(child: link),
                   ],
                   const Spacer(),
+                  if (wide) _modeButton(l10n, label: box.maxWidth >= 1200),
                   ..._actions(l10n),
                 ],
               ),
@@ -423,12 +469,42 @@ class _Header extends StatelessWidget {
             if (!wide)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                child: Align(alignment: Alignment.centerLeft, child: link),
+                child: Row(children: [
+                  Expanded(
+                    child: Align(alignment: Alignment.centerLeft, child: link),
+                  ),
+                  SizedBox(height: 32, child: _modeButton(l10n)),
+                ]),
               ),
           ],
         ),
       );
     });
+  }
+
+  /// Switches between the piano roll and the drum grid, naming the other;
+  /// an icon alone when [label] is false (a tablet's header has no room).
+  Widget _modeButton(AppLocalizations l10n, {bool label = true}) {
+    if (!label) {
+      return IconButton(
+        tooltip: drumGrid ? l10n.pianoRollModeNotes : l10n.pianoRollModeDrums,
+        icon: Icon(drumGrid ? Icons.piano : Icons.grid_view),
+        color: const Color(0xFFFFD8A6),
+        onPressed: () => onDrumGrid(!drumGrid),
+      );
+    }
+    return TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFFFFD8A6),
+          visualDensity: VisualDensity.compact,
+        ),
+        icon: Icon(drumGrid ? Icons.piano : Icons.grid_view, size: 18),
+        label: Text(
+          drumGrid ? l10n.pianoRollModeNotes : l10n.pianoRollModeDrums,
+          style: const TextStyle(fontSize: 12),
+        ),
+        onPressed: () => onDrumGrid(!drumGrid),
+      );
   }
 
   List<Widget> _actions(AppLocalizations l10n) => [
@@ -479,19 +555,21 @@ class _Header extends StatelessWidget {
             tooltip: l10n.pianoRollHelpTooltip,
             icon: const Icon(Icons.help_outline, size: 20),
             color: _kMuted,
-            onPressed: () => _showHelp(context, l10n),
+            onPressed: () => _showHelp(context, l10n, drumGrid),
           ),
         ),
         const SizedBox(width: 4),
       ];
 
   /// How to draw, move, resize and erase notes, and move around.
-  void _showHelp(BuildContext context, AppLocalizations l10n) {
+  void _showHelp(BuildContext context, AppLocalizations l10n, bool drums) {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.pianoRollHelpTooltip),
-        content: Text(l10n.pianoRollHelp),
+        content: SingleChildScrollView(
+          child: Text(drums ? l10n.drumGridHelp : l10n.pianoRollHelp),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),

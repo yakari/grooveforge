@@ -1812,6 +1812,11 @@ class _RackScreenState extends State<RackScreen> {
                           onPatchViewSwitch: (toBack) =>
                               _logRackStateOnViewSwitch(toBackView: toBack),
                           onPlayStripMidi: _onPlayStripMidi,
+                          // The rack is built again on the switch: wait a
+                          // frame before looking for the module.
+                          onShowSlot: (id) => WidgetsBinding.instance
+                              .addPostFrameCallback(
+                                  (_) => _revealSlot(id, attemptsLeft: 12)),
                           child: ValueListenableBuilder<bool>(
                           valueListenable: _isPatchView,
                           builder:

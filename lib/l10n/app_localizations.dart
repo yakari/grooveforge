@@ -1988,6 +1988,294 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get looperTabSettings;
 
+  /// No description provided for @looperFreezeGenerator.
+  ///
+  /// In en, this message translates to:
+  /// **'generator'**
+  String get looperFreezeGenerator;
+
+  /// No description provided for @looperFreezeFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'frozen'**
+  String get looperFreezeFrozen;
+
+  /// No description provided for @looperFreezeHead.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: freeze into notes, or set it up'**
+  String looperFreezeHead(String name);
+
+  /// No description provided for @looperFreezeHeadFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, frozen: options'**
+  String looperFreezeHeadFrozen(String name);
+
+  /// No description provided for @looperFreezeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {style}'**
+  String looperFreezeBand(String name, String style);
+
+  /// No description provided for @looperFreezeBandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Played by the generator as the song goes. Tap to freeze it into notes.'**
+  String get looperFreezeBandHint;
+
+  /// No description provided for @looperFreezeBandKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 frozen clip kept aside, muted} other{{count} frozen clips kept aside, muted}}'**
+  String looperFreezeBandKept(int count);
+
+  /// No description provided for @looperFreezeFrozenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · frozen'**
+  String looperFreezeFrozenTitle(String name);
+
+  /// No description provided for @looperFreezeFrozenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The generator no longer plays on this line'**
+  String get looperFreezeFrozenSubtitle;
+
+  /// No description provided for @looperFreezePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'What will be written'**
+  String get looperFreezePreview;
+
+  /// No description provided for @looperFreezeFrozenPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'The frozen clips'**
+  String get looperFreezeFrozenPreview;
+
+  /// No description provided for @looperFreezeKeptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'The clips kept aside'**
+  String get looperFreezeKeptPreview;
+
+  /// No description provided for @looperFreezeBars.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 bar} other{{count} bars}}'**
+  String looperFreezeBars(int count);
+
+  /// No description provided for @looperFreezeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes what the generator plays into one clip per part, which you can then edit. The generator stops playing on this line.'**
+  String get looperFreezeText;
+
+  /// No description provided for @looperFreezeTextDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One block plays something else (a different fill): it becomes a detached block.} other{{count} blocks play something else (a different fill): they become detached blocks.}}'**
+  String looperFreezeTextDetached(int count);
+
+  /// No description provided for @looperFreezeKeptText.
+  ///
+  /// In en, this message translates to:
+  /// **'The generator plays again. Your frozen clips are kept, muted: play them again as they are, or freeze what the generator plays now, which replaces them.'**
+  String get looperFreezeKeptText;
+
+  /// No description provided for @looperFreezeFrozenText.
+  ///
+  /// In en, this message translates to:
+  /// **'These are ordinary notes now: fix a fill on the drum grid or move a bass note on the piano roll. “Back to the generator” lets it play again and keeps these clips aside, muted.'**
+  String get looperFreezeFrozenText;
+
+  /// No description provided for @looperFreezeNoForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Freezing needs a song form: each part of the song gets its own clip.'**
+  String get looperFreezeNoForm;
+
+  /// No description provided for @looperFreezeNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to freeze yet: load a style on the generator first.'**
+  String get looperFreezeNothing;
+
+  /// No description provided for @looperFreezeGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze into notes'**
+  String get looperFreezeGo;
+
+  /// No description provided for @looperFreezeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze again'**
+  String get looperFreezeAgain;
+
+  /// No description provided for @looperFreezeReplayKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Play the kept clip again} other{Play the {count} kept clips again}}'**
+  String looperFreezeReplayKept(int count);
+
+  /// No description provided for @looperFreezeDeleteKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the kept clips'**
+  String get looperFreezeDeleteKept;
+
+  /// No description provided for @looperFreezeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the generator'**
+  String get looperFreezeBack;
+
+  /// No description provided for @looperFreezeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Set its style in the rack'**
+  String get looperFreezeSettings;
+
+  /// No description provided for @looperFreezeHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Freezing, how does it work?'**
+  String get looperFreezeHowTo;
+
+  /// No description provided for @looperFreezeClips.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 clip} other{{count} clips}}'**
+  String looperFreezeClips(int count);
+
+  /// No description provided for @looperFreezeDetachedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 detached block for its fill} other{{count} detached blocks}}'**
+  String looperFreezeDetachedCount(int count);
+
+  /// No description provided for @looperFreezeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} frozen: {what}'**
+  String looperFreezeDone(String name, String what);
+
+  /// No description provided for @looperFreezeUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get looperFreezeUndo;
+
+  /// No description provided for @freezeHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze into notes'**
+  String get freezeHelpTitle;
+
+  /// No description provided for @freezeHelpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn what a generator plays into notes you can edit'**
+  String get freezeHelpSubtitle;
+
+  /// No description provided for @freezeHelpBandName.
+  ///
+  /// In en, this message translates to:
+  /// **'Drum Generator'**
+  String get freezeHelpBandName;
+
+  /// No description provided for @freezeHelpImproviseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A generator improvises'**
+  String get freezeHelpImproviseTitle;
+
+  /// No description provided for @freezeHelpImproviseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The Drum Generator and the Bass Generator make up their part while the song plays. They follow the style chosen for each part and change a little from bar to bar, like a musician improvising.\n\nHandy, but you cannot fix a note: it does not exist yet.'**
+  String get freezeHelpImproviseBody;
+
+  /// No description provided for @freezeHelpWriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Freezing writes down what it plays'**
+  String get freezeHelpWriteTitle;
+
+  /// No description provided for @freezeHelpWriteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“Freeze into notes” writes what the generator plays into one clip per part: Intro, Verse, Chorus… These notes no longer change. Like on a score, you can edit them one by one.\n\nFor instance to fix a fill, move a bass note, or keep a take you like.'**
+  String get freezeHelpWriteBody;
+
+  /// No description provided for @freezeHelpChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What changes then'**
+  String get freezeHelpChangesTitle;
+
+  /// No description provided for @freezeHelpChangesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'• The generator goes quiet on this line: the line plays its clips. Never both at once.\n• The small changes from bar to bar are gone: each chorus plays the same clip.\n• A chorus that ended on another fill becomes a detached block: it keeps its own fill.'**
+  String get freezeHelpChangesBody;
+
+  /// No description provided for @freezeHelpBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can always go back'**
+  String get freezeHelpBackTitle;
+
+  /// No description provided for @freezeHelpBackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Right after, “Undo” takes it all back.\n\nLater, “Back to the generator” lets it play again. Your clips are kept aside, muted, just in case: you can play them again or delete them.'**
+  String get freezeHelpBackBody;
+
+  /// No description provided for @freezeHelpLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'linked'**
+  String get freezeHelpLinked;
+
+  /// No description provided for @freezeHelpOwnFill.
+  ///
+  /// In en, this message translates to:
+  /// **'detached · its fill'**
+  String get freezeHelpOwnFill;
+
+  /// No description provided for @freezeHelpKeptAside.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips, kept aside and muted:'**
+  String get freezeHelpKeptAside;
+
+  /// No description provided for @freezeHelpPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get freezeHelpPrevious;
+
+  /// No description provided for @freezeHelpNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get freezeHelpNext;
+
+  /// No description provided for @freezeHelpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get freezeHelpDone;
+
+  /// No description provided for @freezeHelpCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {index} of {count}'**
+  String freezeHelpCard(int index, int count);
+
   /// No description provided for @midiImportButton.
   ///
   /// In en, this message translates to:
@@ -2509,6 +2797,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only in {block}: the other {part} blocks do not change'**
   String pianoRollDetached(String block, String part);
+
+  /// No description provided for @gmDrum35.
+  ///
+  /// In en, this message translates to:
+  /// **'Acoustic kick'**
+  String get gmDrum35;
+
+  /// No description provided for @gmDrum36.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick'**
+  String get gmDrum36;
+
+  /// No description provided for @gmDrum37.
+  ///
+  /// In en, this message translates to:
+  /// **'Side stick'**
+  String get gmDrum37;
+
+  /// No description provided for @gmDrum38.
+  ///
+  /// In en, this message translates to:
+  /// **'Snare'**
+  String get gmDrum38;
+
+  /// No description provided for @gmDrum39.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand clap'**
+  String get gmDrum39;
+
+  /// No description provided for @gmDrum40.
+  ///
+  /// In en, this message translates to:
+  /// **'Electric snare'**
+  String get gmDrum40;
+
+  /// No description provided for @gmDrum41.
+  ///
+  /// In en, this message translates to:
+  /// **'Low floor tom'**
+  String get gmDrum41;
+
+  /// No description provided for @gmDrum42.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed hi-hat'**
+  String get gmDrum42;
+
+  /// No description provided for @gmDrum43.
+  ///
+  /// In en, this message translates to:
+  /// **'High floor tom'**
+  String get gmDrum43;
+
+  /// No description provided for @gmDrum44.
+  ///
+  /// In en, this message translates to:
+  /// **'Pedal hi-hat'**
+  String get gmDrum44;
+
+  /// No description provided for @gmDrum45.
+  ///
+  /// In en, this message translates to:
+  /// **'Low tom'**
+  String get gmDrum45;
+
+  /// No description provided for @gmDrum46.
+  ///
+  /// In en, this message translates to:
+  /// **'Open hi-hat'**
+  String get gmDrum46;
+
+  /// No description provided for @gmDrum47.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-mid tom'**
+  String get gmDrum47;
+
+  /// No description provided for @gmDrum48.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-mid tom'**
+  String get gmDrum48;
+
+  /// No description provided for @gmDrum49.
+  ///
+  /// In en, this message translates to:
+  /// **'Crash'**
+  String get gmDrum49;
+
+  /// No description provided for @gmDrum50.
+  ///
+  /// In en, this message translates to:
+  /// **'High tom'**
+  String get gmDrum50;
+
+  /// No description provided for @gmDrum51.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride'**
+  String get gmDrum51;
+
+  /// No description provided for @gmDrum52.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get gmDrum52;
+
+  /// No description provided for @gmDrum53.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride bell'**
+  String get gmDrum53;
+
+  /// No description provided for @gmDrum54.
+  ///
+  /// In en, this message translates to:
+  /// **'Tambourine'**
+  String get gmDrum54;
+
+  /// No description provided for @gmDrum55.
+  ///
+  /// In en, this message translates to:
+  /// **'Splash'**
+  String get gmDrum55;
+
+  /// No description provided for @gmDrum56.
+  ///
+  /// In en, this message translates to:
+  /// **'Cowbell'**
+  String get gmDrum56;
+
+  /// No description provided for @gmDrum57.
+  ///
+  /// In en, this message translates to:
+  /// **'Crash 2'**
+  String get gmDrum57;
+
+  /// No description provided for @gmDrum58.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibraslap'**
+  String get gmDrum58;
+
+  /// No description provided for @gmDrum59.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride 2'**
+  String get gmDrum59;
+
+  /// No description provided for @gmDrum60.
+  ///
+  /// In en, this message translates to:
+  /// **'High bongo'**
+  String get gmDrum60;
+
+  /// No description provided for @gmDrum61.
+  ///
+  /// In en, this message translates to:
+  /// **'Low bongo'**
+  String get gmDrum61;
+
+  /// No description provided for @gmDrum62.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted high conga'**
+  String get gmDrum62;
+
+  /// No description provided for @gmDrum63.
+  ///
+  /// In en, this message translates to:
+  /// **'Open high conga'**
+  String get gmDrum63;
+
+  /// No description provided for @gmDrum64.
+  ///
+  /// In en, this message translates to:
+  /// **'Low conga'**
+  String get gmDrum64;
+
+  /// No description provided for @gmDrum65.
+  ///
+  /// In en, this message translates to:
+  /// **'High timbale'**
+  String get gmDrum65;
+
+  /// No description provided for @gmDrum66.
+  ///
+  /// In en, this message translates to:
+  /// **'Low timbale'**
+  String get gmDrum66;
+
+  /// No description provided for @gmDrum67.
+  ///
+  /// In en, this message translates to:
+  /// **'High agogo'**
+  String get gmDrum67;
+
+  /// No description provided for @gmDrum68.
+  ///
+  /// In en, this message translates to:
+  /// **'Low agogo'**
+  String get gmDrum68;
+
+  /// No description provided for @gmDrum69.
+  ///
+  /// In en, this message translates to:
+  /// **'Cabasa'**
+  String get gmDrum69;
+
+  /// No description provided for @gmDrum70.
+  ///
+  /// In en, this message translates to:
+  /// **'Maracas'**
+  String get gmDrum70;
+
+  /// No description provided for @gmDrum71.
+  ///
+  /// In en, this message translates to:
+  /// **'Short whistle'**
+  String get gmDrum71;
+
+  /// No description provided for @gmDrum72.
+  ///
+  /// In en, this message translates to:
+  /// **'Long whistle'**
+  String get gmDrum72;
+
+  /// No description provided for @gmDrum73.
+  ///
+  /// In en, this message translates to:
+  /// **'Short guiro'**
+  String get gmDrum73;
+
+  /// No description provided for @gmDrum74.
+  ///
+  /// In en, this message translates to:
+  /// **'Long guiro'**
+  String get gmDrum74;
+
+  /// No description provided for @gmDrum75.
+  ///
+  /// In en, this message translates to:
+  /// **'Claves'**
+  String get gmDrum75;
+
+  /// No description provided for @gmDrum76.
+  ///
+  /// In en, this message translates to:
+  /// **'High wood block'**
+  String get gmDrum76;
+
+  /// No description provided for @gmDrum77.
+  ///
+  /// In en, this message translates to:
+  /// **'Low wood block'**
+  String get gmDrum77;
+
+  /// No description provided for @gmDrum78.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted cuica'**
+  String get gmDrum78;
+
+  /// No description provided for @gmDrum79.
+  ///
+  /// In en, this message translates to:
+  /// **'Open cuica'**
+  String get gmDrum79;
+
+  /// No description provided for @gmDrum80.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted triangle'**
+  String get gmDrum80;
+
+  /// No description provided for @gmDrum81.
+  ///
+  /// In en, this message translates to:
+  /// **'Open triangle'**
+  String get gmDrum81;
+
+  /// No description provided for @drumGridUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Note {note}'**
+  String drumGridUnknown(int note);
+
+  /// No description provided for @drumGridBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar {bar} / {count}'**
+  String drumGridBar(int bar, int count);
+
+  /// No description provided for @drumGridBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Bars {first}–{last} / {count}'**
+  String drumGridBars(int first, int last, int count);
+
+  /// No description provided for @drumGridVelocity.
+  ///
+  /// In en, this message translates to:
+  /// **'Velocity · {drum}'**
+  String drumGridVelocity(String drum);
+
+  /// No description provided for @pianoRollModeNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano roll'**
+  String get pianoRollModeNotes;
+
+  /// No description provided for @pianoRollModeDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drum grid'**
+  String get pianoRollModeDrums;
+
+  /// No description provided for @drumGridHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a step to put a strong hit there. Tap it again for a medium hit, again for a soft one, and once more to take it away. Right click takes a hit away.\n\nTap a drum\'s name to hear it and see its velocities in the lane at the bottom; tap or drag in the lane to set them.\n\nThe bar buttons at the top pick which bars show.'**
+  String get drumGridHelp;
 
   /// No description provided for @looperShortLabel.
   ///

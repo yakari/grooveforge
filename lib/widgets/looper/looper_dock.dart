@@ -69,6 +69,12 @@ class LooperDock extends StatefulWidget {
   /// to the backs (the rack screen logs the rack's state then).
   final ValueChanged<bool>? onPatchViewSwitch;
 
+  /// Brings the module of a slot id into view on the rack, after the dock
+  /// has switched to it: how the looper's page sends the user to a
+  /// generator's own panel ([LooperShowSlot]). Null: the rack is shown
+  /// without scrolling to it.
+  final ValueChanged<String>? onShowSlot;
+
   /// Creates the dock above [child].
   const LooperDock({
     super.key,
@@ -77,6 +83,7 @@ class LooperDock extends StatefulWidget {
     this.view,
     this.patchView,
     this.onPatchViewSwitch,
+    this.onShowSlot,
   });
 
   @override
@@ -128,7 +135,10 @@ class _LooperDockState extends State<LooperDock> {
       children: [
         widget.child,
         if (onLooper)
-          _LooperPage(onPlayStripMidi: widget.onPlayStripMidi)
+          LooperShowSlot(
+            show: _showSlot,
+            child: _LooperPage(onPlayStripMidi: widget.onPlayStripMidi),
+          )
         else
           const SizedBox.shrink(),
       ],
@@ -186,6 +196,12 @@ class _LooperDockState extends State<LooperDock> {
         ],
       ),
     );
+  }
+
+  /// Switches to the rack's faces and brings the module [slotId] into view.
+  void _showSlot(String slotId) {
+    _show(LooperDockView.rack, backs: false);
+    widget.onShowSlot?.call(slotId);
   }
 
   /// Shows [view]; for the rack, its backs (cables) when [backs] says so.
@@ -385,4 +401,22 @@ class _LooperScrollPageState extends State<LooperScrollPage> {
       ),
     );
   }
+}
+
+/// Gives the looper's page a way back to a module of the rack: switches
+/// the dock to the rack and scrolls the module [show] names into view. The
+/// generator freeze sheet uses it for "Set its style in the rack".
+class LooperShowSlot extends InheritedWidget {
+  /// Shows the rack's module of a slot id.
+  final ValueChanged<String> show;
+
+  /// Gives [child] the way to the rack's modules.
+  const LooperShowSlot({super.key, required this.show, required super.child});
+
+  /// The nearest way to the rack's modules, or null outside a dock.
+  static ValueChanged<String>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LooperShowSlot>()?.show;
+
+  @override
+  bool updateShouldNotify(LooperShowSlot old) => old.show != show;
 }
