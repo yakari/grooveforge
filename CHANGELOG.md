@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper piano roll: tap a clip to draw, move, stretch and erase its notes and set their velocity, with every layer in its own colour, the song's chords above and the other instruments' notes in grey. The header says which blocks of the song the edit changes.
 - MIDI Looper song view: every instrument's clips along the song form. Picking a block shows which other blocks play the same clip; "Detach this block" gives it a copy of its own, and "Back to the clip" ties it to its part again.
 - Song form: a block can join a part of its own ("Verse B"), with its own looper clips and chords; the drums and bass still play it as a verse. Renaming a part renames every block of it, and its clips and chords follow.
+- MIDI Looper: import a MIDI file (formats 0 and 1). Its 4- or 8-bar blocks become the song form, blocks playing the same notes sharing a part (A, B…); each track goes to a new soundfont keyboard, a new Chip ("Chip-ify"), an instrument of the rack, or into the Free column.
 
 ### Changed
 - Desktop: the window opens maximized.
@@ -26,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Project format 2.9.0: the looper's loops are saved under `sequencer` as tracks (one per instrument), clips (one per song part) and layers (one per recording pass) of notes; older loops are converted on opening and replay the same events.
 - Song form blocks keep an id of their own through edits; a detached block's clip is saved with it (`block`).
 - A song part is a block kind plus an optional name (`SongPart`), saved as `part` on blocks, `partName` on clips and `verse/Name` keys for chords.
+- A Standard MIDI File reader of our own (`midi_file_reader.dart`, no new dependency) and a pure import plan (`midi_import_plan.dart`) that the import screen shows before `applyMidiImport` builds the project.
 
 ## [4.2.0] - 2026-12-20
 

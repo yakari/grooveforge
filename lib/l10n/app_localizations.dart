@@ -1988,6 +1988,186 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get looperTabSettings;
 
+  /// No description provided for @midiImportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a MIDI file'**
+  String get midiImportButton;
+
+  /// No description provided for @midiImportPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a MIDI file'**
+  String get midiImportPickTitle;
+
+  /// No description provided for @midiImportUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be read as a MIDI file'**
+  String get midiImportUnreadable;
+
+  /// No description provided for @midiImportNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'This MIDI file has no notes'**
+  String get midiImportNoNotes;
+
+  /// No description provided for @midiImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import {name}'**
+  String midiImportTitle(String name);
+
+  /// No description provided for @midiImportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{bpm} BPM · {meter} · {bars} bars'**
+  String midiImportSummary(String bpm, String meter, int bars);
+
+  /// No description provided for @midiImportTempoChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'The file changes tempo: the first one is kept for the whole song.'**
+  String get midiImportTempoChanges;
+
+  /// No description provided for @midiImportMeterChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'The file changes time signature: the first one is kept.'**
+  String get midiImportMeterChanges;
+
+  /// No description provided for @midiImportBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks'**
+  String get midiImportBlocks;
+
+  /// No description provided for @midiImportBlockBars.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} bars'**
+  String midiImportBlockBars(int count);
+
+  /// No description provided for @midiImportForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Song form'**
+  String get midiImportForm;
+
+  /// No description provided for @midiImportFormHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks that play the same notes share a part.'**
+  String get midiImportFormHint;
+
+  /// No description provided for @midiImportWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it goes'**
+  String get midiImportWhere;
+
+  /// No description provided for @midiImportReplaceForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the form'**
+  String get midiImportReplaceForm;
+
+  /// No description provided for @midiImportReplaceFormHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The file\'s parts and tempo replace the project\'s.'**
+  String get midiImportReplaceFormHint;
+
+  /// No description provided for @midiImportFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free column'**
+  String get midiImportFree;
+
+  /// No description provided for @midiImportFreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One clip of the whole song per track, at the project\'s tempo.'**
+  String get midiImportFreeHint;
+
+  /// No description provided for @midiImportChipify.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip-ify'**
+  String get midiImportChipify;
+
+  /// No description provided for @midiImportChipifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Play every track on a Chip, as an 8-bit cover'**
+  String get midiImportChipifyHint;
+
+  /// No description provided for @midiImportTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get midiImportTracks;
+
+  /// No description provided for @midiImportTrackUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {number}'**
+  String midiImportTrackUnnamed(int number);
+
+  /// No description provided for @midiImportTrackInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} notes · channel {channel}'**
+  String midiImportTrackInfo(int count, int channel);
+
+  /// No description provided for @midiImportDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'Drums'**
+  String get midiImportDrums;
+
+  /// No description provided for @midiImportToSoundfont.
+  ///
+  /// In en, this message translates to:
+  /// **'New keyboard · {name}'**
+  String midiImportToSoundfont(String name);
+
+  /// No description provided for @midiImportToChip.
+  ///
+  /// In en, this message translates to:
+  /// **'New Chip · {chip} {preset}'**
+  String midiImportToChip(String chip, String preset);
+
+  /// No description provided for @midiImportToExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (in the rack)'**
+  String midiImportToExisting(String name);
+
+  /// No description provided for @midiImportSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out'**
+  String get midiImportSkip;
+
+  /// No description provided for @midiImportNoChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'The rack has {count} free MIDI channels left: leave some tracks out.'**
+  String midiImportNoChannels(int count);
+
+  /// No description provided for @midiImportGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get midiImportGo;
+
+  /// No description provided for @midiImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 track imported} other{{count} tracks imported}}'**
+  String midiImportDone(int count);
+
   /// No description provided for @looperGridFree.
   ///
   /// In en, this message translates to:

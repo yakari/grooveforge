@@ -1432,6 +1432,17 @@ class LooperEngine extends ChangeNotifier {
     return layer;
   }
 
+  /// Adds finished [layers] to the looper of [slotId] in one go, as an
+  /// imported file brings them (see `applyMidiImport`): each already
+  /// names its instrument, its part or block, its length and its events.
+  /// The looper's state is left alone: Play starts them like any clip.
+  void addLayers(String slotId, List<LoopTrack> layers) {
+    if (layers.isEmpty) return;
+    _requireSession(slotId).tracks.addAll(layers);
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
   /// Detaches the block [blockId] of the song form from its part on the
   /// instrument [sourceSlotId]: the block gets a clip of its own, a copy of
   /// its part's clip (every layer), which can then change without touching

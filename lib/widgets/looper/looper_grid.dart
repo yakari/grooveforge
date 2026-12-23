@@ -52,6 +52,11 @@ const List<Color> _kTrackColors = [
   Color(0xFFBCAAA4),
 ];
 
+/// The [index]th colour of the tracks' palette, wrapping round: for other
+/// screens that tell several things apart the way the grid tells rows.
+Color looperTrackColor(int index) =>
+    _kTrackColors[index % _kTrackColors.length];
+
 /// Width of the row heads (monogram and name).
 const double kLooperHeadWidth = 64;
 

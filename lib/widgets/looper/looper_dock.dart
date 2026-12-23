@@ -7,6 +7,7 @@ import 'looper_back_panel.dart';
 import 'looper_grid.dart';
 import 'looper_song_view.dart';
 import 'looper_panel.dart';
+import 'midi_import_page.dart';
 import 'play_strip.dart';
 
 // ── Design tokens (the looper's own, as on its panel) ────────────────────────
@@ -313,10 +314,31 @@ class _LooperTabs extends StatelessWidget {
               ],
             ),
           ),
+          if (canImportMidiFiles) const _ImportMidiButton(),
           GFHelpScopeButton(tooltip: l10n.rackHelpTooltip),
           const SizedBox(width: 8),
         ],
       ),
+    );
+  }
+}
+
+/// The tab row's button that imports a MIDI file ([importMidiFile]), then
+/// shows the song view: an imported song is read as a form first.
+class _ImportMidiButton extends StatelessWidget {
+  const _ImportMidiButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return IconButton(
+      tooltip: l10n.midiImportButton,
+      icon: const Icon(Icons.file_open_outlined, size: 20, color: _kLabel),
+      onPressed: () {
+        // Read now: the tab controller is this button's ancestor.
+        final tabs = DefaultTabController.of(context);
+        importMidiFile(context, onImported: () => tabs.animateTo(1));
+      },
     );
   }
 }

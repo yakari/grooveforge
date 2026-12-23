@@ -579,6 +579,90 @@
   "looperSlotName": "MIDI Looper",
   "looperTabGrid": "Grid",
   "looperTabSettings": "Settings",
+  "midiImportButton": "Import a MIDI file",
+  "midiImportPickTitle": "Choose a MIDI file",
+  "midiImportUnreadable": "This file can't be read as a MIDI file",
+  "midiImportNoNotes": "This MIDI file has no notes",
+  "midiImportTitle": "Import {name}",
+  "@midiImportTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "midiImportSummary": "{bpm} BPM · {meter} · {bars} bars",
+  "@midiImportSummary": {
+    "placeholders": {
+      "bpm": {"type": "String"},
+      "meter": {"type": "String"},
+      "bars": {"type": "int"}
+    }
+  },
+  "midiImportTempoChanges": "The file changes tempo: the first one is kept for the whole song.",
+  "midiImportMeterChanges": "The file changes time signature: the first one is kept.",
+  "midiImportBlocks": "Blocks",
+  "midiImportBlockBars": "{count} bars",
+  "@midiImportBlockBars": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "midiImportForm": "Song form",
+  "midiImportFormHint": "Blocks that play the same notes share a part.",
+  "midiImportWhere": "Where it goes",
+  "midiImportReplaceForm": "Replace the form",
+  "midiImportReplaceFormHint": "The file's parts and tempo replace the project's.",
+  "midiImportFree": "Free column",
+  "midiImportFreeHint": "One clip of the whole song per track, at the project's tempo.",
+  "midiImportChipify": "Chip-ify",
+  "midiImportChipifyHint": "Play every track on a Chip, as an 8-bit cover",
+  "midiImportTracks": "Tracks",
+  "midiImportTrackUnnamed": "Track {number}",
+  "@midiImportTrackUnnamed": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "midiImportTrackInfo": "{count} notes · channel {channel}",
+  "@midiImportTrackInfo": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "channel": {"type": "int"}
+    }
+  },
+  "midiImportDrums": "Drums",
+  "midiImportToSoundfont": "New keyboard · {name}",
+  "@midiImportToSoundfont": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "midiImportToChip": "New Chip · {chip} {preset}",
+  "@midiImportToChip": {
+    "placeholders": {
+      "chip": {"type": "String"},
+      "preset": {"type": "String"}
+    }
+  },
+  "midiImportToExisting": "{name} (in the rack)",
+  "@midiImportToExisting": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "midiImportSkip": "Leave out",
+  "midiImportNoChannels": "The rack has {count} free MIDI channels left: leave some tracks out.",
+  "@midiImportNoChannels": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "midiImportGo": "Import",
+  "midiImportDone": "{count, plural, =1{1 track imported} other{{count} tracks imported}}",
+  "@midiImportDone": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "looperGridFree": "Free",
   "looperGridTimes": "×{count}",
   "@looperGridTimes": {"placeholders": {"count": {"type": "int"}}, "description": "How many blocks of a part the song plays, in a grid column head"},

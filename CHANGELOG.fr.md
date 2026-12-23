@@ -13,6 +13,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Piano roll du Looper MIDI : touchez un clip pour dessiner, déplacer, allonger et effacer ses notes et régler leur vélocité, chaque couche dans sa couleur, avec les accords du morceau au-dessus et les notes des autres instruments en gris. L'en-tête dit quels blocs du morceau la modification touche.
 - Vue Morceau du Looper MIDI : les clips de chaque instrument le long de la forme du morceau. Toucher un bloc montre quels autres blocs jouent le même clip ; « Détacher ce bloc » lui en donne une copie à lui, et « Revenir au clip » le relie à nouveau à sa partie.
 - Forme du morceau : un bloc peut rejoindre une part à lui (« Couplet B »), avec ses propres clips du looper et ses accords ; la batterie et la basse le jouent toujours comme un couplet. Renommer une part renomme tous ses blocs, et ses clips et accords suivent.
+- Looper MIDI : import d'un fichier MIDI (formats 0 et 1). Ses blocs de 4 ou 8 mesures forment la forme du morceau, ceux qui jouent les mêmes notes partageant une part (A, B…) ; chaque piste va sur un nouveau clavier soundfont, un nouveau Chip (« Chip-ifier »), un instrument du rack, ou dans la colonne Libre.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
@@ -26,6 +27,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Format de projet 2.9.0 : les boucles du looper sont enregistrées sous `sequencer` en pistes (une par instrument), clips (un par partie du morceau) et couches (une par passe d'enregistrement) de notes ; les anciennes boucles sont converties à l'ouverture et rejouent les mêmes événements.
 - Les blocs de la forme du morceau gardent un identifiant à eux au fil des modifications ; le clip d'un bloc détaché est enregistré avec lui (`block`).
 - Une part du morceau est un type de bloc plus un nom facultatif (`SongPart`), enregistré en `part` sur les blocs, `partName` sur les clips et en clés `verse/Nom` pour les accords.
+- Un lecteur de fichiers MIDI maison (`midi_file_reader.dart`, sans nouvelle dépendance) et un plan d'import pur (`midi_import_plan.dart`), que l'écran d'import montre avant que `applyMidiImport` construise le projet.
 
 ## [4.2.0] - 2026-12-20
 

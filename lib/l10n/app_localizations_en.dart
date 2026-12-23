@@ -1090,6 +1090,128 @@ class AppLocalizationsEn extends AppLocalizations {
   String get looperTabSettings => 'Settings';
 
   @override
+  String get midiImportButton => 'Import a MIDI file';
+
+  @override
+  String get midiImportPickTitle => 'Choose a MIDI file';
+
+  @override
+  String get midiImportUnreadable => 'This file can\'t be read as a MIDI file';
+
+  @override
+  String get midiImportNoNotes => 'This MIDI file has no notes';
+
+  @override
+  String midiImportTitle(String name) {
+    return 'Import $name';
+  }
+
+  @override
+  String midiImportSummary(String bpm, String meter, int bars) {
+    return '$bpm BPM · $meter · $bars bars';
+  }
+
+  @override
+  String get midiImportTempoChanges =>
+      'The file changes tempo: the first one is kept for the whole song.';
+
+  @override
+  String get midiImportMeterChanges =>
+      'The file changes time signature: the first one is kept.';
+
+  @override
+  String get midiImportBlocks => 'Blocks';
+
+  @override
+  String midiImportBlockBars(int count) {
+    return '$count bars';
+  }
+
+  @override
+  String get midiImportForm => 'Song form';
+
+  @override
+  String get midiImportFormHint =>
+      'Blocks that play the same notes share a part.';
+
+  @override
+  String get midiImportWhere => 'Where it goes';
+
+  @override
+  String get midiImportReplaceForm => 'Replace the form';
+
+  @override
+  String get midiImportReplaceFormHint =>
+      'The file\'s parts and tempo replace the project\'s.';
+
+  @override
+  String get midiImportFree => 'Free column';
+
+  @override
+  String get midiImportFreeHint =>
+      'One clip of the whole song per track, at the project\'s tempo.';
+
+  @override
+  String get midiImportChipify => 'Chip-ify';
+
+  @override
+  String get midiImportChipifyHint =>
+      'Play every track on a Chip, as an 8-bit cover';
+
+  @override
+  String get midiImportTracks => 'Tracks';
+
+  @override
+  String midiImportTrackUnnamed(int number) {
+    return 'Track $number';
+  }
+
+  @override
+  String midiImportTrackInfo(int count, int channel) {
+    return '$count notes · channel $channel';
+  }
+
+  @override
+  String get midiImportDrums => 'Drums';
+
+  @override
+  String midiImportToSoundfont(String name) {
+    return 'New keyboard · $name';
+  }
+
+  @override
+  String midiImportToChip(String chip, String preset) {
+    return 'New Chip · $chip $preset';
+  }
+
+  @override
+  String midiImportToExisting(String name) {
+    return '$name (in the rack)';
+  }
+
+  @override
+  String get midiImportSkip => 'Leave out';
+
+  @override
+  String midiImportNoChannels(int count) {
+    return 'The rack has $count free MIDI channels left: leave some tracks out.';
+  }
+
+  @override
+  String get midiImportGo => 'Import';
+
+  @override
+  String midiImportDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks imported',
+      one: '1 track imported',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get looperGridFree => 'Free';
 
   @override
