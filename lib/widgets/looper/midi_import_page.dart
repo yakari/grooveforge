@@ -172,6 +172,12 @@ class _MidiImportPageState extends State<MidiImportPage> {
   /// New instruments the chosen destinations would add.
   int get _newSlots => _import$().$2.where((t) => t.addsSlot).length;
 
+  /// Chip modules the rack can still play (see `RackState.chipSlotsLeft`).
+  int get _chipSlots => context.read<RackState>().chipSlotsLeft;
+
+  /// Chip modules the chosen destinations would add.
+  int get _newChips => _import$().$2.where((t) => t.kind == MidiTargetKind.chip).length;
+
   /// The soundfont destinations proposed.
   List<MidiTarget> _propose() => proposeMidiTargets(
         _plan,
@@ -191,7 +197,12 @@ class _MidiImportPageState extends State<MidiImportPage> {
   MachineCast _castFor() {
     final cast = _cast;
     if (cast != null && cast.machine == _machine) return cast;
-    return _cast = assignToMachine(AppLocalizations.of(context)!, _machine, _plan.voices);
+    return _cast = assignToMachine(
+      AppLocalizations.of(context)!,
+      _machine,
+      _plan.voices,
+      slots: _chipSlots,
+    );
   }
 
   /// Picks how the song plays: chiptune or soundfont keyboards.
@@ -251,11 +262,13 @@ class _MidiImportPageState extends State<MidiImportPage> {
   /// Whether the project already has a song form the import would replace.
   bool get _hasForm => context.read<SongStructure>().form.isActive;
 
-  /// Whether the import can go: something to import, and channels enough.
+  /// Whether the import can go: something to import, channels enough, and
+  /// no more Chips than the rack can play.
   bool get _canImport {
     final targets = _import$().$2;
     return targets.any((t) => t.kind != MidiTargetKind.skip) &&
-        targets.where((t) => t.addsSlot).length <= _freeChannels;
+        targets.where((t) => t.addsSlot).length <= _freeChannels &&
+        _newChips <= _chipSlots;
   }
 
   @override
@@ -511,9 +524,13 @@ class _MidiImportPageState extends State<MidiImportPage> {
 
   /// The warning when the rack has too few MIDI channels for the new
   /// instruments.
+  /// Also warns when the Free mix asks for more Chips than the rack can
+  /// play: those past the limit would stay silent.
   List<Widget> _channelWarning(AppLocalizations l10n) {
-    if (_newSlots <= _freeChannels) return const [];
-    return [_Warning(l10n.midiImportNoChannels(_freeChannels))];
+    return [
+      if (_newSlots > _freeChannels) _Warning(l10n.midiImportNoChannels(_freeChannels)),
+      if (_newChips > _chipSlots) _Warning(l10n.midiImportTooManyChips(_chipSlots)),
+    ];
   }
 }
 

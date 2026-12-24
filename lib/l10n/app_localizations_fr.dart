@@ -8652,4 +8652,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String trackerStepShort(int count) {
     return 'Avance $count';
   }
+
+  @override
+  String midiImportChipBudget(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Le rack peut encore faire jouer $count Chips : chaque piste en prend un, les autres voix restent vides.',
+      one:
+          'Le rack peut encore faire jouer un Chip : chaque piste en prend un, les autres voix restent vides.',
+      zero:
+          'Le rack ne peut plus faire jouer de Chip : retires-en un pour importer.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String midiImportTooManyChips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Le rack ne peut plus faire jouer que $count Chips : retire des pistes.',
+      one: 'Le rack ne peut plus faire jouer qu\'un Chip : retire des pistes.',
+      zero:
+          'Le rack ne peut plus faire jouer de Chip : retire les pistes, ou un Chip du rack.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rackAddNoFreeChip(int count) {
+    return 'Le rack fait déjà jouer $count Chips, le maximum.';
+  }
 }

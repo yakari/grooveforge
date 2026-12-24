@@ -14971,6 +14971,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Step {count}'**
   String trackerStepShort(int count);
+
+  /// No description provided for @midiImportChipBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{The rack plays no more Chips: remove one to import.} =1{The rack can play one more Chip: each track is one, so the other voices stay empty.} other{The rack can play {count} more Chips: each track is one, so the other voices stay empty.}}'**
+  String midiImportChipBudget(int count);
+
+  /// No description provided for @midiImportTooManyChips.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{The rack plays no more Chips: leave the tracks out, or remove a Chip.} =1{The rack can play one more Chip: leave some tracks out.} other{The rack can play {count} more Chips: leave some tracks out.}}'**
+  String midiImportTooManyChips(int count);
+
+  /// No description provided for @rackAddNoFreeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'The rack already plays {count} Chips, the most it can.'**
+  String rackAddNoFreeChip(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -19,6 +19,7 @@ import '../l10n/app_localizations.dart';
 import '../models/chip_model.dart';
 import '../models/sequencer.dart';
 import '../widgets/rack/chip_presets.dart';
+import 'gfpa_android_bindings.dart' show kMaxChips;
 import 'midi_import_plan.dart';
 
 /// A machine of the import screen. Each is named, on screen, by a nod to
@@ -213,12 +214,18 @@ class MachineCast {
   /// The Chip sound each track plays, by its index.
   final Map<int, String> presets;
 
+  /// How many tracks can be placed: each becomes a Chip module, and the
+  /// rack plays only so many (see `RackState.chipSlotsLeft`). A machine
+  /// with more voices than that keeps the rest empty.
+  final int slots;
+
   /// Creates a cast.
   const MachineCast({
     required this.machine,
     required this.holders,
     required this.chordModes,
     required this.presets,
+    this.slots = kMaxChips,
   });
 
   /// The voices [track] holds, by index in the machine's voices.
@@ -238,6 +245,17 @@ class MachineCast {
 
   /// Voices with a track on them.
   int get used => holders.where((h) => h != null).length;
+
+  /// Whether as many tracks are placed as the rack has Chips left.
+  bool get full => placed.length >= slots;
+
+  /// Whether [track] can go on voice [voice]: it [fits] there, and it adds
+  /// no Chip past the rack's [slots]. A track already placed only moves,
+  /// and one taking a held voice pushes the holder out: neither adds one.
+  bool canPut(int voice, int track, MidiImportVoice shape) {
+    if (!fits(voice, shape)) return false;
+    return placed.contains(track) || holders[voice] != null || !full;
+  }
 
   /// The tracks, of [tracks] in the file, that found no voice.
   List<int> leftOut(int tracks) => [
@@ -260,7 +278,7 @@ class MachineCast {
   MachineCast put(AppLocalizations l10n, int voice, int? track, List<MidiImportVoice> tracks) {
     final before = holders[voice];
     if (track == before) return this;
-    if (track != null && !fits(voice, tracks[track])) return this;
+    if (track != null && !canPut(voice, track, tracks[track])) return this;
     final next = [...holders];
     final from = track == null ? const <int>[] : voicesOf(track);
     if (before != null) {
@@ -286,6 +304,7 @@ class MachineCast {
       holders: next,
       chordModes: chordModes,
       presets: presets,
+      slots: slots,
     )._refitted(l10n, tracks);
   }
 
@@ -312,6 +331,7 @@ class MachineCast {
       holders: next,
       chordModes: {...chordModes, track: mode},
       presets: presets,
+      slots: slots,
     )._refitted(l10n, tracks);
   }
 
@@ -321,6 +341,7 @@ class MachineCast {
         holders: holders,
         chordModes: chordModes,
         presets: {...presets, track: presetId},
+        slots: slots,
       );
 
   /// Gives every placed track a sound that its voice can play, and a
@@ -345,6 +366,7 @@ class MachineCast {
       holders: holders,
       chordModes: modes,
       presets: presets,
+      slots: slots,
     );
   }
 
@@ -378,12 +400,15 @@ class MachineCast {
 /// The cast proposed for [tracks] on [machine]: the drums on the noise
 /// (or the last voice of a machine without one), the lowest track on the
 /// bass voice, the highest on the first, then the busiest tracks on what
-/// is left. On FM machines, voices still empty go to the chords.
+/// is left. On FM machines, voices still empty go to the chords. At most
+/// [slots] tracks are placed, the Chips the rack has left: the most
+/// important first, so the drums and the bass are never the ones dropped.
 MachineCast assignToMachine(
   AppLocalizations l10n,
   ChipMachine machine,
-  List<MidiImportVoice> tracks,
-) {
+  List<MidiImportVoice> tracks, {
+  int slots = kMaxChips,
+}) {
   final holders = List<int?>.filled(machine.voices.length, null);
   final shapes = [for (final t in tracks) TrackShape.of(t)];
   final melodic = [
@@ -391,15 +416,21 @@ MachineCast assignToMachine(
       if (!tracks[t].isDrums) t,
   ];
   final bass = _lowest(melodic, shapes);
+  var placed = 0;
   for (final t in _byImportance(tracks, shapes, melodic, bass)) {
+    // Each placed track is a Chip module: stop at what the rack can play.
+    if (placed >= slots) break;
     final v = _voiceFor(machine, holders, tracks[t], isBass: t == bass);
-    if (v != null) holders[v] = t;
+    if (v == null) continue;
+    holders[v] = t;
+    placed++;
   }
   var cast = MachineCast(
     machine: machine,
     holders: holders,
     chordModes: const {},
     presets: const {},
+    slots: slots,
   )._refitted(l10n, tracks);
   // Spare FM voices: the chords take them, in the order they were placed.
   for (final t in cast.placed) {
@@ -575,6 +606,26 @@ List<ClipNote> fitNotes(List<ClipNote> notes, ChordMode? mode, int voices) {
   ];
   if (keep > 1) return kept;
   return _monophonic(kept);
+}
+
+/// A drum track fitted to one chip voice: the kit plays one drum at a time,
+/// so of the drums struck together only the one that carries the groove is
+/// kept, the way a chiptune drummer writes it: the kick, then the snare,
+/// the toms, the rest, and the cymbals and hats last. Keeping the highest
+/// note, as for a tune, kept the hats and dropped every kick under them.
+List<ClipNote> fitDrums(List<ClipNote> notes) => [
+      for (final strike in _strikes(notes))
+        strike.reduce((a, b) => drumRank(b.pitch) < drumRank(a.pitch) ? b : a),
+    ];
+
+/// How much General MIDI drum [key] matters to the groove, 0 most: kicks,
+/// snares and claps, toms, other percussion, then cymbals and hats.
+int drumRank(int key) {
+  if (key == 35 || key == 36) return 0; // kicks
+  if (key == 38 || key == 40 || key == 37 || key == 39) return 1; // snares, side stick, clap
+  if (const {41, 43, 45, 47, 48, 50}.contains(key)) return 2; // toms
+  if (const {42, 44, 46, 49, 51, 52, 53, 55, 57, 59}.contains(key)) return 4; // hats, cymbals
+  return 3; // the other percussion, and keys outside the kit
 }
 
 /// [line] with each note cut where the next one starts.

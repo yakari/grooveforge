@@ -354,6 +354,7 @@ class MachineVoicesPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _header(l10n),
+        if (cast.slots < cast.machine.voices.length) ..._budgetNote(l10n),
         const SizedBox(height: 8),
         for (final held in _rows()) _VoiceRow(panel: this, held: held),
         const SizedBox(height: 10),
@@ -388,6 +389,17 @@ class MachineVoicesPanel extends StatelessWidget {
       ],
     );
   }
+
+  /// The line saying the rack plays only so many more Chips, when that is
+  /// fewer than the machine's voices: why some stay empty.
+  List<Widget> _budgetNote(AppLocalizations l10n) => [
+        const SizedBox(height: 4),
+        Text(
+          l10n.midiImportChipBudget(cast.slots),
+          key: const ValueKey('machine-chip-budget'),
+          style: const TextStyle(color: _kMuted, fontSize: 12),
+        ),
+      ];
 
   /// The rows: one per voice, a track on several voices on one row.
   List<List<int>> _rows() {
@@ -510,7 +522,7 @@ class _VoiceRow extends StatelessWidget {
     final tracks = panel.tracks;
     final fits = [
       for (var t = 0; t < tracks.length; t++)
-        if (_cast.fits(held.first, tracks[t])) t,
+        if (t == track || _cast.canPut(held.first, t, tracks[t])) t,
     ];
     return DropdownButton<int>(
       key: ValueKey('machine-voice-${held.first}'),
@@ -605,7 +617,7 @@ class _LeftOutRow extends StatelessWidget {
     final voice = tracks[track];
     final targets = [
       for (var v = 0; v < cast.holders.length; v++)
-        if (cast.fits(v, voice)) v,
+        if (cast.canPut(v, track, voice)) v,
     ];
     return Container(
       margin: const EdgeInsets.only(bottom: 6),

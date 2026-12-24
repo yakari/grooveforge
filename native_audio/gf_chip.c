@@ -483,10 +483,10 @@ static const drum k_gm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [49 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 68, 700, 0.55f},               // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 150, 1.0f, 55, 12, 0.25f},         // High tom
     [51 - GM_KIT_FIRST] = {2600, 2600, 1, 60, 0.12f, 58, 380, 0.09f, 0, 0, 1},   // Ride
-    [52 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 61, 600, 0.80f, 0, 1},              // China
+    [52 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 61, 450, 0.50f, 0, 1},              // China
     [53 - GM_KIT_FIRST] = {900, 900, 1, 150, 0.30f, 60, 80, 0.12f, 0, 0, 1},      // Ride bell
     [54 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 78, 60, 0.60f},                     // Tambourine
-    [55 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 300, 0.70f},                    // Splash
+    [55 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 74, 300, 0.55f},                    // Splash
     [56 - GM_KIT_FIRST] = {420, 420, 1, 30, 0.8f, 0, 1, 0.0f, 0, 0, 1},          // Cowbell
     [57 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 66, 800, 0.55f},                    // Crash 2
     [58 - GM_KIT_FIRST] = {0, 0, 1, 1, 0.0f, 62, 450, 0.70f, 0, 1, 0, 0, 1},     // Vibraslap
@@ -935,11 +935,15 @@ static int kit_noise_key(int model, int key) {
 
 /// The noise level of kit drum [d] on [model]. The SN76489's and the AY's
 /// steps of 2 dB leave their open hat and crashes louder than on the other
-/// chips, by ear: those play about 5 dB lower there. The ride plays
-/// softer on the 2A03 and the LR35902.
+/// chips, by ear: those play about 5 dB lower there, and so do the China
+/// and the splash, the other long cymbals (the China's ring, played at
+/// full level for most of a second, was heard as a shrill buzz over a
+/// whole imported song). The ride plays softer on the 2A03 and the
+/// LR35902.
 static float kit_noise_lvl(int model, const drum* d) {
     const int db_steps = model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910;
     const int loud = d == &k_gm_kit[46 - GM_KIT_FIRST] || d == &k_gm_kit[49 - GM_KIT_FIRST]
+                  || d == &k_gm_kit[52 - GM_KIT_FIRST] || d == &k_gm_kit[55 - GM_KIT_FIRST]
                   || d == &k_gm_kit[57 - GM_KIT_FIRST];
     if (db_steps && loud) return d->noise_lvl * 0.55f;
     // The 2A03's and LR35902's noise is harsher than the other chips': their
@@ -949,6 +953,30 @@ static float kit_noise_lvl(int model, const drum* d) {
     return d->noise_lvl;
 }
 
+/// Whether [model] draws its drums' tone on a bare square: the SN76489
+/// and the AY-3-8910 have no softer wave.
+static int square_kit(int model) {
+    return model == GF_CHIP_SN76489 || model == GF_CHIP_AY8910;
+}
+
+/// The pitch, in Hz, the tone of kit drum [d] falls to on [model]. A
+/// square at a kick's 40 Hz buzzes rather than thumps (heard as a hard
+/// techno kick under a whole imported song), so the square chips stop
+/// their kicks at 65 Hz, where the square still reads as a thump.
+static double kit_tone_floor(int model, const drum* d) {
+    if (!square_kit(model)) return d->hz1;
+    return d->hz1 < 65.0f ? 65.0 : d->hz1;
+}
+
+/// The time constant, in ms, of the tone's fade of kit drum [d] on
+/// [model]. The square chips' volume steps are 2 dB apart, so a low tone
+/// lingers there at a level the linear chips have already cut: their kicks
+/// fade 40 % faster, to end with the others'.
+static double kit_tone_ms(int model, const drum* d) {
+    if (!square_kit(model) || d->hz1 >= 65.0f) return d->tone_ms;
+    return d->tone_ms * 0.6;
+}
+
 /// A kit drum's frame: its tone falls (or rises) in pitch, both parts fade
 /// by steps; a trill or a gate flips every other frame.
 static void kit_frame(gf_chip* c, voice* v) {
@@ -956,7 +984,7 @@ static void kit_frame(gf_chip* c, voice* v) {
     const double t = v->kit_ms;
     const double ratio = pow(2.0, c->p.kit_pitch / 12.0);
     const float* curve = c->vol_curve[c->p.model];
-    const float tl = (float)kit_step(curve, d->tone_lvl * v->velf * exp(-t / d->tone_ms));
+    const float tl = (float)kit_step(curve, d->tone_lvl * v->velf * exp(-t / kit_tone_ms(c->p.model, d)));
     float nl = (float)kit_step(curve, kit_noise_lvl(c->p.model, d) * v->velf * exp(-t / d->noise_ms));
     // Which frame of the drum this is: trills and gates flip on odd ones.
     const int odd = (int)floor(t * c->p.tick_hz / 1000.0 + 0.5) & 1;
@@ -968,7 +996,8 @@ static void kit_frame(gf_chip* c, voice* v) {
     }
     if (d->gate && odd) nl = 0.0f;
     pick_kit_table(c, v, d);
-    double hz = (d->hz1 + (d->hz0 - d->hz1) * exp(-t / d->sweep_ms)) * ratio;
+    const double floor_hz = kit_tone_floor(c->p.model, d);
+    double hz = (floor_hz + (d->hz0 - floor_hz) * exp(-t / d->sweep_ms)) * ratio;
     if (d->trill > 0.0f && odd) hz *= pow(2.0, d->trill / 12.0);
     v->hz = hz;
     v->inc = hz * v->table_len / c->sr;
@@ -1595,7 +1624,7 @@ static const fm_drum k_fm_kit[GM_KIT_LAST - GM_KIT_FIRST + 1] = {
     [49 - GM_KIT_FIRST] = {800, 800, 1, 450, 13, 0.9f, 0.85f, 7, 0.8f, 1.0f, 0.6f, 0.6f},     // Crash
     [50 - GM_KIT_FIRST] = {230, 138, 90, 120, 1, 0.35f, 0.4f, 1, 0.55f, 0.0f, 0.35f, 0.0f, 0.0f, 1},   // High tom
     [51 - GM_KIT_FIRST] = {1300, 1300, 1, 300, 11, 0.7f, 0.6f, 5, 0.6f, 0.7f, 0.5f, 0.8f},    // Ride
-    [52 - GM_KIT_FIRST] = {600, 600, 1, 600, 11, 1.0f, 0.85f, 3, 0.8f, 1.0f, 0.6f, 0.8f},     // China
+    [52 - GM_KIT_FIRST] = {600, 600, 1, 450, 11, 1.0f, 0.85f, 3, 0.8f, 1.0f, 0.6f, 0.55f},    // China
     [53 - GM_KIT_FIRST] = {1050, 1050, 1, 250, 7, 0.6f, 0.55f, 1, 0.65f, 0.2f, 0.55f, 0.75f},  // Ride bell
     [54 - GM_KIT_FIRST] = {2000, 2000, 1, 40, 15, 0.8f, 0.2f, 11, 0.2f, 1.0f, 0.1f},    // Tambourine
     [55 - GM_KIT_FIRST] = {1000, 1000, 1, 250, 13, 0.9f, 0.5f, 7, 0.5f, 1.0f, 0.4f, 0.8f},    // Splash

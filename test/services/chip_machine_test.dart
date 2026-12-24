@@ -14,6 +14,10 @@
 //   4. **The import plays what is shown**: one Chip per track placed, one
 //      note at a time unless the chord has several voices, the notes cut
 //      to fit.
+//   5. **No more Chips than the rack plays**: the native pool has eight;
+//      a ninth module would stay silent. A machine with more voices (the
+//      hedgehogs' ten) keeps the rest empty, never the drums or the bass,
+//      and the player cannot fill them either.
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,6 +134,47 @@ void main() {
     expect(arp.used, cast.used - 2);
   });
 
+  group('the rack\'s Chips', () {
+    /// Eleven tracks, as a full General MIDI song: the drums last in the
+    /// file, so a cast that filled voices in file order would drop them.
+    List<MidiImportVoice> eleven() => [
+          for (var i = 0; i < 10; i++)
+            _track('Part $i', 60 + i, count: 20 - i, program: i * 8),
+          _track('Kit', 36, channel: 9),
+        ]..insert(1, _track('Bass', 38, program: 33));
+
+    test('the hedgehogs place eight tracks, the drums and the bass among them',
+        () {
+      final tracks = eleven();
+      final cast = assignToMachine(_l10n, ChipMachine.hedgehogs, tracks);
+      expect(cast.placed, hasLength(8));
+      expect(cast.full, isTrue);
+      final names = [for (final t in cast.placed) tracks[t].name];
+      expect(names, containsAll(['Kit', 'Bass']));
+    });
+
+    test('a rack with Chips already leaves fewer to place', () {
+      final tracks = eleven();
+      final cast = assignToMachine(_l10n, ChipMachine.hedgehogs, tracks, slots: 3);
+      expect(cast.placed, hasLength(3));
+      expect([for (final t in cast.placed) tracks[t].name], contains('Kit'));
+    });
+
+    test('a full cast lets a track swap in, never fill an empty voice', () {
+      final tracks = eleven();
+      final cast = assignToMachine(_l10n, ChipMachine.hedgehogs, tracks);
+      final empty = cast.holders.indexWhere((h) => h == null);
+      final held = cast.holders.indexWhere((h) => h != null && !tracks[h].isDrums);
+      final out = cast.leftOut(tracks.length).first;
+      expect(empty, isNot(-1));
+      expect(cast.canPut(empty, out, tracks[out]), isFalse);
+      expect(cast.put(_l10n, empty, out, tracks).placed, cast.placed);
+      final swapped = cast.put(_l10n, held, out, tracks);
+      expect(swapped.placed, contains(out));
+      expect(swapped.placed, hasLength(8));
+    });
+  });
+
   test('every machine has a sound for every voice', () {
     for (final m in ChipMachine.values) {
       for (final v in m.voices) {
@@ -160,6 +205,17 @@ void main() {
       final line = fitNotes(legato, null, 1);
       expect(line.first.length, 1);
       expect(line.last.length, 2);
+    });
+
+    test('the drums keep the kick under the hats, then the snare', () {
+      ClipNote hit(double at, int key) =>
+          ClipNote(start: at, length: 0.1, pitch: key, velocity: 100, channel: 9);
+      final kept = fitDrums([
+        hit(0, 42), hit(0, 36), hit(0, 52), // hat, kick and China together
+        hit(1, 42), hit(1, 38), // hat and snare
+        hit(2, 42), // the hat alone
+      ]);
+      expect(kept.map((n) => n.pitch), [36, 38, 42]);
     });
 
     test('the arpeggio keeps every note: the Chip plays the held ones', () {

@@ -18,6 +18,7 @@ import '../services/audio_looper_engine.dart';
 import '../services/custom_plugin_library.dart';
 import '../services/bass_generator_engine.dart';
 import '../services/drum_generator_engine.dart';
+import '../services/gfpa_android_bindings.dart' show kMaxChips;
 import '../services/rack_state.dart';
 import '../services/vst_host_service.dart'; // re-exports Vst3PluginType
 
@@ -406,6 +407,14 @@ class _AddPluginSheetContentState extends State<_AddPluginSheetContent> {
               subtitle: l10n.rackAddChipSubtitle,
               onTap: () {
                 Navigator.pop(context);
+                // The native pool plays a fixed number of Chips: one more
+                // would have no engine and stay silent.
+                if (rack.chipSlotsLeft == 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.rackAddNoFreeChip(kMaxChips))),
+                  );
+                  return;
+                }
                 final ch = rack.nextAvailableMidiChannel();
                 if (ch == -1) {
                   ScaffoldMessenger.of(context).showSnackBar(

@@ -2912,5 +2912,23 @@
   "trackerVolumeWrite": "Écrire {volume}",
   "trackerOpen": "Tracker",
   "trackerOpenTooltip": "Ouvrir la partie dans le tracker",
-  "trackerStepShort": "Avance {count}"
+  "trackerStepShort": "Avance {count}",
+  "midiImportChipBudget": "{count, plural, =0{Le rack ne peut plus faire jouer de Chip : retires-en un pour importer.} =1{Le rack peut encore faire jouer un Chip : chaque piste en prend un, les autres voix restent vides.} other{Le rack peut encore faire jouer {count} Chips : chaque piste en prend un, les autres voix restent vides.}}",
+  "@midiImportChipBudget": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "midiImportTooManyChips": "{count, plural, =0{Le rack ne peut plus faire jouer de Chip : retire les pistes, ou un Chip du rack.} =1{Le rack ne peut plus faire jouer qu'un Chip : retire des pistes.} other{Le rack ne peut plus faire jouer que {count} Chips : retire des pistes.}}",
+  "@midiImportTooManyChips": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "rackAddNoFreeChip": "Le rack fait déjà jouer {count} Chips, le maximum.",
+  "@rackAddNoFreeChip": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

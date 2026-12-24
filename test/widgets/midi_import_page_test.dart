@@ -35,13 +35,15 @@ MidiFile _song() {
 }
 
 /// Shows the import screen of [_song] over a page that opens it, at
-/// [width] by [height], then runs [body]. [form] is the project's form.
+/// [width] by [height], then runs [body]. [form] is the project's form;
+/// the rack starts with [chipsInRack] Chip modules.
 Future<void> withImportPage(
   WidgetTester tester, {
   double width = 400,
   double height = 900,
   DrumSongForm form = const DrumSongForm(),
   MidiFile? file,
+  int chipsInRack = 0,
   required Future<void> Function(RackState rack, LooperEngine looper,
           SongStructure song, ValueNotifier<int?> result)
       body,
@@ -49,6 +51,13 @@ Future<void> withImportPage(
   final engine = AudioEngine();
   final transport = TransportEngine();
   final rack = RackState(engine, transport, AudioGraph());
+  for (var i = 0; i < chipsInRack; i++) {
+    rack.addPlugin(GFpaPluginInstance(
+      id: rack.generateSlotId(),
+      pluginId: kChipPluginId,
+      midiChannel: rack.nextAvailableMidiChannel(),
+    ));
+  }
   final song = SongStructure(transport)..setForm(form);
   final looper = LooperEngine(transport, song: song)
     ..ensureSession(kProjectLooperId);
@@ -176,6 +185,30 @@ void main() {
       expect(chips.last.state[kChipPresetKey], 'drums');
       expect(song.form.blocks.map((b) => b.partName), ['A', 'B', 'A']);
       expect(looper.projectSession.tracks, hasLength(4));
+    });
+  });
+
+  testWidgets('a rack near its Chip limit places only what it can play',
+      (tester) async {
+    await withImportPage(tester, chipsInRack: 7, body: (rack, looper, song, result) async {
+      expect(rack.chipSlotsLeft, 1);
+      await tester.tap(find.text('Chiptune'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("The plumbers' console"));
+      await tester.pumpAndSettle();
+      // One Chip left: the drums take it, the bass is left out.
+      expect(find.byKey(const ValueKey('machine-chip-budget')), findsOneWidget);
+      expect(find.text('1 of 4'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Import'));
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      final chips = rack.plugins
+          .whereType<GFpaPluginInstance>()
+          .where((p) => p.pluginId == kChipPluginId);
+      expect(chips, hasLength(8));
+      expect(chips.last.customName, 'Kit');
+      expect(rack.chipSlotsLeft, 0);
     });
   });
 

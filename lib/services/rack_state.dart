@@ -22,6 +22,7 @@ import '../models/vst3_plugin_instance.dart';
 import '../plugins/gf_stylophone_plugin.dart';
 import '../plugins/gf_xen_plugin.dart';
 import 'audio_engine.dart';
+import 'gfpa_android_bindings.dart' show kMaxChips;
 import 'looper_engine.dart' show kProjectLooperId;
 import 'audio_input_ffi.dart';
 import '../models/audio_port_id.dart';
@@ -4197,6 +4198,13 @@ class RackState extends ChangeNotifier {
       return ch;
     }
     return 9;
+  }
+
+  /// How many more Chip modules the rack can play: the native pool holds
+  /// [kMaxChips], and a Chip past that has no engine and stays silent.
+  int get chipSlotsLeft {
+    final chips = plugins.where((p) => p is GFpaPluginInstance && p.pluginId == kChipPluginId).length;
+    return (kMaxChips - chips).clamp(0, kMaxChips);
   }
 
   int nextAvailableMidiChannel() {

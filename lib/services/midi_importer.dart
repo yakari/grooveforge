@@ -124,7 +124,8 @@ List<MidiTarget> proposeMidiTargets(
       continue;
     }
     final mode = cast.chordModes[t];
-    voices.add(track.withNotes(fitNotes(track.notes, mode, held.length)));
+    final notes = track.isDrums ? fitDrums(track.notes) : fitNotes(track.notes, mode, held.length);
+    voices.add(track.withNotes(notes));
     targets.add(MidiTarget.chip(
       (model: cast.machine.voices[held.first].model, presetId: preset),
       poly: mode == ChordMode.voices,

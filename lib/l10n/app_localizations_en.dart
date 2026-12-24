@@ -8617,4 +8617,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String trackerStepShort(int count) {
     return 'Step $count';
   }
+
+  @override
+  String midiImportChipBudget(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The rack can play $count more Chips: each track is one, so the other voices stay empty.',
+      one:
+          'The rack can play one more Chip: each track is one, so the other voices stay empty.',
+      zero: 'The rack plays no more Chips: remove one to import.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String midiImportTooManyChips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The rack can play $count more Chips: leave some tracks out.',
+      one: 'The rack can play one more Chip: leave some tracks out.',
+      zero:
+          'The rack plays no more Chips: leave the tracks out, or remove a Chip.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rackAddNoFreeChip(int count) {
+    return 'The rack already plays $count Chips, the most it can.';
+  }
 }
