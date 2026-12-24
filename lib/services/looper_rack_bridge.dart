@@ -27,4 +27,5 @@ void connectLooperToRack(RackState rack, LooperEngine looper) {
     if (slotId == null) return; // orphan track: kept, but silent
     rack.replayLoopNote(slotId, status, key, vel);
   };
+  looper.bendRangeOf = rack.pitchBendRangeOf;
 }

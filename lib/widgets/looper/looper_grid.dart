@@ -21,6 +21,7 @@ import '../song_form_link.dart';
 import 'freeze_help.dart' show generatorBandDecoration, kFreezeColor, kGeneratorColor;
 import 'generator_freeze_sheet.dart';
 import 'piano_roll/piano_roll_page.dart';
+import 'tracker/tracker_page.dart';
 
 // ── Look ──────────────────────────────────────────────────────────────────────
 
@@ -294,6 +295,7 @@ class LooperGrid extends StatelessWidget {
               name: partName(l10n, part),
               color: partColor(part),
               times: _timesPlayed(song, part),
+              onTap: () => openTracker(context, part: part),
             ),
           ),
       ],
@@ -402,16 +404,33 @@ class _ColumnHead extends StatelessWidget {
   final Color color;
   final int times;
 
+  /// Opens the part in the tracker.
+  final VoidCallback onTap;
+
   const _ColumnHead({
     required this.width,
     required this.name,
     required this.color,
     required this.times,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    return Tooltip(
+      message: l10n.trackerOpenTooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: _box(l10n),
+      ),
+    );
+  }
+
+  /// The head itself: the part's name over its colour, how many times the
+  /// song plays it, and the tracker's icon.
+  Widget _box(AppLocalizations l10n) {
     return Container(
       width: width,
       height: 30,
@@ -440,6 +459,8 @@ class _ColumnHead extends StatelessWidget {
               l10n.looperGridTimes(times),
               style: const TextStyle(color: _kMuted, fontSize: 11),
             ),
+          const SizedBox(width: 4),
+          const Icon(Icons.view_list, size: 14, color: _kMuted),
         ],
       ),
     );

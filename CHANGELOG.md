@@ -16,10 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: import a MIDI file (formats 0 and 1). Its 4- or 8-bar blocks become the song form, blocks playing the same notes sharing a part (A, B…); each track goes to a new soundfont keyboard, a new Chip ("Chip-ify"), an instrument of the rack, or into the Free column.
 - MIDI Looper: freeze a Drum or Bass Generator into notes. Its line becomes one editable clip per part (a block with another fill becomes a detached block); "Back to the generator" lets it play again and keeps the clips aside. A four-card help explains it.
 - Piano roll: a drum grid view, one row per drum with General MIDI names; tap a step for a strong, medium or soft hit and set velocities in the lane below. Drum clips open on it.
+- MIDI Looper tracker: tap a part's head on the grid, or the tracker button of the piano roll, to see the part line by line, one column per instrument. Notes, volumes and effects are typed on a pad or the computer keyboard; ten ProTracker effects (arpeggio, slides, glide, vibrato, volume, retrigger, cut, delay) are picked by name and play as pitch bend and expression.
 
 ### Changed
 - Desktop: the window opens maximized.
 - The cables view is chosen from the switch at the end of the looper's bar (rack, cables, looper) rather than from the app bar; the app bar's title names the view shown (Cables, Looper / Seq.) instead of a back arrow.
+
+### Fixed
+- MIDI Looper: pitch bends and controllers recorded in a loop (mod wheel, sustain pedal) are now played back with its notes.
 
 ### Removed
 - Compact display: the transport's fold button. It hid the song form, which the whole band follows; the looper's bar and the song form now always stay on screen.
@@ -31,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A song part is a block kind plus an optional name (`SongPart`), saved as `part` on blocks, `partName` on clips and `verse/Name` keys for chords.
 - A Standard MIDI File reader of our own (`midi_file_reader.dart`, no new dependency) and a pure import plan (`midi_import_plan.dart`) that the import screen shows before `applyMidiImport` builds the project.
 - Frozen generator lines are saved as `frozenGenerators` in the looper session; their clips replay on the generator's MIDI OUT targets. The drum engine plans a bar with the pure `hitsOfBar`, shared by playback and `freezeForm`.
+- Tracker effects are saved per layer (`effects`: beat, length, MOD code and parameter) and rendered at playback on six ticks a line (`renderTracker`), with the instrument's bend range (a Chip's own).
 
 ## [4.2.0] - 2026-12-20
 

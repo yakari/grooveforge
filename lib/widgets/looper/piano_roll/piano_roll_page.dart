@@ -22,6 +22,7 @@ import '../../../models/drum_generator_plugin_instance.dart';
 import '../../../models/grooveforge_keyboard_plugin.dart';
 import 'drum_grid_canvas.dart';
 import 'piano_roll_canvas.dart';
+import '../tracker/tracker_page.dart';
 
 const Color _kBg = Color(0xFF101016);
 const Color _kBar = Color(0xFF16161E);
@@ -250,6 +251,9 @@ class _PianoRollPageState extends State<PianoRollPage> {
               onGrid: (g) => setState(() => _grid = g),
               onErase: () => _canvas.currentState?.deleteSelected(),
               onLayers: () => setState(() => _layersOpen = !_layersOpen),
+              onTracker: widget.blockId != null
+                  ? null
+                  : () => openTracker(context, part: widget.part, slotId: widget.slotId),
               onSettings: () => showLooperClipSheet(
                 context,
                 slotId: widget.slotId,
@@ -396,6 +400,10 @@ class _Header extends StatelessWidget {
   final ValueChanged<LoopQuantize> onGrid;
   final VoidCallback onErase;
   final VoidCallback onLayers;
+
+  /// Opens the clip's part in the tracker; null for a detached block's
+  /// clip, which the tracker does not show.
+  final VoidCallback? onTracker;
   final VoidCallback onSettings;
 
   const _Header({
@@ -414,6 +422,7 @@ class _Header extends StatelessWidget {
     required this.onGrid,
     required this.onErase,
     required this.onLayers,
+    required this.onTracker,
     required this.onSettings,
   });
 
@@ -422,7 +431,7 @@ class _Header extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      final link = _LinkedBlocks(part: part, song: song, track: track, blockId: blockId);
+      final link = LinkedBlocks(part: part, song: song, track: track, blockId: blockId);
       return DecoratedBox(
         decoration: const BoxDecoration(
           color: _kBar,
@@ -462,7 +471,7 @@ class _Header extends StatelessWidget {
                   ],
                   const Spacer(),
                   if (wide) _modeButton(l10n, label: box.maxWidth >= 1200),
-                  ..._actions(l10n),
+                  ..._actions(l10n, wide: wide),
                 ],
               ),
             ),
@@ -473,6 +482,8 @@ class _Header extends StatelessWidget {
                   Expanded(
                     child: Align(alignment: Alignment.centerLeft, child: link),
                   ),
+                  if (onTracker != null)
+                    SizedBox(height: 32, child: _trackerButton(l10n)),
                   SizedBox(height: 32, child: _modeButton(l10n)),
                 ]),
               ),
@@ -507,7 +518,17 @@ class _Header extends StatelessWidget {
       );
   }
 
-  List<Widget> _actions(AppLocalizations l10n) => [
+  /// Opens the clip's part in the tracker.
+  Widget _trackerButton(AppLocalizations l10n) => IconButton(
+        tooltip: l10n.trackerOpenTooltip,
+        icon: const Icon(Icons.view_list),
+        color: const Color(0xFFD6D6E0),
+        onPressed: onTracker,
+      );
+
+  /// The header's buttons; below 900 px ([wide] false) the tracker's goes
+  /// to the second line, the first having no room for it.
+  List<Widget> _actions(AppLocalizations l10n, {required bool wide}) => [
         IconButton(
           tooltip: playing ? l10n.pianoRollStop : l10n.pianoRollPlay,
           icon: Icon(playing ? Icons.stop : Icons.play_arrow,
@@ -544,6 +565,7 @@ class _Header extends StatelessWidget {
           color: const Color(0xFFD6D6E0),
           onPressed: onLayers,
         ),
+        if (onTracker != null && wide) _trackerButton(l10n),
         IconButton(
           tooltip: l10n.pianoRollClipSettings,
           icon: const Icon(Icons.tune),
@@ -584,7 +606,7 @@ class _Header extends StatelessWidget {
 /// Which blocks of the song the clip plays in, said and shown: "Changes
 /// all 3 Chorus blocks" beside the song as a strip of blocks, those of the
 /// clip's part lit. A free clip plays all along.
-class _LinkedBlocks extends StatelessWidget {
+class LinkedBlocks extends StatelessWidget {
   final SongPart? part;
   final SongStructure song;
 
@@ -594,7 +616,10 @@ class _LinkedBlocks extends StatelessWidget {
   /// The detached block edited, or null for the part's clip.
   final String? blockId;
 
-  const _LinkedBlocks({
+  /// Creates the line for the clip of [track] in [part] ([blockId]: a
+  /// detached block's own clip).
+  const LinkedBlocks({
+    super.key,
     required this.part,
     required this.song,
     required this.track,

@@ -8,6 +8,8 @@ import '../models/drum_song_form.dart';
 import '../models/loop_track.dart';
 import '../models/sequencer.dart';
 import '../models/song_part.dart';
+import '../models/tracker.dart';
+import '../models/tracker_effect.dart';
 import 'chord_extraction.dart';
 import 'song_structure.dart';
 import 'transport_engine.dart';
@@ -295,6 +297,35 @@ class LooperEngine extends ChangeNotifier {
   /// Parameters: the track that fires, status, data1, data2.
   void Function(LoopTrack track, int status, int data1, int data2)?
       onMidiPlayback;
+
+  /// How many semitones a full pitch bend reaches on the instrument
+  /// [slotId], for the tracker's slides and glides to land in tune; wired
+  /// to [RackState.pitchBendRangeOf]. 2 (the General MIDI default) when
+  /// unset.
+  int Function(String slotId)? bendRangeOf;
+
+  /// The bend range of the instrument [track] plays on.
+  int _bendRangeFor(LoopTrack track) {
+    final slotId = track.sourceSlotId;
+    if (slotId == null) return 2;
+    return (bendRangeOf?.call(slotId) ?? 2).clamp(1, 48);
+  }
+
+  /// [layer]'s events as it plays them: its notes and other events with
+  /// its tracker effects rendered on top ([renderTracker]).
+  static List<TimestampedMidiEvent> _renderLayer(LoopTrack layer, int bendRange) {
+    final split = splitNotes(layer.events, layer.lengthInBeats);
+    return renderTracker(
+      notes: split.notes,
+      others: split.others,
+      effects: layer.effects,
+      bendRange: bendRange,
+    );
+  }
+
+  /// The events [track] plays, its effects included.
+  List<TimestampedMidiEvent> _played(LoopTrack track) =>
+      track.playbackEvents(_bendRangeFor(track), _renderLayer);
 
   /// Wall-clock time (ms since epoch) of the last note-on heard from each
   /// instrument, recording or not. Drives the activity lights of the
@@ -1421,6 +1452,23 @@ class LooperEngine extends ChangeNotifier {
     layer.events
       ..clear()
       ..addAll(joinNotes(notes, others));
+    layer.markEdited();
+    notifyListeners();
+    onDataChanged?.call();
+  }
+
+  /// Replaces the tracker effects of the layer [layerId] with [effects]
+  /// (arpeggios, slides, cuts… written on the tracker's lines), heard from
+  /// the next pass of the loop.
+  void setLayerEffects(String slotId, String layerId, List<TrackerEffect> effects) {
+    final layer = _findTrack(slotId, layerId);
+    if (layer == null) return;
+    _silenceTrack(layer);
+    layer.effects
+      ..clear()
+      ..addAll(effects)
+      ..sort((a, b) => a.beat.compareTo(b.beat));
+    layer.markEdited();
     notifyListeners();
     onDataChanged?.call();
   }
@@ -1523,6 +1571,7 @@ class LooperEngine extends ChangeNotifier {
         blockId: blockId,
         lengthInBeats: t.lengthInBeats,
         events: t.events,
+        effects: t.effects,
         muted: t.muted,
         reversed: t.reversed,
         speed: t.speed,
@@ -1908,6 +1957,7 @@ class LooperEngine extends ChangeNotifier {
   /// Sorts [track.events] by beat offset so playback iteration is O(scan).
   void _sortTrackEvents(LoopTrack track) {
     track.events.sort((a, b) => a.beatOffset.compareTo(b.beatOffset));
+    track.markEdited();
   }
 
   // ── Record-stop quantization ────────────────────────────────────────────
@@ -2350,7 +2400,8 @@ class LooperEngine extends ChangeNotifier {
     double from,
     double to,
   ) {
-    final events = track.reversed ? track.events.reversed : track.events;
+    final played = _played(track);
+    final events = track.reversed ? played.reversed : played;
     for (final event in events) {
       final offset = track.reversed
           ? (track.lengthInBeats! - event.beatOffset)
@@ -2376,6 +2427,13 @@ class LooperEngine extends ChangeNotifier {
   void _updateActiveNotes(LoopTrack track, int status, int data1, int data2) {
     final cmd = status & 0xF0;
     final key = ((status & 0x0F) << 7) | (data1 & 0x7F);
+    if (cmd == 0xE0 || (cmd == 0xB0 && (data1 == 11 || data1 == 64))) {
+      // A bend, an expression (the tracker's effects) or a sustain pedal
+      // the loop played: undone when it stops, so the instrument is not
+      // left out of tune, quiet, or holding its notes.
+      track.bentChannels.add(status & 0x0F);
+      return;
+    }
     if (cmd == 0x90 && data2 > 0) {
       track.activePlaybackNotes.add(key);
     } else if (cmd == 0x80 || (cmd == 0x90 && data2 == 0)) {
@@ -2395,6 +2453,12 @@ class LooperEngine extends ChangeNotifier {
       onMidiPlayback?.call(track, 0x80 | ch, note, 0);
     }
     track.activePlaybackNotes.clear();
+    for (final ch in track.bentChannels) {
+      onMidiPlayback?.call(track, 0xE0 | ch, 0, 64); // pitch bend centred
+      onMidiPlayback?.call(track, 0xB0 | ch, 11, 127); // full expression
+      onMidiPlayback?.call(track, 0xB0 | ch, 64, 0); // sustain pedal up
+    }
+    track.bentChannels.clear();
   }
 
   /// Silences all tracks in [session] — convenience wrapper for stop/pause.

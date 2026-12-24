@@ -16,10 +16,14 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Looper MIDI : import d'un fichier MIDI (formats 0 et 1). Ses blocs de 4 ou 8 mesures forment la forme du morceau, ceux qui jouent les mêmes notes partageant une part (A, B…) ; chaque piste va sur un nouveau clavier soundfont, un nouveau Chip (« Chip-ifier »), un instrument du rack, ou dans la colonne Libre.
 - Looper MIDI : figer un Drum ou Bass Generator en notes. Sa ligne devient un clip modifiable par partie (un bloc au fill différent devient un bloc détaché) ; « Revenir au générateur » le fait rejouer et garde les clips de côté. Une aide en quatre cartes l'explique.
 - Piano roll : une vue grille de batterie, une ligne par fût avec les noms General MIDI ; un toucher sur un pas pose un coup fort, moyen ou doux, et la bande du bas règle les vélocités. Les clips de batterie s'y ouvrent.
+- Tracker du Looper MIDI : un toucher sur l'en-tête d'une partie dans la grille, ou le bouton tracker du piano roll, montre la partie ligne par ligne, une colonne par instrument. Notes, volumes et effets se tapent sur un pavé ou au clavier de l'ordinateur ; dix effets ProTracker (arpège, montées, glissé, vibrato, volume, répétition, coupure, retard) se choisissent par leur nom et passent par le pitch bend et l'expression.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
 - La vue des câblages se choisit dans le sélecteur au bout de la barre du looper (rack, câblages, looper), et non plus dans la barre d'application ; le titre de celle-ci nomme la vue affichée (Câblages, Looper / Séq.) au lieu d'une flèche de retour.
+
+### Corrigé
+- Looper MIDI : les pitch bends et contrôleurs enregistrés dans une boucle (molette de modulation, pédale de sustain) sont maintenant rejoués avec ses notes.
 
 ### Supprimé
 - Affichage compact : le bouton qui repliait les barres sous le transport. Il cachait la forme du morceau, que tout le groupe suit ; la barre du looper et la forme du morceau restent maintenant toujours à l'écran.
@@ -31,6 +35,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Une part du morceau est un type de bloc plus un nom facultatif (`SongPart`), enregistré en `part` sur les blocs, `partName` sur les clips et en clés `verse/Nom` pour les accords.
 - Un lecteur de fichiers MIDI maison (`midi_file_reader.dart`, sans nouvelle dépendance) et un plan d'import pur (`midi_import_plan.dart`), que l'écran d'import montre avant que `applyMidiImport` construise le projet.
 - Les lignes figées sont enregistrées dans `frozenGenerators` de la session du looper ; leurs clips rejouent sur les cibles du MIDI OUT du générateur. Le moteur de batterie calcule une mesure avec la fonction pure `hitsOfBar`, partagée par la lecture et `freezeForm`.
+- Les effets du tracker sont enregistrés par couche (`effects` : temps, longueur, code et paramètre MOD) et rendus à la lecture sur six ticks par ligne (`renderTracker`), avec l'amplitude de pitch bend de l'instrument (celle du Chip pour un Chip).
 
 ## [4.2.0] - 2026-12-20
 

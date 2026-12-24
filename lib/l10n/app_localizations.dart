@@ -14305,6 +14305,414 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wind'**
   String get chipPresetWind;
+
+  /// No description provided for @trackerEffectArpeggio.
+  ///
+  /// In en, this message translates to:
+  /// **'Arpeggio'**
+  String get trackerEffectArpeggio;
+
+  /// No description provided for @trackerEffectSlideUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide up'**
+  String get trackerEffectSlideUp;
+
+  /// No description provided for @trackerEffectSlideDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide down'**
+  String get trackerEffectSlideDown;
+
+  /// No description provided for @trackerEffectGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Glide to the note'**
+  String get trackerEffectGlide;
+
+  /// No description provided for @trackerEffectVibrato.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrato'**
+  String get trackerEffectVibrato;
+
+  /// No description provided for @trackerEffectVolumeSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume slide'**
+  String get trackerEffectVolumeSlide;
+
+  /// No description provided for @trackerEffectSetVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the volume'**
+  String get trackerEffectSetVolume;
+
+  /// No description provided for @trackerEffectRetrigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Strike again'**
+  String get trackerEffectRetrigger;
+
+  /// No description provided for @trackerEffectNoteCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut the note'**
+  String get trackerEffectNoteCut;
+
+  /// No description provided for @trackerEffectNoteDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Delay the note'**
+  String get trackerEffectNoteDelay;
+
+  /// No description provided for @trackerSayUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'an effect the tracker does not play (kept as it is)'**
+  String get trackerSayUnknown;
+
+  /// No description provided for @trackerSayArpeggio.
+  ///
+  /// In en, this message translates to:
+  /// **'plays the note, then {x} and {y} semitones above, one per tick'**
+  String trackerSayArpeggio(int x, int y);
+
+  /// No description provided for @trackerSaySlideUp.
+  ///
+  /// In en, this message translates to:
+  /// **'the pitch rises by {speed} sixteenths of a semitone per tick'**
+  String trackerSaySlideUp(int speed);
+
+  /// No description provided for @trackerSaySlideDown.
+  ///
+  /// In en, this message translates to:
+  /// **'the pitch falls by {speed} sixteenths of a semitone per tick'**
+  String trackerSaySlideDown(int speed);
+
+  /// No description provided for @trackerSayGlide.
+  ///
+  /// In en, this message translates to:
+  /// **'glides to the note, speed {speed}'**
+  String trackerSayGlide(int speed);
+
+  /// No description provided for @trackerSayGlideKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'glides to the note as fast as the last glide'**
+  String get trackerSayGlideKeep;
+
+  /// No description provided for @trackerSayVibrato.
+  ///
+  /// In en, this message translates to:
+  /// **'vibrato, speed {speed}, depth {depth}'**
+  String trackerSayVibrato(int speed, int depth);
+
+  /// No description provided for @trackerSayVolumeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'the volume rises by {amount} per tick'**
+  String trackerSayVolumeUp(int amount);
+
+  /// No description provided for @trackerSayVolumeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'the volume falls by {amount} per tick'**
+  String trackerSayVolumeDown(int amount);
+
+  /// No description provided for @trackerSaySetVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'the volume goes to {volume} of 64'**
+  String trackerSaySetVolume(int volume);
+
+  /// No description provided for @trackerSayRetrigger.
+  ///
+  /// In en, this message translates to:
+  /// **'strikes the note again every {ticks} ticks'**
+  String trackerSayRetrigger(int ticks);
+
+  /// No description provided for @trackerSayNoteCut.
+  ///
+  /// In en, this message translates to:
+  /// **'cuts the note after {ticks} ticks'**
+  String trackerSayNoteCut(int ticks);
+
+  /// No description provided for @trackerSayNoteDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'strikes the note {ticks} ticks late'**
+  String trackerSayNoteDelay(int ticks);
+
+  /// No description provided for @trackerEffectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A line lasts 6 ticks. Slides, glides and vibrato bend the pitch of the whole instrument; the volume effects use its expression (CC 11).'**
+  String get trackerEffectHint;
+
+  /// No description provided for @trackerEffectRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the effect'**
+  String get trackerEffectRemove;
+
+  /// No description provided for @trackerEffectWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write {code}'**
+  String trackerEffectWrite(String code);
+
+  /// No description provided for @trackerEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get trackerEffectsTitle;
+
+  /// No description provided for @trackerParamUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get trackerParamUp;
+
+  /// No description provided for @trackerParamDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get trackerParamDown;
+
+  /// No description provided for @trackerParamFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'1st interval'**
+  String get trackerParamFirst;
+
+  /// No description provided for @trackerParamSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'2nd interval'**
+  String get trackerParamSecond;
+
+  /// No description provided for @trackerParamSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get trackerParamSpeed;
+
+  /// No description provided for @trackerParamDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get trackerParamDepth;
+
+  /// No description provided for @trackerParamVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get trackerParamVolume;
+
+  /// No description provided for @trackerParamTicks.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticks'**
+  String get trackerParamTicks;
+
+  /// No description provided for @trackerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{part} · tracker'**
+  String trackerTitle(String part);
+
+  /// No description provided for @trackerNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an instrument to the rack to write in the tracker.'**
+  String get trackerNoTrack;
+
+  /// No description provided for @trackerLinesPerBeatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines per beat'**
+  String get trackerLinesPerBeatTooltip;
+
+  /// No description provided for @trackerLinesPerBeat.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 line per beat} other{{count} lines per beat}}'**
+  String trackerLinesPerBeat(int count);
+
+  /// No description provided for @trackerStepTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines the cursor moves after each entry'**
+  String get trackerStepTooltip;
+
+  /// No description provided for @trackerStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step: {count}'**
+  String trackerStep(int count);
+
+  /// No description provided for @trackerHex.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexadecimal'**
+  String get trackerHex;
+
+  /// No description provided for @trackerDecimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Decimal'**
+  String get trackerDecimal;
+
+  /// No description provided for @trackerSettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker settings'**
+  String get trackerSettingsTooltip;
+
+  /// No description provided for @trackerHelpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'How the tracker works'**
+  String get trackerHelpTooltip;
+
+  /// No description provided for @trackerLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'layer {index}/{count}'**
+  String trackerLayer(int index, int count);
+
+  /// No description provided for @trackerOpenPianoRoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on the piano roll'**
+  String get trackerOpenPianoRoll;
+
+  /// No description provided for @trackerStatusLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Line {line}'**
+  String trackerStatusLine(String line);
+
+  /// No description provided for @trackerLineEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect of line {line}'**
+  String trackerLineEffect(String line);
+
+  /// No description provided for @trackerKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get trackerKeysTitle;
+
+  /// No description provided for @trackerKeysHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes: the two bottom letter rows play octave {octave} like a piano (Z is C on QWERTY, W on AZERTY), the two top rows the octave above (Q, or A on AZERTY). 1: note-off. Delete: clear. Arrows: move; Tab: next track. Digits type a volume or an effect (3 hex digits: 308). Space: play. Number pad + and -: octave.'**
+  String trackerKeysHelp(int octave);
+
+  /// No description provided for @trackerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The tracker shows the part line by line, from top to bottom, one column per instrument. Each line holds a note, its volume (0 to 64, 40 in hexadecimal), and the track\'s effect. A note rings until the next note of its column or a note-off (===). A chord takes several columns. What you write changes the part\'s clips: it is heard in every block of the part, as the line under the title says.'**
+  String get trackerHelp;
+
+  /// No description provided for @trackerTrackMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Track options'**
+  String get trackerTrackMenu;
+
+  /// No description provided for @trackerAddColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note column'**
+  String get trackerAddColumn;
+
+  /// No description provided for @trackerNextLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the next layer'**
+  String get trackerNextLayer;
+
+  /// No description provided for @trackerPadNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get trackerPadNote;
+
+  /// No description provided for @trackerPadVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get trackerPadVolume;
+
+  /// No description provided for @trackerPadEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect…'**
+  String get trackerPadEffect;
+
+  /// No description provided for @trackerOctaveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave down'**
+  String get trackerOctaveDown;
+
+  /// No description provided for @trackerOctaveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave up'**
+  String get trackerOctaveUp;
+
+  /// No description provided for @trackerOctave.
+  ///
+  /// In en, this message translates to:
+  /// **'Octave {octave}'**
+  String trackerOctave(int octave);
+
+  /// No description provided for @trackerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'=== off'**
+  String get trackerOff;
+
+  /// No description provided for @trackerClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get trackerClear;
+
+  /// No description provided for @trackerVolumeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets the volume of the note on the cursor\'s line.'**
+  String get trackerVolumeHint;
+
+  /// No description provided for @trackerVolumeWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write {volume}'**
+  String trackerVolumeWrite(String volume);
+
+  /// No description provided for @trackerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker'**
+  String get trackerOpen;
+
+  /// No description provided for @trackerOpenTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the part in the tracker'**
+  String get trackerOpenTooltip;
+
+  /// Tracker pad: lines the cursor moves after each entry, short
+  ///
+  /// In en, this message translates to:
+  /// **'Step {count}'**
+  String trackerStepShort(int count);
 }
 
 class _AppLocalizationsDelegate

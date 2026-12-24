@@ -3967,6 +3967,10 @@ class RackState extends ChangeNotifier {
     final command = status & 0xF0;
     final isNoteOn = command == 0x90 && velocity > 0;
     final isNoteOff = command == 0x80 || (command == 0x90 && velocity == 0);
+    if (command == 0xE0 || command == 0xB0) {
+      _replayControl(slot, status, key, velocity);
+      return;
+    }
     if (!isNoteOn && !isNoteOff) return;
     if (_replayOnGeneratorTargets(slot, isNoteOn, key, velocity)) return;
     if (slot is GrooveForgeKeyboardPlugin &&
@@ -3979,6 +3983,56 @@ class RackState extends ChangeNotifier {
       return;
     }
     _replayOnInstrument(slot, isNoteOn, key, velocity);
+  }
+
+  /// Replays a pitch bend or a controller of a loop track (a bend played
+  /// on the wheel, or one the tracker's effects make) where its notes
+  /// sound: on the instrument [slot], or on the instruments a generator or
+  /// a MIDI-controller keyboard drives.
+  void _replayControl(PluginInstance slot, int status, int data1, int data2) {
+    final event = TimestampedMidiEvent(
+      ppqPosition: 0,
+      status: status,
+      data1: data1,
+      data2: data2,
+    );
+    for (final target in _loopReplayTargets(slot)) {
+      _playMidiFxOutputOn(target, [event]);
+    }
+  }
+
+  /// The instruments a loop track of [slot] sounds on: those a generator
+  /// or a MIDI-controller keyboard is cabled into, the slot itself
+  /// otherwise (a Drum Generator cabled nowhere plays its own soundfont, a
+  /// Bass Generator cabled nowhere is silent).
+  List<PluginInstance> _loopReplayTargets(PluginInstance slot) {
+    final isDrums = slot is DrumGeneratorPluginInstance;
+    final drives = isDrums ||
+        slot is BassGeneratorPluginInstance ||
+        (slot is GrooveForgeKeyboardPlugin &&
+            slot.soundfontPath == kMidiControllerOnlySoundfont);
+    if (!drives) return [slot];
+    final targets = cabledInstruments(slot);
+    if (targets.isEmpty && isDrums) return [slot];
+    return targets;
+  }
+
+  /// How many semitones a full pitch bend reaches on the instrument
+  /// [slotId]: a Chip's own "Bend range", 2 for every other instrument
+  /// (the General MIDI default the soundfonts follow). The tracker's
+  /// slides and glides are drawn on that scale.
+  int pitchBendRangeOf(String slotId) {
+    final slot = _findById(slotId);
+    if (slot == null) return 2;
+    final target = _loopReplayTargets(slot).firstOrNull ?? slot;
+    if (target is! GFpaPluginInstance || target.pluginId != kChipPluginId) return 2;
+    final plugin = audioEffectInstanceForSlot(target.id);
+    final param = plugin?.descriptor.parameters
+        .where((p) => p.id == 'bend_range')
+        .firstOrNull;
+    if (plugin == null || param == null) return 2;
+    final value = param.min + plugin.getParameter(param.paramId) * (param.max - param.min);
+    return value.round().clamp(1, 48);
   }
 
   /// Plays a note of a frozen generator line (a looper clip whose

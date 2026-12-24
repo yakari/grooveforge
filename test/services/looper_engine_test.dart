@@ -11,6 +11,7 @@ import 'package:grooveforge/models/chord_bar.dart';
 import 'package:grooveforge/models/song_part.dart';
 import 'package:grooveforge/models/loop_track.dart';
 import 'package:grooveforge/models/sequencer.dart';
+import 'package:grooveforge/models/tracker_effect.dart';
 import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
@@ -150,6 +151,31 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 15));
     }
     expect(fired, containsAllInOrder(['kb1 60', 'kb2 48']));
+  });
+
+  test('tracker effects play as bends, and stopping puts the pitch back',
+      () async {
+    final bends = <int>[];
+    looper.onMidiPlayback = (LoopTrack track, int status, int key, int vel) {
+      if (status & 0xF0 == 0xE0) bends.add(key | (vel << 7));
+    };
+    looper.bendRangeOf = (_) => 12;
+    looper.startRecording(_looperId);
+    play('kb1', 60, 1.0);
+    transport.position = 5.0;
+    looper.stopRecording(_looperId);
+    final layer = session().tracks.single;
+    looper.setLayerEffects(_looperId, layer.id, [
+      TrackerEffect.of(TrackerCommand.slideUp, 0x10, beat: 0, length: 0.25),
+    ]);
+
+    for (var beat = 5.0; beat < 6.0; beat += 0.02) {
+      transport.position = beat;
+      await Future<void>.delayed(const Duration(milliseconds: 11));
+    }
+    expect(bends.where((b) => b > 8192), isNotEmpty);
+    looper.stop(_looperId);
+    expect(bends.last, 8192);
   });
 
   test('every instrument lights up the activity, recording or not', () {

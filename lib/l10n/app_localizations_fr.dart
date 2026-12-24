@@ -8219,4 +8219,265 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chipPresetWind => 'Vent';
+
+  @override
+  String get trackerEffectArpeggio => 'Arpège';
+
+  @override
+  String get trackerEffectSlideUp => 'Monter';
+
+  @override
+  String get trackerEffectSlideDown => 'Descendre';
+
+  @override
+  String get trackerEffectGlide => 'Glisser vers la note';
+
+  @override
+  String get trackerEffectVibrato => 'Vibrato';
+
+  @override
+  String get trackerEffectVolumeSlide => 'Fondu de volume';
+
+  @override
+  String get trackerEffectSetVolume => 'Régler le volume';
+
+  @override
+  String get trackerEffectRetrigger => 'Répéter la note';
+
+  @override
+  String get trackerEffectNoteCut => 'Couper la note';
+
+  @override
+  String get trackerEffectNoteDelay => 'Retarder la note';
+
+  @override
+  String get trackerSayUnknown =>
+      'un effet que le tracker ne joue pas (gardé tel quel)';
+
+  @override
+  String trackerSayArpeggio(int x, int y) {
+    return 'joue la note, puis $x et $y demi-tons au-dessus, une par tick';
+  }
+
+  @override
+  String trackerSaySlideUp(int speed) {
+    return 'la hauteur monte de $speed seizièmes de demi-ton par tick';
+  }
+
+  @override
+  String trackerSaySlideDown(int speed) {
+    return 'la hauteur descend de $speed seizièmes de demi-ton par tick';
+  }
+
+  @override
+  String trackerSayGlide(int speed) {
+    return 'glisse vers la note, vitesse $speed';
+  }
+
+  @override
+  String get trackerSayGlideKeep =>
+      'glisse vers la note aussi vite que la dernière fois';
+
+  @override
+  String trackerSayVibrato(int speed, int depth) {
+    return 'vibrato, vitesse $speed, profondeur $depth';
+  }
+
+  @override
+  String trackerSayVolumeUp(int amount) {
+    return 'le volume monte de $amount par tick';
+  }
+
+  @override
+  String trackerSayVolumeDown(int amount) {
+    return 'le volume baisse de $amount par tick';
+  }
+
+  @override
+  String trackerSaySetVolume(int volume) {
+    return 'le volume passe à $volume sur 64';
+  }
+
+  @override
+  String trackerSayRetrigger(int ticks) {
+    return 'rejoue la note tous les $ticks ticks';
+  }
+
+  @override
+  String trackerSayNoteCut(int ticks) {
+    return 'coupe la note après $ticks ticks';
+  }
+
+  @override
+  String trackerSayNoteDelay(int ticks) {
+    return 'joue la note $ticks ticks plus tard';
+  }
+
+  @override
+  String get trackerEffectHint =>
+      'Une ligne dure 6 ticks. Les montées, les glissés et le vibrato courbent la hauteur de tout l\'instrument ; les effets de volume passent par son expression (CC 11).';
+
+  @override
+  String get trackerEffectRemove => 'Retirer l\'effet';
+
+  @override
+  String trackerEffectWrite(String code) {
+    return 'Écrire $code';
+  }
+
+  @override
+  String get trackerEffectsTitle => 'Effets';
+
+  @override
+  String get trackerParamUp => 'Monter';
+
+  @override
+  String get trackerParamDown => 'Baisser';
+
+  @override
+  String get trackerParamFirst => '1er intervalle';
+
+  @override
+  String get trackerParamSecond => '2e intervalle';
+
+  @override
+  String get trackerParamSpeed => 'Vitesse';
+
+  @override
+  String get trackerParamDepth => 'Profondeur';
+
+  @override
+  String get trackerParamVolume => 'Volume';
+
+  @override
+  String get trackerParamTicks => 'Ticks';
+
+  @override
+  String trackerTitle(String part) {
+    return '$part · tracker';
+  }
+
+  @override
+  String get trackerNoTrack =>
+      'Ajoute un instrument au rack pour écrire dans le tracker.';
+
+  @override
+  String get trackerLinesPerBeatTooltip => 'Lignes par temps';
+
+  @override
+  String trackerLinesPerBeat(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lignes par temps',
+      one: '1 ligne par temps',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trackerStepTooltip =>
+      'Lignes que le curseur descend après chaque saisie';
+
+  @override
+  String trackerStep(int count) {
+    return 'Avance : $count';
+  }
+
+  @override
+  String get trackerHex => 'Hexadécimal';
+
+  @override
+  String get trackerDecimal => 'Décimal';
+
+  @override
+  String get trackerSettingsTooltip => 'Réglages du tracker';
+
+  @override
+  String get trackerHelpTooltip => 'Comment marche le tracker';
+
+  @override
+  String trackerLayer(int index, int count) {
+    return 'couche $index/$count';
+  }
+
+  @override
+  String get trackerOpenPianoRoll => 'Ouvrir au piano roll';
+
+  @override
+  String trackerStatusLine(String line) {
+    return 'Ligne $line';
+  }
+
+  @override
+  String trackerLineEffect(String line) {
+    return 'Effet de la ligne $line';
+  }
+
+  @override
+  String get trackerKeysTitle => 'Clavier';
+
+  @override
+  String trackerKeysHelp(int octave) {
+    return 'Notes : les deux rangées de lettres du bas jouent l\'octave $octave comme un piano (Z est le do en QWERTY, W en AZERTY), les deux rangées du haut l\'octave au-dessus (Q, ou A en AZERTY). 1 : note coupée. Suppr : effacer. Flèches : se déplacer ; Tab : piste suivante. Les chiffres tapent un volume ou un effet (3 chiffres hexadécimaux : 308). Espace : lecture. + et - du pavé numérique : octave.';
+  }
+
+  @override
+  String get trackerHelp =>
+      'Le tracker montre la partie ligne par ligne, de haut en bas, une colonne par instrument. Chaque ligne contient une note, son volume (de 0 à 64, 40 en hexadécimal) et l\'effet de la piste. Une note sonne jusqu\'à la note suivante de sa colonne ou jusqu\'à une note coupée (===). Un accord prend plusieurs colonnes. Ce que tu écris change les clips de la partie : on l\'entend dans tous les blocs de la partie, comme le dit la ligne sous le titre.';
+
+  @override
+  String get trackerTrackMenu => 'Options de la piste';
+
+  @override
+  String get trackerAddColumn => 'Ajouter une colonne de notes';
+
+  @override
+  String get trackerNextLayer => 'Écrire dans la couche suivante';
+
+  @override
+  String get trackerPadNote => 'Note';
+
+  @override
+  String get trackerPadVolume => 'Volume';
+
+  @override
+  String get trackerPadEffect => 'Effet…';
+
+  @override
+  String get trackerOctaveDown => 'Octave en dessous';
+
+  @override
+  String get trackerOctaveUp => 'Octave au-dessus';
+
+  @override
+  String trackerOctave(int octave) {
+    return 'Octave $octave';
+  }
+
+  @override
+  String get trackerOff => '=== coupe';
+
+  @override
+  String get trackerClear => 'Effacer';
+
+  @override
+  String get trackerVolumeHint =>
+      'Règle le volume de la note de la ligne du curseur.';
+
+  @override
+  String trackerVolumeWrite(String volume) {
+    return 'Écrire $volume';
+  }
+
+  @override
+  String get trackerOpen => 'Tracker';
+
+  @override
+  String get trackerOpenTooltip => 'Ouvrir la partie dans le tracker';
+
+  @override
+  String trackerStepShort(int count) {
+    return 'Avance $count';
+  }
 }

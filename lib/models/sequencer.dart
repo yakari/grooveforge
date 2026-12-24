@@ -1,6 +1,7 @@
 import 'drum_song_form.dart';
 import 'loop_track.dart';
 import 'song_part.dart';
+import 'tracker_effect.dart';
 
 // The MIDI Looper / Sequencer's own vocabulary, laid over the looper's loops.
 //
@@ -350,6 +351,8 @@ Map<String, dynamic> _encodeLayer(
     'notes': [for (final n in split.notes) n.toJson()],
     if (split.others.isNotEmpty)
       'events': [for (final e in split.others) e.toJson()],
+    if (layer.effects.isNotEmpty)
+      'effects': [for (final e in layer.effects) e.toJson()],
   };
 }
 
@@ -394,6 +397,11 @@ LoopTrack _decodeLayer(
     blockId: clip['block'] as String?,
     lengthInBeats: length,
     events: joinNotes(notes, others),
+    effects: [
+      for (final e in (layer['effects'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>())
+        TrackerEffect.fromJson(e),
+    ],
     muted: (layer['muted'] as bool?) ?? false,
     reversed: (setting('reversed') as bool?) ?? false,
     speed: _byName(LoopTrackSpeed.values, setting('speed'), LoopTrackSpeed.normal),

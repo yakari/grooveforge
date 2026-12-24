@@ -1,5 +1,6 @@
 import 'drum_song_form.dart';
 import 'song_part.dart';
+import 'tracker_effect.dart';
 
 // ── MIDI event ────────────────────────────────────────────────────────────────
 
@@ -180,6 +181,46 @@ class LoopTrack {
   /// rewrites it in place, which a `const` list would refuse.
   final List<TimestampedMidiEvent> events;
 
+  /// The tracker effects written on the layer (arpeggios, slides, note
+  /// cuts…), sorted by beat. They are kept apart from [events], which hold
+  /// what was played or drawn, and turned into MIDI only when the layer
+  /// plays ([playbackEvents]).
+  final List<TrackerEffect> effects;
+
+  /// What the layer plays once its [effects] are rendered, kept until the
+  /// layer changes ([markEdited]). Null when not rendered yet.
+  List<TimestampedMidiEvent>? _rendered;
+
+  /// The pitch-bend range [_rendered] was made for, in semitones.
+  int _renderedBendRange = 0;
+
+  /// The length of [events] when [_rendered] was made: a safety net should
+  /// someone change the events without calling [markEdited].
+  int _renderedFrom = -1;
+
+  /// Forgets the rendered effects: to call whenever [events] or [effects]
+  /// change, so the next playback renders them again.
+  void markEdited() => _rendered = null;
+
+  /// The events the layer plays: [events] as they are when it has no
+  /// effect, else [render]'s result for [bendRange] semitones of pitch
+  /// bend, kept until the layer changes.
+  List<TimestampedMidiEvent> playbackEvents(
+    int bendRange,
+    List<TimestampedMidiEvent> Function(LoopTrack layer, int bendRange) render,
+  ) {
+    if (effects.isEmpty) return events;
+    final cached = _rendered;
+    if (cached != null &&
+        _renderedBendRange == bendRange &&
+        _renderedFrom == events.length) {
+      return cached;
+    }
+    _renderedBendRange = bendRange;
+    _renderedFrom = events.length;
+    return _rendered = render(this, bendRange);
+  }
+
   /// Whether playback is currently silenced without clearing the recording.
   bool muted;
 
@@ -212,6 +253,11 @@ class LoopTrack {
   /// playback stops, preventing notes from being held indefinitely.
   final Set<int> activePlaybackNotes;
 
+  /// MIDI channels (0-15) this layer bent, turned down (its tracker
+  /// effects) or held with the sustain pedal while playing: put back in
+  /// tune, at full volume and pedal up when it stops. Not persisted.
+  final Set<int> bentChannels = {};
+
   LoopTrack({
     required this.id,
     this.sourceSlotId,
@@ -220,6 +266,7 @@ class LoopTrack {
     this.blockId,
     this.lengthInBeats,
     List<TimestampedMidiEvent>? events,
+    List<TrackerEffect>? effects,
     this.muted = false,
     this.reversed = false,
     this.speed = LoopTrackSpeed.normal,
@@ -227,6 +274,7 @@ class LoopTrack {
     this.volumeScale = 1.0,
   })  : partName = section == null ? null : SongPart.normalizeName(partName),
         events = events == null ? [] : List.of(events),
+        effects = effects == null ? [] : List.of(effects),
         activePlaybackNotes = {};
 
   // ── Helpers ─────────────────────────────────────────────────────────────
@@ -252,6 +300,7 @@ class LoopTrack {
         if (blockId != null) 'blockId': blockId,
         'lengthInBeats': lengthInBeats,
         'events': events.map((e) => e.toJson()).toList(),
+        if (effects.isNotEmpty) 'effects': [for (final e in effects) e.toJson()],
         'muted': muted,
         'reversed': reversed,
         'speed': speed.name,
@@ -273,6 +322,11 @@ class LoopTrack {
         events: (json['events'] as List<dynamic>)
             .map((e) => TimestampedMidiEvent.fromJson(e as Map<String, dynamic>))
             .toList(),
+        effects: [
+          for (final e in (json['effects'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>())
+            TrackerEffect.fromJson(e),
+        ],
         muted: (json['muted'] as bool?) ?? false,
         reversed: (json['reversed'] as bool?) ?? false,
         speed: LoopTrackSpeed.values.firstWhere(
