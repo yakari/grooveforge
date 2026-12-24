@@ -4202,5 +4202,20 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+  "midiImportMerge": "Merge what has no room",
+  "midiImportMergeHint": "Each track plays with a placed one of its kind; the voice plays both as one fast arpeggio, the chiptune way.",
+  "midiImportMergeWith": "Plays with {track}",
+  "@midiImportMergeWith": {
+    "placeholders": {
+      "track": {"type": "String"}
+    }
+  },
+  "midiImportMergeNone": "Left out",
+  "midiImportMergedInto": "+ {tracks}",
+  "@midiImportMergedInto": {
+    "placeholders": {
+      "tracks": {"type": "String"}
+    }
   }
 }

@@ -2930,5 +2930,20 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+  "midiImportMerge": "Fusionner ce qui n'a pas de place",
+  "midiImportMergeHint": "Chaque piste joue avec une piste placée du même genre ; la voix joue les deux en un seul arpège rapide, à la manière chiptune.",
+  "midiImportMergeWith": "Joue avec {track}",
+  "@midiImportMergeWith": {
+    "placeholders": {
+      "track": {"type": "String"}
+    }
+  },
+  "midiImportMergeNone": "Mise de côté",
+  "midiImportMergedInto": "+ {tracks}",
+  "@midiImportMergedInto": {
+    "placeholders": {
+      "tracks": {"type": "String"}
+    }
   }
 }

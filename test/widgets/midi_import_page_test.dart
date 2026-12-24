@@ -129,6 +129,25 @@ MidiFile _chords() {
   ]));
 }
 
+/// Six tracks for the plumbers' four voices: a bass, a tune, the drums, a
+/// trumpet, a pad and strings.
+MidiFile _crowd() {
+  List<SmfEvent> part(String name, int pitch, int channel, int program, int count) => [
+        (0, smfName(name)),
+        (0, [0xC0 | channel, program]),
+        ...smfQuarters([for (var i = 0; i < count; i++) pitch], channel: channel),
+      ];
+  return readMidiFile(smfFile([
+    [(0, smfTempo(120))],
+    part('Bass', 40, 0, 33, 16),
+    part('Tune', 79, 1, 73, 16),
+    part('Kit', 36, 9, 0, 16),
+    part('Trumpet', 72, 2, 56, 8),
+    part('Pad', 62, 3, 89, 6),
+    part('Strings', 67, 4, 48, 4),
+  ]));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -209,6 +228,37 @@ void main() {
       expect(chips, hasLength(8));
       expect(chips.last.customName, 'Kit');
       expect(rack.chipSlotsLeft, 0);
+    });
+  });
+
+  testWidgets('merging on a phone: each track left out plays with a placed one',
+      (tester) async {
+    await withImportPage(tester, width: 360, height: 740, file: _crowd(),
+        body: (rack, looper, song, result) async {
+      await tester.tap(find.text('Chiptune'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text("The plumbers' console"));
+      await tester.tap(find.text("The plumbers' console"));
+      await tester.pumpAndSettle();
+      final merge = find.byKey(const ValueKey('machine-merge'));
+      // Centred: at the bottom edge it would sit under the Import bar.
+      await Scrollable.ensureVisible(tester.element(merge), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(merge);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // The trumpet takes the second pulse; the pad and the strings, with
+      // no chord part placed, join the nearest in range: the trumpet.
+      expect(find.text('Plays with Trumpet'), findsNWidgets(2));
+      expect(find.text('+ Pad, Strings'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Import'));
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      final chips = rack.plugins
+          .whereType<GFpaPluginInstance>()
+          .where((p) => p.pluginId == kChipPluginId);
+      expect(chips, hasLength(4), reason: 'one Chip per voice, no more');
     });
   });
 

@@ -424,10 +424,26 @@ class MachineVoicesPanel extends StatelessWidget {
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 4),
-      Text(l10n.midiImportLeftOutHint, style: const TextStyle(color: _kMuted, fontSize: 12)),
+      Text(
+        cast.merge ? l10n.midiImportMergeHint : l10n.midiImportLeftOutHint,
+        style: const TextStyle(color: _kMuted, fontSize: 12),
+      ),
+      _mergeSwitch(l10n),
       const SizedBox(height: 6),
       for (final t in left) _LeftOutRow(panel: this, track: t),
     ];
+  }
+
+  /// The switch that merges the tracks with no room into placed ones.
+  Widget _mergeSwitch(AppLocalizations l10n) {
+    return SwitchListTile(
+      key: const ValueKey('machine-merge'),
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(l10n.midiImportMerge, style: const TextStyle(fontWeight: FontWeight.w600)),
+      value: cast.merge,
+      onChanged: (on) => onCast(cast.withMerge(l10n, on, tracks)),
+    );
   }
 
   /// Puts [track] on voice [voice] (null empties it).
@@ -509,11 +525,27 @@ class _VoiceRow extends StatelessWidget {
               ),
               if (voice.role case final r?)
                 Text(_roleName(l10n, r), style: const TextStyle(fontSize: 11, color: _kMuted)),
+              if (_guests(l10n) case final names?)
+                Text(
+                  l10n.midiImportMergedInto(names),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: kFreeMixColor),
+                ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  /// The names of the tracks merged into this voice's track, or null.
+  String? _guests(AppLocalizations l10n) {
+    final track = _cast.holders[held.first];
+    if (track == null) return null;
+    final guests = _cast.mergedInto(track);
+    if (guests.isEmpty) return null;
+    return guests.map((g) => importTrackName(l10n, panel.tracks, g)).join(', ');
   }
 
   /// The track on the voice, and the menu of every track that can play
@@ -637,6 +669,7 @@ class _LeftOutRow extends StatelessWidget {
                   l10n.midiImportTrackInfo(voice.notes.length, voice.channel + 1),
                   style: const TextStyle(color: _kMuted, fontSize: 11),
                 ),
+                if (cast.merge) _hostPicker(l10n),
               ],
             ),
           ),
@@ -658,6 +691,35 @@ class _LeftOutRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// With merging on: the placed track this one plays with, or "Left out".
+  Widget _hostPicker(AppLocalizations l10n) {
+    final cast = panel.cast;
+    final tracks = panel.tracks;
+    return DropdownButton<int>(
+      key: ValueKey('machine-host-$track'),
+      value: cast.merges[track] ?? kKeptOut,
+      isExpanded: true,
+      isDense: true,
+      underline: const SizedBox.shrink(),
+      onChanged: (h) => panel.onCast(cast.withHost(track, h == null || h == kKeptOut ? null : h)),
+      items: [
+        for (final h in cast.hostsFor(track, tracks))
+          DropdownMenuItem(
+            value: h,
+            child: Text(
+              l10n.midiImportMergeWith(importTrackName(l10n, tracks, h)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        DropdownMenuItem(
+          value: kKeptOut,
+          child: Text(l10n.midiImportMergeNone, style: const TextStyle(color: _kMuted)),
+        ),
+      ],
     );
   }
 

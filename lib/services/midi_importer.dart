@@ -13,6 +13,7 @@ import '../models/drum_song_form.dart';
 import '../models/gfpa_plugin_instance.dart';
 import '../models/grooveforge_keyboard_plugin.dart';
 import '../models/loop_track.dart';
+import '../models/sequencer.dart' show ClipNote;
 import '../models/song_part.dart';
 import '../widgets/rack/chip_presets.dart';
 import 'chip_machine.dart';
@@ -123,8 +124,15 @@ List<MidiTarget> proposeMidiTargets(
       targets.add(MidiTarget.skip);
       continue;
     }
-    final mode = cast.chordModes[t];
-    final notes = track.isDrums ? fitDrums(track.notes) : fitNotes(track.notes, mode, held.length);
+    final guests = cast.mergedInto(t);
+    final all = _withGuests(plan, track, guests);
+    // A track playing others' notes too plays them all as one arpeggio,
+    // unless its chords already have several voices.
+    final chordMode = cast.chordModes[t];
+    final mode = guests.isNotEmpty && !track.isDrums && chordMode != ChordMode.voices
+        ? ChordMode.arpeggio
+        : chordMode;
+    final notes = track.isDrums ? fitDrums(all) : fitNotes(all, mode, held.length);
     voices.add(track.withNotes(notes));
     targets.add(MidiTarget.chip(
       (model: cast.machine.voices[held.first].model, presetId: preset),
@@ -133,6 +141,25 @@ List<MidiTarget> proposeMidiTargets(
     ));
   }
   return (plan.withVoices(voices), targets);
+}
+
+/// The notes of [track] with those of the tracks [guests] of [plan]
+/// merged into it, moved to the track's channel, in time order.
+List<ClipNote> _withGuests(MidiImportPlan plan, MidiImportVoice track, List<int> guests) {
+  if (guests.isEmpty) return track.notes;
+  return [
+    ...track.notes,
+    for (final g in guests)
+      for (final n in plan.voices[g].notes)
+        ClipNote(
+          start: n.start,
+          length: n.length,
+          pitch: n.pitch,
+          velocity: n.velocity,
+          channel: track.channel,
+          offVelocity: n.offVelocity,
+        ),
+  ]..sort((a, b) => a.start.compareTo(b.start));
 }
 
 /// The destinations of the Free mix: each track on its [sounds] entry, a

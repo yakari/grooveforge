@@ -8686,4 +8686,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String rackAddNoFreeChip(int count) {
     return 'Le rack fait déjà jouer $count Chips, le maximum.';
   }
+
+  @override
+  String get midiImportMerge => 'Fusionner ce qui n\'a pas de place';
+
+  @override
+  String get midiImportMergeHint =>
+      'Chaque piste joue avec une piste placée du même genre ; la voix joue les deux en un seul arpège rapide, à la manière chiptune.';
+
+  @override
+  String midiImportMergeWith(String track) {
+    return 'Joue avec $track';
+  }
+
+  @override
+  String get midiImportMergeNone => 'Mise de côté';
+
+  @override
+  String midiImportMergedInto(String tracks) {
+    return '+ $tracks';
+  }
 }

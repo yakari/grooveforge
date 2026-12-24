@@ -14989,6 +14989,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The rack already plays {count} Chips, the most it can.'**
   String rackAddNoFreeChip(int count);
+
+  /// No description provided for @midiImportMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge what has no room'**
+  String get midiImportMerge;
+
+  /// No description provided for @midiImportMergeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each track plays with a placed one of its kind; the voice plays both as one fast arpeggio, the chiptune way.'**
+  String get midiImportMergeHint;
+
+  /// No description provided for @midiImportMergeWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays with {track}'**
+  String midiImportMergeWith(String track);
+
+  /// No description provided for @midiImportMergeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out'**
+  String get midiImportMergeNone;
+
+  /// No description provided for @midiImportMergedInto.
+  ///
+  /// In en, this message translates to:
+  /// **'+ {tracks}'**
+  String midiImportMergedInto(String tracks);
 }
 
 class _AppLocalizationsDelegate

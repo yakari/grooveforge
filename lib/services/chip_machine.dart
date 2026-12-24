@@ -219,6 +219,15 @@ class MachineCast {
   /// with more voices than that keeps the rest empty.
   final int slots;
 
+  /// Whether the tracks with no room merge into placed ones, rather than
+  /// being left out.
+  final bool merge;
+
+  /// With [merge], the track each left-out track plays with, by index:
+  /// its notes join that track's Chip, which plays them all as one fast
+  /// arpeggio. [kKeptOut] for a track the player keeps out after all.
+  final Map<int, int> merges;
+
   /// Creates a cast.
   const MachineCast({
     required this.machine,
@@ -226,7 +235,70 @@ class MachineCast {
     required this.chordModes,
     required this.presets,
     this.slots = kMaxChips,
+    this.merge = false,
+    this.merges = const {},
   });
+
+  /// The tracks merged into [host], in the file's order.
+  List<int> mergedInto(int host) => [
+        for (final e in merges.entries)
+          if (e.value == host) e.key,
+      ]..sort();
+
+  /// The placed tracks [track] can merge into: drums only with drums; a
+  /// tune or a chord part with any melodic track but the bass, which keeps
+  /// its line clean, unless [track] is a bass too.
+  List<int> hostsFor(int track, List<MidiImportVoice> tracks) {
+    final mine = tracks[track];
+    final family = trackFamily(mine);
+    return [
+      for (final h in placed)
+        if (tracks[h].isDrums == mine.isDrums &&
+            (mine.isDrums || family == TrackFamily.bass || trackFamily(tracks[h]) != TrackFamily.bass))
+          h,
+    ];
+  }
+
+  /// The cast with merging turned [on] or off: on, each track with no room
+  /// is proposed the placed track nearest its kind ([proposeHost]).
+  MachineCast withMerge(AppLocalizations l10n, bool on, List<MidiImportVoice> tracks) => MachineCast(
+        machine: machine,
+        holders: holders,
+        chordModes: chordModes,
+        presets: presets,
+        slots: slots,
+        merge: on,
+        merges: const {},
+      )._refitted(l10n, tracks);
+
+  /// The cast with [track] merged into [host], or kept out for null.
+  MachineCast withHost(int track, int? host) => MachineCast(
+        machine: machine,
+        holders: holders,
+        chordModes: chordModes,
+        presets: presets,
+        slots: slots,
+        merge: merge,
+        merges: {...merges, track: host ?? kKeptOut},
+      );
+
+  /// The merges as they stand after a change of [holders]: a choice that
+  /// still holds is kept, each new track with no room is given a host.
+  Map<int, int> _merges(List<MidiImportVoice> tracks) {
+    if (!merge) return const {};
+    final out = <int, int>{};
+    for (final t in leftOut(tracks.length)) {
+      final hosts = hostsFor(t, tracks);
+      final kept = merges[t];
+      if (kept == kKeptOut || (kept != null && hosts.contains(kept))) {
+        out[t] = kept!;
+        continue;
+      }
+      final host = proposeHost(tracks, t, hosts);
+      if (host != null) out[t] = host;
+    }
+    return out;
+  }
 
   /// The voices [track] holds, by index in the machine's voices.
   List<int> voicesOf(int track) => [
@@ -305,6 +377,8 @@ class MachineCast {
       chordModes: chordModes,
       presets: presets,
       slots: slots,
+      merge: merge,
+      merges: merges,
     )._refitted(l10n, tracks);
   }
 
@@ -332,6 +406,8 @@ class MachineCast {
       chordModes: {...chordModes, track: mode},
       presets: presets,
       slots: slots,
+      merge: merge,
+      merges: merges,
     )._refitted(l10n, tracks);
   }
 
@@ -342,6 +418,8 @@ class MachineCast {
         chordModes: chordModes,
         presets: {...presets, track: presetId},
         slots: slots,
+        merge: merge,
+        merges: merges,
       );
 
   /// Gives every placed track a sound that its voice can play, and a
@@ -367,6 +445,8 @@ class MachineCast {
       chordModes: modes,
       presets: presets,
       slots: slots,
+      merge: merge,
+      merges: _merges(tracks),
     );
   }
 
@@ -395,6 +475,43 @@ class MachineCast {
     }
     return false;
   }
+}
+
+/// A [MachineCast.merges] value: the player keeps this track out.
+const int kKeptOut = -1;
+
+/// What a track plays, for merging like with like.
+enum TrackFamily {
+  /// A bass line: a bass program, or low on average.
+  bass,
+
+  /// A tune: brass, reeds, pipes and synth leads.
+  lead,
+
+  /// The rest: pianos, organs, guitars, strings, choirs, pads.
+  harmony,
+}
+
+/// The family of [track], from its General MIDI program and its range.
+TrackFamily trackFamily(MidiImportVoice track) {
+  final program = track.program;
+  if ((program >= 32 && program <= 39) || TrackShape.of(track).meanPitch < 48) {
+    return TrackFamily.bass;
+  }
+  if (program >= 56 && program <= 87) return TrackFamily.lead;
+  return TrackFamily.harmony;
+}
+
+/// The host proposed for [track] among [hosts]: one of its family, else
+/// any, the nearest in range.
+int? proposeHost(List<MidiImportVoice> tracks, int track, List<int> hosts) {
+  if (hosts.isEmpty) return null;
+  final family = trackFamily(tracks[track]);
+  final same = [for (final h in hosts) if (trackFamily(tracks[h]) == family) h];
+  final pool = same.isEmpty ? hosts : same;
+  final mean = TrackShape.of(tracks[track]).meanPitch;
+  double gap(int h) => (TrackShape.of(tracks[h]).meanPitch - mean).abs();
+  return pool.reduce((a, b) => gap(b) < gap(a) ? b : a);
 }
 
 /// The cast proposed for [tracks] on [machine]: the drums on the noise

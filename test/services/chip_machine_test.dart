@@ -175,6 +175,77 @@ void main() {
     });
   });
 
+  group('merging what has no room', () {
+    /// The band plus a trumpet lead and a pad: on the plumbers' four voices,
+    /// four tracks wait.
+    List<MidiImportVoice> crowd() => [
+          ..._band(),
+          _track('Trumpet', 72, count: 10, program: 56),
+          _track('Pad', 62, count: 6, program: 89),
+        ];
+
+    test('each track waits for nothing: it plays with a placed one of its kind', () {
+      final tracks = crowd();
+      final cast = assignToMachine(_l10n, ChipMachine.plumbers, tracks).withMerge(_l10n, true, tracks);
+      String hostOf(String name) =>
+          tracks[cast.merges[tracks.indexWhere((t) => t.name == name)]!].name!;
+      // The trumpet is a lead: it joins the flute; the others the piano.
+      expect(hostOf('Trumpet'), 'Flute');
+      expect(hostOf('Pad'), 'Piano');
+      expect(hostOf('Guitar'), 'Piano');
+      // Nobody joins the bass, which keeps its line clean.
+      final bass = tracks.indexWhere((t) => t.name == 'Bass');
+      expect(cast.mergedInto(bass), isEmpty);
+    });
+
+    test('the host plays its notes and its guests\' as one arpeggio', () {
+      final file = readMidiFile(smfFile([
+        [(0, smfTempo(120))],
+        [(0, smfName('Bass')), ...smfQuarters([for (var i = 0; i < 8; i++) 40])],
+        [(0, smfName('Tune')), ...smfQuarters([for (var i = 0; i < 8; i++) 76])],
+        [(0, smfName('Kit')), ...smfQuarters([for (var i = 0; i < 8; i++) 36], channel: 9)],
+        [(0, smfName('Pad')), ...smfQuarters([for (var i = 0; i < 4; i++) 67], channel: 3)],
+      ]));
+      final plan = planMidiImport(file, barsPerBlock: 4);
+      final names = [for (final v in plan.voices) v.name];
+      final pad = names.indexOf('Pad');
+      final tune = names.indexOf('Tune');
+      final cast = assignToMachine(_l10n, ChipMachine.singing, plan.voices)
+          .withMerge(_l10n, true, plan.voices);
+      expect(cast.merges[pad], tune);
+      final (fitted, targets) = machineImport(plan, cast);
+      final notes = fitted.voices[tune].notes;
+      expect(notes.length, plan.voices[tune].notes.length + plan.voices[pad].notes.length);
+      expect(notes.every((n) => n.channel == plan.voices[tune].channel), isTrue);
+      expect(targets[tune].arpeggio, isTrue);
+      expect(targets[pad].kind, MidiTargetKind.skip);
+    });
+
+    test('a track kept out stays out, and a moved host is replaced', () {
+      final tracks = crowd();
+      var cast = assignToMachine(_l10n, ChipMachine.plumbers, tracks).withMerge(_l10n, true, tracks);
+      final pad = tracks.indexWhere((t) => t.name == 'Pad');
+      cast = cast.withHost(pad, null);
+      expect(cast.merges[pad], kKeptOut);
+      expect(cast.mergedInto(tracks.indexWhere((t) => t.name == 'Piano')), isNot(contains(pad)));
+      // The trumpet takes the flute's voice: the flute, out now, merges.
+      final trumpet = tracks.indexWhere((t) => t.name == 'Trumpet');
+      final flute = tracks.indexWhere((t) => t.name == 'Flute');
+      cast = cast.put(_l10n, cast.voicesOf(flute).first, trumpet, tracks);
+      expect(cast.merges[flute], isNotNull);
+      expect(cast.merges[flute], isNot(kKeptOut));
+      expect(cast.merges[pad], kKeptOut, reason: 'the choice holds');
+    });
+
+    test('off, nothing merges', () {
+      final tracks = crowd();
+      final cast = assignToMachine(_l10n, ChipMachine.plumbers, tracks)
+          .withMerge(_l10n, true, tracks)
+          .withMerge(_l10n, false, tracks);
+      expect(cast.merges, isEmpty);
+    });
+  });
+
   test('every machine has a sound for every voice', () {
     for (final m in ChipMachine.values) {
       for (final v in m.voices) {
