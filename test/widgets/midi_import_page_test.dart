@@ -2,7 +2,9 @@
 // choices it offers, and the project it builds.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 import 'package:provider/provider.dart';
 
 import 'package:grooveforge/l10n/app_localizations.dart';
@@ -13,6 +15,7 @@ import 'package:grooveforge/services/audio_graph.dart';
 import 'package:grooveforge/services/looper_engine.dart';
 import 'package:grooveforge/services/midi_file_reader.dart';
 import 'package:grooveforge/services/rack_state.dart';
+import 'package:grooveforge/widgets/rack/chip_presets.dart';
 import 'package:grooveforge/services/song_structure.dart';
 import 'package:grooveforge/services/transport_engine.dart';
 import 'package:grooveforge/widgets/looper/midi_import_page.dart';
@@ -38,6 +41,7 @@ Future<void> withImportPage(
   double width = 400,
   double height = 900,
   DrumSongForm form = const DrumSongForm(),
+  MidiFile? file,
   required Future<void> Function(RackState rack, LooperEngine looper,
           SongStructure song, ValueNotifier<int?> result)
       body,
@@ -74,7 +78,7 @@ Future<void> withImportPage(
                 result.value = await Navigator.of(context).push<int>(
                   MaterialPageRoute(
                     builder: (_) =>
-                        MidiImportPage(file: _song(), fileName: 'song.mid'),
+                        MidiImportPage(file: file ?? _song(), fileName: 'song.mid'),
                   ),
                 );
               },
@@ -97,7 +101,35 @@ Future<void> withImportPage(
   }
 }
 
+/// A piano playing three-note chords, a bar of them, eight times over.
+MidiFile _chords() {
+  final events = <SmfEvent>[(0, smfName('Piano'))];
+  for (var i = 0; i < 32; i++) {
+    events.addAll([
+      (0, [0x90, 60, 100]),
+      (0, [0x90, 64, 100]),
+      (0, [0x90, 67, 100]),
+      (96, [0x80, 60, 0]),
+      (0, [0x80, 64, 0]),
+      (0, [0x80, 67, 0]),
+    ]);
+  }
+  return readMidiFile(smfFile([
+    [(0, smfTempo(120))],
+    events,
+  ]));
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    // The Chip's descriptor gives the ranges its values are stored over.
+    // Loaded once: rootBundle reads hang the second test in a file.
+    final yaml = await rootBundle.loadString('assets/plugins/chip.gfpd');
+    GFPluginRegistry.instance.register(GFDescriptorPlugin(GFDescriptorLoader.parse(yaml)!));
+  });
+
   testWidgets('shows the file: tempo, the tempo warning, the form A B A',
       (tester) async {
     await withImportPage(tester, body: (rack, looper, song, result) async {
@@ -119,24 +151,51 @@ void main() {
     });
   });
 
-  testWidgets('Chip-ify puts every track on a Chip, and Import builds it',
+  testWidgets('a machine puts each track on its voice, and Import builds it',
       (tester) async {
     await withImportPage(tester, body: (rack, looper, song, result) async {
       await tester.tap(find.text('4 bars'));
-      await tester.tap(find.text('Chip-ify'));
+      await tester.tap(find.text('Chiptune'));
       await tester.pumpAndSettle();
-      expect(find.text('New Chip · 2A03 Bass'), findsOneWidget);
-      expect(find.textContaining('New Chip · 2A03'), findsNWidgets(2));
+      await tester.tap(find.text("The plumbers' console"));
+      await tester.pumpAndSettle();
+      // The bass on the triangle, the kit on the noise: no room needed.
+      expect(find.text("The machine's voices"), findsOneWidget);
+      expect(find.text('2 of 4'), findsOneWidget);
+      expect(find.textContaining('Every track has a voice'), findsOneWidget);
 
       await tester.tap(find.text('Import'));
       await tester.pumpAndSettle();
       expect(result.value, 2);
       final chips = rack.plugins
           .whereType<GFpaPluginInstance>()
-          .where((p) => p.pluginId == kChipPluginId);
+          .where((p) => p.pluginId == kChipPluginId)
+          .toList();
       expect(chips.map((p) => p.customName), ['Bass', 'Kit']);
+      expect(chips.first.state[kChipPresetKey], 'bass');
+      expect(chips.last.state[kChipPresetKey], 'drums');
       expect(song.form.blocks.map((b) => b.partName), ['A', 'B', 'A']);
       expect(looper.projectSession.tracks, hasLength(4));
+    });
+  });
+
+  testWidgets('the Free mix starts from the machine and comes back to it',
+      (tester) async {
+    await withImportPage(tester, body: (rack, looper, song, result) async {
+      await tester.tap(find.text('Chiptune'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("The plumbers' console"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Free mix'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Free mix'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('started from The plumbers'), findsOneWidget);
+      await tester.tap(find.text('Back to the machine'));
+      await tester.pumpAndSettle();
+      expect(find.text("The machine's voices"), findsOneWidget);
     });
   });
 
@@ -157,21 +216,58 @@ void main() {
     });
   });
 
-  for (final (width, height) in [(360.0, 740.0), (740.0, 360.0), (1400.0, 900.0)]) {
+  testWidgets('chords on a phone: three FM voices, or the arpeggio', (tester) async {
+    await withImportPage(tester, width: 360, height: 740, file: _chords(),
+        body: (rack, looper, song, result) async {
+      await tester.tap(find.text('Chiptune'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text("The hedgehogs' console"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("The hedgehogs' console"));
+      await tester.pumpAndSettle();
+      expect(find.text('3 voices'), findsOneWidget);
+      expect(find.text('3 of 10'), findsOneWidget);
+      await tester.ensureVisible(find.text('arpeggio'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('arpeggio'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 10'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      final chip = rack.plugins.whereType<GFpaPluginInstance>().single;
+      expect(chip.state['arp'], 1.0, reason: 'the held notes as the arpeggio');
+      expect(chip.state['voices'], 0.0, reason: 'one voice');
+    });
+  });
+
+  for (final (width, height) in [(360.0, 740.0), (740.0, 360.0), (1000.0, 700.0), (1400.0, 900.0)]) {
     testWidgets('no overflow at ${width.toInt()}x${height.toInt()}',
         (tester) async {
       await withImportPage(tester, width: width, height: height,
           form: const DrumSongForm(enabled: true, blocks: [
             DrumSongBlock(kind: DrumBlockKind.verse),
           ]), body: (rack, looper, song, result) async {
-        // Down the list to the switch, then to its end: every card laid out.
-        await tester.scrollUntilVisible(find.text('Chip-ify'), 200,
-            scrollable: find.byType(Scrollable).first);
-        await tester.tap(find.text('Chip-ify'));
+        final list = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(find.text('Chiptune'), 200, scrollable: list);
+        await tester.tap(find.text('Chiptune'));
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(find.text('Kit'), 200,
-            scrollable: find.byType(Scrollable).first);
-        expect(tester.takeException(), isNull);
+        // Every machine, then the voices of the one picked, then the Free
+        // mix: each laid out at this size.
+        for (final name in ["The hedgehogs' console", 'Free mix']) {
+          await tester.ensureVisible(find.text(name));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(name));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: name);
+          if (find.text('Change').evaluate().isNotEmpty) {
+            await tester.ensureVisible(find.text('Change'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Change'));
+            await tester.pumpAndSettle();
+          }
+        }
       });
     });
   }

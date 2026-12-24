@@ -49,6 +49,15 @@ class MidiImportVoice {
   /// Whether this is the drum channel, whose notes are drum sounds rather
   /// than pitches.
   bool get isDrums => channel == 9;
+
+  /// The same voice playing [notes].
+  MidiImportVoice withNotes(List<ClipNote> notes) => MidiImportVoice(
+        name: name,
+        channel: channel,
+        program: program,
+        notes: notes,
+        others: others,
+      );
 }
 
 /// What a file becomes: its tempo and meter, its voices, and its song form
@@ -99,6 +108,22 @@ class MidiImportPlan {
     required this.blockParts,
     required this.blockBars,
   });
+
+  /// The same plan with [voices] in place of its own (as many, in the same
+  /// order): the notes fitted to a machine's voices, the blocks and parts
+  /// unchanged.
+  MidiImportPlan withVoices(List<MidiImportVoice> voices) => MidiImportPlan._(
+        bpm: bpm,
+        beatsPerBar: beatsPerBar,
+        beatUnit: beatUnit,
+        tempoChanges: tempoChanges,
+        meterChanges: meterChanges,
+        voices: voices,
+        totalBars: totalBars,
+        barsPerBlock: barsPerBlock,
+        blockParts: blockParts,
+        blockBars: blockBars,
+      );
 
   /// How many parts the blocks share.
   int get partCount => blockParts.isEmpty ? 0 : blockParts.reduce(_max) + 1;

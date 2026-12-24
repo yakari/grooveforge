@@ -1,7 +1,8 @@
 /// The MIDI file import: picking the file, then one screen that shows
 /// what it becomes (tempo, song form, parts) and lets the player choose
-/// where each track goes, a soundfont keyboard or a Chip ("Chip-ify"),
-/// before anything is added to the project.
+/// how it plays, before anything is added to the project: on soundfont
+/// keyboards, or as a chiptune, put into one of the vintage machines
+/// ([ChipMachine]) or a Free mix of chips.
 library;
 
 import 'dart:io';
@@ -22,8 +23,9 @@ import '../../services/midi_importer.dart';
 import '../../services/rack_state.dart';
 import '../../services/song_structure.dart';
 import '../../services/transport_engine.dart';
-import '../rack/chip_presets.dart';
+import '../../services/chip_machine.dart';
 import 'looper_grid.dart' show looperTrackColor;
+import 'midi_import_chiptune.dart';
 
 /// Background of the screen, the looper's own.
 const Color _kBg = Color(0xFF15151F);
@@ -39,6 +41,9 @@ const Color _kWarn = Color(0xFFFFB74D);
 
 /// Widest the screen's column gets on a large window.
 const double _kMaxWidth = 760;
+
+/// From this width the machines and their voices sit side by side.
+const double _kSideBySide = 900;
 
 /// Whether this platform can import a MIDI file: files are read from
 /// disk, which the web demo cannot do.
@@ -120,11 +125,30 @@ class _MidiImportPageState extends State<MidiImportPage> {
   /// The file cut at [_barsPerBlock].
   late MidiImportPlan _plan = planMidiImport(widget.file);
 
-  /// Where each voice goes, in the plan's order.
+  /// Where each voice goes on soundfont keyboards, in the plan's order.
   late List<MidiTarget> _targets;
 
-  /// Whether "Chip-ify" is on: every voice proposed on a Chip.
-  bool _chipify = false;
+  /// Whether the song plays as a chiptune (else on soundfont keyboards).
+  bool _chiptune = false;
+
+  /// The machine picked; null with [_free] for the Free mix.
+  ChipMachine _machine = ChipMachine.plumbers;
+
+  /// Whether the Free mix is picked.
+  bool _free = false;
+
+  /// Who plays where on [_machine], once it was picked.
+  MachineCast? _cast;
+
+  /// The Free mix: each track's chip and sound, null for left out.
+  List<ChipSound?> _freeSounds = const [];
+
+  /// The machine the Free mix started from, for the way back.
+  ChipMachine? _freeFrom;
+
+  /// On a narrow screen, whether the machines are listed (else the one
+  /// picked is folded to a line and its voices have the screen).
+  bool _listOpen = true;
 
   /// Whether the file's blocks replace the song form (else the Free
   /// column). A project with no form takes the file's without asking.
@@ -146,14 +170,54 @@ class _MidiImportPageState extends State<MidiImportPage> {
   }
 
   /// New instruments the chosen destinations would add.
-  int get _newSlots => _targets.where((t) => t.addsSlot).length;
+  int get _newSlots => _import$().$2.where((t) => t.addsSlot).length;
 
-  /// The destinations "Chip-ify" (on or off) proposes.
+  /// The soundfont destinations proposed.
   List<MidiTarget> _propose() => proposeMidiTargets(
         _plan,
-        chipify: _chipify,
+        chipify: false,
         freeChannels: _freeChannels,
       );
+
+  /// What the import adds: the plan (its notes fitted to the machine's
+  /// voices) and each voice's destination, as the choices stand.
+  (MidiImportPlan, List<MidiTarget>) _import$() {
+    if (!_chiptune) return (_plan, _targets);
+    if (_free) return (_plan, freeMixTargets(_plan, _freeSounds));
+    return machineImport(_plan, _castFor());
+  }
+
+  /// The cast of [_machine], proposed the first time it is shown.
+  MachineCast _castFor() {
+    final cast = _cast;
+    if (cast != null && cast.machine == _machine) return cast;
+    return _cast = assignToMachine(AppLocalizations.of(context)!, _machine, _plan.voices);
+  }
+
+  /// Picks how the song plays: chiptune or soundfont keyboards.
+  void _setChiptune(bool on) => setState(() => _chiptune = on);
+
+  /// Picks [machine], or the Free mix for null. The Free mix starts from
+  /// the machine shown, its tracks on the sounds they had there.
+  void _pick(ChipMachine? machine) => setState(() {
+        _listOpen = false;
+        if (machine != null) {
+          _free = false;
+          _machine = machine;
+          return;
+        }
+        if (_free) return;
+        final l10n = AppLocalizations.of(context)!;
+        _freeFrom = _machine;
+        _freeSounds = freeMixFrom(l10n, _castFor(), _plan.voices);
+        _free = true;
+      });
+
+  /// Back from the Free mix to the machine it started from.
+  void _backToMachine() => setState(() {
+        _free = false;
+        _machine = _freeFrom ?? _machine;
+      });
 
   /// Cuts the file again at [bars] bars a block.
   void _setBlockBars(int bars) => setState(() {
@@ -161,17 +225,12 @@ class _MidiImportPageState extends State<MidiImportPage> {
         _plan = planMidiImport(widget.file, barsPerBlock: bars);
       });
 
-  /// Turns "Chip-ify" on or off, proposing every voice again.
-  void _setChipify(bool on) => setState(() {
-        _chipify = on;
-        _targets = _propose();
-      });
-
   /// Builds the project and closes the screen.
   void _import() {
+    final (plan, targets) = _import$();
     final count = applyMidiImport(
-      plan: _plan,
-      targets: _targets,
+      plan: plan,
+      targets: targets,
       replaceForm: _replaceForm || !_hasForm,
       rack: context.read<RackState>(),
       looper: context.read<LooperEngine>(),
@@ -193,9 +252,11 @@ class _MidiImportPageState extends State<MidiImportPage> {
   bool get _hasForm => context.read<SongStructure>().form.isActive;
 
   /// Whether the import can go: something to import, and channels enough.
-  bool get _canImport =>
-      _targets.any((t) => t.kind != MidiTargetKind.skip) &&
-      _newSlots <= _freeChannels;
+  bool get _canImport {
+    final targets = _import$().$2;
+    return targets.any((t) => t.kind != MidiTargetKind.skip) &&
+        targets.where((t) => t.addsSlot).length <= _freeChannels;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,19 +278,64 @@ class _MidiImportPageState extends State<MidiImportPage> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _kMaxWidth),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-              children: [
-                _summary(l10n),
-                _formCard(l10n),
-                if (_hasForm) _whereCard(l10n),
-                _tracksCard(l10n),
-              ],
+        child: LayoutBuilder(
+          builder: (context, box) => _chiptune && box.maxWidth >= _kSideBySide
+              ? _sideBySide(l10n)
+              : _column(l10n),
+        ),
+      ),
+    );
+  }
+
+  /// One column: the file, its form, then how it plays.
+  Widget _column(AppLocalizations l10n) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kMaxWidth),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+          children: [
+            _summary(l10n),
+            _formCard(l10n),
+            if (_hasForm) _whereCard(l10n),
+            _tracksCard(l10n, wide: false),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The machines on the left, the file and the machine's voices on the
+  /// right: a wide window shows the choice and its result together.
+  Widget _sideBySide(AppLocalizations l10n) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1400),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 400,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 24),
+                children: [
+                  _howCard(l10n),
+                  ChipMachineCards(selected: _machine, free: _free, onPick: _pick),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(8, 8, 16, 24),
+                children: [
+                  _summary(l10n),
+                  _formCard(l10n),
+                  if (_hasForm) _whereCard(l10n),
+                  _Card(children: [_chipPanel(l10n), ..._channelWarning(l10n)]),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -318,30 +424,96 @@ class _MidiImportPageState extends State<MidiImportPage> {
     );
   }
 
-  /// "Chip-ify", then each track and its destination.
-  Widget _tracksCard(AppLocalizations l10n) {
-    final over = _newSlots - _freeChannels;
+  /// How the song plays (soundfont keyboards or chiptune), then each
+  /// track and its destination, or the machine and its voices. A narrow
+  /// screen shows the machines, then, once one is picked, its voices.
+  Widget _tracksCard(AppLocalizations l10n, {required bool wide}) {
+    if (!_chiptune) {
+      return _Card(
+        title: l10n.midiImportTracks,
+        children: [
+          _howChoice(l10n),
+          const Divider(height: 24),
+          for (final (i, voice) in _plan.voices.indexed)
+            _VoiceRow(
+              index: i,
+              voice: voice,
+              target: _targets[i],
+              onChanged: (t) => setState(() => _targets[i] = t),
+            ),
+          ..._channelWarning(l10n),
+        ],
+      );
+    }
     return _Card(
       title: l10n.midiImportTracks,
       children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _chipify,
-          onChanged: _setChipify,
-          title: Text(l10n.midiImportChipify),
-          subtitle: Text(l10n.midiImportChipifyHint),
-        ),
-        const Divider(),
-        for (final (i, voice) in _plan.voices.indexed)
-          _VoiceRow(
-            index: i,
-            voice: voice,
-            target: _targets[i],
-            onChanged: (t) => setState(() => _targets[i] = t),
+        _howChoice(l10n),
+        const SizedBox(height: 12),
+        if (_listOpen)
+          ChipMachineCards(selected: _machine, free: _free, onPick: _pick)
+        else ...[
+          ChipMachinePicked(
+            machine: _free ? null : _machine,
+            onChange: () => setState(() => _listOpen = true),
           ),
-        if (over > 0) _Warning(l10n.midiImportNoChannels(_freeChannels)),
+          const SizedBox(height: 12),
+          _chipPanel(l10n),
+        ],
+        ..._channelWarning(l10n),
       ],
     );
+  }
+
+  /// "How should it play?" on its own card, above the machines.
+  Widget _howCard(AppLocalizations l10n) => _Card(children: [_howChoice(l10n)]);
+
+  /// Soundfont keyboards or chiptune.
+  Widget _howChoice(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.midiImportHow, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: false, label: Text(l10n.midiImportHowGm)),
+              ButtonSegment(value: true, label: Text(l10n.midiImportHowChip)),
+            ],
+            selected: {_chiptune},
+            onSelectionChanged: (s) => _setChiptune(s.first),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The machine's voices, or the Free mix.
+  Widget _chipPanel(AppLocalizations l10n) {
+    if (_free) {
+      return FreeMixPanel(
+        tracks: _plan.voices,
+        sounds: _freeSounds,
+        from: _freeFrom,
+        onSounds: (s) => setState(() => _freeSounds = s),
+        onBack: _backToMachine,
+      );
+    }
+    return MachineVoicesPanel(
+      tracks: _plan.voices,
+      cast: _castFor(),
+      onCast: (c) => setState(() => _cast = c),
+    );
+  }
+
+  /// The warning when the rack has too few MIDI channels for the new
+  /// instruments.
+  List<Widget> _channelWarning(AppLocalizations l10n) {
+    if (_newSlots <= _freeChannels) return const [];
+    return [_Warning(l10n.midiImportNoChannels(_freeChannels))];
   }
 }
 
@@ -505,7 +677,6 @@ class _VoiceRow extends StatelessWidget {
     ];
     final entries = <(MidiTarget, String)>[
       (const MidiTarget(MidiTargetKind.soundfont), _soundfontLabel(l10n)),
-      (const MidiTarget(MidiTargetKind.chip), _chipLabel(l10n)),
       for (final p in instruments)
         (MidiTarget(MidiTargetKind.existing, p.id),
             l10n.midiImportToExisting(p.shownName)),
@@ -532,10 +703,4 @@ class _VoiceRow extends StatelessWidget {
             : GmInstruments.list[voice.program] ?? '${voice.program + 1}',
       );
 
-  /// "New Chip · 2A03 Bass": the chip and preset "Chip-ify" picks.
-  String _chipLabel(AppLocalizations l10n) {
-    final sound = chipSoundFor(voice);
-    final preset = chipPresetById(l10n, sound.model, sound.presetId);
-    return l10n.midiImportToChip(sound.model.label, preset?.name ?? '');
-  }
 }

@@ -1370,13 +1370,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'One clip of the whole song per track, at the project\'s tempo.';
 
   @override
-  String get midiImportChipify => 'Chip-ify';
-
-  @override
-  String get midiImportChipifyHint =>
-      'Play every track on a Chip, as an 8-bit cover';
-
-  @override
   String get midiImportTracks => 'Tracks';
 
   @override
@@ -1398,11 +1391,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String midiImportToChip(String chip, String preset) {
-    return 'New Chip · $chip $preset';
-  }
-
-  @override
   String midiImportToExisting(String name) {
     return '$name (in the rack)';
   }
@@ -1414,6 +1402,190 @@ class AppLocalizationsEn extends AppLocalizations {
   String midiImportNoChannels(int count) {
     return 'The rack has $count free MIDI channels left: leave some tracks out.';
   }
+
+  @override
+  String get midiImportHow => 'How should it play?';
+
+  @override
+  String get midiImportHowGm => 'General MIDI sounds';
+
+  @override
+  String get midiImportHowChip => 'Chiptune';
+
+  @override
+  String get midiImportMachines => 'The machine that plays the song';
+
+  @override
+  String get chipMachinePlumbers => 'The plumbers\' console';
+
+  @override
+  String get chipMachinePlumbersSub =>
+      '1980s: square-wave tunes, a triangle bass, noise drums';
+
+  @override
+  String get chipMachineBricks => 'The falling-bricks handheld';
+
+  @override
+  String get chipMachineBricksSub =>
+      'The same spirit in a pocket, with a drawn wave for rounder basses';
+
+  @override
+  String get chipMachineRival => 'The plumbers\' rival';
+
+  @override
+  String get chipMachineRivalSub =>
+      'Three pure squares and a noise: a clean sound, no frills';
+
+  @override
+  String get chipMachineTapes => 'The tape-loading computers';
+
+  @override
+  String get chipMachineTapesSub =>
+      'Games loaded with a whistle; three squares and buzzing basses, the drums sharing one';
+
+  @override
+  String get chipMachineSinging => 'The singing computer';
+
+  @override
+  String get chipMachineSingingSub =>
+      'The composers\' favourite: a resonant filter, thick sounds, three voices in all';
+
+  @override
+  String get chipMachineHedgehogs => 'The hedgehogs\' console';
+
+  @override
+  String get chipMachineHedgehogsSub =>
+      '1990s: punchy FM basses, brass and guitars, drums on the square chip';
+
+  @override
+  String get chipMachineFloppy => 'The floppy-disk sound card';
+
+  @override
+  String get chipMachineFloppySub =>
+      '1990s PC games: FM organs, bells and pads';
+
+  @override
+  String get chipMachineFree => 'Free mix';
+
+  @override
+  String get chipMachineFreeSub =>
+      'Your own mix: any chip and sound for each track, no voice limit';
+
+  @override
+  String midiImportVoiceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voices',
+      one: '1 voice',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get midiImportNoLimit => 'no limit';
+
+  @override
+  String get midiImportChangeMachine => 'Change';
+
+  @override
+  String get midiImportVoicesTitle => 'The machine\'s voices';
+
+  @override
+  String midiImportVoicesUsed(int used, int total) {
+    return '$used of $total';
+  }
+
+  @override
+  String midiImportVoiceName(String channel, int number) {
+    return '$channel $number';
+  }
+
+  @override
+  String midiImportVoiceSpan(String channel, int first, int last) {
+    return '$channel $first–$last';
+  }
+
+  @override
+  String get midiImportRoleMelody => 'melody';
+
+  @override
+  String get midiImportRoleHarmony => 'harmony';
+
+  @override
+  String get midiImportRoleBass => 'bass';
+
+  @override
+  String get midiImportRoleDrums => 'drums';
+
+  @override
+  String get midiImportNoTrack => 'No track';
+
+  @override
+  String midiImportPickTrack(String voice) {
+    return '$voice: pick its track';
+  }
+
+  @override
+  String get midiImportChords => 'Chords';
+
+  @override
+  String get midiImportChordArpeggio => 'arpeggio';
+
+  @override
+  String get midiImportChordTop => 'top note';
+
+  @override
+  String midiImportChordVoices(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voices',
+      one: '1 voice',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get midiImportSound => 'Sound';
+
+  @override
+  String midiImportLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No room · $count tracks',
+      one: 'No room · 1 track',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get midiImportLeftOutHint =>
+      'They won\'t be imported. To keep one, swap it with the track of a voice.';
+
+  @override
+  String get midiImportSwap => 'Swap';
+
+  @override
+  String midiImportSwapWith(String track, String voice) {
+    return 'Instead of $track on $voice';
+  }
+
+  @override
+  String get midiImportAllPlaced =>
+      'Every track has a voice. Another sound keeps the machine; another chip for a track goes to the Free mix.';
+
+  @override
+  String midiImportFreeFrom(String machine) {
+    return 'Your own mix, started from $machine.';
+  }
+
+  @override
+  String get midiImportBackToMachine => 'Back to the machine';
+
+  @override
+  String get midiImportChip => 'Chip';
 
   @override
   String get midiImportGo => 'Import';

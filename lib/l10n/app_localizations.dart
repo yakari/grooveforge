@@ -2378,18 +2378,6 @@ abstract class AppLocalizations {
   /// **'One clip of the whole song per track, at the project\'s tempo.'**
   String get midiImportFreeHint;
 
-  /// No description provided for @midiImportChipify.
-  ///
-  /// In en, this message translates to:
-  /// **'Chip-ify'**
-  String get midiImportChipify;
-
-  /// No description provided for @midiImportChipifyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Play every track on a Chip, as an 8-bit cover'**
-  String get midiImportChipifyHint;
-
   /// No description provided for @midiImportTracks.
   ///
   /// In en, this message translates to:
@@ -2420,12 +2408,6 @@ abstract class AppLocalizations {
   /// **'New keyboard · {name}'**
   String midiImportToSoundfont(String name);
 
-  /// No description provided for @midiImportToChip.
-  ///
-  /// In en, this message translates to:
-  /// **'New Chip · {chip} {preset}'**
-  String midiImportToChip(String chip, String preset);
-
   /// No description provided for @midiImportToExisting.
   ///
   /// In en, this message translates to:
@@ -2443,6 +2425,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The rack has {count} free MIDI channels left: leave some tracks out.'**
   String midiImportNoChannels(int count);
+
+  /// No description provided for @midiImportHow.
+  ///
+  /// In en, this message translates to:
+  /// **'How should it play?'**
+  String get midiImportHow;
+
+  /// No description provided for @midiImportHowGm.
+  ///
+  /// In en, this message translates to:
+  /// **'General MIDI sounds'**
+  String get midiImportHowGm;
+
+  /// No description provided for @midiImportHowChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chiptune'**
+  String get midiImportHowChip;
+
+  /// No description provided for @midiImportMachines.
+  ///
+  /// In en, this message translates to:
+  /// **'The machine that plays the song'**
+  String get midiImportMachines;
+
+  /// No description provided for @chipMachinePlumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'The plumbers\' console'**
+  String get chipMachinePlumbers;
+
+  /// No description provided for @chipMachinePlumbersSub.
+  ///
+  /// In en, this message translates to:
+  /// **'1980s: square-wave tunes, a triangle bass, noise drums'**
+  String get chipMachinePlumbersSub;
+
+  /// No description provided for @chipMachineBricks.
+  ///
+  /// In en, this message translates to:
+  /// **'The falling-bricks handheld'**
+  String get chipMachineBricks;
+
+  /// No description provided for @chipMachineBricksSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The same spirit in a pocket, with a drawn wave for rounder basses'**
+  String get chipMachineBricksSub;
+
+  /// No description provided for @chipMachineRival.
+  ///
+  /// In en, this message translates to:
+  /// **'The plumbers\' rival'**
+  String get chipMachineRival;
+
+  /// No description provided for @chipMachineRivalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Three pure squares and a noise: a clean sound, no frills'**
+  String get chipMachineRivalSub;
+
+  /// No description provided for @chipMachineTapes.
+  ///
+  /// In en, this message translates to:
+  /// **'The tape-loading computers'**
+  String get chipMachineTapes;
+
+  /// No description provided for @chipMachineTapesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Games loaded with a whistle; three squares and buzzing basses, the drums sharing one'**
+  String get chipMachineTapesSub;
+
+  /// No description provided for @chipMachineSinging.
+  ///
+  /// In en, this message translates to:
+  /// **'The singing computer'**
+  String get chipMachineSinging;
+
+  /// No description provided for @chipMachineSingingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The composers\' favourite: a resonant filter, thick sounds, three voices in all'**
+  String get chipMachineSingingSub;
+
+  /// No description provided for @chipMachineHedgehogs.
+  ///
+  /// In en, this message translates to:
+  /// **'The hedgehogs\' console'**
+  String get chipMachineHedgehogs;
+
+  /// No description provided for @chipMachineHedgehogsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'1990s: punchy FM basses, brass and guitars, drums on the square chip'**
+  String get chipMachineHedgehogsSub;
+
+  /// No description provided for @chipMachineFloppy.
+  ///
+  /// In en, this message translates to:
+  /// **'The floppy-disk sound card'**
+  String get chipMachineFloppy;
+
+  /// No description provided for @chipMachineFloppySub.
+  ///
+  /// In en, this message translates to:
+  /// **'1990s PC games: FM organs, bells and pads'**
+  String get chipMachineFloppySub;
+
+  /// No description provided for @chipMachineFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free mix'**
+  String get chipMachineFree;
+
+  /// No description provided for @chipMachineFreeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own mix: any chip and sound for each track, no voice limit'**
+  String get chipMachineFreeSub;
+
+  /// No description provided for @midiImportVoiceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 voice} other{{count} voices}}'**
+  String midiImportVoiceCount(int count);
+
+  /// No description provided for @midiImportNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'no limit'**
+  String get midiImportNoLimit;
+
+  /// No description provided for @midiImportChangeMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get midiImportChangeMachine;
+
+  /// No description provided for @midiImportVoicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The machine\'s voices'**
+  String get midiImportVoicesTitle;
+
+  /// No description provided for @midiImportVoicesUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String midiImportVoicesUsed(int used, int total);
+
+  /// No description provided for @midiImportVoiceName.
+  ///
+  /// In en, this message translates to:
+  /// **'{channel} {number}'**
+  String midiImportVoiceName(String channel, int number);
+
+  /// No description provided for @midiImportVoiceSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{channel} {first}–{last}'**
+  String midiImportVoiceSpan(String channel, int first, int last);
+
+  /// No description provided for @midiImportRoleMelody.
+  ///
+  /// In en, this message translates to:
+  /// **'melody'**
+  String get midiImportRoleMelody;
+
+  /// No description provided for @midiImportRoleHarmony.
+  ///
+  /// In en, this message translates to:
+  /// **'harmony'**
+  String get midiImportRoleHarmony;
+
+  /// No description provided for @midiImportRoleBass.
+  ///
+  /// In en, this message translates to:
+  /// **'bass'**
+  String get midiImportRoleBass;
+
+  /// No description provided for @midiImportRoleDrums.
+  ///
+  /// In en, this message translates to:
+  /// **'drums'**
+  String get midiImportRoleDrums;
+
+  /// No description provided for @midiImportNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'No track'**
+  String get midiImportNoTrack;
+
+  /// No description provided for @midiImportPickTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'{voice}: pick its track'**
+  String midiImportPickTrack(String voice);
+
+  /// No description provided for @midiImportChords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords'**
+  String get midiImportChords;
+
+  /// No description provided for @midiImportChordArpeggio.
+  ///
+  /// In en, this message translates to:
+  /// **'arpeggio'**
+  String get midiImportChordArpeggio;
+
+  /// No description provided for @midiImportChordTop.
+  ///
+  /// In en, this message translates to:
+  /// **'top note'**
+  String get midiImportChordTop;
+
+  /// No description provided for @midiImportChordVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 voice} other{{count} voices}}'**
+  String midiImportChordVoices(int count);
+
+  /// No description provided for @midiImportSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get midiImportSound;
+
+  /// No description provided for @midiImportLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No room · 1 track} other{No room · {count} tracks}}'**
+  String midiImportLeftOut(int count);
+
+  /// No description provided for @midiImportLeftOutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'They won\'t be imported. To keep one, swap it with the track of a voice.'**
+  String get midiImportLeftOutHint;
+
+  /// No description provided for @midiImportSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap'**
+  String get midiImportSwap;
+
+  /// No description provided for @midiImportSwapWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Instead of {track} on {voice}'**
+  String midiImportSwapWith(String track, String voice);
+
+  /// No description provided for @midiImportAllPlaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Every track has a voice. Another sound keeps the machine; another chip for a track goes to the Free mix.'**
+  String get midiImportAllPlaced;
+
+  /// No description provided for @midiImportFreeFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own mix, started from {machine}.'**
+  String midiImportFreeFrom(String machine);
+
+  /// No description provided for @midiImportBackToMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the machine'**
+  String get midiImportBackToMachine;
+
+  /// No description provided for @midiImportChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip'**
+  String get midiImportChip;
 
   /// No description provided for @midiImportGo.
   ///
