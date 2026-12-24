@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper: freeze a Drum or Bass Generator into notes. Its line becomes one editable clip per part (a block with another fill becomes a detached block); "Back to the generator" lets it play again and keeps the clips aside. A four-card help explains it.
 - Piano roll: a drum grid view, one row per drum with General MIDI names; tap a step for a strong, medium or soft hit and set velocities in the lane below. Drum clips open on it.
 - MIDI Looper tracker: tap a part's head on the grid, or the tracker button of the piano roll, to see the part line by line, one column per instrument. Notes, volumes and effects are typed on a pad or the computer keyboard; ten ProTracker effects (arpeggio, slides, glide, vibrato, volume, retrigger, cut, delay) are picked by name and play as pitch bend and expression.
+- MIDI Looper editors follow the playhead: the piano roll turns the page, the drum grid shows the bar being played, the tracker keeps the line played in the middle. A scroll by hand holds the view until the playhead comes back into it.
 
 ### Changed
 - Desktop: the window opens maximized.

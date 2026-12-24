@@ -232,11 +232,25 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
   double _dragScrollX = 0, _dragScrollY = 0, _dragBeatWidth = 48;
   bool _dragChanged = false;
 
-  /// Repaints the playhead every frame while the looper plays.
-  late final Ticker _ticker = createTicker((_) => _phase.value = widget.phase());
+  /// Repaints the playhead every frame while the looper plays, and turns
+  /// the page when it runs off the view.
+  late final Ticker _ticker = createTicker(_onTick);
   final ValueNotifier<double?> _phase = ValueNotifier(null);
 
+  /// Whether the view was moved by hand while the looper played: it then
+  /// stays put until the playhead comes back into it, rather than being
+  /// taken away from what the user went to look at.
+  bool _heldByUser = false;
+
   final FocusNode _focus = FocusNode(debugLabel: 'pianoRoll');
+
+  /// The beat at the left edge of the view (for tests).
+  @visibleForTesting
+  double get firstBeatShown => _scrollX / _beatWidth;
+
+  /// The beat at the right edge of the view (for tests).
+  @visibleForTesting
+  double get lastBeatShown => (_scrollX + _gridWidth) / _beatWidth;
 
   /// The edited layer's notes as shown (for tests).
   @visibleForTesting
@@ -283,11 +297,51 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
 
   /// Runs the playhead's ticker only while the looper plays.
   void _syncTicker() {
-    if (widget.playing && !_ticker.isActive) _ticker.start();
+    if (widget.playing && !_ticker.isActive) {
+      _heldByUser = false;
+      _ticker.start();
+    }
     if (!widget.playing && _ticker.isActive) {
       _ticker.stop();
       _phase.value = null;
     }
+  }
+
+  /// One frame of playback: moves the playhead and keeps it in view.
+  void _onTick(Duration _) {
+    final phase = widget.phase();
+    _phase.value = phase;
+    if (phase != null) _follow(phase * widget.length);
+  }
+
+  /// Keeps the beat [beat] being played on screen, the way a score's page
+  /// is turned: when the playhead runs off the right edge (or wraps back
+  /// to the clip's start, off the left one), the view jumps so it starts
+  /// just before it. Turning a page at a time, rather than scrolling
+  /// every frame, leaves the notes still long enough to be read and
+  /// touched.
+  void _follow(double beat) {
+    if (_drag != _Drag.none || _gridWidth <= 0) return;
+    final x = beat * _beatWidth - _scrollX;
+    final inView = x >= 0 && x <= _gridWidth;
+    if (inView) {
+      _heldByUser = false; // back in view: follow again from here
+      return;
+    }
+    if (_heldByUser) return;
+    // A little of what was just played stays visible on the left.
+    final margin = math.min(_beatWidth / 2, _gridWidth / 8);
+    // Back on the clip's first page (it wrapped): show its very start.
+    final onFirstPage = beat * _beatWidth < _gridWidth - margin;
+    setState(() {
+      _scrollX = onFirstPage ? 0 : beat * _beatWidth - margin;
+      _clampScroll();
+    });
+  }
+
+  /// Notes that the user moved the view by hand ([_heldByUser]).
+  void _movedByUser() {
+    if (widget.playing) _heldByUser = true;
   }
 
   /// Works out the notes of every layer of the clip.
@@ -593,12 +647,14 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
       case _Drag.none:
         break;
       case _Drag.scroll:
+        _movedByUser();
         setState(() {
           _scrollX = _dragScrollX - delta.dx;
           _scrollY = _dragScrollY - delta.dy;
           _clampScroll();
         });
       case _Drag.zoom:
+        _movedByUser();
         _zoomAround(_dragStart.dx, _dragBeatWidth * d.horizontalScale, from: _dragScrollX);
       case _Drag.move:
         _dragMove(delta);
@@ -665,6 +721,7 @@ class PianoRollCanvasState extends State<PianoRollCanvas>
   void _onPointerSignal(PointerSignalEvent e) {
     if (e is! PointerScrollEvent) return;
     final keys = HardwareKeyboard.instance;
+    _movedByUser();
     if (keys.isControlPressed || keys.isMetaPressed) {
       final factor = e.scrollDelta.dy > 0 ? 1 / 1.15 : 1.15;
       _zoomAround(e.localPosition.dx, _beatWidth * factor);

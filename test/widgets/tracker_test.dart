@@ -61,6 +61,25 @@ class _QuietRack extends RackState {
   void replayLoopNote(String slotId, int status, int key, int velocity) {}
 }
 
+/// A looper whose clips play at a phase the test sets, the way the
+/// engine's clock would move them.
+class _PlayingLooper extends LooperEngine {
+  _PlayingLooper(super.transport, {super.song});
+
+  /// Where every clip is, 0 to 1.
+  double phase = 0;
+
+  @override
+  double? playbackPhase(String slotId, LoopTrack track) =>
+      projectSession.isPlayingActive ? phase : null;
+
+  /// Starts the project's loops playing, as far as the screens can tell.
+  void play() {
+    projectSession.state = LooperState.playing;
+    notifyListeners();
+  }
+}
+
 /// Builds the grid (keyboards "kb1" and "kb2") in a [width] × [height]
 /// window, opens the chorus in the tracker, runs [body], then tears down.
 Future<void> _withTracker(
@@ -68,12 +87,13 @@ Future<void> _withTracker(
   double width = 1440,
   double height = 900,
   required Future<void> Function(LooperSession session) body,
+  Future<void> Function(_PlayingLooper looper)? whilePlaying,
 }) async {
   final engine = AudioEngine();
   final transport = TransportEngine();
   final rack = _QuietRack(engine, transport, AudioGraph());
   final song = SongStructure(transport)..setForm(_form);
-  final looper = LooperEngine(transport, song: song);
+  final looper = _PlayingLooper(transport, song: song);
   rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb1', midiChannel: 1));
   rack.addPlugin(GrooveForgeKeyboardPlugin(id: 'kb2', midiChannel: 2));
   final session = looper.projectSession;
@@ -110,6 +130,7 @@ Future<void> _withTracker(
 
   try {
     await body(session);
+    if (whilePlaying != null) await whilePlaying(looper);
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
     rack.dispose();
@@ -220,6 +241,70 @@ void main() {
       expect(made.section, DrumBlockKind.chorus);
       expect(made.lengthInBeats, 8);
       expect(_notes(s, 'kb2').single.pitch, 60);
+    });
+  });
+
+  group('following the playhead', () {
+    /// The tracker's lines, the list scrolled to follow the playhead.
+    ScrollController lines(WidgetTester tester) => tester
+        .widgetList<ListView>(find.byType(ListView))
+        .firstWhere((l) => l.itemExtent != null)
+        .controller!;
+
+    /// Moves every clip to [phase] and lets the ticker run a frame.
+    Future<void> playAt(WidgetTester tester, _PlayingLooper looper, double phase) async {
+      looper.phase = phase;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    testWidgets('keeps the line played in the middle of the screen',
+        (tester) async {
+      await _withTracker(tester, width: 390, height: 844, body: (_) async {},
+          whilePlaying: (looper) async {
+        looper.play();
+        await playAt(tester, looper, 0);
+        final list = lines(tester);
+        expect(list.offset, 0);
+        expect(list.position.maxScrollExtent, greaterThan(0),
+            reason: 'the part must not fit, for this test');
+
+        // Line 16 of 32 plays: it sits in the middle of the list.
+        await playAt(tester, looper, 16 / 32);
+        final row = 22.0;
+        final middle = list.offset + list.position.viewportDimension / 2;
+        expect((16 * row + row / 2 - middle).abs(), lessThan(row),
+            reason: 'line 16 out of the middle');
+        // The part wraps: back to the top.
+        await playAt(tester, looper, 0);
+        expect(list.offset, 0);
+      });
+    });
+
+    testWidgets('a scroll by hand holds the lines until the playhead is back',
+        (tester) async {
+      await _withTracker(tester, width: 390, height: 844, body: (_) async {},
+          whilePlaying: (looper) async {
+        looper.play();
+        await playAt(tester, looper, 0);
+        final list = lines(tester);
+        final max = list.position.maxScrollExtent;
+
+        // The user scrolls to the end while line 0 plays.
+        await tester.drag(find.byKey(const ValueKey('tracker-cell-2-0')), const Offset(0, -2000));
+        // The playhead's ticker never settles: let the fling run out.
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        expect(list.offset, max);
+        await playAt(tester, looper, 1 / 32);
+        expect(list.offset, max, reason: 'line 1 is off screen: left alone');
+
+        // The playhead reaches the lines shown: following again.
+        await playAt(tester, looper, 31 / 32);
+        await playAt(tester, looper, 0);
+        expect(list.offset, 0);
+      });
     });
   });
 

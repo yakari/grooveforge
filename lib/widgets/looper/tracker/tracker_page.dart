@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -137,6 +138,11 @@ class _TrackerPageState extends State<TrackerPage>
   final ValueNotifier<int?> _playLine = ValueNotifier(null);
   late final Ticker _ticker = createTicker(_onTick);
 
+  /// Whether the lines were scrolled by hand while the looper played: they
+  /// then stay put until the playhead comes back on screen, rather than
+  /// being taken away from what the user went to look at.
+  bool _heldByUser = false;
+
   /// Lines per beat.
   int _linesPerBeat = 4;
 
@@ -178,6 +184,7 @@ class _TrackerPageState extends State<TrackerPage>
   /// nothing.
   void _syncTicker(bool playing) {
     if (playing && !_ticker.isActive) {
+      _heldByUser = false;
       _ticker.start();
     } else if (!playing && _ticker.isActive) {
       _ticker.stop();
@@ -283,7 +290,34 @@ class _TrackerPageState extends State<TrackerPage>
         break;
       }
     }
-    if (_playLine.value != line) _playLine.value = line;
+    if (_playLine.value == line) return;
+    _playLine.value = line;
+    if (line != null) _follow(line);
+  }
+
+  /// Keeps the line [line] being played in the middle of the screen, the
+  /// way trackers scroll the pattern under a fixed play line.
+  void _follow(int line) {
+    if (!_vertical.hasClients) return;
+    final rowHeight = _rowHeight(context);
+    final position = _vertical.position;
+    final top = line * rowHeight;
+    final view = position.viewportDimension;
+    final inView = top >= position.pixels && top + rowHeight <= position.pixels + view;
+    if (inView) _heldByUser = false; // back on screen: follow again
+    if (_heldByUser) return;
+    final centred = top - (view - rowHeight) / 2;
+    _vertical.jumpTo(centred.clamp(0.0, position.maxScrollExtent));
+  }
+
+  /// Notes a scroll of the lines by hand ([_heldByUser]). Scrolls made by
+  /// the page itself (following, or showing the cursor) are not the
+  /// user's and report no direction.
+  bool _onUserScroll(UserScrollNotification n) {
+    if (n.direction != ScrollDirection.idle && _ticker.isActive) {
+      _heldByUser = true;
+    }
+    return false;
   }
 
   // ── Writing ───────────────────────────────────────────────────────────────
@@ -944,11 +978,15 @@ class _TrackerPageState extends State<TrackerPage>
                   Expanded(
                     child: ValueListenableBuilder<int?>(
                       valueListenable: _playLine,
-                      builder: (context, playing, _) => ListView.builder(
-                        controller: _vertical,
-                        itemExtent: rowHeight,
-                        itemCount: _lines,
-                        itemBuilder: (context, line) => _row(line, playing),
+                      builder: (context, playing, _) =>
+                          NotificationListener<UserScrollNotification>(
+                        onNotification: _onUserScroll,
+                        child: ListView.builder(
+                          controller: _vertical,
+                          itemExtent: rowHeight,
+                          itemCount: _lines,
+                          itemBuilder: (context, line) => _row(line, playing),
+                        ),
                       ),
                     ),
                   ),

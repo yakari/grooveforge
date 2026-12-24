@@ -104,6 +104,10 @@ class DrumGridCanvasState extends State<DrumGridCanvas>
   /// The first bar shown, from 0.
   int _firstBar = 0;
 
+  /// The first bar shown, from 0 (for tests).
+  @visibleForTesting
+  int get firstBarShown => _firstBar;
+
   /// The row whose velocities the lane shows.
   int? _picked;
 
@@ -117,7 +121,17 @@ class DrumGridCanvasState extends State<DrumGridCanvas>
   List<int> _shownRows = const [];
   (int, int) _shownSteps = (0, 0);
 
-  late final Ticker _ticker = createTicker((_) => _phase.value = widget.phase());
+  /// Moves the playhead every frame while the looper plays, and turns the
+  /// bar page to follow it.
+  late final Ticker _ticker = createTicker(_onTick);
+
+  /// Bars on one page at the last layout: pages start every this many bars.
+  int _perPage = 1;
+
+  /// Whether a bar page was picked by hand while the looper played: it then
+  /// stays shown until the playhead comes into it, rather than being
+  /// turned away from what the user went to edit.
+  bool _heldByUser = false;
 
   @override
   void initState() {
@@ -132,11 +146,34 @@ class DrumGridCanvasState extends State<DrumGridCanvas>
   }
 
   void _syncTicker() {
-    if (widget.playing && !_ticker.isActive) _ticker.start();
+    if (widget.playing && !_ticker.isActive) {
+      _heldByUser = false;
+      _ticker.start();
+    }
     if (!widget.playing && _ticker.isActive) {
       _ticker.stop();
       _phase.value = null;
     }
+  }
+
+  /// One frame of playback: moves the playhead and keeps its bar shown.
+  void _onTick(Duration _) {
+    final phase = widget.phase();
+    _phase.value = phase;
+    if (phase != null) _follow(phase * widget.length);
+  }
+
+  /// Shows the page holding the bar [beat] is in, the way a score's page is
+  /// turned when the music reaches its end.
+  void _follow(double beat) {
+    final bar = (beat / widget.barBeats).floor().clamp(0, _bars - 1).toInt();
+    final page = bar ~/ _perPage * _perPage;
+    if (page == _firstBar) {
+      _heldByUser = false; // the playhead is on the page: follow again
+      return;
+    }
+    if (_heldByUser) return;
+    setState(() => _firstBar = page);
   }
 
   @override
@@ -285,6 +322,7 @@ class DrumGridCanvasState extends State<DrumGridCanvas>
       final width = box.maxWidth;
       final perPage = width >= 1200 ? 4 : (width >= 700 ? 2 : 1);
       final shown = math.min(perPage, _bars);
+      _perPage = shown;
       // Pages start every [shown] bars; the last one may be shorter.
       final first = _firstBar.clamp(0, _bars - 1).toInt();
       final last = math.min(first + shown, _bars);
@@ -366,7 +404,10 @@ class DrumGridCanvasState extends State<DrumGridCanvas>
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(5),
-          onTap: () => setState(() => _firstBar = start),
+          onTap: () => setState(() {
+            _firstBar = start;
+            if (widget.playing) _heldByUser = true;
+          }),
           child: Center(
             child: Text(
               _pageLabel(start, math.min(start + shown, _bars)),

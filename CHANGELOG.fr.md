@@ -17,6 +17,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Looper MIDI : figer un Drum ou Bass Generator en notes. Sa ligne devient un clip modifiable par partie (un bloc au fill différent devient un bloc détaché) ; « Revenir au générateur » le fait rejouer et garde les clips de côté. Une aide en quatre cartes l'explique.
 - Piano roll : une vue grille de batterie, une ligne par fût avec les noms General MIDI ; un toucher sur un pas pose un coup fort, moyen ou doux, et la bande du bas règle les vélocités. Les clips de batterie s'y ouvrent.
 - Tracker du Looper MIDI : un toucher sur l'en-tête d'une partie dans la grille, ou le bouton tracker du piano roll, montre la partie ligne par ligne, une colonne par instrument. Notes, volumes et effets se tapent sur un pavé ou au clavier de l'ordinateur ; dix effets ProTracker (arpège, montées, glissé, vibrato, volume, répétition, coupure, retard) se choisissent par leur nom et passent par le pitch bend et l'expression.
+- Les éditeurs du Looper MIDI suivent la tête de lecture : le piano roll tourne la page, la grille de batterie montre la mesure jouée, le tracker garde la ligne jouée au milieu. Un défilement à la main fige la vue jusqu'à ce que la tête de lecture y revienne.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
