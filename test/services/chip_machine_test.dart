@@ -187,12 +187,17 @@ void main() {
     test('each track waits for nothing: it plays with a placed one of its kind', () {
       final tracks = crowd();
       final cast = assignToMachine(_l10n, ChipMachine.plumbers, tracks).withMerge(_l10n, true, tracks);
-      String hostOf(String name) =>
-          tracks[cast.merges[tracks.indexWhere((t) => t.name == name)]!].name!;
-      // The trumpet is a lead: it joins the flute; the others the piano.
-      expect(hostOf('Trumpet'), 'Flute');
-      expect(hostOf('Pad'), 'Piano');
+      String hostOf(String name) => switch (cast.merges[tracks.indexWhere((t) => t.name == name)]) {
+            null => 'out',
+            final h => tracks[h].name!,
+          };
+      // One guest a voice, the busiest first: the guitar joins the piano,
+      // the trumpet (a lead) the flute; the strings and the pad find no
+      // voice with room.
       expect(hostOf('Guitar'), 'Piano');
+      expect(hostOf('Trumpet'), 'Flute');
+      expect(hostOf('Strings'), 'out');
+      expect(hostOf('Pad'), 'out');
       // Nobody joins the bass, which keeps its line clean.
       final bass = tracks.indexWhere((t) => t.name == 'Bass');
       expect(cast.mergedInto(bass), isEmpty);
@@ -225,9 +230,15 @@ void main() {
       final tracks = crowd();
       var cast = assignToMachine(_l10n, ChipMachine.plumbers, tracks).withMerge(_l10n, true, tracks);
       final pad = tracks.indexWhere((t) => t.name == 'Pad');
-      cast = cast.withHost(pad, null);
+      final guitar = tracks.indexWhere((t) => t.name == 'Guitar');
+      final piano = tracks.indexWhere((t) => t.name == 'Piano');
+      // The pad takes the piano: the guitar, pushed out, has nowhere to go.
+      cast = cast.withHost(pad, piano, tracks);
+      expect(cast.mergedInto(piano), [pad]);
+      expect(cast.merges[guitar], kKeptOut);
+      cast = cast.withHost(pad, null, tracks);
       expect(cast.merges[pad], kKeptOut);
-      expect(cast.mergedInto(tracks.indexWhere((t) => t.name == 'Piano')), isNot(contains(pad)));
+      expect(cast.mergedInto(piano), isEmpty);
       // The trumpet takes the flute's voice: the flute, out now, merges.
       final trumpet = tracks.indexWhere((t) => t.name == 'Trumpet');
       final flute = tracks.indexWhere((t) => t.name == 'Flute');

@@ -271,30 +271,52 @@ class MachineCast {
         merges: const {},
       )._refitted(l10n, tracks);
 
-  /// The cast with [track] merged into [host], or kept out for null.
-  MachineCast withHost(int track, int? host) => MachineCast(
-        machine: machine,
-        holders: holders,
-        chordModes: chordModes,
-        presets: presets,
-        slots: slots,
-        merge: merge,
-        merges: {...merges, track: host ?? kKeptOut},
-      );
+  /// The cast with [track] merged into [host], or kept out for null. A
+  /// host already full gives its guest the place [track] leaves (or keeps
+  /// it out when [track] had none, or it cannot play there).
+  MachineCast withHost(int track, int? host, List<MidiImportVoice> tracks) {
+    final next = {...merges, track: host ?? kKeptOut};
+    final before = merges[track];
+    final guests = host == null ? const <int>[] : mergedInto(host);
+    for (final g in guests) {
+      if (g == track || guests.length < kGuestsPerVoice) continue;
+      final back = before != null && before != kKeptOut && hostsFor(g, tracks).contains(before);
+      next[g] = back ? before : kKeptOut;
+    }
+    return MachineCast(
+      machine: machine,
+      holders: holders,
+      chordModes: chordModes,
+      presets: presets,
+      slots: slots,
+      merge: merge,
+      merges: next,
+    );
+  }
 
   /// The merges as they stand after a change of [holders]: a choice that
   /// still holds is kept, each new track with no room is given a host.
+  /// A voice takes at most [kGuestsPerVoice] of them, the busiest first:
+  /// the rest stay out.
   Map<int, int> _merges(List<MidiImportVoice> tracks) {
     if (!merge) return const {};
     final out = <int, int>{};
-    for (final t in leftOut(tracks.length)) {
-      final hosts = hostsFor(t, tracks);
+    final left = leftOut(tracks.length)
+      ..sort((a, b) => tracks[b].notes.length.compareTo(tracks[a].notes.length));
+    bool hasRoom(int h) => out.values.where((v) => v == h).length < kGuestsPerVoice;
+    // The player's choices first, while their host has room.
+    for (final t in left) {
       final kept = merges[t];
-      if (kept == kKeptOut || (kept != null && hosts.contains(kept))) {
-        out[t] = kept!;
-        continue;
-      }
-      final host = proposeHost(tracks, t, hosts);
+      if (kept == kKeptOut) out[t] = kKeptOut;
+      if (kept == null || kept == kKeptOut) continue;
+      if (hostsFor(t, tracks).contains(kept) && hasRoom(kept)) out[t] = kept;
+    }
+    // Then a host for each other track, among those with room. One with
+    // none stays out without a choice recorded, to be given a host when
+    // one frees up.
+    for (final t in left) {
+      if (out.containsKey(t)) continue;
+      final host = proposeHost(tracks, t, [for (final h in hostsFor(t, tracks)) if (hasRoom(h)) h]);
       if (host != null) out[t] = host;
     }
     return out;
@@ -477,8 +499,13 @@ class MachineCast {
   }
 }
 
-/// A [MachineCast.merges] value: the player keeps this track out.
+/// A [MachineCast.merges] value: the player keeps this track out. A track
+/// out for want of a voice with room has no entry.
 const int kKeptOut = -1;
+
+/// How many left-out tracks one voice takes when merging: past two tracks
+/// on one voice, the arpeggio turns to mush.
+const int kGuestsPerVoice = 1;
 
 /// What a track plays, for merging like with like.
 enum TrackFamily {

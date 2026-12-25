@@ -704,7 +704,7 @@ class _LeftOutRow extends StatelessWidget {
       isExpanded: true,
       isDense: true,
       underline: const SizedBox.shrink(),
-      onChanged: (h) => panel.onCast(cast.withHost(track, h == null || h == kKeptOut ? null : h)),
+      onChanged: (h) => panel.onCast(cast.withHost(track, h == null || h == kKeptOut ? null : h, tracks)),
       items: [
         for (final h in cast.hostsFor(track, tracks))
           DropdownMenuItem(

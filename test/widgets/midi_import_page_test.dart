@@ -247,10 +247,13 @@ void main() {
       await tester.tap(merge);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // The trumpet takes the second pulse; the pad and the strings, with
-      // no chord part placed, join the nearest in range: the trumpet.
-      expect(find.text('Plays with Trumpet'), findsNWidgets(2));
-      expect(find.text('+ Pad, Strings'), findsOneWidget);
+      // The trumpet takes the second pulse. One guest a voice: the pad,
+      // busier, joins the trumpet, the nearest in range; the strings the
+      // tune.
+      expect(find.text('Plays with Trumpet'), findsOneWidget);
+      expect(find.text('Plays with Tune'), findsOneWidget);
+      expect(find.text('+ Pad'), findsOneWidget);
+      expect(find.text('+ Strings'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Import'));
       await tester.tap(find.text('Import'));
