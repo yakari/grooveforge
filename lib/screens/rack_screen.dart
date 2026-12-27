@@ -1233,7 +1233,7 @@ class _RackScreenState extends State<RackScreen> {
       // survives the rebuild (see `RackState.buildKeyboardSfIds`).
       VstHostService.instance.syncAudioRouting(
         audioGraph,
-        _rackState.plugins,
+        _rackState.routedPlugins,
         keyboardSfIds: _rackState.buildKeyboardSfIds(),
       );
 

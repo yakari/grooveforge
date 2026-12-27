@@ -210,7 +210,11 @@ class _TrackerPageState extends State<TrackerPage>
   /// The tracks the tracker can write to: every instrument row of the
   /// grid, but not a generator's line that still makes up its part.
   List<_TrackView> _tracks(RackState rack, SongStructure song) {
-    final rows = looperRows(rack, groupIntoTracks(_engine.projectSession.tracks));
+    final rows = looperRows(
+      rack,
+      groupIntoTracks(_engine.projectSession.tracks),
+      soundTracks: _engine.soundTracks,
+    );
     final views = <_TrackView>[];
     for (final row in rows) {
       final slotId = row.slotId;

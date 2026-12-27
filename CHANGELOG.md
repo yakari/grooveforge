@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Piano roll: a drum grid view, one row per drum with General MIDI names; tap a step for a strong, medium or soft hit and set velocities in the lane below. Drum clips open on it.
 - MIDI Looper tracker: tap a part's head on the grid, or the tracker button of the piano roll, to see the part line by line, one column per instrument. Notes, volumes and effects are typed on a pad or the computer keyboard; ten ProTracker effects (arpeggio, slides, glide, vibrato, volume, retrigger, cut, delay) are picked by name and play as pitch bend and expression.
 - MIDI Looper editors follow the playhead: the piano roll turns the page, the drum grid shows the bar being played, the tracker keeps the line played in the middle. A scroll by hand holds the view until the playhead comes back into it.
+- MIDI Looper sound library: "New track" under the grid adds a track that plays a library sound (a factory preset, or a copy of a rack Chip) instead of a rack module; tap its head to edit, change or remove its sound. Rack Chips can load a library sound or save theirs. Sound tracks and Chip modules share the eight Chips.
 
 ### Changed
 - Desktop: the window opens maximized.
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Standard MIDI File reader of our own (`midi_file_reader.dart`, no new dependency) and a pure import plan (`midi_import_plan.dart`) that the import screen shows before `applyMidiImport` builds the project.
 - Frozen generator lines are saved as `frozenGenerators` in the looper session; their clips replay on the generator's MIDI OUT targets. The drum engine plans a bar with the pure `hitsOfBar`, shared by playback and `freezeForm`.
 - Tracker effects are saved per layer (`effects`: beat, length, MOD code and parameter) and rendered at playback on six ticks a line (`renderTracker`), with the instrument's bend range (a Chip's own).
+- The looper session saves the library as `sounds` (name, engine, `.gfpd` parameters) and `soundTracks` (instance id, sound); the rack runs a hidden Chip per sound track outside its slots (`syncSoundVoices`), which takes its notes by id.
 
 ## [4.2.0] - 2026-12-20
 

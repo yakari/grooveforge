@@ -218,7 +218,7 @@ class _SplashScreenState extends State<SplashScreen> {
       // and any cable from a keyboard to the audio looper records silence.
       vstSvc.syncAudioRouting(
         audioGraph,
-        rack.plugins,
+        rack.routedPlugins,
         keyboardSfIds: rack.buildKeyboardSfIds(),
       );
 
@@ -262,7 +262,7 @@ class _SplashScreenState extends State<SplashScreen> {
       // `keyboardSfIds` is built here — see comment on the earlier call.
       vstSvc.syncAudioRouting(
         audioGraph,
-        rack.plugins,
+        rack.routedPlugins,
         keyboardSfIds: rack.buildKeyboardSfIds(),
       );
     }

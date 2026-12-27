@@ -4217,5 +4217,92 @@
     "placeholders": {
       "tracks": {"type": "String"}
     }
-  }
+  },
+  "soundLibraryNewTrack": "New track",
+  "soundLibraryNewTrackHint": "Choose the sound it plays",
+  "soundLibraryChangeSound": "Change the sound",
+  "soundLibraryChangeSoundHint": "Its clips stay, and play with the new sound",
+  "soundLibraryTabProject": "This project · {count}",
+  "@soundLibraryTabProject": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "soundLibraryTabFactory": "Factory bank",
+  "soundLibraryTabRack": "Rack",
+  "soundLibraryGaugeTitle": "Chip sounds",
+  "soundLibraryGaugeCount": "{used} of {total} places",
+  "@soundLibraryGaugeCount": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "soundLibraryGaugeDetail": "Chip modules in the rack: {rack}. Sound tracks: {tracks}. Each one takes a place.",
+  "@soundLibraryGaugeDetail": {
+    "placeholders": {
+      "rack": {"type": "int"},
+      "tracks": {"type": "int"}
+    }
+  },
+  "soundLibraryFull": "The rack already plays {max} Chips: remove one to add a track.",
+  "@soundLibraryFull": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "soundLibraryEmpty": "No sound in this project yet. Start from a factory preset, or copy a Chip module of the rack.",
+  "soundLibraryUses": "{count, plural, =0{free} =1{1 track} other{{count} tracks}}",
+  "@soundLibraryUses": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "soundLibraryRename": "Rename the sound",
+  "soundLibraryDelete": "Delete the sound",
+  "soundLibraryDeleteInUse": "A track plays it: give that track another sound first",
+  "soundLibraryNameHint": "Sound name",
+  "soundLibraryRackEmpty": "The rack has no Chip module.",
+  "soundLibraryRackCopy": "Copies its settings into the library",
+  "soundLibraryShareNote": "A Chip module of the rack can load one of these sounds too, or save its settings here: live playing and the sequencer share the same sounds.",
+  "soundTrackSheetSubtitle": "Sound track · {detail}",
+  "@soundTrackSheetSubtitle": {
+    "placeholders": {
+      "detail": {"type": "String"}
+    }
+  },
+  "soundTrackEdit": "Edit the sound",
+  "soundTrackRemove": "Remove the track",
+  "soundTrackRemoveConfirm": "Remove the track {name} and its clips? The sound stays in the library.",
+  "@soundTrackRemoveConfirm": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "soundTrackSilent": "No room: the rack already plays {max} Chips, so this track stays silent.",
+  "@soundTrackSilent": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "soundTrackMissing": "This track’s sound is no longer in the library: it plays nothing.",
+  "soundTrackShared": "{count} tracks play this sound: your settings change them all.",
+  "@soundTrackShared": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "looperGridSoundRow": "Sound",
+  "looperGridSoundSilent": "Silent",
+  "looperGridSoundMissing": "Sound missing",
+  "chipLibraryMenu": "Sound library",
+  "chipLibraryLoad": "Load a sound",
+  "chipLibrarySave": "Save to the library",
+  "chipLibrarySaved": "Saved in the library: {name}",
+  "@chipLibrarySaved": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "chipLibraryEmpty": "The library has no sound yet"
 }

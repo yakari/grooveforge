@@ -15019,6 +15019,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'+ {tracks}'**
   String midiImportMergedInto(String tracks);
+
+  /// No description provided for @soundLibraryNewTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'New track'**
+  String get soundLibraryNewTrack;
+
+  /// No description provided for @soundLibraryNewTrackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the sound it plays'**
+  String get soundLibraryNewTrackHint;
+
+  /// No description provided for @soundLibraryChangeSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the sound'**
+  String get soundLibraryChangeSound;
+
+  /// No description provided for @soundLibraryChangeSoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its clips stay, and play with the new sound'**
+  String get soundLibraryChangeSoundHint;
+
+  /// No description provided for @soundLibraryTabProject.
+  ///
+  /// In en, this message translates to:
+  /// **'This project · {count}'**
+  String soundLibraryTabProject(int count);
+
+  /// No description provided for @soundLibraryTabFactory.
+  ///
+  /// In en, this message translates to:
+  /// **'Factory bank'**
+  String get soundLibraryTabFactory;
+
+  /// No description provided for @soundLibraryTabRack.
+  ///
+  /// In en, this message translates to:
+  /// **'Rack'**
+  String get soundLibraryTabRack;
+
+  /// No description provided for @soundLibraryGaugeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip sounds'**
+  String get soundLibraryGaugeTitle;
+
+  /// No description provided for @soundLibraryGaugeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total} places'**
+  String soundLibraryGaugeCount(int used, int total);
+
+  /// No description provided for @soundLibraryGaugeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip modules in the rack: {rack}. Sound tracks: {tracks}. Each one takes a place.'**
+  String soundLibraryGaugeDetail(int rack, int tracks);
+
+  /// No description provided for @soundLibraryFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The rack already plays {max} Chips: remove one to add a track.'**
+  String soundLibraryFull(int max);
+
+  /// No description provided for @soundLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No sound in this project yet. Start from a factory preset, or copy a Chip module of the rack.'**
+  String get soundLibraryEmpty;
+
+  /// No description provided for @soundLibraryUses.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{free} =1{1 track} other{{count} tracks}}'**
+  String soundLibraryUses(int count);
+
+  /// No description provided for @soundLibraryRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the sound'**
+  String get soundLibraryRename;
+
+  /// No description provided for @soundLibraryDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the sound'**
+  String get soundLibraryDelete;
+
+  /// No description provided for @soundLibraryDeleteInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'A track plays it: give that track another sound first'**
+  String get soundLibraryDeleteInUse;
+
+  /// No description provided for @soundLibraryNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound name'**
+  String get soundLibraryNameHint;
+
+  /// No description provided for @soundLibraryRackEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The rack has no Chip module.'**
+  String get soundLibraryRackEmpty;
+
+  /// No description provided for @soundLibraryRackCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies its settings into the library'**
+  String get soundLibraryRackCopy;
+
+  /// No description provided for @soundLibraryShareNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A Chip module of the rack can load one of these sounds too, or save its settings here: live playing and the sequencer share the same sounds.'**
+  String get soundLibraryShareNote;
+
+  /// No description provided for @soundTrackSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound track · {detail}'**
+  String soundTrackSheetSubtitle(String detail);
+
+  /// No description provided for @soundTrackEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the sound'**
+  String get soundTrackEdit;
+
+  /// No description provided for @soundTrackRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the track'**
+  String get soundTrackRemove;
+
+  /// No description provided for @soundTrackRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the track {name} and its clips? The sound stays in the library.'**
+  String soundTrackRemoveConfirm(String name);
+
+  /// No description provided for @soundTrackSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'No room: the rack already plays {max} Chips, so this track stays silent.'**
+  String soundTrackSilent(int max);
+
+  /// No description provided for @soundTrackMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This track’s sound is no longer in the library: it plays nothing.'**
+  String get soundTrackMissing;
+
+  /// No description provided for @soundTrackShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tracks play this sound: your settings change them all.'**
+  String soundTrackShared(int count);
+
+  /// No description provided for @looperGridSoundRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get looperGridSoundRow;
+
+  /// No description provided for @looperGridSoundSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get looperGridSoundSilent;
+
+  /// No description provided for @looperGridSoundMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound missing'**
+  String get looperGridSoundMissing;
+
+  /// No description provided for @chipLibraryMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound library'**
+  String get chipLibraryMenu;
+
+  /// No description provided for @chipLibraryLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load a sound'**
+  String get chipLibraryLoad;
+
+  /// No description provided for @chipLibrarySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to the library'**
+  String get chipLibrarySave;
+
+  /// No description provided for @chipLibrarySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the library: {name}'**
+  String chipLibrarySaved(String name);
+
+  /// No description provided for @chipLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The library has no sound yet'**
+  String get chipLibraryEmpty;
 }
 
 class _AppLocalizationsDelegate

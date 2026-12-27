@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/chord_bar.dart';
 import '../models/drum_song_form.dart';
+import '../models/gfpa_plugin_instance.dart' show kChipPluginId;
+import '../models/library_sound.dart';
 import '../models/loop_track.dart';
 import '../models/sequencer.dart';
 import '../models/song_part.dart';
@@ -160,6 +162,16 @@ class LooperSession {
   /// Persisted with the project.
   final Set<String> frozenGenerators;
 
+  /// The project's sound library (spec section 10): the sounds that sound
+  /// tracks play, and that a Chip module of the rack can load or save.
+  /// Persisted with the project.
+  final List<LibrarySound> sounds;
+
+  /// The tracks that play a library sound rather than a module of the
+  /// rack, in the order they were added: a grid row each, even before
+  /// they have a clip. Persisted with the project.
+  final List<SoundTrack> soundTracks;
+
   LooperSession()
       : state = LooperState.idle,
         tracks = [],
@@ -172,7 +184,9 @@ class LooperSession {
         passBuffers = {},
         recordFree = false,
         noBlockAhead = false,
-        frozenGenerators = {};
+        frozenGenerators = {},
+        sounds = [],
+        soundTracks = [];
 
   // ── Derived helpers ────────────────────────────────────────────────────
 
@@ -218,6 +232,9 @@ class LooperSession {
         if (recordPart?.name != null) 'recordPartName': recordPart!.name,
         if (frozenGenerators.isNotEmpty)
           'frozenGenerators': frozenGenerators.toList()..sort(),
+        if (sounds.isNotEmpty) 'sounds': [for (final x in sounds) x.toJson()],
+        if (soundTracks.isNotEmpty)
+          'soundTracks': [for (final t in soundTracks) t.toJson()],
         // Volatile fields (state, playheads, recording timestamps) are not
         // persisted — the looper always starts in idle after a project load.
       };
@@ -239,6 +256,16 @@ class LooperSession {
         for (final id in json['frozenGenerators'] as List<dynamic>? ?? const [])
           if (id is String) id,
       ]);
+    sounds
+      ..clear()
+      ..addAll((json['sounds'] as List<dynamic>? ?? const [])
+          .map(LibrarySound.fromJson)
+          .whereType<LibrarySound>());
+    soundTracks
+      ..clear()
+      ..addAll((json['soundTracks'] as List<dynamic>? ?? const [])
+          .map(SoundTrack.fromJson)
+          .whereType<SoundTrack>());
     final kindName = json['recordKind'] as String?;
     final kind =
         DrumBlockKind.values.where((k) => k.name == kindName).firstOrNull;
@@ -1498,6 +1525,138 @@ class LooperEngine extends ChangeNotifier {
     s.tracks.add(layer);
     notifyListeners();
     return layer;
+  }
+
+  // ── Sound library ──────────────────────────────────────────────────────
+
+  /// The project's library sounds, in the order they were made.
+  List<LibrarySound> get sounds =>
+      List.unmodifiable(projectSession.sounds);
+
+  /// The tracks that play a library sound, in the order they were added.
+  List<SoundTrack> get soundTracks =>
+      List.unmodifiable(projectSession.soundTracks);
+
+  /// The library sound [soundId], or null when there is none.
+  LibrarySound? soundById(String? soundId) =>
+      projectSession.sounds.where((x) => x.id == soundId).firstOrNull;
+
+  /// The sound track whose instance is [voiceId], or null.
+  SoundTrack? soundTrack(String? voiceId) =>
+      projectSession.soundTracks.where((t) => t.voiceId == voiceId).firstOrNull;
+
+  /// The library sound the sound track [voiceId] plays, or null when it
+  /// is no sound track or its sound is gone.
+  LibrarySound? soundOfTrack(String? voiceId) =>
+      soundById(soundTrack(voiceId)?.soundId);
+
+  /// How many sound tracks play [soundId].
+  int tracksUsing(String soundId) =>
+      projectSession.soundTracks.where((t) => t.soundId == soundId).length;
+
+  /// Each sound track's instance id with the sound it plays: what the rack
+  /// runs hidden instances for. A track whose sound is gone is left out,
+  /// and stays silent.
+  Map<String, LibrarySound> get soundVoices => {
+        for (final t in projectSession.soundTracks)
+          if (soundById(t.soundId) case final sound?) t.voiceId: sound,
+      };
+
+  /// Puts a new sound in the library, named [name], with the engine
+  /// [engine]'s parameters [params]; returns it.
+  LibrarySound addSound(
+    String name,
+    Map<String, dynamic> params, {
+    String engine = kChipPluginId,
+  }) {
+    final sound = LibrarySound(
+      id: 'snd_${_newId()}',
+      name: name,
+      engine: engine,
+      params: params,
+    );
+    projectSession.sounds.add(sound);
+    _soundsChanged();
+    return sound;
+  }
+
+  /// Sets the parameters of the library sound [soundId] to [params]: every
+  /// track that plays it changes with it. Does nothing when they are the
+  /// same already, so a module saving its own edit back makes no loop.
+  void setSoundParams(String soundId, Map<String, dynamic> params) {
+    final sound = soundById(soundId);
+    if (sound == null || mapEquals(sound.params, params)) return;
+    sound.params
+      ..clear()
+      ..addAll(params);
+    _soundsChanged();
+  }
+
+  /// Renames the library sound [soundId].
+  void renameSound(String soundId, String name) {
+    final sound = soundById(soundId);
+    final trimmed = name.trim();
+    if (sound == null || trimmed.isEmpty || sound.name == trimmed) return;
+    sound.name = trimmed;
+    _soundsChanged();
+  }
+
+  /// Removes the library sound [soundId], when no track plays it. Returns
+  /// whether it was removed.
+  bool deleteSound(String soundId) {
+    if (tracksUsing(soundId) > 0) return false;
+    final before = projectSession.sounds.length;
+    projectSession.sounds.removeWhere((x) => x.id == soundId);
+    if (projectSession.sounds.length == before) return false;
+    _soundsChanged();
+    return true;
+  }
+
+  /// Adds a track that plays the library sound [soundId]; returns the id of
+  /// its instance, which its loops are recorded under.
+  String addSoundTrack(String soundId) {
+    final voiceId = '$kSoundVoicePrefix${_newId()}';
+    projectSession.soundTracks.add(SoundTrack(voiceId, soundId));
+    _soundsChanged();
+    return voiceId;
+  }
+
+  /// Makes the sound track [voiceId] play the library sound [soundId]
+  /// instead: its clips stay, and sound with the new sound.
+  void setTrackSound(String voiceId, String soundId) {
+    final track = soundTrack(voiceId);
+    if (track == null || track.soundId == soundId) return;
+    track.soundId = soundId;
+    _soundsChanged();
+  }
+
+  /// Removes the sound track [voiceId] and its clips. Its sound stays in
+  /// the library.
+  void removeSoundTrack(String voiceId) {
+    final s = projectSession;
+    final before = s.soundTracks.length;
+    s.soundTracks.removeWhere((t) => t.voiceId == voiceId);
+    if (s.soundTracks.length == before) return;
+    s.tracks.removeWhere((t) => t.sourceSlotId == voiceId);
+    if (s.recordSourceFilter == voiceId) s.recordSourceFilter = null;
+    _soundsChanged();
+  }
+
+  /// A fresh id, unique within the project.
+  int _newId() {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    _lastId = now > _lastId ? now : _lastId + 1;
+    return _lastId;
+  }
+
+  /// The last id [_newId] gave, so two made in the same microsecond differ.
+  int _lastId = 0;
+
+  /// Tells the listeners (the rack's hidden instances, the screens) and the
+  /// autosave that the library or its tracks changed.
+  void _soundsChanged() {
+    notifyListeners();
+    onDataChanged?.call();
   }
 
   /// Adds finished [layers] to the looper of [slotId] in one go, as an

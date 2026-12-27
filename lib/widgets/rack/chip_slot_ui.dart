@@ -9,11 +9,13 @@ import '../../l10n/app_localizations.dart';
 import '../../models/chip_model.dart';
 import '../../models/gfpa_plugin_instance.dart';
 import '../../models/plugin_instance.dart';
+import '../../services/looper_engine.dart';
 import '../../services/rack_state.dart';
 import '../../services/vst_host_service.dart';
 import 'chip_presets.dart';
 import 'chip_sid_widgets.dart';
 import 'chip_widgets.dart';
+import 'looper_labels.dart';
 import 'slot_cc_bindings.dart';
 
 part 'chip_slot_ui_sid.dart';
@@ -287,13 +289,73 @@ class _ChipSlotUIState extends State<ChipSlotUI> {
     List<ChipPreset> presets,
     ChipPreset? current,
   ) {
+    final library = _libraryButton(l10n);
     return Row(
       children: [
         Expanded(child: _presetMenu(l10n, presets, current)),
+        if (library != null) ...[const SizedBox(width: 4), library],
         const SizedBox(width: 8),
         _tryButton(l10n),
       ],
     );
+  }
+
+  /// The project's sound library, for a Chip module of the rack: load one
+  /// of its sounds, or save this module's settings into it, so live
+  /// playing and the sequencer share their sounds (spec section 10). Null
+  /// on a sound track's own instance, which is the library's already, and
+  /// where no looper is provided.
+  Widget? _libraryButton(AppLocalizations l10n) {
+    final looper = context.watch<LooperEngine?>();
+    if (looper == null) return null;
+    if (context.read<RackState>().isSoundVoice(widget.instance.id)) return null;
+    final sounds = looper.sounds;
+    return PopupMenuButton<String>(
+      key: const ValueKey('chip-library'),
+      tooltip: l10n.chipLibraryMenu,
+      color: const Color(0xFF1B1B24),
+      icon: const Icon(Icons.library_music, size: 20, color: kChipMuted),
+      onSelected: (value) => _onLibrary(l10n, looper, value),
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 30,
+          child: Text(
+            sounds.isEmpty ? l10n.chipLibraryEmpty : l10n.chipLibraryLoad,
+            style: const TextStyle(color: kChipMuted, fontSize: 12),
+          ),
+        ),
+        for (final sound in sounds)
+          PopupMenuItem<String>(value: 'load:${sound.id}', child: Text(sound.name)),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(value: 'save', child: Text(l10n.chipLibrarySave)),
+      ],
+    );
+  }
+
+  /// Runs the library menu's [value]: load a sound, or save this one.
+  void _onLibrary(AppLocalizations l10n, LooperEngine looper, String value) {
+    if (value == 'save') {
+      final name = looperInstrumentName(l10n, widget.instance);
+      looper.addSound(name, widget.instance.state);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.chipLibrarySaved(name))),
+      );
+      return;
+    }
+    final sound = looper.soundById(value.substring('load:'.length));
+    final plugin = _plugin;
+    if (sound == null || plugin == null) return;
+    // The preset's name is slot data the plugin knows nothing of: carry
+    // it over by hand, then let the panel's usual path save the rest.
+    final preset = sound.params[kChipPresetKey];
+    if (preset == null) {
+      widget.instance.state.remove(kChipPresetKey);
+    } else {
+      widget.instance.state[kChipPresetKey] = preset;
+    }
+    plugin.loadState(Map<String, dynamic>.from(sound.params));
+    _notifier!.value++; // → RackState saves and pushes to the native chip
   }
 
   /// "Preset   Lead ▾": opens the whole list under its headings, so a

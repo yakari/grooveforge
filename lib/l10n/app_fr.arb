@@ -2945,5 +2945,92 @@
     "placeholders": {
       "tracks": {"type": "String"}
     }
-  }
+  },
+  "soundLibraryNewTrack": "Nouvelle piste",
+  "soundLibraryNewTrackHint": "Choisissez le son qu’elle joue",
+  "soundLibraryChangeSound": "Changer de son",
+  "soundLibraryChangeSoundHint": "Ses clips restent, et jouent avec le nouveau son",
+  "soundLibraryTabProject": "Ce projet · {count}",
+  "@soundLibraryTabProject": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "soundLibraryTabFactory": "Banque d’usine",
+  "soundLibraryTabRack": "Rack",
+  "soundLibraryGaugeTitle": "Sons Chip",
+  "soundLibraryGaugeCount": "{used} sur {total} places",
+  "@soundLibraryGaugeCount": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "soundLibraryGaugeDetail": "Modules Chip du rack : {rack}. Pistes de sons : {tracks}. Chacun prend une place.",
+  "@soundLibraryGaugeDetail": {
+    "placeholders": {
+      "rack": {"type": "int"},
+      "tracks": {"type": "int"}
+    }
+  },
+  "soundLibraryFull": "Le rack fait déjà jouer {max} Chips : retirez-en un pour ajouter une piste.",
+  "@soundLibraryFull": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "soundLibraryEmpty": "Aucun son dans ce projet pour l’instant. Partez d’un preset d’usine, ou copiez un module Chip du rack.",
+  "soundLibraryUses": "{count, plural, =0{libre} =1{1 piste} other{{count} pistes}}",
+  "@soundLibraryUses": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "soundLibraryRename": "Renommer le son",
+  "soundLibraryDelete": "Supprimer le son",
+  "soundLibraryDeleteInUse": "Une piste le joue : donnez-lui d’abord un autre son",
+  "soundLibraryNameHint": "Nom du son",
+  "soundLibraryRackEmpty": "Le rack n’a aucun module Chip.",
+  "soundLibraryRackCopy": "Copie ses réglages dans la bibliothèque",
+  "soundLibraryShareNote": "Un module Chip du rack peut aussi charger un de ces sons, ou y enregistrer ses réglages : le jeu en direct et le séquenceur partagent les mêmes sons.",
+  "soundTrackSheetSubtitle": "Piste de son · {detail}",
+  "@soundTrackSheetSubtitle": {
+    "placeholders": {
+      "detail": {"type": "String"}
+    }
+  },
+  "soundTrackEdit": "Modifier le son",
+  "soundTrackRemove": "Retirer la piste",
+  "soundTrackRemoveConfirm": "Retirer la piste {name} et ses clips ? Le son reste dans la bibliothèque.",
+  "@soundTrackRemoveConfirm": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "soundTrackSilent": "Pas de place : le rack fait déjà jouer {max} Chips, cette piste reste muette.",
+  "@soundTrackSilent": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "soundTrackMissing": "Le son de cette piste n’est plus dans la bibliothèque : elle ne joue rien.",
+  "soundTrackShared": "{count} pistes jouent ce son : vos réglages les changent toutes.",
+  "@soundTrackShared": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "looperGridSoundRow": "Son",
+  "looperGridSoundSilent": "Muette",
+  "looperGridSoundMissing": "Son introuvable",
+  "chipLibraryMenu": "Bibliothèque de sons",
+  "chipLibraryLoad": "Charger un son",
+  "chipLibrarySave": "Enregistrer dans la bibliothèque",
+  "chipLibrarySaved": "Enregistré dans la bibliothèque : {name}",
+  "@chipLibrarySaved": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "chipLibraryEmpty": "La bibliothèque n’a encore aucun son"
 }

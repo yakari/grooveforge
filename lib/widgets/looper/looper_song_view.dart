@@ -77,7 +77,11 @@ class _LooperSongViewState extends State<LooperSongView> {
     final engine = context.watch<LooperEngine>();
     final rack = context.watch<RackState>();
     final song = context.watch<SongStructure>();
-    final rows = looperRows(rack, groupIntoTracks(engine.projectSession.tracks));
+    final rows = looperRows(
+      rack,
+      groupIntoTracks(engine.projectSession.tracks),
+      soundTracks: engine.soundTracks,
+    );
 
     if (!engine.sectionsActive) {
       return _Padded(children: [

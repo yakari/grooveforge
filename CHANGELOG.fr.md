@@ -18,6 +18,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Piano roll : une vue grille de batterie, une ligne par fût avec les noms General MIDI ; un toucher sur un pas pose un coup fort, moyen ou doux, et la bande du bas règle les vélocités. Les clips de batterie s'y ouvrent.
 - Tracker du Looper MIDI : un toucher sur l'en-tête d'une partie dans la grille, ou le bouton tracker du piano roll, montre la partie ligne par ligne, une colonne par instrument. Notes, volumes et effets se tapent sur un pavé ou au clavier de l'ordinateur ; dix effets ProTracker (arpège, montées, glissé, vibrato, volume, répétition, coupure, retard) se choisissent par leur nom et passent par le pitch bend et l'expression.
 - Les éditeurs du Looper MIDI suivent la tête de lecture : le piano roll tourne la page, la grille de batterie montre la mesure jouée, le tracker garde la ligne jouée au milieu. Un défilement à la main fige la vue jusqu'à ce que la tête de lecture y revienne.
+- Bibliothèque de sons du Looper MIDI : « Nouvelle piste », sous la grille, ajoute une piste qui joue un son de la bibliothèque (un preset d’usine, ou la copie d’un Chip du rack) au lieu d’un module du rack ; un toucher sur son en-tête modifie, change ou retire son son. Un Chip du rack peut charger un son de la bibliothèque ou y enregistrer le sien. Pistes de sons et modules Chip se partagent les huit Chips.
 
 ### Modifié
 - Bureau : la fenêtre s'ouvre maximisée.
@@ -37,6 +38,7 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Un lecteur de fichiers MIDI maison (`midi_file_reader.dart`, sans nouvelle dépendance) et un plan d'import pur (`midi_import_plan.dart`), que l'écran d'import montre avant que `applyMidiImport` construise le projet.
 - Les lignes figées sont enregistrées dans `frozenGenerators` de la session du looper ; leurs clips rejouent sur les cibles du MIDI OUT du générateur. Le moteur de batterie calcule une mesure avec la fonction pure `hitsOfBar`, partagée par la lecture et `freezeForm`.
 - Les effets du tracker sont enregistrés par couche (`effects` : temps, longueur, code et paramètre MOD) et rendus à la lecture sur six ticks par ligne (`renderTracker`), avec l'amplitude de pitch bend de l'instrument (celle du Chip pour un Chip).
+- La session du looper enregistre la bibliothèque sous `sounds` (nom, moteur, paramètres du `.gfpd`) et `soundTracks` (id d’instance, son) ; le rack fait tourner un Chip caché par piste de son, hors de ses emplacements (`syncSoundVoices`), qui reçoit ses notes par son id.
 
 ## [4.2.0] - 2026-12-20
 

@@ -319,7 +319,7 @@ class _FxInsertsSectionState extends State<_FxInsertsSection> {
     // survives this rebuild (see `RackState.buildKeyboardSfIds`).
     vstSvc.syncAudioRouting(
       graph,
-      rack.plugins,
+      rack.routedPlugins,
       keyboardSfIds: rack.buildKeyboardSfIds(),
     );
   }
@@ -486,7 +486,7 @@ class _InsertEffectRow extends StatelessWidget {
     graph.disconnect(parentCable.id);
     vstSvc.syncAudioRouting(
       graph,
-      rack.plugins,
+      rack.routedPlugins,
       keyboardSfIds: rack.buildKeyboardSfIds(),
     );
   }

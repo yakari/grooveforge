@@ -65,7 +65,7 @@ class _LiveInputSourceSlotUIState extends State<LiveInputSourceSlotUI> {
       final graph = context.read<AudioGraph>();
       VstHostService.instance.syncAudioRouting(
         graph,
-        rackState.plugins,
+        rackState.routedPlugins,
         keyboardSfIds: rackState.buildKeyboardSfIds(),
       );
     });

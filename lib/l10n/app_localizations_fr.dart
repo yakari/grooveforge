@@ -8706,4 +8706,141 @@ class AppLocalizationsFr extends AppLocalizations {
   String midiImportMergedInto(String tracks) {
     return '+ $tracks';
   }
+
+  @override
+  String get soundLibraryNewTrack => 'Nouvelle piste';
+
+  @override
+  String get soundLibraryNewTrackHint => 'Choisissez le son qu’elle joue';
+
+  @override
+  String get soundLibraryChangeSound => 'Changer de son';
+
+  @override
+  String get soundLibraryChangeSoundHint =>
+      'Ses clips restent, et jouent avec le nouveau son';
+
+  @override
+  String soundLibraryTabProject(int count) {
+    return 'Ce projet · $count';
+  }
+
+  @override
+  String get soundLibraryTabFactory => 'Banque d’usine';
+
+  @override
+  String get soundLibraryTabRack => 'Rack';
+
+  @override
+  String get soundLibraryGaugeTitle => 'Sons Chip';
+
+  @override
+  String soundLibraryGaugeCount(int used, int total) {
+    return '$used sur $total places';
+  }
+
+  @override
+  String soundLibraryGaugeDetail(int rack, int tracks) {
+    return 'Modules Chip du rack : $rack. Pistes de sons : $tracks. Chacun prend une place.';
+  }
+
+  @override
+  String soundLibraryFull(int max) {
+    return 'Le rack fait déjà jouer $max Chips : retirez-en un pour ajouter une piste.';
+  }
+
+  @override
+  String get soundLibraryEmpty =>
+      'Aucun son dans ce projet pour l’instant. Partez d’un preset d’usine, ou copiez un module Chip du rack.';
+
+  @override
+  String soundLibraryUses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pistes',
+      one: '1 piste',
+      zero: 'libre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get soundLibraryRename => 'Renommer le son';
+
+  @override
+  String get soundLibraryDelete => 'Supprimer le son';
+
+  @override
+  String get soundLibraryDeleteInUse =>
+      'Une piste le joue : donnez-lui d’abord un autre son';
+
+  @override
+  String get soundLibraryNameHint => 'Nom du son';
+
+  @override
+  String get soundLibraryRackEmpty => 'Le rack n’a aucun module Chip.';
+
+  @override
+  String get soundLibraryRackCopy => 'Copie ses réglages dans la bibliothèque';
+
+  @override
+  String get soundLibraryShareNote =>
+      'Un module Chip du rack peut aussi charger un de ces sons, ou y enregistrer ses réglages : le jeu en direct et le séquenceur partagent les mêmes sons.';
+
+  @override
+  String soundTrackSheetSubtitle(String detail) {
+    return 'Piste de son · $detail';
+  }
+
+  @override
+  String get soundTrackEdit => 'Modifier le son';
+
+  @override
+  String get soundTrackRemove => 'Retirer la piste';
+
+  @override
+  String soundTrackRemoveConfirm(String name) {
+    return 'Retirer la piste $name et ses clips ? Le son reste dans la bibliothèque.';
+  }
+
+  @override
+  String soundTrackSilent(int max) {
+    return 'Pas de place : le rack fait déjà jouer $max Chips, cette piste reste muette.';
+  }
+
+  @override
+  String get soundTrackMissing =>
+      'Le son de cette piste n’est plus dans la bibliothèque : elle ne joue rien.';
+
+  @override
+  String soundTrackShared(int count) {
+    return '$count pistes jouent ce son : vos réglages les changent toutes.';
+  }
+
+  @override
+  String get looperGridSoundRow => 'Son';
+
+  @override
+  String get looperGridSoundSilent => 'Muette';
+
+  @override
+  String get looperGridSoundMissing => 'Son introuvable';
+
+  @override
+  String get chipLibraryMenu => 'Bibliothèque de sons';
+
+  @override
+  String get chipLibraryLoad => 'Charger un son';
+
+  @override
+  String get chipLibrarySave => 'Enregistrer dans la bibliothèque';
+
+  @override
+  String chipLibrarySaved(String name) {
+    return 'Enregistré dans la bibliothèque : $name';
+  }
+
+  @override
+  String get chipLibraryEmpty => 'La bibliothèque n’a encore aucun son';
 }

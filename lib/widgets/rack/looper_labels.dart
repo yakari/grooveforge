@@ -15,11 +15,16 @@ String looperInstrumentName(AppLocalizations l10n, PluginInstance plugin) =>
 
 /// The name of an instrument with its MIDI channel, e.g. "Keyboard · ch 2",
 /// so two instruments of the same type can be told apart.
-String looperInstrumentLabel(AppLocalizations l10n, PluginInstance plugin) =>
-    l10n.looperInstrumentOnChannel(
-      looperInstrumentName(l10n, plugin),
-      plugin.midiChannel,
-    );
+///
+/// An instrument without a channel (a sound track's hidden Chip, a Bass
+/// Generator) is its name alone.
+String looperInstrumentLabel(AppLocalizations l10n, PluginInstance plugin) {
+  if (plugin.midiChannel <= 0) return looperInstrumentName(l10n, plugin);
+  return l10n.looperInstrumentOnChannel(
+    looperInstrumentName(l10n, plugin),
+    plugin.midiChannel,
+  );
+}
 
 /// One sentence saying what the looper in [session] is doing, in words a
 /// musician understands. [filterName] is the instrument the looper records

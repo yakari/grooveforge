@@ -71,7 +71,7 @@ class _AudioLooperSlotUIState extends State<AudioLooperSlotUI> {
       final graph = context.read<AudioGraph>();
       VstHostService.instance.syncAudioRouting(
         graph,
-        rackState.plugins,
+        rackState.routedPlugins,
         keyboardSfIds: rackState.buildKeyboardSfIds(),
       );
     });

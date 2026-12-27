@@ -23,6 +23,7 @@ import '../plugins/gf_stylophone_plugin.dart';
 import '../plugins/gf_xen_plugin.dart';
 import 'audio_engine.dart';
 import 'gfpa_android_bindings.dart' show kMaxChips;
+import '../models/library_sound.dart';
 import 'looper_engine.dart' show kProjectLooperId;
 import 'audio_input_ffi.dart';
 import '../models/audio_port_id.dart';
@@ -265,7 +266,7 @@ class RackState extends ChangeNotifier {
       _channelSynthResyncPending = false;
       VstHostService.instance.syncAudioRouting(
         _audioGraph,
-        _plugins,
+        routedPlugins,
         keyboardSfIds: _buildKeyboardSfIds(),
       );
       _syncBypassStatesToNative();
@@ -288,7 +289,7 @@ class RackState extends ChangeNotifier {
     // Push updated sfId map to the native routing layer.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
     // Restore bypass states from the project file so the native DSP layer
@@ -318,7 +319,7 @@ class RackState extends ChangeNotifier {
   void _onAudioGraphChanged() {
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
     // Re-apply bypass states after a full routing rebuild (inserts are fresh).
@@ -463,7 +464,10 @@ class RackState extends ChangeNotifier {
     }
     _midiFxInstances.clear();
     // Dispose any existing audio-effect plugin instances too.
+    // The sound tracks' hidden instances belong to the looper, which
+    // loads its own part of the project: they are kept.
     for (final slotId in _audioEffectInstances.keys.toList()) {
+      if (_soundVoices.containsKey(slotId)) continue;
       _disposeAudioEffectPlugin(slotId);
     }
 
@@ -509,6 +513,9 @@ class RackState extends ChangeNotifier {
         _initMidiFxPlugin(plugin); // fire-and-forget; errors are caught inside
       }
     }
+    // The loaded rack may hold another number of Chips: the room the sound
+    // tracks have in the pool changes with it.
+    _resyncSoundVoices();
 
     notifyListeners();
     _notifyChanged();
@@ -696,7 +703,7 @@ class RackState extends ChangeNotifier {
     // Sync native routing: new slot may alter the topological sort order.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
     notifyListeners();
@@ -750,6 +757,10 @@ class RackState extends ChangeNotifier {
       }
     }
     _plugins.removeWhere((p) => p.id == id);
+    // A Chip that leaves gives its room in the pool to a waiting sound track.
+    if (removed is GFpaPluginInstance && removed.pluginId == kChipPluginId) {
+      _resyncSoundVoices();
+    }
     // Frees the removed instrument's dedicated synth on Android, so removed
     // slots no longer hold a source slot on the audio bus.
     unawaited(_syncAndroidChannelSynths());
@@ -765,7 +776,7 @@ class RackState extends ChangeNotifier {
     // Sync native routing even if no cables pointed to the removed slot.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
     notifyListeners();
@@ -991,7 +1002,7 @@ class RackState extends ChangeNotifier {
     // Rebuild native audio routing to reflect all changes.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
 
@@ -1637,6 +1648,8 @@ class RackState extends ChangeNotifier {
   // ─── Helpers ─────────────────────────────────────────────────────────────
 
   PluginInstance? _findById(String id) {
+    final voice = _soundVoices[id];
+    if (voice != null) return voice;
     try {
       return _plugins.firstWhere((p) => p.id == id);
     } catch (_) {
@@ -2488,6 +2501,9 @@ class RackState extends ChangeNotifier {
     for (final plugin in _plugins.whereType<GFpaPluginInstance>()) {
       if (plugin.pluginId == kVocoderPluginId) _initVocoderDsp(plugin);
     }
+    // The sound tracks' hidden instances get their engines now too.
+    _audioEffectsStarted = true;
+    _resyncSoundVoices();
   }
 
   /// Finish loading a project the player opened from inside the app.
@@ -2566,7 +2582,7 @@ class RackState extends ChangeNotifier {
       if (isPoolInstrumentId(instance.pluginId)) {
         VstHostService.instance.syncAudioRouting(
           _audioGraph,
-          _plugins,
+          routedPlugins,
           keyboardSfIds: _buildKeyboardSfIds(),
         );
         if (instance.pluginId == kRiffPluginId) _loadRiffNoiseBank();
@@ -2617,6 +2633,9 @@ class RackState extends ChangeNotifier {
       ..clear()
       ..addAll(plugin.getState())
       ..addAll(meta);
+    if (_soundVoices.containsKey(slotId)) {
+      onSoundVoiceEdited?.call(slotId, Map<String, dynamic>.from(instance.state));
+    }
 
     _syncAudioEffectParamsToNative(slotId);
     // One Key Mutes switched off while a single key had the voices muted:
@@ -3537,6 +3556,12 @@ class RackState extends ChangeNotifier {
     PluginInstance target,
     List<TimestampedMidiEvent> events,
   ) {
+    if (_soundVoices.containsKey(target.id)) {
+      for (final e in events) {
+        _playOnSoundVoice(target.id, e.status, e.data1, e.data2);
+      }
+      return;
+    }
     final ch = (target.midiChannel - 1).clamp(0, 15);
     for (final e in events) {
       if (takesNotesBySlot(target)) {
@@ -3776,7 +3801,7 @@ class RackState extends ChangeNotifier {
     // The engine only now exists for the routing to put it in its chain.
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
   }
@@ -4065,6 +4090,10 @@ class RackState extends ChangeNotifier {
     int key,
     int velocity,
   ) {
+    if (_soundVoices.containsKey(target.id)) {
+      _playOnSoundVoice(target.id, isNoteOn ? 0x90 : 0x80, key, isNoteOn ? velocity : 0);
+      return;
+    }
     final ch = (target.midiChannel - 1).clamp(0, 15);
     if (takesNotesBySlot(target)) {
       final lit = target.midiChannel > 0;
@@ -4158,7 +4187,7 @@ class RackState extends ChangeNotifier {
   void syncAudioRoutingIfNeeded() {
     VstHostService.instance.syncAudioRouting(
       _audioGraph,
-      _plugins,
+      routedPlugins,
       keyboardSfIds: _buildKeyboardSfIds(),
     );
   }
@@ -4200,11 +4229,189 @@ class RackState extends ChangeNotifier {
     return 9;
   }
 
-  /// How many more Chip modules the rack can play: the native pool holds
-  /// [kMaxChips], and a Chip past that has no engine and stays silent.
-  int get chipSlotsLeft {
-    final chips = plugins.where((p) => p is GFpaPluginInstance && p.pluginId == kChipPluginId).length;
-    return (kMaxChips - chips).clamp(0, kMaxChips);
+  /// How many more Chips the rack can play: the native pool holds
+  /// [kMaxChips], shared by the Chip modules and the sound tracks' hidden
+  /// instances, and a Chip past that has no engine and stays silent.
+  int get chipSlotsLeft =>
+      (kMaxChips - _rackChipCount - _soundVoiceRoom.length)
+          .clamp(0, kMaxChips);
+
+  /// How many Chip modules the rack holds.
+  int get _rackChipCount => _plugins
+      .where((p) => p is GFpaPluginInstance && p.pluginId == kChipPluginId)
+      .length;
+
+  // ─── Sound tracks' hidden instances ───────────────────────────────────────
+  //
+  // A sound track (spec section 10) plays a library sound, not a module:
+  // the rack runs a hidden Chip for it, outside [plugins], which the player
+  // never sees. It takes its notes by id (no MIDI channel), shares the
+  // native pool with the Chip modules, and is routed to the mix like them.
+
+  /// The hidden instances, by id ([SoundTrack.voiceId]).
+  final Map<String, GFpaPluginInstance> _soundVoices = {};
+
+  /// The sounds the looper last asked for ([syncSoundVoices]), by instance
+  /// id, kept to give a waiting instance its engine when a Chip leaves.
+  Map<String, LibrarySound> _wantedVoices = const {};
+
+  /// The instances that have room in the native pool: the first ones, as
+  /// many as the Chip modules leave. The others stay silent.
+  Set<String> _soundVoiceRoom = const {};
+
+  /// Instances whose engine is being made (async), so it is made once.
+  final Set<String> _voicesStarting = {};
+
+  /// Whether [initializeAudioEffects] ran, i.e. the native host is up and
+  /// an instance can get its engine right away.
+  bool _audioEffectsStarted = false;
+
+  /// Called when the player turns a knob of a hidden instance (its Chip
+  /// panel, opened from the sequencer): the sound in the library must
+  /// follow, and so must every other track that plays it.
+  void Function(String voiceId, Map<String, dynamic> params)?
+      onSoundVoiceEdited;
+
+  /// Where the hidden instances' notes go: the native host, which plays a
+  /// Chip by its id. Tests put a sink they can read in its place.
+  SoundVoiceSink soundVoiceSink = const HostSoundVoiceSink();
+
+  /// The sound tracks' hidden instances.
+  Iterable<GFpaPluginInstance> get soundVoices => _soundVoices.values;
+
+  /// The hidden instance [id], or null.
+  GFpaPluginInstance? soundVoice(String? id) => _soundVoices[id];
+
+  /// Whether [id] is a sound track's hidden instance.
+  bool isSoundVoice(String? id) => _soundVoices.containsKey(id);
+
+  /// Whether the hidden instance [id] has no room in the native pool, and
+  /// so plays nothing.
+  bool isSoundVoiceSilent(String id) =>
+      _soundVoices.containsKey(id) && !_soundVoiceRoom.contains(id);
+
+  /// Every slot that makes sound: the rack's modules and the hidden
+  /// instances, as the audio routing must see them.
+  List<PluginInstance> get routedPlugins =>
+      [..._plugins, ..._soundVoices.values];
+
+  /// Makes the hidden instances match [wanted] (instance id to the sound
+  /// it plays): new ones are made, gone ones freed, changed sounds pushed
+  /// to their engine. Cheap when nothing changed, and silent then: the
+  /// looper calls it on each of its changes.
+  void syncSoundVoices(Map<String, LibrarySound> wanted) {
+    _wantedVoices = Map.of(wanted);
+    final room = (kMaxChips - _rackChipCount).clamp(0, kMaxChips);
+    final newRoom = wanted.keys.take(room).toSet();
+    var changed = !setEquals(newRoom, _soundVoiceRoom);
+    _soundVoiceRoom = newRoom;
+    for (final id in _soundVoices.keys.toList()) {
+      if (wanted.containsKey(id)) continue;
+      _removeSoundVoice(id);
+      changed = true;
+    }
+    for (final e in wanted.entries) {
+      if (_ensureSoundVoice(e.key, e.value)) changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Runs [syncSoundVoices] again on the last sounds asked for, after a
+  /// Chip module came or went and the room in the pool changed.
+  void _resyncSoundVoices() {
+    if (_wantedVoices.isEmpty && _soundVoices.isEmpty) return;
+    syncSoundVoices(_wantedVoices);
+  }
+
+  /// Makes or updates the hidden instance [id] for [sound], and gives it
+  /// its engine when it has room in the pool. Returns whether anything
+  /// the screens show changed (a new instance, a new name or sound).
+  bool _ensureSoundVoice(String id, LibrarySound sound) {
+    final isNew = !_soundVoices.containsKey(id);
+    final voice = _soundVoices.putIfAbsent(
+      id,
+      () => GFpaPluginInstance(
+        id: id,
+        pluginId: sound.engine,
+        state: Map<String, dynamic>.from(sound.params),
+      ),
+    );
+    final renamed = voice.customName != sound.name;
+    voice.customName = sound.name;
+    final edited = _applySoundParams(voice, sound.params);
+    if (!_soundVoiceRoom.contains(id)) {
+      _disposeAudioEffectPlugin(id);
+    } else {
+      _startSoundVoice(voice);
+    }
+    return isNew || renamed || edited;
+  }
+
+  /// Gives [voice] its engine, once the native host is up and if it has
+  /// none yet.
+  void _startSoundVoice(GFpaPluginInstance voice) {
+    final id = voice.id;
+    if (!_audioEffectsStarted) return;
+    if (_audioEffectInstances.containsKey(id)) return;
+    if (!_voicesStarting.add(id)) return;
+    unawaited(
+      _initAudioEffectPlugin(voice).whenComplete(() => _voicesStarting.remove(id)),
+    );
+  }
+
+  /// Sets [voice] to [params] when they differ from what it holds, and
+  /// pushes them to its engine. Returns whether they differed.
+  bool _applySoundParams(GFpaPluginInstance voice, Map<String, dynamic> params) {
+    if (mapEquals(voice.state, params)) return false;
+    voice.state
+      ..clear()
+      ..addAll(params);
+    final plugin = _audioEffectInstances[voice.id];
+    if (plugin == null) return true;
+    plugin.loadState(Map<String, dynamic>.from(params));
+    _syncAudioEffectParamsToNative(voice.id);
+    // Lets an open panel of this instance redraw its knobs.
+    final notifier = _audioEffectParamNotifiers[voice.id];
+    if (notifier != null) notifier.value++;
+    return true;
+  }
+
+  /// Frees the hidden instance [id]: its notes stop and its engine goes.
+  void _removeSoundVoice(String id) {
+    _disposeAudioEffectPlugin(id);
+    _soundVoices.remove(id);
+    VstHostService.instance.syncAudioRouting(
+      _audioGraph,
+      routedPlugins,
+      keyboardSfIds: _buildKeyboardSfIds(),
+    );
+  }
+
+  /// Plays one MIDI event on the hidden instance [id], which takes its
+  /// notes by id: note-on, note-off, pitch bend or controller.
+  void _playOnSoundVoice(String id, int status, int data1, int data2) {
+    final host = soundVoiceSink;
+    final command = status & 0xF0;
+    if (command == 0x90 && data2 > 0) {
+      host.riffNoteOn(id, data1, data2);
+    } else if (command == 0x80 || command == 0x90) {
+      host.riffNoteOff(id, data1);
+    } else if (command == 0xE0) {
+      // 14-bit bend, centre 8192, to [-1, 1].
+      final value = (data2 << 7) | data1;
+      host.riffPitchBend(id, ((value - 8192) / 8192).clamp(-1.0, 1.0));
+    } else if (command == 0xB0) {
+      host.riffControlChange(id, data1, data2);
+    }
+  }
+
+  /// Plays a note the player sends to the sound track [voiceId] (from the
+  /// sequencer's keyboard) and reports it to the looper, which records it
+  /// under that track like the notes of a module.
+  void playOnSoundVoice(String voiceId, int status, int data1, int data2) {
+    if (!_soundVoices.containsKey(voiceId)) return;
+    _playOnSoundVoice(voiceId, status, data1, data2);
+    onSlotNoteVoiced?.call(voiceId, status, data1, data2);
   }
 
   int nextAvailableMidiChannel() {
@@ -4272,6 +4479,44 @@ class _RiffRouter implements RiffMidiSink {
   void riffControlChange(int channel, int controller, int value) => _forEachOn(
       channel,
       (id) => VstHostService.instance.riffControlChange(id, controller, value));
+}
+
+/// Receives the MIDI the rack plays on the sound tracks' hidden instances,
+/// which take it by id rather than on a MIDI channel.
+abstract class SoundVoiceSink {
+  /// A note starts on the instance [id].
+  void riffNoteOn(String id, int note, int velocity);
+
+  /// A note stops on the instance [id].
+  void riffNoteOff(String id, int note);
+
+  /// The pitch bend of the instance [id], from -1 to 1.
+  void riffPitchBend(String id, double bend);
+
+  /// A controller of the instance [id].
+  void riffControlChange(String id, int controller, int value);
+}
+
+/// [SoundVoiceSink] of the app: the native host plays the instance.
+class HostSoundVoiceSink implements SoundVoiceSink {
+  /// The only sink the app uses.
+  const HostSoundVoiceSink();
+
+  @override
+  void riffNoteOn(String id, int note, int velocity) =>
+      VstHostService.instance.riffNoteOn(id, note, velocity);
+
+  @override
+  void riffNoteOff(String id, int note) =>
+      VstHostService.instance.riffNoteOff(id, note);
+
+  @override
+  void riffPitchBend(String id, double bend) =>
+      VstHostService.instance.riffPitchBend(id, bend);
+
+  @override
+  void riffControlChange(String id, int controller, int value) =>
+      VstHostService.instance.riffControlChange(id, controller, value);
 }
 
 /// What [RackState.duplicatePlugin] did.

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/drum_song_form.dart';
+import '../../models/library_sound.dart';
 import '../../models/loop_track.dart';
 import '../../models/plugin_instance.dart';
 import '../../models/sequencer.dart';
@@ -21,6 +22,7 @@ import '../song_form_link.dart';
 import 'freeze_help.dart' show generatorBandDecoration, kFreezeColor, kGeneratorColor;
 import 'generator_freeze_sheet.dart';
 import 'piano_roll/piano_roll_page.dart';
+import 'sound_library_sheet.dart';
 import 'tracker/tracker_page.dart';
 
 // ── Look ──────────────────────────────────────────────────────────────────────
@@ -103,7 +105,8 @@ List<int> looperLinkedBlocks(DrumSongForm form, SequencerTrack? track, int index
 
 // ── Rows ──────────────────────────────────────────────────────────────────────
 
-/// One row of the grid: an instrument of the rack, or a track whose
+/// One row of the grid: an instrument of the rack, a sound track (a
+/// library sound on a hidden Chip, [soundTrack] set), or a track whose
 /// instrument was removed (then [plugin] is null).
 class LooperRow {
   /// Slot id the row's clips play on; null for loops that never had one.
@@ -118,7 +121,21 @@ class LooperRow {
   /// Colour of the row's monogram.
   final Color color;
 
-  const LooperRow(this.slotId, this.plugin, this.track, this.color);
+  /// The sound track the row is, when it plays a library sound rather
+  /// than a module of the rack. Its [plugin] is the hidden instance, null
+  /// when its sound is gone.
+  final SoundTrack? soundTrack;
+
+  const LooperRow(
+    this.slotId,
+    this.plugin,
+    this.track,
+    this.color, {
+    this.soundTrack,
+  });
+
+  /// Whether the row plays a library sound.
+  bool get isSound => soundTrack != null;
 
   /// Whether the row is a Drum or Bass Generator's line: it plays what the
   /// generator makes up, unless it is frozen into clips.
@@ -126,17 +143,26 @@ class LooperRow {
 }
 
 /// The rows of the grid: every instrument of the rack that plays notes and
-/// every Drum and Bass Generator, in rack order, then the tracks whose
-/// instrument is gone.
-List<LooperRow> looperRows(RackState rack, List<SequencerTrack> tracks) {
+/// every Drum and Bass Generator, in rack order, then the [soundTracks]
+/// (library sounds), then the tracks whose instrument is gone.
+List<LooperRow> looperRows(
+  RackState rack,
+  List<SequencerTrack> tracks, {
+  List<SoundTrack> soundTracks = const [],
+}) {
   final rows = <LooperRow>[];
   Color next() => _kTrackColors[rows.length % _kTrackColors.length];
+  SequencerTrack? trackOf(String id) =>
+      tracks.where((t) => t.slotId == id).firstOrNull;
   for (final p in rack.plugins) {
     // A Vocoder takes notes by slot. A Bass Generator has no channel, but
     // its line is a row like the drums'.
     if (p.midiChannel <= 0 && !isNoteGenerator(p)) continue;
-    final track = tracks.where((t) => t.slotId == p.id).firstOrNull;
-    rows.add(LooperRow(p.id, p, track, next()));
+    rows.add(LooperRow(p.id, p, trackOf(p.id), next()));
+  }
+  for (final st in soundTracks) {
+    final id = st.voiceId;
+    rows.add(LooperRow(id, rack.soundVoice(id), trackOf(id), next(), soundTrack: st));
   }
   final shown = {for (final r in rows) r.slotId};
   for (final track in tracks) {
@@ -178,7 +204,11 @@ class LooperGrid extends StatelessWidget {
     final rack = context.watch<RackState>();
     final song = context.watch<SongStructure>();
     final session = engine.projectSession;
-    final rows = looperRows(rack, groupIntoTracks(session.tracks));
+    final rows = looperRows(
+      rack,
+      groupIntoTracks(session.tracks),
+      soundTracks: engine.soundTracks,
+    );
     final columns = _columns(song, engine.sectionsActive);
     final compact = GFCompact.of(context);
 
@@ -202,7 +232,17 @@ class LooperGrid extends StatelessWidget {
                 compact,
               ),
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('looper-add-track'),
+              onPressed: () => addSoundTrackFromPicker(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l10n.soundLibraryNewTrack),
+            ),
+          ),
+          const SizedBox(height: 4),
           GFHelpText(l10n.looperGridHint),
           // The parts' columns come from the song form: without one, offer
           // to make it.
@@ -349,7 +389,12 @@ class LooperGrid extends StatelessWidget {
       onTap: canRecord && slotId != null
           ? () => engine.recordCell(kProjectLooperId, slotId, part)
           : null,
-      onWrite: playable ? (context) => _write(context, engine, slotId, part) : null,
+      onWrite: !playable
+          ? null
+          : row.isSound
+              // The tracker writes the clip when its first note goes in.
+              ? (context) => openTracker(context, part: part, slotId: slotId)
+              : (context) => _write(context, engine, slotId, part),
     );
   }
 
@@ -371,7 +416,10 @@ class LooperGrid extends StatelessWidget {
 /// "Instrument removed".
 String looperRowName(AppLocalizations l10n, LooperRow row) {
   final plugin = row.plugin;
+  if (row.isSound && plugin == null) return l10n.looperGridSoundMissing;
   if (plugin == null) return l10n.looperGridInstrumentGone;
+  // A sound track is its sound's name; it has no channel.
+  if (row.isSound) return looperInstrumentName(l10n, plugin);
   // A generator has no channel to tell it apart (the bass has none).
   if (row.isGenerator) return looperInstrumentName(l10n, plugin);
   return looperInstrumentLabel(l10n, plugin);
@@ -484,6 +532,14 @@ class LooperRowHead extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final head = _head(context, l10n);
     final slotId = row.slotId;
+    // A sound track's head opens its sheet: edit, change or remove.
+    if (row.isSound && slotId != null) {
+      return _tappable(
+        label: looperRowName(l10n, row),
+        onTap: () => showSoundTrackSheet(context, slotId),
+        child: head,
+      );
+    }
     // A generator's head opens its sheet: freeze, or back to the generator.
     if (!row.isGenerator || slotId == null) return head;
     return Semantics(
@@ -503,12 +559,32 @@ class LooperRowHead extends StatelessWidget {
     );
   }
 
+  /// A head the player can tap, read as one button.
+  Widget _tappable({
+    required String label,
+    required VoidCallback onTap,
+    required Widget child,
+  }) =>
+      Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: child,
+          ),
+        ),
+      );
+
   /// The head's look: monogram, name, and the channel or the frozen mark.
   Widget _head(BuildContext context, AppLocalizations l10n) {
     final plugin = row.plugin;
     final gone = plugin == null;
     final name = gone
-        ? l10n.looperGridInstrumentGone
+        ? (row.isSound ? l10n.looperGridSoundMissing : l10n.looperGridInstrumentGone)
         : looperInstrumentName(l10n, plugin);
     final color = gone ? _kMuted : row.color;
     return Tooltip(
@@ -581,6 +657,8 @@ class LooperRowHead extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: _kMuted, fontSize: 9),
               )
+            else if (row.isSound)
+              _soundMark(context, l10n)
             else if (!gone)
               Text(
                 l10n.looperGridChannel(plugin.midiChannel),
@@ -589,6 +667,23 @@ class LooperRowHead extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Under a sound track's name: "Sound", or "Silent" when it has no room
+  /// in the pool of Chips.
+  Widget _soundMark(BuildContext context, AppLocalizations l10n) {
+    final id = row.slotId;
+    final silent = id != null && context.watch<RackState>().isSoundVoiceSilent(id);
+    return Text(
+      silent ? l10n.looperGridSoundSilent : l10n.looperGridSoundRow,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: silent ? const Color(0xFFFFB86B) : _kMuted,
+        fontSize: 9,
+        fontWeight: silent ? FontWeight.w700 : null,
       ),
     );
   }
@@ -846,11 +941,11 @@ class _ClipCell extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openPianoRoll(
-            context,
-            slotId: row.slotId,
-            part: clip.part,
-          ),
+          // A sound track is a tracker's channel: it opens on the
+          // tracker; a module of the rack opens on the piano roll.
+          onTap: () => row.isSound
+              ? openTracker(context, part: clip.part, slotId: row.slotId)
+              : openPianoRoll(context, slotId: row.slotId, part: clip.part),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: color, width: 3)),

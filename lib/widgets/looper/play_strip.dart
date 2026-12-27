@@ -57,12 +57,24 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
   /// gone from the rack) falls back to the rack's first instrument.
   String? _pickedId;
 
+  /// The notes held on a sound track's keyboard: a sound track has no MIDI
+  /// channel whose keys could light up, so the strip keeps its own.
+  final ValueNotifier<Set<int>> _soundNotes = ValueNotifier(const {});
+
+  @override
+  void dispose() {
+    _soundNotes.dispose();
+    super.dispose();
+  }
+
   /// The instruments the strip can play: the rack's modules with a MIDI
-  /// channel. A Vocoder takes its notes by slot, not by channel, so it is
-  /// left out.
+  /// channel, then the sound tracks that have a Chip to play on. A Vocoder
+  /// takes its notes by slot, not by channel, so it is left out.
   List<PluginInstance> _instruments(RackState rack) => [
     for (final p in rack.plugins)
       if (p.midiChannel > 0) p,
+    for (final v in rack.soundVoices)
+      if (!rack.isSoundVoiceSilent(v.id)) v,
   ];
 
   /// The instrument the keyboard plays among [instruments].
@@ -196,7 +208,14 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
   /// own, a loop's, a controller's), at the size set in its dialog.
   Widget _keyboard(PluginInstance target) {
     final engine = context.read<AudioEngine>();
+    final rack = context.read<RackState>();
     final channel = (target.midiChannel - 1).clamp(0, 15);
+    final sound = rack.isSoundVoice(target.id);
+    // A sound track takes its notes by id, straight from the strip, and
+    // the looper records them under it; the rest goes in on its channel.
+    final MidiMessageSink send = sound
+        ? (status, a, b) => _playOnSound(rack, target.id, status, a, b)
+        : widget.onMidi;
     return ListenableBuilder(
       listenable: Listenable.merge([
         engine.playStripKeysToShow,
@@ -210,16 +229,33 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
       builder: (context, _) => SizedBox(
         height: engine.playStripKeyHeight.value.pianoPixelHeight +
             _kScrollbarGap,
-        child: _piano(engine, channel),
+        child: _piano(engine, channel, send, sound ? _soundNotes : null),
       ),
     );
   }
 
-  /// The piano itself, on [channel].
-  Widget _piano(AudioEngine engine, int channel) {
+  /// Plays one message on the sound track [voiceId] and lights its keys.
+  void _playOnSound(RackState rack, String voiceId, int status, int a, int b) {
+    rack.playOnSoundVoice(voiceId, status, a, b);
+    final command = status & 0xF0;
+    if (command == 0x90 && b > 0) {
+      _soundNotes.value = {..._soundNotes.value, a};
+    } else if (command == 0x80 || command == 0x90) {
+      _soundNotes.value = {..._soundNotes.value}..remove(a);
+    }
+  }
+
+  /// The piano itself, on [channel], sending to [send]; lit by [lit] when
+  /// given (a sound track's keys), else by the channel's notes.
+  Widget _piano(
+    AudioEngine engine,
+    int channel,
+    MidiMessageSink send,
+    ValueNotifier<Set<int>>? lit,
+  ) {
     final keys = engine.playStripKeysToShow.value;
     return ValueListenableBuilder<Set<int>>(
-        valueListenable: engine.channels[channel].activeNotes,
+        valueListenable: lit ?? engine.channels[channel].activeNotes,
         builder: (context, active, _) => VirtualPiano(
           activeNotes: active,
           keysToShow: keys > 0 ? keys : engine.pianoKeysToShow.value,
@@ -231,14 +267,14 @@ class _LooperPlayStripState extends State<LooperPlayStrip> {
               engine.horizontalGestureAction.value,
           scrollMemoryKey: 'looper-play-strip',
           onNotePressed: (note, touch) =>
-              widget.onMidi(0x90 | channel, note, _velocity(engine, touch)),
-          onNoteReleased: (note) => widget.onMidi(0x80 | channel, note, 0),
+              send(0x90 | channel, note, _velocity(engine, touch)),
+          onNoteReleased: (note) => send(0x80 | channel, note, 0),
           // Bends and vibrato go out as a controller's would: a pitch bend
           // (14 bits, low byte first), a control change.
           onPitchBend: (value) =>
-              widget.onMidi(0xE0 | channel, value & 0x7F, (value >> 7) & 0x7F),
+              send(0xE0 | channel, value & 0x7F, (value >> 7) & 0x7F),
           onControlChange: (cc, value) =>
-              widget.onMidi(0xB0 | channel, _controller(engine, cc), value),
+              send(0xB0 | channel, _controller(engine, cc), value),
           onInteractingChanged: engine.updateGestureState,
         ),
     );

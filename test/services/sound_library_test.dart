@@ -1,125 +1,272 @@
-// Tests for the sound library download: a real HTTP download from a local
-// server, checked against the item's size and SHA-256, with the redirect
-// GitHub release files go through.
+// Tests for the sound library and the tracks without a module (spec
+// section 10): a sound is data in the project, and the rack runs a hidden
+// Chip for each track that plays one, within the native pool of eight.
 
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:grooveforge/services/sound_library.dart';
 
-/// 200 kB of bytes standing in for a soundfont.
-final Uint8List _payload =
-    Uint8List.fromList(List<int>.generate(200000, (i) => (i * 31) & 0xff));
+import 'package:grooveforge/models/gfpa_plugin_instance.dart';
+import 'package:grooveforge/models/library_sound.dart';
+import 'package:grooveforge/models/sequencer.dart';
+import 'package:grooveforge/services/audio_engine.dart';
+import 'package:grooveforge/services/audio_graph.dart';
+import 'package:grooveforge/services/gfpa_android_bindings.dart'
+    show kMaxChips;
+import 'package:grooveforge/services/looper_engine.dart';
+import 'package:grooveforge/services/looper_rack_bridge.dart';
+import 'package:grooveforge/services/rack_state.dart';
+import 'package:grooveforge/services/transport_engine.dart';
+import 'package:grooveforge_plugin_api/grooveforge_plugin_api.dart';
 
-/// An item served at [url] with the given checks.
-SoundLibraryItem _item(String url, {String? hash, int? size}) => SoundLibraryItem(
-      id: 'test',
-      title: 'Test pack',
-      fileName: 'test_pack.sf2',
-      otherFileNames: const ['Test Pack.sf2'],
-      url: url,
-      sha256: hash ?? sha256.convert(_payload).toString(),
-      sizeBytes: size ?? _payload.length,
-      author: 'Someone',
-      licenseName: 'CC BY 4.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-      sourceUrl: 'https://example.org',
-    );
+/// Collects what reaches the hidden instances, as "on id note vel" /
+/// "off id note" / "bend id value".
+class _VoiceSink implements SoundVoiceSink {
+  final events = <String>[];
+
+  @override
+  void riffNoteOn(String id, int note, int velocity) =>
+      events.add('on $id $note $velocity');
+
+  @override
+  void riffNoteOff(String id, int note) => events.add('off $id $note');
+
+  @override
+  void riffPitchBend(String id, double bend) =>
+      events.add('bend $id ${bend.toStringAsFixed(2)}');
+
+  @override
+  void riffControlChange(String id, int controller, int value) =>
+      events.add('cc $id $controller $value');
+}
+
+/// A transport the test moves by hand.
+class _FakeTransport extends TransportEngine {
+  double position = 1.0;
+
+  @override
+  bool get isPlaying => true;
+
+  @override
+  double get positionInBeats => position;
+
+  @override
+  int get timeSigNumerator => 4;
+}
 
 void main() {
-  late HttpServer server;
-  late Directory dir;
-  late String base;
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('sound_library_test');
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    base = 'http://${server.address.host}:${server.port}';
-    server.listen((request) async {
-      final res = request.response;
-      switch (request.uri.path) {
-        case '/release':
-          // GitHub answers a release file with a redirect to its storage.
-          await res.redirect(Uri.parse('$base/storage'));
-        case '/storage':
-          res.contentLength = _payload.length;
-          res.add(_payload);
-          await res.close();
-        default:
-          res.statusCode = HttpStatus.notFound;
-          await res.close();
-      }
-    });
+  // Loaded once: rootBundle reads hang the second test in a file.
+  setUpAll(() async {
+    final yaml = await rootBundle.loadString('assets/plugins/chip.gfpd');
+    GFPluginRegistry.instance
+        .register(GFDescriptorPlugin(GFDescriptorLoader.parse(yaml)!));
+  });
+
+  late AudioEngine engine;
+  late _FakeTransport transport;
+  late RackState rack;
+  late LooperEngine looper;
+  late _VoiceSink sink;
+
+  setUp(() {
+    engine = AudioEngine();
+    transport = _FakeTransport();
+    rack = RackState(engine, transport, AudioGraph());
+    sink = _VoiceSink();
+    rack.soundVoiceSink = sink;
+    looper = LooperEngine(transport);
+    connectLooperToRack(rack, looper);
   });
 
   tearDown(() async {
-    await server.close(force: true);
-    await dir.delete(recursive: true);
+    looper.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    rack.dispose();
   });
 
-  test('downloads through a redirect, reporting progress, and checks the file',
-      () async {
-    final progress = <int>[];
-    final file = await downloadSoundLibraryItem(
-      _item('$base/release'),
-      dir,
-      onProgress: (received, total) {
-        expect(total, _payload.length);
-        progress.add(received);
-      },
-    );
-    expect(file.path.endsWith('test_pack.sf2'), isTrue);
-    expect(await file.readAsBytes(), _payload);
-    expect(progress.last, _payload.length);
-    expect(progress, orderedEquals(List<int>.from(progress)..sort()));
-    expect(File('${file.path}.part').existsSync(), isFalse);
+  /// Adds [count] Chip modules to the rack.
+  void addRackChips(int count) {
+    for (var i = 0; i < count; i++) {
+      rack.addPlugin(GFpaPluginInstance(
+        id: 'chip$i',
+        pluginId: kChipPluginId,
+        midiChannel: i + 1,
+      ));
+    }
+  }
+
+  group('a track without a module', () {
+    test('plays on a hidden Chip set to its sound, outside the rack', () {
+      final lead = looper.addSound('Lead', {'duty': 0.25});
+      final voiceId = looper.addSoundTrack(lead.id);
+
+      final voice = rack.soundVoice(voiceId)!;
+      expect(voice.pluginId, kChipPluginId);
+      expect(voice.customName, 'Lead');
+      expect(voice.state['duty'], 0.25);
+      expect(voice.midiChannel, 0, reason: 'no MIDI channel is taken');
+      expect(rack.plugins, isEmpty);
+      expect(rack.routedPlugins, contains(voice));
+      expect(rack.chipSlotsLeft, kMaxChips - 1);
+    });
+
+    test('replays its loops on the hidden Chip, by id', () {
+      final voiceId = looper.addSoundTrack(looper.addSound('Lead', {}).id);
+
+      rack.replayLoopNote(voiceId, 0x90, 60, 100);
+      rack.replayLoopNote(voiceId, 0xE0, 0, 0x60);
+      rack.replayLoopNote(voiceId, 0x80, 60, 0);
+
+      expect(sink.events, [
+        'on $voiceId 60 100',
+        'bend $voiceId 0.50',
+        'off $voiceId 60',
+      ]);
+    });
+
+    test('records what the sequencer keyboard plays on it', () {
+      final voiceId = looper.addSoundTrack(looper.addSound('Lead', {}).id);
+      looper.startRecording(kProjectLooperId);
+
+      rack.playOnSoundVoice(voiceId, 0x90, 64, 90);
+      transport.position = 1.5;
+      rack.playOnSoundVoice(voiceId, 0x80, 64, 0);
+      transport.position = 5.0;
+      looper.stopRecording(kProjectLooperId);
+
+      final layer = looper.projectSession.tracks.single;
+      expect(layer.sourceSlotId, voiceId);
+      expect(sink.events, ['on $voiceId 64 90', 'off $voiceId 64']);
+    });
+
+    test('changes sound with its library sound, on every track', () {
+      final lead = looper.addSound('Lead', {'duty': 0.25});
+      final a = looper.addSoundTrack(lead.id);
+      final b = looper.addSoundTrack(lead.id);
+
+      looper.setSoundParams(lead.id, {'duty': 0.75});
+      looper.renameSound(lead.id, 'Bright lead');
+
+      for (final id in [a, b]) {
+        expect(rack.soundVoice(id)!.state['duty'], 0.75);
+        expect(rack.soundVoice(id)!.customName, 'Bright lead');
+      }
+    });
+
+    test('a knob turned on one instance changes the sound and the others',
+        () async {
+      final lead = looper.addSound('Lead', {'duty': 0.25});
+      final a = looper.addSoundTrack(lead.id);
+      final b = looper.addSoundTrack(lead.id);
+      // The native host is "up": the instances get their panels' plugins.
+      await rack.initializeAudioEffects();
+      await Future<void>.delayed(Duration.zero);
+
+      final plugin = rack.audioEffectInstanceForSlot(a)!;
+      plugin.setParameter(2, 1.0); // duty, normalised
+      rack.audioEffectParamNotifierForSlot(a)!.value++;
+
+      expect(looper.soundById(lead.id)!.params['duty'], 1.0);
+      expect(rack.soundVoice(b)!.state['duty'], 1.0);
+    });
+
+    test('plays another sound when given one, its clips kept', () {
+      final lead = looper.addSound('Lead', {'duty': 0.25});
+      final bass = looper.addSound('Bass', {'duty': 0.5});
+      final voiceId = looper.addSoundTrack(lead.id);
+      looper.createClip(kProjectLooperId, voiceId, null);
+
+      looper.setTrackSound(voiceId, bass.id);
+
+      expect(rack.soundVoice(voiceId)!.customName, 'Bass');
+      expect(rack.soundVoice(voiceId)!.state['duty'], 0.5);
+      expect(looper.projectSession.tracks.single.sourceSlotId, voiceId);
+    });
+
+    test('removing it frees its Chip and drops its clips, not its sound', () {
+      final lead = looper.addSound('Lead', {});
+      final voiceId = looper.addSoundTrack(lead.id);
+      looper.createClip(kProjectLooperId, voiceId, null);
+      expect(looper.deleteSound(lead.id), isFalse, reason: 'still played');
+
+      looper.removeSoundTrack(voiceId);
+
+      expect(rack.soundVoice(voiceId), isNull);
+      expect(rack.chipSlotsLeft, kMaxChips);
+      expect(looper.projectSession.tracks, isEmpty);
+      expect(looper.soundById(lead.id), isNotNull);
+      expect(looper.deleteSound(lead.id), isTrue);
+    });
   });
 
-  test('a file that does not match its SHA-256 is thrown away', () async {
-    final wrong = _item('$base/release', hash: '0' * 64);
-    await expectLater(
-      downloadSoundLibraryItem(wrong, dir),
-      throwsA(isA<SoundLibraryException>().having(
-          (e) => e.reason, 'reason', SoundLibraryFailure.corrupted)),
-    );
-    expect(dir.listSync(), isEmpty);
+  group('the pool of eight Chips', () {
+    test('a sound track past the pool stays silent until a Chip leaves', () {
+      addRackChips(kMaxChips - 1);
+      final sound = looper.addSound('Lead', {});
+      final first = looper.addSoundTrack(sound.id);
+      final second = looper.addSoundTrack(sound.id);
+
+      expect(rack.isSoundVoiceSilent(first), isFalse);
+      expect(rack.isSoundVoiceSilent(second), isTrue);
+      expect(rack.chipSlotsLeft, 0);
+
+      rack.removePlugin('chip0');
+
+      expect(rack.isSoundVoiceSilent(second), isFalse);
+      expect(rack.chipSlotsLeft, 0);
+    });
   });
 
-  test('a file of the wrong size is thrown away', () async {
-    final shorter = _item('$base/release', size: _payload.length - 1);
-    await expectLater(
-      downloadSoundLibraryItem(shorter, dir),
-      throwsA(isA<SoundLibraryException>().having(
-          (e) => e.reason, 'reason', SoundLibraryFailure.corrupted)),
-    );
-    expect(dir.listSync(), isEmpty);
-  });
+  group('the project file', () {
+    test('keeps the library and its tracks', () {
+      final lead = looper.addSound('Lead', {'duty': 0.25});
+      final voiceId = looper.addSoundTrack(lead.id);
+      final layer = looper.createClip(kProjectLooperId, voiceId, null);
+      looper.setLayerNotes(kProjectLooperId, layer.id, const [
+        ClipNote(start: 0, length: 1, pitch: 60, velocity: 100, channel: 0),
+      ]);
 
-  test('a server error is a network failure', () async {
-    await expectLater(
-      downloadSoundLibraryItem(_item('$base/missing'), dir),
-      throwsA(isA<SoundLibraryException>().having(
-          (e) => e.reason, 'reason', SoundLibraryFailure.network)),
-    );
-    expect(dir.listSync(), isEmpty);
-  });
+      final json = looper.toJson();
+      final other = LooperEngine(transport)..loadFromJson(json);
 
-  test('a copy imported by hand under its original name counts as installed',
-      () {
-    final item = _item('$base/release');
-    expect(item.isInstalledIn(['/data/soundfonts/Test Pack.sf2']), isTrue);
-    expect(item.isInstalledIn([r'C:\sf\test_pack.sf2']), isTrue);
-    expect(item.isInstalledIn(['/data/soundfonts/other.sf2']), isFalse);
-  });
+      expect(other.sounds.single.name, 'Lead');
+      expect(other.sounds.single.params['duty'], 0.25);
+      expect(other.soundTracks.single.voiceId, voiceId);
+      expect(other.soundOfTrack(voiceId)!.id, lead.id);
+      expect(other.projectSession.tracks.single.sourceSlotId, voiceId);
+      other.dispose();
+    });
 
-  test('the FG460s entry points at the project release and credits its author',
-      () {
-    expect(kFg460sFolkGuitar.url,
-        startsWith('https://github.com/yakari/grooveforge/releases/download/'));
-    expect(kFg460sFolkGuitar.sha256, hasLength(64));
-    expect(kFg460sFolkGuitar.author, 'Mitrofanis George Gemitros');
-    expect(kFg460sFolkGuitar.sourceUrl, contains('polyphone.io'));
+    test('loading a project rebuilds the hidden instances it names', () {
+      final lead = looper.addSound('Lead', {});
+      final kept = looper.addSoundTrack(lead.id);
+      final json = looper.toJson();
+      looper.removeSoundTrack(kept);
+      expect(rack.soundVoice(kept), isNull);
+
+      looper.loadFromJson(json);
+
+      expect(rack.soundVoice(kept), isNotNull);
+    });
+
+    test('a rack reload keeps the hidden instances', () {
+      final voiceId = looper.addSoundTrack(looper.addSound('Lead', {}).id);
+
+      rack.loadFromJson(const []);
+
+      expect(rack.soundVoice(voiceId), isNotNull);
+    });
+
+    test('a track whose sound is missing plays nothing', () {
+      looper.loadFromJson({
+        'soundTracks': [
+          {'id': '${kSoundVoicePrefix}1', 'sound': 'snd_gone'},
+        ],
+      });
+
+      expect(looper.soundTracks, hasLength(1));
+      expect(rack.soundVoice('${kSoundVoicePrefix}1'), isNull);
+    });
   });
 }

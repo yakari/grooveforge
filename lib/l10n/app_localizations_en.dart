@@ -8669,4 +8669,141 @@ class AppLocalizationsEn extends AppLocalizations {
   String midiImportMergedInto(String tracks) {
     return '+ $tracks';
   }
+
+  @override
+  String get soundLibraryNewTrack => 'New track';
+
+  @override
+  String get soundLibraryNewTrackHint => 'Choose the sound it plays';
+
+  @override
+  String get soundLibraryChangeSound => 'Change the sound';
+
+  @override
+  String get soundLibraryChangeSoundHint =>
+      'Its clips stay, and play with the new sound';
+
+  @override
+  String soundLibraryTabProject(int count) {
+    return 'This project · $count';
+  }
+
+  @override
+  String get soundLibraryTabFactory => 'Factory bank';
+
+  @override
+  String get soundLibraryTabRack => 'Rack';
+
+  @override
+  String get soundLibraryGaugeTitle => 'Chip sounds';
+
+  @override
+  String soundLibraryGaugeCount(int used, int total) {
+    return '$used of $total places';
+  }
+
+  @override
+  String soundLibraryGaugeDetail(int rack, int tracks) {
+    return 'Chip modules in the rack: $rack. Sound tracks: $tracks. Each one takes a place.';
+  }
+
+  @override
+  String soundLibraryFull(int max) {
+    return 'The rack already plays $max Chips: remove one to add a track.';
+  }
+
+  @override
+  String get soundLibraryEmpty =>
+      'No sound in this project yet. Start from a factory preset, or copy a Chip module of the rack.';
+
+  @override
+  String soundLibraryUses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '1 track',
+      zero: 'free',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get soundLibraryRename => 'Rename the sound';
+
+  @override
+  String get soundLibraryDelete => 'Delete the sound';
+
+  @override
+  String get soundLibraryDeleteInUse =>
+      'A track plays it: give that track another sound first';
+
+  @override
+  String get soundLibraryNameHint => 'Sound name';
+
+  @override
+  String get soundLibraryRackEmpty => 'The rack has no Chip module.';
+
+  @override
+  String get soundLibraryRackCopy => 'Copies its settings into the library';
+
+  @override
+  String get soundLibraryShareNote =>
+      'A Chip module of the rack can load one of these sounds too, or save its settings here: live playing and the sequencer share the same sounds.';
+
+  @override
+  String soundTrackSheetSubtitle(String detail) {
+    return 'Sound track · $detail';
+  }
+
+  @override
+  String get soundTrackEdit => 'Edit the sound';
+
+  @override
+  String get soundTrackRemove => 'Remove the track';
+
+  @override
+  String soundTrackRemoveConfirm(String name) {
+    return 'Remove the track $name and its clips? The sound stays in the library.';
+  }
+
+  @override
+  String soundTrackSilent(int max) {
+    return 'No room: the rack already plays $max Chips, so this track stays silent.';
+  }
+
+  @override
+  String get soundTrackMissing =>
+      'This track’s sound is no longer in the library: it plays nothing.';
+
+  @override
+  String soundTrackShared(int count) {
+    return '$count tracks play this sound: your settings change them all.';
+  }
+
+  @override
+  String get looperGridSoundRow => 'Sound';
+
+  @override
+  String get looperGridSoundSilent => 'Silent';
+
+  @override
+  String get looperGridSoundMissing => 'Sound missing';
+
+  @override
+  String get chipLibraryMenu => 'Sound library';
+
+  @override
+  String get chipLibraryLoad => 'Load a sound';
+
+  @override
+  String get chipLibrarySave => 'Save to the library';
+
+  @override
+  String chipLibrarySaved(String name) {
+    return 'Saved in the library: $name';
+  }
+
+  @override
+  String get chipLibraryEmpty => 'The library has no sound yet';
 }
