@@ -57,23 +57,28 @@ class ArpeggioLine {
   }) {
     final shape = _shapes[pattern]!;
     final notes = <BassNote>[];
-    var from = previousNote;
+    // The first bass note sits near where the bar before ended (its last
+    // note led into it by a half step); the next ones near the bass before,
+    // so the roots move by small steps and the line never climbs away.
+    var bass = _placeBass(segments.first.chord, shape, octave, previousNote);
     for (var s = 0; s < segments.length; s++) {
       final seg = segments[s];
       final next = s + 1 < segments.length ? segments[s + 1].chord : nextChord;
-      final bass = _placeBass(seg.chord, shape, octave, from);
+      final changes = next != null && next.text != seg.chord.text;
+      // Where the next chord's bass will land, so the approach note leads
+      // into that very note, in that octave.
+      final nextBass = changes ? _placeBass(next, shape, octave, bass) : null;
       final eighths = (seg.length * 2).round().clamp(1, 128);
+      int? last;
       for (var k = 0; k < eighths; k++) {
-        final leads = k == eighths - 1 &&
-            eighths >= 2 &&
-            next != null &&
-            next.text != seg.chord.text;
+        final leads = nextBass != null && k == eighths - 1 && eighths >= 2;
         final note = leads
-            ? _approach(next, from ?? bass)
+            ? _approach(nextBass, last ?? bass)
             : _toneNote(seg.chord, shape[k % shape.length], bass);
         notes.add(BassNote(seg.start + k * 0.5, 0.45, note, 0));
-        from = note;
+        last = note;
       }
+      if (nextBass != null) bass = nextBass;
     }
     return notes;
   }
@@ -113,7 +118,9 @@ class ArpeggioLine {
     final center = BassPitch.center(octave);
     final span = shape.map((t) => _offset(chord, t)).reduce(max);
     final low = max(BassPitch.lowestNote, center - 12);
-    final high = max(low, min(BassPitch.highestNote - span, center + 10));
+    // The bass note stays in the lower half of the register: the shape
+    // climbs from it, up to an octave and a third for the widest one.
+    final high = max(low, min(BassPitch.highestNote - span, center + 5));
     final options = BassPitch.notesOf(BassPitch.bassPc(chord), low, high);
     if (options.isEmpty) {
       return BassPitch.inRange(12 * (octave + 1) + BassPitch.bassPc(chord));
@@ -123,10 +130,8 @@ class ArpeggioLine {
     return options.reduce((a, b) => (a - aim).abs() <= (b - aim).abs() ? a : b);
   }
 
-  /// A note a half step from [next]'s bass note, on the side [from] comes
-  /// from, so the line slides into the new chord.
-  static int _approach(ChordSymbol next, int from) {
-    final landing = BassPitch.near(BassPitch.bassPc(next), from);
-    return BassPitch.inRange(from < landing ? landing - 1 : landing + 1);
-  }
+  /// A note a half step from [landing] (the next chord's bass note), on
+  /// the side [from] comes from, so the line slides into the new chord.
+  static int _approach(int landing, int from) =>
+      BassPitch.inRange(from < landing ? landing - 1 : landing + 1);
 }

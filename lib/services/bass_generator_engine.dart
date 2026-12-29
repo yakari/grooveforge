@@ -172,6 +172,10 @@ class BassGeneratorEngine extends ChangeNotifier {
   void setArpPattern(String slotId, BassArpPattern pattern) =>
       _change(slotId, (i) => i.arpPattern = pattern);
 
+  /// Sets how far slot [slotId]'s Walking style strays from the scale.
+  void setWalkColor(String slotId, BassWalkColor color) =>
+      _change(slotId, (i) => i.walkColor = color);
+
   /// Sets slot [slotId]'s register (see [BassGeneratorPluginInstance.octave]).
   void setOctave(String slotId, int octave) => _change(
         slotId,
@@ -314,8 +318,8 @@ class BassGeneratorEngine extends ChangeNotifier {
       barBeats: barBeats,
       kicks: kicks,
       arpPattern: session.instance.arpPattern,
+      walkColor: session.instance.walkColor,
       previousNote: session._lastNoteOfBar[bar - 1],
-      previousChord: song.chordAt(start - 0.01),
       // One seed per bar of this play.
       seed: session.seed ^ (bar * 0x9E3779B1),
     );
@@ -420,8 +424,8 @@ class BassGeneratorEngine extends ChangeNotifier {
           barBeats: barBeats,
           kicks: kicks == null || rel + b >= kicks.length ? null : kicks[rel + b],
           arpPattern: instance.arpPattern,
+          walkColor: instance.walkColor,
           previousNote: last,
-          previousChord: song.chordAt(start - 0.01),
           seed: session.seed ^ (songBar * 0x9E3779B1),
         );
         if (planned.isNotEmpty) {

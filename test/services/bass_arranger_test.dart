@@ -21,7 +21,7 @@ List<BassNote> plan(
   List<double>? kicks,
   BassArpPattern pattern = BassArpPattern.upDown,
   int? previousNote,
-  String? previousChord,
+  BassWalkColor color = BassWalkColor.simple,
   int seed = 0,
 }) =>
     BassArranger.planBar(
@@ -33,7 +33,7 @@ List<BassNote> plan(
       kicks: kicks,
       arpPattern: pattern,
       previousNote: previousNote,
-      previousChord: previousChord == null ? null : c(previousChord),
+      walkColor: color,
       seed: seed,
     );
 
@@ -42,13 +42,6 @@ List<BassNote> onBeats(List<BassNote> notes) => [
       for (final n in notes)
         if ((n.start - n.start.roundToDouble()).abs() < 1e-6) n,
     ];
-
-/// Whether [note] leads into pitch class [landing]: a half or whole step
-/// from it, or its fifth.
-bool leadsInto(int note, int landing) {
-  final d = (note - landing) % 12;
-  return const {1, 2, 10, 11, 7, 5}.contains(d);
-}
 
 /// (start, note) of each note.
 List<(double, int)> line(List<BassNote> notes) =>
@@ -110,7 +103,11 @@ void main() {
 
     /// Walks the progression bar after bar with [seed], each bar going on
     /// from the last note of the one before.
-    List<List<BassNote>> walk(int seed, {int octave = 2}) {
+    List<List<BassNote>> walk(
+      int seed, {
+      int octave = 2,
+      BassWalkColor color = BassWalkColor.simple,
+    }) {
       final bars = <List<BassNote>>[];
       int? previous;
       for (var i = 0; i < 8; i++) {
@@ -119,9 +116,9 @@ void main() {
           bar([chord, chord, chord, chord]),
           style: BassStyle.walking,
           next: progression[(i + 1) % 4],
-          previousChord: i == 0 ? null : progression[(i - 1) % 4],
           previousNote: previous,
           octave: octave,
+          color: color,
           seed: seed * 31 + i,
         );
         bars.add(notes);
@@ -130,68 +127,145 @@ void main() {
       return bars;
     }
 
-    test('a note on every beat, a chord note on the downbeat', () {
+    /// The notes on the beats of every bar of [walk], in a row.
+    List<int> beatsOf(List<List<BassNote>> bars) => [
+          for (final b in bars) ...[for (final n in onBeats(b)) n.note],
+        ];
+
+    test('a note on every beat, the bass note of the chord on the downbeat',
+        () {
       for (var seed = 0; seed < 40; seed++) {
         final bars = walk(seed);
         for (var i = 0; i < bars.length; i++) {
           final beats = onBeats(bars[i]);
           expect([for (final n in beats) n.start], [0.0, 1.0, 2.0, 3.0]);
-          final chord = c(progression[i % 4]);
-          final chordPcs = {
-            for (final iv in chord.intervals) (chord.rootPitchClass + iv) % 12,
-          };
-          expect(chordPcs, contains(beats.first.note % 12),
+          expect(beats.first.note % 12, c(progression[i % 4]).rootPitchClass,
               reason: 'seed $seed, bar ${i + 1}');
         }
       }
     });
 
-    test('the last beat leads into the next chord', () {
+    test('beat 3 plays a note of the triad', () {
       for (var seed = 0; seed < 40; seed++) {
         final bars = walk(seed);
         for (var i = 0; i < bars.length; i++) {
-          final next = c(progression[(i + 1) % 4]);
-          expect(leadsInto(onBeats(bars[i]).last.note, next.rootPitchClass),
-              isTrue,
+          final chord = c(progression[i % 4]);
+          final root = chord.rootPitchClass;
+          final third = (root + (chord.intervals.contains(3) ? 3 : 4)) % 12;
+          final fifth = (root + 7) % 12;
+          expect({root, third, fifth}, contains(onBeats(bars[i])[2].note % 12),
               reason: 'seed $seed, bar ${i + 1}');
         }
       }
     });
 
-    test('a smooth line: no leap over an octave, no note twice in a row, '
+    test('the last beat leads into the next chord, and the next bar lands '
+        'where it led', () {
+      // The approaches real bassists use (FiloBass): a half or whole step,
+      // a fourth below or a fifth above.
+      const approaches = {-1, 1, 2, -2, 5, -7};
+      for (var seed = 0; seed < 40; seed++) {
+        final bars = walk(seed);
+        for (var i = 1; i < bars.length; i++) {
+          final gap = bars[i].first.note - bars[i - 1].last.note;
+          expect(approaches, contains(gap), reason: 'seed $seed, bar $i');
+        }
+      }
+    });
+
+    test('a smooth line: no leap over a fifth, no note twice in a row, '
         'in range', () {
       for (var seed = 0; seed < 40; seed++) {
         for (final octave in [1, 2, 3]) {
-          final notes = [
-            for (final b in walk(seed, octave: octave)) ...onBeats(b),
-          ];
+          final notes = beatsOf(walk(seed, octave: octave));
           for (var i = 1; i < notes.length; i++) {
-            final leap = (notes[i].note - notes[i - 1].note).abs();
-            expect(leap, inInclusiveRange(1, 12),
+            final leap = (notes[i] - notes[i - 1]).abs();
+            expect(leap, inInclusiveRange(1, 7),
                 reason: 'seed $seed, octave $octave, beat $i');
           }
           for (final n in notes) {
-            expect(n.note, inInclusiveRange(BassArranger.lowestNote,
+            expect(n, inInclusiveRange(BassArranger.lowestNote,
                 BassArranger.highestNote));
           }
         }
       }
     });
 
-    test('mostly steps, and the line varies from one play to the next', () {
+    test('about as many steps as real bassists, and a line that varies', () {
+      // Real walking lines move by a half or whole step about half the
+      // time (47.5 % in FiloBass); a line that only steps sounds like a
+      // scale exercise.
       var steps = 0;
       var moves = 0;
       final lines = <String>{};
       for (var seed = 0; seed < 40; seed++) {
-        final notes = [for (final b in walk(seed)) ...onBeats(b)];
+        final notes = beatsOf(walk(seed));
         for (var i = 1; i < notes.length; i++) {
           moves++;
-          if ((notes[i].note - notes[i - 1].note).abs() <= 2) steps++;
+          if ((notes[i] - notes[i - 1]).abs() <= 2) steps++;
         }
-        lines.add(notes.map((n) => n.note).join(','));
+        lines.add(notes.join(','));
       }
-      expect(steps / moves, greaterThan(0.5));
-      expect(lines.length, greaterThan(20));
+      expect(steps / moves, inInclusiveRange(0.4, 0.7));
+      expect(lines.length, greaterThan(30));
+    });
+
+    test('the line does not zigzag around a note', () {
+      // Going to a note and straight back (F, E flat, F) makes the line
+      // sound stuck: inside a bar it never happens, across a bar line only
+      // rarely.
+      var zigzags = 0;
+      var beats = 0;
+      for (var seed = 0; seed < 40; seed++) {
+        final notes = beatsOf(walk(seed));
+        for (var i = 2; i < notes.length; i++) {
+          beats++;
+          if (notes[i] == notes[i - 2]) zigzags++;
+        }
+      }
+      expect(zigzags / beats, lessThan(0.08));
+    });
+
+    test('Simple keeps every note in the chord scales; Jazz goes chromatic',
+        () {
+      final scales = {
+        'Dm7': {2, 4, 5, 7, 9, 11, 0},
+        'G7': {7, 9, 11, 0, 2, 4, 5},
+        'Cmaj7': {0, 2, 4, 5, 7, 9, 11},
+        'A7': {9, 11, 1, 2, 4, 6, 7},
+      };
+      var chromatic = 0;
+      for (var seed = 0; seed < 40; seed++) {
+        for (final color in BassWalkColor.values) {
+          final bars = walk(seed, color: color);
+          for (var i = 0; i < bars.length; i++) {
+            final here = scales[progression[i % 4]]!;
+            final next = scales[progression[(i + 1) % 4]]!;
+            for (final n in onBeats(bars[i])) {
+              final inScale =
+                  here.contains(n.note % 12) || next.contains(n.note % 12);
+              if (color == BassWalkColor.simple) {
+                expect(inScale, isTrue, reason: 'seed $seed, bar ${i + 1}');
+              } else if (!inScale) {
+                chromatic++;
+              }
+            }
+          }
+        }
+      }
+      expect(chromatic, greaterThan(20));
+    });
+
+    test('two chords in a bar: root, then an approach into the second', () {
+      for (var seed = 0; seed < 40; seed++) {
+        final notes = onBeats(plan(bar(['Dm7', 'Dm7', 'G7', 'G7']),
+            style: BassStyle.walking, next: 'Cmaj7', seed: seed));
+        expect(notes.length, 4);
+        expect(notes[0].note % 12, 2);
+        expect(notes[2].note % 12, 7);
+        expect(const {-1, 1, 2, -2, 5, -7},
+            contains(notes[2].note - notes[1].note));
+      }
     });
 
     test('the same seed always gives the same bar', () {
@@ -204,20 +278,18 @@ void main() {
           .note, 36);
     });
 
-    test('a chord that carries on may start on its third or fifth', () {
-      final starts = {
-        for (var seed = 0; seed < 40; seed++)
-          plan(bar(['C', 'C', 'C', 'C']),
-                  style: BassStyle.walking,
-                  previousChord: 'C',
-                  previousNote: 41,
-                  seed: seed)
-              .first
-              .note %
-              12,
-      };
-      expect(starts.difference({0}), isNotEmpty);
-      expect({0, 4, 7}.containsAll(starts), isTrue);
+    test('a half-diminished chord walks its own scale (locrian)', () {
+      // Over Am7b5 the notes come from A B♭ C D E♭ F G: never the natural
+      // B, E or F# of the A dorian scale.
+      for (var seed = 0; seed < 40; seed++) {
+        final notes = plan(bar(['Am7b5', 'Am7b5', 'Am7b5', 'Am7b5']),
+            style: BassStyle.walking, next: 'Am7b5', previousNote: 45,
+            seed: seed);
+        for (final n in notes) {
+          expect(const {11, 4, 6}, isNot(contains(n.note % 12)),
+              reason: 'seed $seed');
+        }
+      }
     });
 
     test('ghost notes are soft and between beats', () {
@@ -268,12 +340,50 @@ void main() {
 
     test('a new chord starts near the note before, not back at the bottom',
         () {
-      final low = plan(bar(['F', 'F', 'F', 'F']),
-          style: BassStyle.arpeggio, previousNote: 40);
-      final high = plan(bar(['F', 'F', 'F', 'F']),
-          style: BassStyle.arpeggio, previousNote: 52);
-      expect(low.first.note, 41);
-      expect(high.first.note, 53);
+      final low = plan(bar(['G', 'G', 'G', 'G']),
+          style: BassStyle.arpeggio, previousNote: 30);
+      final high = plan(bar(['G', 'G', 'G', 'G']),
+          style: BassStyle.arpeggio, previousNote: 44);
+      expect(low.first.note, 31);
+      expect(high.first.note, 43);
+    });
+
+    test('the line never climbs out of the bass register', () {
+      // Bar after bar, each going on from the last note of the one before:
+      // the widest shape must not drag the bass up into a tenor's range.
+      const progression = ['C', 'G', 'Am', 'F'];
+      for (final pattern in BassArpPattern.values) {
+        int? previous;
+        for (var i = 0; i < 16; i++) {
+          final notes = plan(bar(List.filled(4, progression[i % 4])),
+              style: BassStyle.arpeggio,
+              pattern: pattern,
+              next: progression[(i + 1) % 4],
+              previousNote: previous);
+          expect(notes.first.note, lessThanOrEqualTo(48),
+              reason: '$pattern, bar $i: the bass note stays low');
+          previous = notes.last.note;
+        }
+      }
+    });
+
+    test('the slide lands a half step from the next bass, in its octave', () {
+      const progression = ['C', 'G', 'Am', 'F', 'Dm7', 'G7'];
+      for (final pattern in BassArpPattern.values) {
+        int? previous;
+        for (var i = 0; i < 12; i++) {
+          final notes = plan(bar(List.filled(4, progression[i % 6])),
+              style: BassStyle.arpeggio,
+              pattern: pattern,
+              next: progression[(i + 1) % 6],
+              previousNote: previous);
+          if (previous != null) {
+            expect((notes.first.note - previous).abs(), 1,
+                reason: '$pattern, bar $i');
+          }
+          previous = notes.last.note;
+        }
+      }
     });
 
     test('a slash chord starts on its bass and keeps its notes above', () {

@@ -21,11 +21,13 @@ et ce projet adhère à la [Gestion Sémantique de Version](https://semver.org/l
 - Bibliothèque de sons du Looper MIDI : « Nouvelle piste », sous la grille, ajoute une piste qui joue un son de la bibliothèque (un preset d’usine, ou la copie d’un Chip du rack) au lieu d’un module du rack ; un toucher sur son en-tête modifie, change ou retire son son. Un Chip du rack peut charger un son de la bibliothèque ou y enregistrer le sien. Pistes de sons et modules Chip se partagent les huit Chips.
 
 ### Modifié
+- Bass Generator : la walking bass est réécrite d'après de vraies lignes de bassistes (corpus FiloBass) ; un nouveau réglage Couleur choisit Simple (notes de la gamme, par défaut) ou Jazz (approches chromatiques).
 - Bureau : la fenêtre s'ouvre maximisée.
 - La vue des câblages se choisit dans le sélecteur au bout de la barre du looper (rack, câblages, looper), et non plus dans la barre d'application ; le titre de celle-ci nomme la vue affichée (Câblages, Looper / Séq.) au lieu d'une flèche de retour.
 
 ### Corrigé
 - Looper MIDI : les pitch bends et contrôleurs enregistrés dans une boucle (molette de modulation, pédale de sustain) sont maintenant rejoués avec ses notes.
+- Bass Generator : la walking bass suit la bonne gamme sur les accords demi-diminués et les accords mineurs sans septième. Les arpèges ne montent plus dans le registre d'un ténor et n'arrivent plus d'une mauvaise octave.
 
 ### Supprimé
 - Affichage compact : le bouton qui repliait les barres sous le transport. Il cachait la forme du morceau, que tout le groupe suit ; la barre du looper et la forme du morceau restent maintenant toujours à l'écran.

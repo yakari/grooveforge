@@ -21,11 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIDI Looper sound library: "New track" under the grid adds a track that plays a library sound (a factory preset, or a copy of a rack Chip) instead of a rack module; tap its head to edit, change or remove its sound. Rack Chips can load a library sound or save theirs. Sound tracks and Chip modules share the eight Chips.
 
 ### Changed
+- Bass Generator: the walking bass is rewritten from real bassists' lines (FiloBass corpus); a new Colour setting picks Simple (scale notes, the default) or Jazz (chromatic approaches).
 - Desktop: the window opens maximized.
 - The cables view is chosen from the switch at the end of the looper's bar (rack, cables, looper) rather than from the app bar; the app bar's title names the view shown (Cables, Looper / Seq.) instead of a back arrow.
 
 ### Fixed
 - MIDI Looper: pitch bends and controllers recorded in a loop (mod wheel, sustain pedal) are now played back with its notes.
+- Bass Generator: the walking bass walks the right scale over half-diminished chords and bare minor triads. Arpeggios no longer climb into a tenor's range or slide in from the wrong octave.
 
 ### Removed
 - Compact display: the transport's fold button. It hid the song form, which the whole band follows; the looper's bar and the song form now always stay on screen.

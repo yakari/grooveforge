@@ -6272,6 +6272,24 @@ abstract class AppLocalizations {
   /// **'Rising (1-5-8-10)'**
   String get bassArpRising;
 
+  /// No description provided for @bassWalkColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get bassWalkColorLabel;
+
+  /// No description provided for @bassWalkSimple.
+  ///
+  /// In en, this message translates to:
+  /// **'Simple (chord and scale notes)'**
+  String get bassWalkSimple;
+
+  /// No description provided for @bassWalkJazz.
+  ///
+  /// In en, this message translates to:
+  /// **'Jazz (chromatic approaches)'**
+  String get bassWalkJazz;
+
   /// No description provided for @bassOctaveLabel.
   ///
   /// In en, this message translates to:

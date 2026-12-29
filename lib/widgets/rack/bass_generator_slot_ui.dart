@@ -42,6 +42,13 @@ String bassArpPatternLabel(AppLocalizations l10n, BassArpPattern pattern) =>
       BassArpPattern.rising => l10n.bassArpRising,
     };
 
+/// The localized label of a Walking colour.
+String bassWalkColorLabel(AppLocalizations l10n, BassWalkColor color) =>
+    switch (color) {
+      BassWalkColor.simple => l10n.bassWalkSimple,
+      BassWalkColor.jazz => l10n.bassWalkJazz,
+    };
+
 /// Front panel of a Bass Generator slot: on/off, the instrument it plays
 /// on, its style, register, feel and velocity, a reminder of the song form
 /// (whose chords it follows), and a line saying what it plays now or why
@@ -95,6 +102,10 @@ class _BassGeneratorSlotUIState extends State<BassGeneratorSlotUI> {
               if (plugin.style == BassStyle.arpeggio) ...[
                 const SizedBox(height: 8),
                 _ArpPatternDropdown(plugin: plugin),
+              ],
+              if (plugin.style == BassStyle.walking) ...[
+                const SizedBox(height: 8),
+                _WalkColorDropdown(plugin: plugin),
               ],
               const SizedBox(height: 10),
               if (wide)
@@ -307,6 +318,47 @@ class _ArpPatternDropdown extends StatelessWidget {
             onChanged: (p) {
               if (p == null) return;
               context.read<BassGeneratorEngine>().setArpPattern(plugin.id, p);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Colour: Simple (chord and scale notes)": how far the Walking style
+/// strays from the chord's scale, shown only while that style is chosen.
+class _WalkColorDropdown extends StatelessWidget {
+  final BassGeneratorPluginInstance plugin;
+
+  const _WalkColorDropdown({required this.plugin});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      children: [
+        Text(l10n.bassWalkColorLabel,
+            style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DropdownButton<BassWalkColor>(
+            value: plugin.walkColor,
+            isExpanded: true,
+            dropdownColor: _kPanel,
+            style: const TextStyle(fontSize: 13, color: Colors.white),
+            underline: Container(height: 1, color: _kBorder),
+            items: [
+              for (final c in BassWalkColor.values)
+                DropdownMenuItem(
+                  value: c,
+                  child: Text(bassWalkColorLabel(l10n, c),
+                      overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (c) {
+              if (c == null) return;
+              context.read<BassGeneratorEngine>().setWalkColor(plugin.id, c);
             },
           ),
         ),

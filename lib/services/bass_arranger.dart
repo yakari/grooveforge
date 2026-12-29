@@ -54,9 +54,10 @@ class BassArranger {
   /// beats from the start of the bar — the bass plays on the kick instead
   /// of its own rhythm.
   ///
-  /// [previousNote] and [previousChord] are where the bar before ended, so
-  /// the line goes on from there. [seed] draws the walking bass's small
-  /// choices: the same seed always gives the same bar.
+  /// [previousNote] is where the bar before ended, so the line goes on
+  /// from there. [walkColor] is how far the walking bass strays from the
+  /// chord's scale. [seed] draws the walking bass's small choices: the
+  /// same seed always gives the same bar.
   static List<BassNote> planBar({
     required List<ChordSymbol?> chords,
     required ChordSymbol? nextChord,
@@ -66,8 +67,8 @@ class BassArranger {
     double? barBeats,
     List<double>? kicks,
     BassArpPattern arpPattern = BassArpPattern.upDown,
+    BassWalkColor walkColor = BassWalkColor.simple,
     int? previousNote,
-    ChordSymbol? previousChord,
     int seed = 0,
   }) {
     final length = barBeats ?? chords.length.toDouble();
@@ -81,8 +82,8 @@ class BassArranger {
                 nextChord: nextChord,
                 octave: octave,
                 rng: Random(seed),
+                color: walkColor,
                 previousNote: previousNote,
-                previousChord: previousChord,
               ),
             BassStyle.arpeggio => ArpeggioLine.write(
                 segments: segments,

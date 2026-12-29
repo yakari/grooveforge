@@ -11,10 +11,10 @@ enum BassStyle {
   /// Root and its octave above, in eighth notes: disco and pop.
   octaves,
 
-  /// One note per beat, as a jazz bassist walks: a chord note on the
-  /// downbeat, passing notes from the chord's scale, and an approach note
-  /// that leads into the next chord. The smoothest line wins, with a
-  /// little chance, so it never repeats itself exactly.
+  /// One note per beat, as a jazz bassist walks: the root on the
+  /// downbeat, a note of the triad on beat 3, a passing note on beat 2,
+  /// and an approach note that leads into the next chord, drawn with the
+  /// frequencies real bassists use (see `WalkingLine`).
   walking,
 
   /// The chord's notes in eighth notes, in the shape of [BassArpPattern],
@@ -36,6 +36,16 @@ enum BassArpPattern {
 
   /// Root, fifth, octave, tenth: a wide rising spread.
   rising,
+}
+
+/// How far the Walking style strays from the chord's scale.
+enum BassWalkColor {
+  /// Every note in the chord's scale: the line never rubs against a piano
+  /// or a pad holding the chord. The default, for pop and school bands.
+  simple,
+
+  /// Chromatic approaches and passing notes, as jazz bassists play them.
+  jazz,
 }
 
 /// A rack slot that plays a bass line by itself, following the chords
@@ -68,6 +78,9 @@ class BassGeneratorPluginInstance extends PluginInstance {
   /// The shape of the Arpeggio style.
   BassArpPattern arpPattern;
 
+  /// How far the Walking style strays from the chord's scale.
+  BassWalkColor walkColor;
+
   /// Register: 1 (deep, around C1), 2 (a bass guitar's, around C2) or 3
   /// (around C3, for a lighter sound or a small speaker).
   int octave;
@@ -89,6 +102,7 @@ class BassGeneratorPluginInstance extends PluginInstance {
     this.isActive = true,
     this.style = BassStyle.root,
     this.arpPattern = BassArpPattern.upDown,
+    this.walkColor = BassWalkColor.simple,
     this.octave = 2,
     this.followKick = false,
     this.velocity = 96,
@@ -107,6 +121,7 @@ class BassGeneratorPluginInstance extends PluginInstance {
         'isActive': isActive,
         'style': style.name,
         'arpPattern': arpPattern.name,
+        'walkColor': walkColor.name,
         'octave': octave,
         'followKick': followKick,
         'velocity': velocity,
@@ -116,6 +131,7 @@ class BassGeneratorPluginInstance extends PluginInstance {
   factory BassGeneratorPluginInstance.fromJson(Map<String, dynamic> json) {
     final styleName = json['style'] as String?;
     final patternName = json['arpPattern'] as String?;
+    final colorName = json['walkColor'] as String?;
     return BassGeneratorPluginInstance(
       id: json['id'] as String,
       isActive: (json['isActive'] as bool?) ?? true,
@@ -125,6 +141,10 @@ class BassGeneratorPluginInstance extends PluginInstance {
               .where((p) => p.name == patternName)
               .firstOrNull ??
           BassArpPattern.upDown,
+      walkColor: BassWalkColor.values
+              .where((c) => c.name == colorName)
+              .firstOrNull ??
+          BassWalkColor.simple,
       octave: ((json['octave'] as num?)?.toInt() ?? 2)
           .clamp(minOctave, maxOctave),
       followKick: (json['followKick'] as bool?) ?? false,

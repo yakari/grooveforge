@@ -3671,6 +3671,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bassArpRising => 'Ouvert (1-5-8-10)';
 
   @override
+  String get bassWalkColorLabel => 'Couleur';
+
+  @override
+  String get bassWalkSimple => 'Simple (notes de l\'accord et de la gamme)';
+
+  @override
+  String get bassWalkJazz => 'Jazz (approches chromatiques)';
+
+  @override
   String get bassOctaveLabel => 'Octave';
 
   @override

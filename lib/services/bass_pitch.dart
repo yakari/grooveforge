@@ -56,12 +56,14 @@ class BassPitch {
 
   /// The scale a bassist walks through over [chord], as pitch classes:
   /// major over a major chord, mixolydian over a dominant seventh, dorian
-  /// over a minor one, locrian over a half-diminished one, and so on. The
+  /// over a minor seventh, aeolian over a bare minor triad, locrian over a
+  /// half-diminished one, and so on. The
   /// chord's own notes (an added ninth, an altered fifth) always belong.
   static Set<int> scalePcs(ChordSymbol chord) {
     const ionian = [0, 2, 4, 5, 7, 9, 11];
     const mixolydian = [0, 2, 4, 5, 7, 9, 10];
     const dorian = [0, 2, 3, 5, 7, 9, 10];
+    const aeolian = [0, 2, 3, 5, 7, 8, 10];
     const melodicMinor = [0, 2, 3, 5, 7, 9, 11];
     const locrian = [0, 1, 3, 5, 6, 8, 10];
     const halfWhole = [0, 2, 3, 5, 6, 8, 9, 11];
@@ -70,9 +72,13 @@ class BassPitch {
       ChordTriad.major => chord.seventh == ChordSeventh.minor
           ? mixolydian
           : ionian,
-      ChordTriad.minor => chord.seventh == ChordSeventh.major
-          ? melodicMinor
-          : dorian,
+      ChordTriad.minor => switch (chord.seventh) {
+          ChordSeventh.major => melodicMinor,
+          // A bare minor triad is more often a vi than a ii (Am in C):
+          // aeolian, whose flat sixth keeps a pop line from sounding jazzy.
+          ChordSeventh.none => aeolian,
+          _ => dorian,
+        },
       ChordTriad.diminished => chord.seventh == ChordSeventh.diminished
           ? halfWhole
           : locrian,
@@ -83,9 +89,43 @@ class BassPitch {
       ChordTriad.power => ionian,
     };
     return {
-      for (final i in scale) (chord.rootPitchClass + i) % 12,
+      for (final i in _altered(scale, chord.intervals))
+        (chord.rootPitchClass + i) % 12,
       ...chordPcs(chord),
     };
+  }
+
+  /// [scale] bent to the chord's own alterations, so a passing note never
+  /// clashes with a chord note a half step away: a half-diminished chord
+  /// (Am7b5) walks the locrian mode; otherwise a flat or sharp fifth
+  /// replaces the natural fifth, and a flat ninth the natural second.
+  static List<int> _altered(List<int> scale, Set<int> intervals) {
+    final iv = {for (final i in intervals) i % 12};
+    // A minor chord with a flat fifth is half-diminished: it walks the
+    // locrian mode, whose second and sixth are flat too.
+    if (iv.contains(3) && iv.contains(6) && !iv.contains(7)) {
+      return const [0, 1, 3, 5, 6, 8, 10];
+    }
+    final out = [...scale];
+    // Replaces the scale note [from] by [to] (or just drops it when [to] is
+    // already in the scale).
+    void swap(int from, int to) {
+      final k = out.indexOf(from);
+      if (k < 0) return;
+      if (out.contains(to)) {
+        out.removeAt(k);
+      } else {
+        out[k] = to;
+      }
+    }
+
+    // The fifth: flat or sharp when the chord has it and no natural fifth.
+    if (!iv.contains(7) && iv.contains(6)) swap(7, 6);
+    if (!iv.contains(7) && iv.contains(8)) swap(7, 8);
+    // A flat ninth (13 semitones, written b9) replaces the natural second.
+    if (intervals.contains(13)) swap(2, 1);
+    out.sort();
+    return out;
   }
 
   /// [note] moved by octaves into the bass's range.

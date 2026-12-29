@@ -99,6 +99,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(bass.style, BassStyle.walking);
       expect(find.text('Pattern'), findsNothing);
+      // Walking has its colour: Simple by default, Jazz on demand.
+      expect(find.text('Simple (chord and scale notes)'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButton<BassWalkColor>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jazz (chromatic approaches)').last);
+      await tester.pumpAndSettle();
+      expect(bass.walkColor, BassWalkColor.jazz);
       await tester.tap(find.byTooltip('Lower'));
       await tester.pumpAndSettle();
       expect(bass.octave, 1);
@@ -133,6 +140,7 @@ void main() {
       id: 'b',
       style: BassStyle.octaves,
       arpPattern: BassArpPattern.rising,
+      walkColor: BassWalkColor.jazz,
       octave: 3,
       followKick: true,
       velocity: 80,
@@ -140,9 +148,14 @@ void main() {
     final copy = PluginInstance.fromJson(bass.toJson())
         as BassGeneratorPluginInstance;
     expect(
-      (copy.style, copy.arpPattern, copy.octave, copy.followKick,
-          copy.velocity, copy.midiChannel),
-      (BassStyle.octaves, BassArpPattern.rising, 3, true, 80, 0),
+      (copy.style, copy.arpPattern, copy.walkColor, copy.octave,
+          copy.followKick, copy.velocity, copy.midiChannel),
+      (BassStyle.octaves, BassArpPattern.rising, BassWalkColor.jazz, 3, true,
+          80, 0),
     );
+    // A project saved before the setting existed walks in Simple.
+    final old = bass.toJson()..remove('walkColor');
+    expect((PluginInstance.fromJson(old) as BassGeneratorPluginInstance)
+        .walkColor, BassWalkColor.simple);
   });
 }
